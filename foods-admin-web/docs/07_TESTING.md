@@ -1,5 +1,11 @@
 # Pruebas
 
+`salon-reservations.test.mjs` renderiza Salón con reservas: nombre visible,
+apertura bloqueada (también ante un clic obsoleto), conteo libre correcto,
+comanda habilitada al ubicar al cliente con su nombre precargado y conservación
+del acceso al detalle de una cuenta existente. El tablero escucha también el
+tema `reservations` y se refresca tras cambios de asistencia.
+
 ## Pagos detectados
 
 `?notices` habilita la campana y la capa global en la muestra. Después de cargar

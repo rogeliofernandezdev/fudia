@@ -266,7 +266,7 @@ paths:
     patch:
       operationId: updateReservationStatus
       summary: "Cambia el estado: pending → confirmed | seated | cancelled | no_show; confirmed → seated | cancelled | no_show"
-      description: "seated («En mesa») exige mesa: tableId, o la que la reserva ya tenía asignada (seat_table_required si falta). attended («Asistió») no se envía: el listado lo proyecta cuando termina el tiempo de una reserva en mesa."
+      description: "seated («En mesa») exige mesa disponible y con capacidad: tableId, o la que la reserva ya tenía asignada (seat_table_required si falta; table_unavailable si está ocupada o reservada para otro cliente). attended («Asistió») no se envía: lo establece el cierre de la cuenta vinculada, con entregas y pago completos."
       security: [{ sessionCookie: [] }]
       parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: "#/components/schemas/ReservationStatus" }, tableId: { type: string, format: uuid, description: "Mesa donde se ubicó el cliente al pasar a seated" }, deposit: { type: string, enum: [refund, retain], description: "Obligatorio al cancelar una reserva con la garantía cobrada y sin descontar: refund la devuelve desde el turno de caja del usuario; retain la deja en el local como venta de mostrador «Garantía de reserva no utilizada» con su boleta (si hay facturación electrónica activa)" } } } } } }
@@ -274,7 +274,7 @@ paths:
         "204": { description: Estado actualizado }
         "404": { description: reservation_not_found }
         "400": { description: "seat_table_required o invalid_table" }
-        "409": { description: "invalid_reservation_transition, deposit_decision_required o, al devolver, cash_shift_required" }
+        "409": { description: "invalid_reservation_transition, table_unavailable, deposit_decision_required o, al devolver, cash_shift_required" }
   /v1/admin/reservations/{id}/deposit:
     post:
       operationId: chargeReservationDeposit
@@ -2658,7 +2658,7 @@ paths:
       description: "Usar recojo para Recojo en local. mostrador es un alias de compatibilidad: se persiste como recojo. No se cambia el origen del pedido."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrderInput" } } } }
-      responses: { "201": { description: Pedido creado, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { description: Datos inválidos } }
+      responses: { "201": { description: Pedido creado, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { description: Datos inválidos }, "409": { description: "table_reserved: mesa dentro de una reserva pendiente o confirmada; ubicar al cliente desde Reservas. table_occupied: cuenta abierta." } }
   /v1/admin/delivery-quote:
     post:
       operationId: quoteAdminDelivery
@@ -2674,9 +2674,19 @@ paths:
   /v1/admin/orders/floor:
     get:
       operationId: getOrdersFloor
-      summary: Plano de salón con mesas activas y su pedido abierto
+      summary: Plano de salón con mesas activas, reservas vigentes y pedido abierto
       security: [{ sessionCookie: [] }]
-      responses: { "200": { description: Mesas con pedido abierto embebido }, "403": { $ref: "#/components/responses/Forbidden" } }
+      responses:
+        "200":
+          description: "Reservas pendientes o confirmadas bloquean desde startsAt hasta el fin del intervalo o la tolerancia de llegada, lo que ocurra antes. En mesa conserva la ocupación hasta completar su cuenta, incluso fuera del horario. Asistió libera la mesa inmediatamente."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/FloorTable" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/admin/orders/{id}:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     get:
@@ -4122,7 +4132,27 @@ components:
     ConciergeSettingsInput: { type: object, required: [active, whatsappPhone], properties: { active: { type: boolean }, whatsappPhone: { type: string, pattern: "^\\+[1-9][0-9]{7,14}$", description: "Número internacional E.164. Puede estar vacío solo si active=false." } } }
     ConciergeSettings: { allOf: [{ $ref: "#/components/schemas/ConciergeSettingsInput" }, { type: object, required: [organizationName, locationName], properties: { organizationName: { type: string }, locationName: { type: string } } }] }
     TableServiceType: { type: string, enum: [table, counter], default: table, description: "table: mesa tradicional con cuenta abierta, ocupación y rondas. counter: venta por mostrador; cada pedido es independiente, no ocupa la mesa, no aparece en el mapa de Salón y se cobra en caja." }
-    ReservationStatus: { type: string, enum: [pending, confirmed, seated, attended, cancelled, no_show], description: "seated = «En mesa»; attended = «Asistió», solo de lectura: una reserva en mesa cuyo tiempo reservado terminó" }
+    FloorTable:
+      type: object
+      required: [id, name, zone, seats, order]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        zone: { type: string }
+        seats: { type: integer }
+        occupiedSince: { type: string, format: date-time }
+        order: { anyOf: [{ $ref: "#/components/schemas/Order" }, { type: "null" }] }
+        reservation:
+          type: object
+          description: Se omite sin reserva vigente. Seated permite abrir la cuenta del cliente ya ubicado.
+          required: [id, customerName, startsAt, endsAt, status]
+          properties:
+            id: { type: string, format: uuid }
+            customerName: { type: string }
+            startsAt: { type: string, format: date-time }
+            endsAt: { type: string, format: date-time }
+            status: { type: string, enum: [pending, confirmed, seated] }
+    ReservationStatus: { type: string, enum: [pending, confirmed, seated, attended, cancelled, no_show], description: "seated = «En mesa»; attended = «Asistió», solo de lectura para clientes: cuenta vinculada finalizada con entregas y pago completos, sin depender del horario" }
     ReservationDepositOption: { type: object, required: [paymentId, customerName, amount, methodName, startsAt, tableName, suggested], properties: { paymentId: { type: string, format: uuid }, customerName: { type: string }, amount: { type: string }, methodName: { type: string }, startsAt: { type: string, format: date-time }, tableName: { type: string }, suggested: { type: boolean, description: La reserva es de la mesa del pedido } } }
     Reservation:
       type: object

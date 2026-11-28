@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strconv"
-	"strings"
 	"github.com/foods-platform/foods-backend/internal/modules/service/application"
 	"github.com/foods-platform/foods-backend/internal/modules/service/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -23,16 +23,14 @@ func (r *Reservations) db(ctx context.Context) database.Executor {
 
 var _ application.ReservationRepository = (*Reservations)(nil)
 
-// reservationStatusSQL proyecta «Asistió» (attended): una reserva en mesa
-// (seated) cuyo tiempo reservado ya terminó. No se guarda: la base conserva
-// seated para que Cobros y la garantía sigan igual.
-const reservationStatusSQL = `CASE WHEN r.status='seated' AND r.starts_at+make_interval(mins=>r.duration_minutes)<=now() THEN 'attended' ELSE r.status END`
+// Attendance is persisted only when the linked table account is completed.
+const reservationStatusSQL = `r.status`
 
 func reservationColumns() string {
 	return `r.id::text,r.customer_id::text,r.customer_name,r.customer_phone,
 	to_char(r.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),r.guests,r.duration_minutes,r.tolerance_minutes,r.table_id::text,
 	COALESCE((SELECT name FROM tables rt WHERE rt.id=r.table_id AND rt.organization_id=r.organization_id AND rt.location_id=r.location_id),''),
-	r.deposit_amount::text,`+reservationStatusSQL+`,r.expired_at IS NOT NULL,r.notes,to_char(r.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
+	r.deposit_amount::text,` + reservationStatusSQL + `,r.expired_at IS NOT NULL,r.notes,to_char(r.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 	` + reservationDepositSQL
 }
 
@@ -75,7 +73,7 @@ func (r *Reservations) List(ctx context.Context, s scope, f application.FloorFil
 	out := application.ReservationPage{Items: []domain.ReservationView{}, Page: f.Page, PageSize: f.Size}
 	where := `r.organization_id=$1 AND r.location_id=$2
 		AND ($3='' OR r.customer_name ILIKE '%'||$3||'%' OR r.customer_phone ILIKE '%'||$3||'%' OR COALESCE(t.name,'') ILIKE '%'||$3||'%')
-		AND ($4='' OR `+reservationStatusSQL+`=$4)`
+		AND ($4='' OR ` + reservationStatusSQL + `=$4)`
 	if err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM reservations r LEFT JOIN tables t ON t.id=r.table_id AND t.organization_id=r.organization_id AND t.location_id=r.location_id WHERE `+where, s.OrganizationID, s.LocationID, f.Query, f.Status).Scan(&out.Total); err != nil {
 		return out, err
 	}
@@ -106,7 +104,7 @@ func (r *Reservations) CustomerAvailable(ctx context.Context, s scope, id string
 }
 func (r *Reservations) TableSeats(ctx context.Context, s scope, id string) (int, error) {
 	var seats int
-	err := r.db(ctx).QueryRow(ctx, `SELECT seats FROM tables WHERE id=$1 AND organization_id=$2 AND location_id=$3 AND active`, id, s.OrganizationID, s.LocationID).Scan(&seats)
+	err := r.db(ctx).QueryRow(ctx, `SELECT seats FROM tables WHERE id=$1 AND organization_id=$2 AND location_id=$3 AND active AND service_type='table' FOR UPDATE`, id, s.OrganizationID, s.LocationID).Scan(&seats)
 	return seats, serviceError(err)
 }
 func (r *Reservations) Overlaps(ctx context.Context, s scope, in domain.ReservationInput, id string) (bool, error) {
@@ -152,11 +150,29 @@ func (r *Reservations) SetStatus(ctx context.Context, s scope, id, status string
 	tag, err := r.db(ctx).Exec(ctx, `UPDATE reservations SET status=$4,updated_at=now() WHERE id=$1 AND organization_id=$2 AND location_id=$3`, id, s.OrganizationID, s.LocationID, status)
 	return tag.RowsAffected(), err
 }
+
 // Seat pasa la reserva a «En mesa» con la mesa elegida, o con la que ya tenía si
 // tableID está vacío. Devuelve false si la reserva quedaría sin mesa.
 func (r *Reservations) Seat(ctx context.Context, s scope, id, tableID string) (bool, error) {
+	var conflict bool
+	err := r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reservations r JOIN tables t
+	 ON t.id=COALESCE(NULLIF($4,'')::uuid,r.table_id) AND t.organization_id=r.organization_id AND t.location_id=r.location_id
+	 WHERE r.id=$1 AND r.organization_id=$2 AND r.location_id=$3 AND (
+	 r.guests>t.seats OR EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=$2 AND o.location_id=$3 AND o.table_id=t.id
+	 AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL)))
+	 OR EXISTS(SELECT 1 FROM reservations other WHERE other.organization_id=$2 AND other.location_id=$3
+	 AND other.table_id=t.id AND other.id<>r.id AND (other.status='seated' OR (other.status IN ('pending','confirmed')
+	 AND other.starts_at+make_interval(mins=>other.tolerance_minutes)>now()
+	 AND other.starts_at<GREATEST(now(),r.starts_at)+make_interval(mins=>r.duration_minutes)
+	 AND other.starts_at+make_interval(mins=>other.duration_minutes)>GREATEST(now(),r.starts_at))))))`, id, s.OrganizationID, s.LocationID, tableID).Scan(&conflict)
+	if err != nil {
+		return false, err
+	}
+	if conflict {
+		return false, application.ErrConflict
+	}
 	var seated bool
-	err := r.db(ctx).QueryRow(ctx, `
+	err = r.db(ctx).QueryRow(ctx, `
 		UPDATE reservations SET status='seated',table_id=COALESCE(NULLIF($4,'')::uuid,table_id),updated_at=now()
 		WHERE id=$1 AND organization_id=$2 AND location_id=$3 AND COALESCE(NULLIF($4,'')::uuid,table_id) IS NOT NULL
 		RETURNING true`, id, s.OrganizationID, s.LocationID, tableID).Scan(&seated)
@@ -165,6 +181,21 @@ func (r *Reservations) Seat(ctx context.Context, s scope, id, tableID string) (b
 	}
 	return seated, err
 }
+
+func (r *Reservations) LockSeatingTable(ctx context.Context, s scope, id, tableID string) (string, error) {
+	var target *string
+	err := r.db(ctx).QueryRow(ctx, `SELECT COALESCE(NULLIF($4,'')::uuid,table_id)::text FROM reservations
+	 WHERE id=$1 AND organization_id=$2 AND location_id=$3`, id, s.OrganizationID, s.LocationID, tableID).Scan(&target)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil || target == nil {
+		return "", err
+	}
+	_, err = r.TableSeats(ctx, s, *target)
+	return *target, err
+}
+
 // RegisterCustomer prerregistra en Clientes a quien reserva y devuelve su id.
 // Reconoce el número aunque uno de los dos lados no tenga código de país
 // («987654321» frente a «+51 987 654 321»); si no existe, crea el cliente con

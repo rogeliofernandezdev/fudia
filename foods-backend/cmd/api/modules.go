@@ -118,6 +118,7 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 	identityService := identityapp.New(identitypg.New(db), credentials.Credentials{})
 	notices := noticeapp.New(noticepg.New(db), identityService)
 	orders := orderapp.New(orderpg.New(db), work, audit, stock).WithNotices(notices)
+	orders.WithReservations(serviceapp.NewTableReservations(servicepg.NewReservations(db), audit))
 	deliveryRepo := deliverypg.New(db)
 	dispatcher := deliveryapp.NewDispatcher(deliveryRepo, work).WithNotices(notices).WithHandoff(orderHandoff{orders}).WithPanel(deliveryRepo)
 	orders.WithDispatch(dispatcher)

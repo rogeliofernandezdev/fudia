@@ -104,6 +104,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	identityService := identityapp.New(identitypg.New(db), credentials.Credentials{})
 	notices := noticeapp.New(noticepg.New(db), identityService)
 	orders := orderapp.New(orderpg.New(db), database.NewUnitOfWork(db), auditpg.New(db), inventoryapp.NewStock(inventorypg.NewStock(db), database.NewUnitOfWork(db), auditpg.New(db))).WithNotices(notices)
+	orders.WithReservations(serviceapp.NewTableReservations(servicepg.NewReservations(db), auditpg.New(db)))
 	dispatcher := deliveryapp.NewDispatcher(deliverypg.New(db), database.NewUnitOfWork(db)).WithNotices(notices).WithHandoff(testOrderHandoff{orders}).WithPanel(deliverypg.New(db))
 	orders.WithDispatch(dispatcher)
 	tips := billingapp.NewTips(billingpg.NewPayments(db), database.NewUnitOfWork(db))

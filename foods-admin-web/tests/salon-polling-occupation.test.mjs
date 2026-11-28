@@ -30,7 +30,7 @@ test("no se inventa una antigüedad sin una hora válida",()=>{
 });
 test("la pantalla conserva el centrado, el polling parcial y estados semánticos",()=>{
  const page=readFileSync(new URL("../src/modules/operations/salon/presentation/salon-manager.tsx",import.meta.url),"utf8");
- assert.match(page,/meta:\{live:\["orders","kitchen","payments","salon"\],poll:10000\}/);
+ assert.match(page,/meta:\{live:\["orders","kitchen","payments","salon","reservations"\],poll:10000\}/);
  assert.match(page,/refetchIntervalInBackground:false/);
  assert.match(page,/formatTableOccupation\(t\.occupiedSince,clock\)/);
  assert.match(page,/setInterval\(\(\)=>setClock\(Date\.now\(\)\),30000\)/);
@@ -42,7 +42,7 @@ test("la pantalla conserva el centrado, el polling parcial y estados semánticos
  assert.match(page,/elapsed\?\.known&&<small className=\{`salon-table-elapsed/,"sin hora de apertura no se muestra «—»");
  assert.match(page,/<small className="salon-table-caption">/,"bajo el plato: mozo, origen QR o capacidad");
  assert.match(page,/Mozo: \{o\.waiterName\?o\.waiterName\.split\(\/\\s\+\/\)\.slice\(0,2\)/,"mozo con nombre y primer apellido");
- assert.match(page,/<span className="salon-table-who">\{o\?\(o\.customerName\|\|t\.zone\|\|seats\):t\.zone\}<\/span>/,"la cabecera dice quién o dónde; el plato ya identifica la mesa");
+ assert.match(page,/<span className="salon-table-who" data-reserved=\{Boolean\(reservation\)\}>\{reservation\?`Reserva de \$\{reservation\.customerName\}`:o\?\(o\.customerName\|\|t\.zone\|\|seats\):t\.zone\}<\/span>/,"la cabecera dice quién reservó, quién está o dónde; el plato ya identifica la mesa");
  assert.match(page,/className=\{`salon-table-plate \$\{plate\.length<=3\?"is-short"/,"el tamaño del nombre en el plato sigue a su largo");
  assert.match(page,/viaQR&&<span className="salon-table-qr"><Icon name="whatsapp"/,"el pedido QR por WhatsApp lleva su distintivo sobre el plato");
  assert.match(page,/new Intl\.Collator\("es",\{numeric:true,sensitivity:"base"\}\)/,"orden natural por número de mesa");

@@ -211,6 +211,11 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar el pedido.")
 	}
+	if a.reservations != nil {
+		if err := a.reservations.ClaimTable(tx.Context(), s, tableID, out.ID); err != nil {
+			return result, err
+		}
+	}
 	roundID, _, roundErr := a.repo.CreateKitchenRound(tx.Context(), s, out.ID, "confirmado", "concierge")
 	if roundErr != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos abrir la primera ronda de cocina.")

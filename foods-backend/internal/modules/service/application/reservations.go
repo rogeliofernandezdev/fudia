@@ -35,6 +35,8 @@ type ReservationRepository interface {
 	// Seat pasa la reserva a «En mesa» con la mesa indicada o la que ya tenía;
 	// devuelve false si quedaría sin mesa.
 	Seat(context.Context, scope, string, string) (bool, error)
+	// LockSeatingTable acquires the target table before the reservation row.
+	LockSeatingTable(context.Context, scope, string, string) (string, error)
 	// RegisterCustomer prerregistra en Clientes a quien reserva, por su teléfono:
 	// reutiliza el cliente si el número ya existe en la empresa. Devuelve "" si
 	// el teléfono no alcanza para identificarlo.
@@ -45,6 +47,7 @@ type ReservationRepository interface {
 	// cuya hora más la tolerancia ya pasó, en todas las empresas y locales.
 	ExpireOverdue(context.Context, int) ([]domain.ExpiredReservation, error)
 }
+
 // ReservationDefaults son los valores del local que toma una reserva nueva.
 type ReservationDefaults struct {
 	ToleranceMinutes int
@@ -120,6 +123,7 @@ func (a *Reservations) validateReferences(ctx context.Context, s scope, in domai
 	}
 	return nil
 }
+
 // linkCustomer prerregistra en Clientes a quien reserva cuando la reserva no
 // trae un cliente elegido: lo reconoce por su teléfono o lo crea con su nombre.
 // Sin teléfono no hay cómo distinguirlo y la reserva queda sin cliente.
@@ -143,9 +147,6 @@ func (a *Reservations) Create(ctx context.Context, s scope, in domain.Reservatio
 		return result, serviceFailure(apperror.Invalid, "invalid_reservation", "Completa cliente, fecha, hora y personas; la tolerancia va de 0 a 240 minutos y la garantía admite hasta dos decimales.")
 	}
 	in.StartsAt = startsAt.UTC().Format(time.RFC3339)
-	if err := a.validateReferences(ctx, s, in, ""); err != nil {
-		return result, err
-	}
 	if in.ToleranceMinutes == nil || in.DepositAmount == nil {
 		defaults, err := a.repo.Defaults(ctx, s)
 		if err != nil {
@@ -163,6 +164,9 @@ func (a *Reservations) Create(ctx context.Context, s scope, in domain.Reservatio
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos registrar la reserva.")
 	}
 	defer tx.Rollback(ctx)
+	if err := a.validateReferences(tx.Context(), s, in, ""); err != nil {
+		return result, err
+	}
 	if err := a.linkCustomer(tx.Context(), s, &in); err != nil {
 		return result, err
 	}
@@ -184,9 +188,6 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 		return result, serviceFailure(apperror.Invalid, "invalid_reservation", "Completa cliente, fecha, hora y personas; la tolerancia va de 0 a 240 minutos y la garantía admite hasta dos decimales.")
 	}
 	in.StartsAt = startsAt.UTC().Format(time.RFC3339)
-	if err := a.validateReferences(ctx, s, in, id); err != nil {
-		return result, err
-	}
 	var current string
 	if err := func() error { v, e := a.repo.Status(ctx, s, id, false); current = v; return e }(); errors.Is(err, ErrNotFound) {
 		return result, serviceFailure(apperror.NotFound, "reservation_not_found", "La reserva no existe.")
@@ -201,6 +202,16 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")
 	}
 	defer tx.Rollback(ctx)
+	if err := a.validateReferences(tx.Context(), s, in, id); err != nil {
+		return result, err
+	}
+	current, err = a.repo.Status(tx.Context(), s, id, true)
+	if err != nil {
+		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar la reserva.")
+	}
+	if current != "pending" && current != "confirmed" {
+		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "Solo una reserva pendiente o confirmada puede editarse.")
+	}
 	if err := a.linkCustomer(tx.Context(), s, &in); err != nil {
 		return result, err
 	}
@@ -218,6 +229,7 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 	return item, nil
 
 }
+
 // SetStatus cambia el estado. Cancelar una reserva con la garantía cobrada
 // exige decidir qué pasa con ella: deposit "refund" la devuelve desde el turno
 // de caja del usuario y "retain" la deja en el local con su boleta.
@@ -230,6 +242,15 @@ func (a *Reservations) SetStatus(ctx context.Context, s scope, id, status, depos
 		return serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos iniciar la actualización.")
 	}
 	defer tx.Rollback(ctx)
+	if status == "seated" {
+		lockedTable, err := a.repo.LockSeatingTable(tx.Context(), s, id, strings.TrimSpace(tableID))
+		if errors.Is(err, ErrNotFound) {
+			return serviceFailure(apperror.Invalid, "invalid_table", "La mesa no existe o está inactiva en este local.")
+		} else if err != nil {
+			return serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar la mesa.")
+		}
+		tableID = lockedTable
+	}
 	var current string
 	err = func() error { v, e := a.repo.Status(tx.Context(), s, id, true); current = v; return e }()
 	if errors.Is(err, ErrNotFound) {
@@ -265,14 +286,13 @@ func (a *Reservations) SetStatus(ctx context.Context, s scope, id, status, depos
 		// «En mesa» exige saber qué mesa ocupa el cliente: la elegida al
 		// ubicarlo o la que la reserva ya tenía asignada.
 		tableID = strings.TrimSpace(tableID)
-		if tableID != "" {
-			if _, err := a.repo.TableSeats(tx.Context(), s, tableID); errors.Is(err, ErrNotFound) {
-				return serviceFailure(apperror.Invalid, "invalid_table", "La mesa no existe o está inactiva en este local.")
-			} else if err != nil {
-				return serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar la mesa.")
-			}
+		if tableID == "" {
+			return serviceFailure(apperror.Invalid, "seat_table_required", "Elige la mesa donde se ubicó el cliente.")
 		}
 		seated, err := a.repo.Seat(tx.Context(), s, id, tableID)
+		if errors.Is(err, ErrConflict) {
+			return serviceFailure(apperror.Conflict, "table_unavailable", "La mesa está ocupada, reservada para otro cliente o no tiene capacidad suficiente.")
+		}
 		if err != nil {
 			return serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")
 		}

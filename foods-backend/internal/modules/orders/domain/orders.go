@@ -331,13 +331,22 @@ type ModifierGroup struct {
 }
 
 type FloorTable struct {
-	OccupiedSince string `json:"occupiedSince,omitempty"`
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	Zone          string `json:"zone"`
-	Seats         int    `json:"seats"`
-	Order         *Order `json:"order"`
-	PaidText      string `json:"-"`
+	Reservation   *FloorReservation `json:"reservation,omitempty"`
+	OccupiedSince string            `json:"occupiedSince,omitempty"`
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	Zone          string            `json:"zone"`
+	Seats         int               `json:"seats"`
+	Order         *Order            `json:"order"`
+	PaidText      string            `json:"-"`
+}
+
+type FloorReservation struct {
+	ID           string `json:"id"`
+	CustomerName string `json:"customerName"`
+	StartsAt     string `json:"startsAt"`
+	EndsAt       string `json:"endsAt"`
+	Status       string `json:"status"`
 }
 
 // TableAccountIdleLimit marca una cuenta de mesa como «anterior sin cerrar»: si la

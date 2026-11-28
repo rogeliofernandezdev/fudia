@@ -126,7 +126,10 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		SELECT t.id,t.name,t.zone,t.seats,
 		  o.id,COALESCE(o.code,''),COALESCE(o.channel,''),COALESCE(o.status,''),COALESCE(o.customer_id::text,''),COALESCE(o.customer_name,''),COALESCE(o.customer_phone,''),COALESCE(o.address,''),COALESCE(o.reference,''),COALESCE(o.table_id::text,''),'',COALESCE(o.notes,''),COALESCE(o.subtotal::text,'0'),COALESCE(o.delivery_fee::text,'0'),COALESCE(o.total::text,'0'),COALESCE(to_char(o.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),COALESCE(to_char(o.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(item_totals.item_count,0),COALESCE(payment_totals.paid,0)::text,COALESCE(to_char(o.completed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
-		  COALESCE(o.waiter_id::text,''),COALESCE(waiter.full_name,''),COALESCE(payment_totals.collectors,'{}'::text[]),COALESCE(to_char(o.bill_closed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),'')
+		  COALESCE(o.waiter_id::text,''),COALESCE(waiter.full_name,''),COALESCE(payment_totals.collectors,'{}'::text[]),COALESCE(to_char(o.bill_closed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
+		  reservation.id::text,COALESCE(reservation.customer_name,''),COALESCE(reservation.status,''),
+		  COALESCE(to_char(reservation.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
+		  COALESCE(to_char(reservation.starts_at+make_interval(mins=>reservation.duration_minutes),'YYYY-MM-DD"T"HH24:MI:SSOF'),'')
 		FROM tables t
 		LEFT JOIN orders o
 		  ON o.table_id=t.id
@@ -134,6 +137,15 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		 AND o.location_id=t.location_id
 		 AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL))
 		LEFT JOIN users waiter ON waiter.id=o.waiter_id AND waiter.organization_id=o.organization_id
+		LEFT JOIN LATERAL (
+		 SELECT r.* FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id AND r.table_id=t.id
+		 AND (r.order_id IS NULL OR r.order_id=o.id OR EXISTS(SELECT 1 FROM orders previous
+		   WHERE previous.id=r.order_id AND previous.organization_id=r.organization_id AND previous.location_id=r.location_id AND previous.status='cancelado'))
+		 AND (r.status='seated' OR (r.status IN ('pending','confirmed') AND r.starts_at<=now()
+		   AND r.starts_at+make_interval(mins=>r.duration_minutes)>now()
+		   AND r.starts_at+make_interval(mins=>r.tolerance_minutes)>now()))
+		 ORDER BY CASE WHEN r.status='seated' THEN 0 ELSE 1 END,r.starts_at,r.id LIMIT 1
+		) reservation ON true
 		LEFT JOIN LATERAL (
 		  SELECT COALESCE(sum(i.qty)::int,0) AS item_count
 		  FROM order_items i
@@ -168,11 +180,14 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		var o domain.Order
 		var oid *string
 		var paidText string
+		var reservationID *string
+		var reservation domain.FloorReservation
 		if err = rows.Scan(
 			&ft.ID, &ft.Name, &ft.Zone, &ft.Seats,
 			&oid, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone,
 			&o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee,
 			&o.Total, &o.CreatedAt, &o.UpdatedAt, &o.ItemCount, &paidText, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt,
+			&reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt,
 		); err != nil {
 			return nil, err
 		}
@@ -183,6 +198,10 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 			ft.OccupiedSince = o.CreatedAt
 			ft.PaidText = paidText
 			ft.Order = &o
+		}
+		if reservationID != nil {
+			reservation.ID = *reservationID
+			ft.Reservation = &reservation
 		}
 		items = append(items, ft)
 	}

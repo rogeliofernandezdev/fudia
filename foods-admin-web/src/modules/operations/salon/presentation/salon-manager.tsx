@@ -87,7 +87,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     queryKey:["salon-floor"],
     queryFn:getSalonFloor,
     // React Query refreshes only this cached resource, never the entire page.
-    meta:{live:["orders","kitchen","payments","salon"],poll:10000},
+    meta:{live:["orders","kitchen","payments","salon","reservations"],poll:10000},
     refetchIntervalInBackground:false,
   });
   const detail=useQuery({
@@ -97,7 +97,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000},
   });
 
-  const invalidate=useCallback(()=>Promise.all(["salon-floor","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]}))),[qc]);
+  const invalidate=useCallback(()=>Promise.all(["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]}))),[qc]);
 
   const advance=useMutation({
     mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendSalonOrder(v.id):updateSalonOrderStatus(v.id,v.status),
@@ -153,14 +153,14 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const visible=tables.filter(t=>{
     const matchZone=!zone||t.zone===zone;
     const needle=q.trim().toLowerCase();
-    const matchQ=!needle||t.name.toLowerCase().includes(needle)||t.zone.toLowerCase().includes(needle)||(t.order?.code??"").toLowerCase().includes(needle)||(t.order?.customerName??"").toLowerCase().includes(needle);
+    const matchQ=!needle||t.name.toLowerCase().includes(needle)||t.zone.toLowerCase().includes(needle)||(t.order?.code??"").toLowerCase().includes(needle)||(t.order?.customerName??"").toLowerCase().includes(needle)||(t.reservation?.customerName??"").toLowerCase().includes(needle);
     return matchZone&&matchQ;
   });
-  const occupiedCount=tables.filter(t=>t.order).length;
-  const freeCount=tables.length-occupiedCount;
+  const occupiedCount=tables.filter(t=>t.order||t.reservation?.status==="seated").length;
+  const freeCount=tables.filter(t=>!t.order&&!t.reservation).length;
   const openTotal=tables.reduce((sum,t)=>sum+Number(t.order?.total??0),0);
   const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null)};
-  const openNewDraft=(tableId:string)=>{setEditingOrderId(null);setAdditionKey(null);setDraft(emptyDraft(tableId))};
+  const openNewDraft=(tableId:string)=>{const table=tables.find(t=>t.id===tableId);if(table?.reservation&&table.reservation.status!=="seated")return;setEditingOrderId(null);setAdditionKey(null);setDraft({...emptyDraft(tableId),customerName:table?.reservation?.customerName??""})};
   const addProducts=(o:Order)=>{setAdditionKey(crypto.randomUUID());setEditingOrderId(o.id);setDraft({...emptyDraft(o.tableId),customerName:o.customerName});setDetailId(null)};
   const editOrder=(o:Order)=>{
     if(!canManage||!canManageOrderService(o,user?.id))return;
@@ -210,9 +210,11 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
         <div className="salon-grid">
           {visible.map(t=>{
             const o=t.order;
+            const reservation=t.reservation;
+            const reserved=Boolean(reservation&&reservation.status!=="seated");
             const meta=o?statusMeta[o.status]??{label:o.status,tone:"gray" as const}:null;
             const elapsed=o?formatTableOccupation(t.occupiedSince,clock):null;
-            const tableState=o?"occupied":"free";
+            const tableState=o||reservation?"occupied":"free";
             const plate=t.name.replace(/^mesa\s*/i,"")||t.name;
             const viaQR=o?.channel==="whatsapp";
             const seats=`${t.seats} ${t.seats===1?"persona":"personas"}`;
@@ -222,13 +224,13 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                 type="button"
                 className={`salon-table ${tableState}`}
                 onClick={()=>o?setDetailId(o.id):canManage&&openNewDraft(t.id)}
-                disabled={!o&&!canManage}
-                aria-label={`Mesa ${t.name}${o?`, ocupada, pedido ${o.code}${viaQR?", pedido por QR":""}`:", libre"}`}
+                disabled={!o&&(!canManage||reserved)}
+                aria-label={`Mesa ${t.name}${o?`, ocupada, pedido ${o.code}${viaQR?", pedido por QR":""}`:reservation?`, reserva de ${reservation.customerName}${reserved?", reservada":", en mesa"}`:", libre"}`}
               >
                 {/* Plano de mesa: quién o dónde y estado arriba; el plato es la mesa (lleno = ocupada). */}
                 <header className="salon-table-head">
-                  <span className="salon-table-who">{o?(o.customerName||t.zone||seats):t.zone}</span>
-                  {o&&meta?<Status tone={meta.tone} emphasis>{meta.label}</Status>:<Status tone="green" emphasis>Libre</Status>}
+                  <span className="salon-table-who" data-reserved={Boolean(reservation)}>{reservation?`Reserva de ${reservation.customerName}`:o?(o.customerName||t.zone||seats):t.zone}</span>
+                  {o&&meta?<Status tone={meta.tone} emphasis>{meta.label}</Status>:reservation?<Status tone={reserved?"blue":"sky"} emphasis>{reserved?"Reservada":"En mesa"}</Status>:<Status tone="green" emphasis>Libre</Status>}
                 </header>
 
                 <div className="salon-table-stage">
@@ -247,8 +249,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                     <b className="salon-table-total">{money(o.total)}</b>
                     {elapsed?.known&&<small className={`salon-table-elapsed${elapsed.needsReview?" is-stale":""}`} title={elapsed.description}>{elapsed.label}</small>}
                   </span>
-                  :<b className="salon-table-open">Abrir mesa</b>}
-                  <span className="salon-table-go" aria-hidden="true"><Icon name={o?"orders":"plus"} size={18}/></span>
+                  :<b className="salon-table-open">{reserved?"Esperando al cliente":"Abrir mesa"}</b>}
+                  <span className="salon-table-go" aria-hidden="true"><Icon name={o?"orders":reserved?"calendar":"plus"} size={18}/></span>
                 </footer>
               </button>
             );

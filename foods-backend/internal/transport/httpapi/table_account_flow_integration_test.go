@@ -28,7 +28,9 @@ func TestTableAccountPreparationAppendPaymentAndAutomaticRelease(t *testing.T) {
 	other.UserID = seed(`INSERT INTO users(organization_id,email,full_name,password_hash) VALUES($1,'other@flow.test','Otro mozo','test') RETURNING id`, s.OrganizationID)
 	otherLocal := s
 	otherLocal.LocationID = seed(`INSERT INTO locations(organization_id,name,code) VALUES($1,'Segundo','FLOW2') RETURNING id`, s.OrganizationID)
-	table := seed(`INSERT INTO tables(organization_id,location_id,name,seats,zone,qr_token) VALUES($1,$2,'Mesa Flujo',4,'Principal',md5(random()::text||clock_timestamp()::text)) RETURNING id`, s.OrganizationID, s.LocationID)
+	table := seed(`INSERT INTO tables(organization_id,location_id,name,seats,zone,qr_token,qr_enabled) VALUES($1,$2,'Mesa Flujo',4,'Principal',md5(random()::text||clock_timestamp()::text),true) RETURNING id`, s.OrganizationID, s.LocationID)
+	reservation := seed(`INSERT INTO reservations(organization_id,location_id,customer_name,starts_at,guests,status,duration_minutes,tolerance_minutes,table_id)
+	 VALUES($1,$2,'Rosa Reserva',now()-interval '1 minute',2,'confirmed',360,15,$3) RETURNING id`, s.OrganizationID, s.LocationID, table)
 	products := map[string]string{}
 	for _, dest := range []string{"kitchen", "bar", "direct"} {
 		products[dest] = seed(`INSERT INTO products(organization_id,sku,name,price,product_type,quantity_control,service_destination) VALUES($1,$2,$2,10,'prepared','none',$2) RETURNING id`, s.OrganizationID, dest)
@@ -55,12 +57,52 @@ func TestTableAccountPreparationAppendPaymentAndAutomaticRelease(t *testing.T) {
 		}
 		return o
 	}
-	w := call(s, "POST", "", "", fmt.Sprintf(`{"channel":"salon","tableId":%q,"sendToKitchen":true,"items":[{"productId":%q,"qty":1},{"productId":%q,"qty":1},{"productId":%q,"qty":1}]}`, table, products["kitchen"], products["bar"], products["direct"]), api.createOrder, 201)
+	createBody := fmt.Sprintf(`{"channel":"salon","tableId":%q,"sendToKitchen":true,"items":[{"productId":%q,"qty":1},{"productId":%q,"qty":1},{"productId":%q,"qty":1}]}`, table, products["kitchen"], products["bar"], products["direct"])
+	blocked := call(s, "POST", "", "", createBody, api.createOrder, 409)
+	if !strings.Contains(blocked.Body.String(), "table_reserved") || !strings.Contains(blocked.Body.String(), "Rosa Reserva") {
+		t.Fatalf("reservation must name its customer: %s", blocked.Body.String())
+	}
+	// The QR path must enforce the same reservation and roll back its customer/order.
+	if _, err := pool.Exec(ctx, `INSERT INTO organization_modules(organization_id,module_key,active) VALUES($1,'whatsapp_bot',true)
+	 ON CONFLICT(organization_id,module_key) DO UPDATE SET active=true`, s.OrganizationID); err != nil {
+		t.Fatal(err)
+	}
+	var token string
+	if err := pool.QueryRow(ctx, `SELECT qr_token FROM tables WHERE id=$1`, table).Scan(&token); err != nil {
+		t.Fatal(err)
+	}
+	qrRequest := httptest.NewRequest("POST", "/", strings.NewReader(fmt.Sprintf(`{"customerName":"Otro cliente","customerPhone":"51911122233","conversationId":"reserved-table","requestId":"reserved-table","items":[{"productId":%q,"qty":1}]}`, products["direct"])))
+	qrRequest.SetPathValue("token", token)
+	qrResponse := httptest.NewRecorder()
+	api.createConciergeOrder(qrResponse, qrRequest)
+	if qrResponse.Code != 409 || !strings.Contains(qrResponse.Body.String(), "table_reserved") {
+		t.Fatalf("QR must respect reservation: %d %s", qrResponse.Code, qrResponse.Body.String())
+	}
+	var rejectedOrders, rejectedCustomers int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM orders WHERE organization_id=$1),(SELECT count(*) FROM customers WHERE organization_id=$1)`, s.OrganizationID).Scan(&rejectedOrders, &rejectedCustomers); err != nil || rejectedOrders != 0 || rejectedCustomers != 0 {
+		t.Fatalf("reservation rejection must roll back orders/customers: %d/%d %v", rejectedOrders, rejectedCustomers, err)
+	}
+	for _, sc := range []scope{outsider, otherLocal} {
+		call(sc, "PATCH", reservation, "", `{"status":"seated"}`, api.updateReservationStatus, 404)
+	}
+	call(s, "PATCH", reservation, "", `{"status":"seated"}`, api.updateReservationStatus, 204)
+	reservationStatus := func(want string) {
+		t.Helper()
+		var status string
+		if err := pool.QueryRow(ctx, `SELECT status FROM reservations WHERE id=$1`, reservation).Scan(&status); err != nil || status != want {
+			t.Fatalf("reservation status=%s want=%s err=%v", status, want, err)
+		}
+	}
+	w := call(s, "POST", "", "", createBody, api.createOrder, 201)
 	var created order
 	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
 	id := created.ID
+	var linked string
+	if err := pool.QueryRow(ctx, `SELECT order_id::text FROM reservations WHERE id=$1`, reservation).Scan(&linked); err != nil || linked != id {
+		t.Fatalf("reservation linked to wrong order: %s %v", linked, err)
+	}
 	o := read(id)
 	if o.WaiterID != s.UserID || len(o.ServiceItems) != 3 || o.AccountState != "open" {
 		t.Fatalf("assignment/snapshot: %#v", o)
@@ -185,7 +227,9 @@ func TestTableAccountPreparationAppendPaymentAndAutomaticRelease(t *testing.T) {
 		t.Fatalf("delivery alone must not close the bill or release the table: %#v", o)
 	}
 	call(s, "POST", id, "", "", api.closeOrderBill, 200)
+	reservationStatus("seated")
 	payment(20, 201)
+	reservationStatus("seated")
 	o = read(id)
 	if o.RemainingAmount != "40.00" || o.AccountState != "awaiting_payment" || o.CompletedAt != "" {
 		t.Fatalf("partial payment must keep table occupied: %#v", o)
@@ -193,6 +237,11 @@ func TestTableAccountPreparationAppendPaymentAndAutomaticRelease(t *testing.T) {
 	call(s, "POST", id, "", strings.Replace(appendBody, "additional-1", "after-close", 1), api.appendOrderItems, 409)
 	call(s, "POST", id, "", "", api.closeOrderBill, 200) // idempotent close
 	payment(40, 201)
+	reservationStatus("attended") // Payment releases it before the six-hour reservation ends.
+	floorAfter := call(s, "GET", "", "", "", api.getOrdersFloor, 200)
+	if strings.Contains(floorAfter.Body.String(), "Rosa Reserva") {
+		t.Fatalf("attended reservation must not block the floor: %s", floorAfter.Body.String())
+	}
 	o = read(id)
 	if o.CompletedAt == "" || o.Status != "entregado" {
 		t.Fatal("closed, paid, delivered must release automatically")

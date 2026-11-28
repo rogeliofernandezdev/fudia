@@ -10,9 +10,8 @@ import (
 )
 
 // Ubicar al cliente («En mesa») exige mesa: la elegida o la que ya tenía la
-// reserva. Terminado el tiempo reservado, el listado la muestra como «Asistió»
-// (attended) y el filtro por estado la separa de las que siguen en mesa.
-func TestReservationSeatingRequiresTableAndEndsAsAttended(t *testing.T) {
+// reserva. El tiempo por sí solo nunca completa la asistencia.
+func TestReservationSeatingRequiresTableAndKeepsAttendanceUntilAccountCompletion(t *testing.T) {
 	pool := integrationPool(t)
 	s := seedInventoryScope(t, pool)
 	api := New(pool)
@@ -63,15 +62,15 @@ func TestReservationSeatingRequiresTableAndEndsAsAttended(t *testing.T) {
 		t.Fatalf("attended is read-only: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// Terminado el tiempo reservado deja de estar «En mesa» y pasa a «Asistió».
+	// Aunque termine el horario, la atención sigue en mesa hasta cerrar y pagar.
 	if _, err := pool.Exec(ctx, `UPDATE reservations SET starts_at=now()-interval '3 hours' WHERE id=$1`, reservationID); err != nil {
 		t.Fatal(err)
 	}
-	if items := list("seated"); len(items) != 0 {
-		t.Fatalf("a finished reservation is no longer seated: %#v", items)
+	if items := list("seated"); len(items) != 1 {
+		t.Fatalf("elapsed time must not complete attendance: %#v", items)
 	}
 	attended := list("attended")
-	if len(attended) != 1 || attended[0].Status != "attended" || attended[0].TableName != "Mesa ubicación" {
-		t.Fatalf("finished reservation must list as attended with its table: %#v", attended)
+	if len(attended) != 0 {
+		t.Fatalf("attendance requires a completed account: %#v", attended)
 	}
 }

@@ -1,6 +1,6 @@
 // Real production components with illustrative data. Read-only visual QA, no API.
 // node tests/helpers/salon-feedback-preview.mjs → localhost:5199/{salon,success,confirm,danger}
-import {readFileSync,readdirSync,existsSync} from "node:fs";
+import {readFileSync,writeFileSync,readdirSync,existsSync} from "node:fs";
 import {createRequire} from "node:module";
 import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -15,6 +15,8 @@ let feedbackSlot=0;
 const noop=()=>{},disabled=()=>{throw new Error("Operations disabled in visual specimen")};
 const money=value=>`S/ ${Number(value).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const tables=Array.from({length:8},(_,i)=>({id:String(i),name:String(i+1).padStart(2,"0"),zone:i<4?"Salón":"Terraza",seats:4,occupiedSince:new Date(Date.now()-35*60000).toISOString(),order:i%3?null:{id:`order-${i}`,code:`PED-DEMO${i}`,channel:i===3?"whatsapp":"salon",status:i===0?"listo":"preparando",total:"52",customerName:i===0?"Familia Torres":"",waiterName:"Ana García"}}));
+tables[1].reservation={id:"reservation-1",customerName:"Rosa María Quispe Fernández",status:"confirmed",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+90*60000).toISOString()};
+tables[2].reservation={id:"reservation-2",customerName:"Luis Torres",status:"seated",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+90*60000).toISOString()};
 function load(path){
  const base=resolve(root,"src",path),file=[base+".tsx",base+".ts"].find(existsSync);
  if(!file)throw new Error(`Missing specimen dependency: ${path}`);
@@ -43,7 +45,9 @@ const {SalonManager}=load("modules/operations/salon/presentation/salon-manager")
 const css=["styles/variables.css","styles/globals.css","design-system/styles/table-actions.css","design-system/styles/icon-tile.css","design-system/styles/modal.css","design-system/styles/confirm-dialog.css","providers/styles/feedback.css","modules/operations/styles/salon-comanda.css","modules/operations/styles/salon.css"].map(path=>readFileSync(resolve(root,"src",path),"utf8").replace(/^@import[^;]+;/gm,"")).join("\n");
 const fontCss=readdirSync(resolve(root,".next/static/css")).filter(file=>file.endsWith(".css")).map(file=>readFileSync(resolve(root,".next/static/css",file),"utf8")).join("\n");
 const font=fontCss.match(/@font-face\{[^}]*font-family:Plus Jakarta Sans;[^}]*unicode-range:u\+00\?\?[^}]*\}/)?.[0].match(/media\/([^/)]+\.woff2)/)?.[1];
-createServer((req,res)=>{
+if(process.argv[2]==="--html"){
+ writeFileSync(process.argv[3],`<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}@font-face{font-family:Plus Jakarta Sans;font-weight:200 800;src:url(data:font/woff2;base64,${readFileSync(resolve(root,".next/static/media",font)).toString("base64")})}:root{--font-jakarta:"Plus Jakarta Sans"}main{max-width:var(--size-1440);margin:auto;padding:var(--space-6)}@media(width<=600px){main{padding:var(--space-4)}}</style></head><body><main>${renderToStaticMarkup(h(SalonManager))}</main></body></html>`);
+}else createServer((req,res)=>{
  if(req.url==="/font.woff2"){res.setHeader("content-type","font/woff2");res.end(readFileSync(resolve(root,".next/static/media",font)));return;}
  const path=new URL(req.url,"http://localhost").pathname;
  feedbackSlot=0;

@@ -42,7 +42,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const submitting=useRef(false);
   const locked=()=>busy||submitting.current;
   const dirty=!sameDraft(v,initial);
-  const freeTables=allTables.filter(t=>!t.order||t.id===v.tableId);
+  const freeTables=allTables.filter(t=>(!t.order&&(!t.reservation||t.reservation.status==="seated"))||t.id===v.tableId);
   const selTable=allTables.find(t=>t.id===v.tableId);
   const qtyByProduct=v.lines.reduce<Record<string,number>>((acc,line)=>{acc[line.productId]=(acc[line.productId]??0)+line.qty;if(line.itemType==="combo")for(const selection of line.selections)acc[selection.productId]=(acc[selection.productId]??0)+line.qty;return acc},{});
   // Tope por existencias: lo que la carta informa como disponible más lo ya reservado por este pedido guardado.

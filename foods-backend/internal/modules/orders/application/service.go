@@ -70,7 +70,7 @@ func (a *Orders) CloseBill(ctx context.Context, s scope, id string) (domain.Orde
 	_, err = a.repo.CloseBill(tx.Context(), s, o)
 	closed := false
 	if err == nil {
-		closed, err = a.repo.CompleteDeliveredAccount(tx.Context(), s, o.ID)
+		closed, err = a.CompleteDeliveredAccount(tx.Context(), s, o.ID)
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -108,7 +108,7 @@ func (a *Orders) DeliverItem(ctx context.Context, s scope, id string, itemID str
 	}
 	closed := false
 	if err = a.repo.SyncServiceStatus(tx.Context(), s, o.ID); err == nil {
-		closed, err = a.repo.CompleteDeliveredAccount(tx.Context(), s, o.ID)
+		closed, err = a.CompleteDeliveredAccount(tx.Context(), s, o.ID)
 	}
 	if err == nil {
 		err = tx.Commit(ctx)

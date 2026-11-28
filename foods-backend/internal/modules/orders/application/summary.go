@@ -16,7 +16,11 @@ func (a *Orders) paymentSummary(ctx context.Context, s scope, o *domain.Order) e
 }
 
 func (a *Orders) CompleteDeliveredAccount(ctx context.Context, s scope, id string) (bool, error) {
-	return a.repo.CompleteDeliveredAccount(ctx, s, id)
+	closed, err := a.repo.CompleteDeliveredAccount(ctx, s, id)
+	if err == nil && closed && a.reservations != nil {
+		err = a.reservations.CompleteTable(ctx, s, id)
+	}
+	return closed, err
 }
 func (a *Orders) PaymentOrder(ctx context.Context, s scope, id string) (domain.Order, error) {
 	o, err := a.repo.Record(ctx, s, id)

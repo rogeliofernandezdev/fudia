@@ -83,6 +83,11 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar el pedido.")
 	}
+	if tableID != nil && a.reservations != nil {
+		if err := a.reservations.ClaimTable(tx.Context(), s, *tableID, o.ID); err != nil {
+			return result, err
+		}
+	}
 	if err = a.repo.InsertItems(tx.Context(), s, o.ID, "", prepared); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar los productos del pedido.")
 	}
@@ -414,7 +419,7 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar la atención.")
 		}
 	}
-	if _, err = a.repo.CompleteDeliveredAccount(tx.Context(), s, id); err != nil {
+	if _, err = a.CompleteDeliveredAccount(tx.Context(), s, id); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos finalizar la cuenta del pedido.")
 	}
 	o, err := a.repo.Record(tx.Context(), s, id)

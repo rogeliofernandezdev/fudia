@@ -230,13 +230,26 @@ reclama con `FOR UPDATE SKIP LOCKED` (reserva de 60 s en `claimed_until`, máxim
 código, forma de entrega (`counter`/`pickup`), empresa y local. Mesa, delivery y
 pedidos registrados por el personal no avisan al cliente.
 
-## Reservas: estados, mesa y cliente (2026-11-27, sin migración)
+## Reservas: estados, mesa y cliente (2026-11-28, migración 000151)
 
 - `seated` se muestra «En mesa» y exige mesa: `PATCH .../status` acepta
   `tableId` o usa la que ya tenía la reserva (`seat_table_required`).
-- `attended` («Asistió») no se guarda: el listado lo proyecta para una reserva
-  `seated` cuyo `starts_at + duration_minutes` ya pasó, y se puede filtrar.
-  La base conserva `seated`, así Cobros y la garantía no cambian.
+- `reservations.order_id` vincula una reserva con su cuenta, con FK por empresa
+  e índice único. Orders la asocia mediante el contrato de Service, dentro de
+  la transacción y bajo el bloqueo de la mesa. Una cuenta cancelada admite
+  reemplazo, sin completar la asistencia.
+- `attended` («Asistió») se persiste al finalizar la cuenta vinculada: entregas
+  completas, cuenta cerrada y pago completo. Cambiar el horario no lo produce.
+  Sigue siendo de solo lectura para el cliente y se puede filtrar. El cambio
+  y su auditoría participan en la transacción del cierre o cobro.
+- Desde su inicio, una reserva pendiente o confirmada bloquea abrir una cuenta
+  de mesa (personal y QR), mostrando el nombre de quien reservó. El bloqueo
+  termina al vencer el intervalo o la tolerancia de llegada, lo que ocurra
+  antes; «En mesa» conserva la ocupación hasta completar su cuenta. Ubicar al
+  cliente exige una mesa disponible con capacidad, sin otra reserva solapada.
+- La migración enlaza cuentas anteriores solo si hay una única coincidencia
+  entre mesa, empresa, local y horario de apertura; no adivina asociaciones
+  históricas ambiguas. Desplegar la migración antes del API y el frontend.
 - Al crear o editar sin `customerId`, la reserva prerregistra a quien reserva en
   `customers` por su teléfono (7 dígitos o más) y enlaza `reservations.customer_id`
   en la misma transacción: reutiliza el cliente activo cuyo número coincide con o

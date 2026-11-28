@@ -82,9 +82,8 @@ func ValidToleranceMinutes(value int) bool {
 	return value >= 0 && value <= MaxToleranceMinutes
 }
 
-// ReservationAttended («Asistió») no se guarda: el listado lo proyecta para una
-// reserva en mesa (seated) cuyo tiempo reservado ya terminó. Sirve como filtro,
-// nunca como destino de un cambio de estado.
+// ReservationAttended is persisted after the table account is closed and paid.
+// It remains read-only for clients; only account completion sets this state.
 const ReservationAttended = "attended"
 
 func ValidReservationStatus(status string) bool {

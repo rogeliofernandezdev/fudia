@@ -133,6 +133,7 @@
 /* Quién a la izquierda y estado a la derecha; si no caben, el estado baja sin recortar el nombre. */
 .salon-table-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1-5) var(--space-2);min-height:var(--size-28)}
 .salon-table-who{flex:1 1 var(--size-96);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-800);font-size:var(--font-size-base);font-weight:var(--weight-semibold)}
+.salon-table-who[data-reserved=true]{white-space:normal;overflow-wrap:anywhere}
 .salon-table.free .salon-table-who{color:var(--ink-500)}
 /* Estado destacado: variante compartida `emphasized` (sin recolorear) y texto de 13 px. */
 .salon-table-head>.status{flex:none;font-size:var(--font-size-sm)}

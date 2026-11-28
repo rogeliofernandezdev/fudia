@@ -139,7 +139,7 @@ func (a *Orders) MarkDeliveryDeliveredInTransaction(ctx context.Context, s scope
 	if _, err = a.repo.SetStatus(ctx, s, id, OrderStatusInput{Status: "entregado"}); err != nil {
 		return err
 	}
-	if _, err = a.repo.CompleteDeliveredAccount(ctx, s, id); err != nil {
+	if _, err = a.CompleteDeliveredAccount(ctx, s, id); err != nil {
 		return err
 	}
 	return a.audit.Record(ctx, s, "order.delivered", "order", id)

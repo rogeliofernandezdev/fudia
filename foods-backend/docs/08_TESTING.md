@@ -1,5 +1,14 @@
 # Pruebas
 
+Reservas y ocupación (migración 000151): `reservation_availability_integration_test.go`
+comprueba horario, duración, tolerancia antes del barrido, estados terminales,
+nombre del cliente y dos asignaciones simultáneas a la misma mesa.
+`table_account_flow_integration_test.go` verifica bloqueo con nombre, aislamiento,
+vínculo con la cuenta, cierre sin asistencia anticipada, pago parcial y asistencia
+con liberación antes del fin del horario. `reservation_seating_integration_test.go`
+comprueba que el horario transcurrido no complete una atención aún en mesa.
+Ejecutar en PostgreSQL temporal con la migración aplicada.
+
 `delivery/application/TestPickupRequiresConfirmedPayment` verifica el bloqueo de
 recogida sin pago completo, preparación pendiente, despacho manual, cancelación e
 idempotencia. `TestDeliveryPartnerPanel` recorre con cobros reales de caja el

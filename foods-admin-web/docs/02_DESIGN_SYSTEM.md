@@ -731,7 +731,7 @@ Matriz semántica completa:
 | Reserva | Pendiente | `orange` — ámbar | Espera confirmación |
 | Reserva | Confirmada | `blue` — índigo | Lista para recibir al cliente |
 | Reserva | En mesa (`seated`) | `sky` — celeste | El cliente llegó y ocupa su mesa; como Cuenta abierta, sigue en el local. Antes «Sentada» (2026-11-27) |
-| Reserva | Asistió (`attended`) | `green` — verde | Terminó el tiempo de la reserva en mesa; hito cumplido. No se guarda: el API lo proyecta y se puede filtrar |
+| Reserva | Asistió (`attended`) | `green` — verde | Atención finalizada con cuenta cerrada, entregas y pago completos; se guarda y se puede filtrar (2026-11-28) |
 | Reserva | Cancelada | `red` — rojo | Cancelación, igual que el pedido (2026-11-27; antes gris) |
 | Reserva | No asistió | `gray` — gris | Venció la tolerancia; distinto del rojo de Cancelada |
 
@@ -1134,6 +1134,16 @@ conserve el margen lateral; escritorio conserva búsqueda y zonas en la misma ta
 
 Las mesas se muestran en orden natural por nombre (01, 02… 10), en «Todas» y en
 cada zona; el API las agrupa por zona, lo que sin encabezados parecía desordenado.
+
+Desde el inicio de una reserva vigente, la tarjeta identifica «Reserva de
+[nombre]», con `Status blue` suave «Reservada» (misma semántica de Confirmada)
+y «Esperando al cliente». No permite abrir una comanda ni cuenta como libre.
+«Ubicar en mesa» en Reservas habilita abrir la comanda con el nombre precargado;
+sin cuenta todavía, usa el `Status sky` existente «En mesa». Con cuenta abierta,
+mantiene su estado de pedido y el nombre de la reserva. No cambia la paleta del
+plato ni los tokens. Al completar el cierre, las entregas y el pago de esa cuenta,
+la reserva pasa a «Asistió» y la mesa queda libre, incluso antes de terminar el
+horario reservado. La tolerancia de llegada conserva la política de «No asistió».
 
 Las tarjetas de mesa son un **plano de mesa** y tienen la misma altura por fila
 de la grilla, con **como máximo cuatro por fila** (dos en móvil). De arriba abajo:
@@ -3231,7 +3241,7 @@ mientras el despacho siga en Delivery Fudia.
   mismo lugar. «Ubicar en mesa» abre un `ConfirmDialog` (tono `success`) con el
   campo «Mesa»: viene elegida la mesa de la reserva y lista las activas con
   capacidad; sin mesa el backend responde `seat_table_required`. Al terminar su
-  tiempo, una reserva «En mesa» pasa sola a «Asistió» (2026-11-27). Editar y Cancelar solo aparecen en pendientes y confirmadas, igual
+  atención con cuenta cerrada, entregas y pago completos, una reserva «En mesa» pasa sola a «Asistió» (2026-11-28); el tiempo por sí solo no la completa. Editar y Cancelar solo aparecen en pendientes y confirmadas, igual
   que el backend (`reservation_not_editable`): una reserva «En mesa» o «Asistió» solo muestra
   «Devolver garantía» si corresponde, y las canceladas o «No asistió» ninguna. Con
   mouse en escritorio (>600 px, sin puntero táctil) estos botones miden 26 px con

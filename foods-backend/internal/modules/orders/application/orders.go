@@ -7,6 +7,7 @@ import (
 	deliverycontracts "github.com/foods-platform/foods-backend/internal/modules/delivery/contracts"
 	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
+	servicecontracts "github.com/foods-platform/foods-backend/internal/modules/service/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
@@ -23,7 +24,13 @@ type Orders struct {
 	audit   audit.Repository
 	notices noticecontracts.Publisher
 	// dispatch ofrece los pedidos de delivery a las centrales de Delivery Fudia.
-	dispatch deliverycontracts.OrderDispatch
+	dispatch     deliverycontracts.OrderDispatch
+	reservations servicecontracts.TableReservations
+}
+
+func (a *Orders) WithReservations(reservations servicecontracts.TableReservations) *Orders {
+	a.reservations = reservations
+	return a
 }
 
 func New(repo OrderRepository, work unitofwork.Manager, audit audit.Repository, stock OrderStock) *Orders {

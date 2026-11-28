@@ -38,7 +38,7 @@ func (a *Orders) CompletePaid(ctx context.Context, s scope, id string) error {
 	}
 	if salon {
 		var closed bool
-		closed, err = a.repo.CompleteDeliveredAccount(tx.Context(), s, id)
+		closed, err = a.CompleteDeliveredAccount(tx.Context(), s, id)
 		if err != nil {
 			return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar la cuenta.")
 		}
@@ -66,6 +66,11 @@ func (a *Orders) CompletePaid(ctx context.Context, s scope, id string) error {
 	}
 	if _, err = a.repo.CompletePaidOrder(tx.Context(), s, id); err != nil {
 		return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos liberar la mesa.")
+	}
+	if a.reservations != nil {
+		if err := a.reservations.CompleteTable(tx.Context(), s, id); err != nil {
+			return err
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar el pedido.")
