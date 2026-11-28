@@ -1,0 +1,22 @@
+Recursos visuales de Fudia
+
+Modo utilizado: herramienta integrada image_gen.
+Generación de ilustraciones originales y retrato conceptual; edición para retirar el fondo del teléfono.
+Las pantallas se insertan desde capturas reales al maquetar el PDF, sin regenerar la interfaz con IA.
+
+Archivos finales:
+C:/rep/foods/output/pdf/recursos-fudia/ilustraciones-fudia.png
+C:/rep/foods/output/pdf/recursos-fudia/telefono-recortado.png
+C:/rep/foods/output/pdf/recursos-fudia/chef-fudia.png
+
+Paleta y tipografía: tomadas de foods-admin-web/docs/02_DESIGN_SYSTEM.md y src/styles/variables.css.
+Azul #0052FC; marino #052352; verde #03C056; violeta #7C3AED. Plus Jakarta Sans del frontend.
+
+Prompt 1:
+Use case: illustration-story. Create one high resolution square transparent PNG illustration atlas for Fudia restaurant software brochure: exactly 9 separate editorial scenes arranged in a precise evenly spaced 3 by 3 grid, each fully contained in its own cell with generous transparent padding, no scene touches another, no lettering or cell borders. Coherent sophisticated contemporary vector-like human illustration with crisp clean edges, subtle dimensional shading, lively natural poses, medium tan Peruvian/Latin American people with distinct faces, accurate hands, stylish polished brand illustration, professional not childish. STRICT brand palette: electric operational blue #0052FC and deep navy #052352 dominate, fresh restaurant green #03C056 for accents, digital violet #7C3AED sparingly for AI/payment details, white and cool pale blue #EAF0FF. Natural skin and hair colors allowed, no orange or red uniforms, no beige background. All backgrounds fully transparent. Cell row1 col1: hand using smartphone to scan a table QR placard, no readable text. Row1 col2: restaurant waiter in blue apron carrying plated food and chef at the pass coordinating, waist up with small counter. Row1 col3: two smiling adult diners seated at a small restaurant table with food, one using a phone. Row2 col1: restaurant owner using tablet with a small abstract bar chart and upward data trend, not money or guaranteed profits. Row2 col2: cashier at compact POS terminal with a phone showing a simple payment notification symbol, no numbers or words. Row2 col3: delivery courier with navy helmet, green food delivery bag, and electric blue scooter. Row3 col1: organized stock shelves with boxes, produce and a kitchen worker checking a clipboard. Row3 col2: elegant invoice/receipt document with checkmark, small calculator and neatly stacked paper, no letters or numbers. Row3 col3: friendly chef wearing white coat, navy apron and chef hat, making a welcoming open-hand gesture. No logos, no watermarks, no text, no fake app interfaces. This is an original cohesive brand asset set, not copied characters from any competitor. Render at the highest useful resolution with exactly uniform grid positions.
+
+Prompt 2:
+Edit target: the attached original Fudia mockup photograph. Remove ONLY the entire restaurant/table/chair background, making it truly transparent. Preserve the complete hand and smartphone exactly: same location, same proportions, same orientation, same screen rectangle and navy blank display, camera, bezel, skin texture and finger placement. Do not crop, rescale, move or redesign the hand or device. Keep the same 1024 by 1536 canvas and preserve the display edges at approximately x229 to797, y114 to1334 for later placement of an exact real screenshot. No added elements, logos, shadows outside the hand or text. Output a clean premium photorealistic phone-in-hand cutout with alpha.
+
+Prompt 3:
+Use case: photorealistic-natural. Original premium advertising cutout portrait for Fudia restaurant software brochure. A confident Peruvian woman executive chef around 35 to 45 years old, warm natural smile, realistic face and skin, white professional chef jacket with navy #052352 details, contemporary navy apron with a subtle vivid green #03C056 apron strap, no logo or writing, no hat, dark hair neatly tied back. Waist-up three-quarter pose, holding a dark blue tablet with its BACK towards camera at hip height, other hand relaxed welcoming gesture. High-end natural studio photography, crisp realistic garment texture, flattering soft directional light, believable proportions and hands. Entire head, shoulders, elbows and tablet visible with generous margins. Isolated on a truly transparent background, no environment, no halo, no pedestal, no text, no watermark. Not a testimonial or a known person.

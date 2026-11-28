@@ -1,0 +1,25 @@
+RECURSOS VISUALES DEL BROCHURE FUDIA
+
+Modo: herramienta integrada image_gen (generación de imágenes nuevas).
+Las fotografías son conceptuales. Las pantallas se insertaron al maquetar el PDF,
+con capturas reales de Fudia, sin regenerar la interfaz con IA.
+
+Archivos finales:
+C:/rep/foods/output/pdf/recursos-fudia/restaurante-pos.png
+C:/rep/foods/output/pdf/recursos-fudia/movil-en-mano.png
+C:/rep/foods/output/pdf/Fudia_Brochure.pdf
+
+Prompt 1:
+Use case: product-mockup. Create an original high-end editorial product photograph for Fudia, restaurant management software for Peru. Wide landscape composition, approximately 3:2. A sophisticated contemporary Lima restaurant with polished walnut counter, dark forest green tiles, softly lit open kitchen and a smiling Peruvian restaurant manager in a dark green apron softly out of focus behind the counter at upper right, warm natural daylight and realistic material textures, premium commercial photography, restrained and believable. Dominant subject in the lower center is one large elegant black professional POS touchscreen on a realistic metal stand resting on the counter. IMPORTANT: camera perfectly perpendicular to the screen, screen has perfectly rectangular straight horizontal and vertical edges, absolutely no perspective skew, no tilt, not a laptop. The inner display is a clean uniformly solid dark navy rectangle with no reflections and no UI, wide aspect ratio approximately 2.4:1 so that a real software screenshot can be placed later. The display occupies about 70% of image width and sits in the lower half, with full bezel and stand visible. Restaurant atmosphere visible above and around monitor. No text, no logos, no watermark, no readable signage. Avoid generic blue technology glow, futuristic effects, excessive props, hands over the screen. This is a photoreal original mockup background, not a reproduction of any competitor design.
+
+Prompt 2:
+Use case: product-mockup. Original premium commercial photograph for a restaurant software brochure. Portrait composition approximately 2:3, sophisticated modern Peruvian restaurant interior very softly blurred, deep forest green upholstery, daylight, subtle walnut table. Close-up of a natural medium brown adult hand holding one sleek graphite smartphone upright, display front facing perfectly perpendicular to the camera with completely straight vertical and horizontal edges, no perspective skew, no tilt. Entire phone visible with realistic thin black bezels, rounded screen corners, discreet camera in top bezel, no camera island overlapping screen. Screen is uniformly solid dark navy with no text, icons or reflections. Screen aspect ratio approximately 390:844. Phone occupies about 62 percent image width and 84 percent image height, centered; hand grips it from sides and behind and does not cover any display area. Bottom phone bezel visible. Authentic skin details, realistic anatomy, exquisite soft photographic lighting, restrained color. No logos, no text, no watermark. This is a blank device photograph so a real screenshot can be placed in the display later.
+
+Dirección visual: composición editorial vertical, fotografía de restaurante,
+tipografía amplia y dispositivos con capturas reales. Referencia de composición:
+https://www.behance.net/gallery/248955609/Zillo-Restaurant-POS-System
+No se reutilizaron imágenes, logotipos, interfaces ni estadísticas de Zillo.
+
+Precios comerciales confirmados por el usuario:
+Emprende: S/ 65 por mes.
+Escala: S/ 115 por mes.

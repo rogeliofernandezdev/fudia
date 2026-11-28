@@ -1,0 +1,9 @@
+Edición visual para el brochure de Fudia
+
+Modo: herramienta integrada image_gen, edición del atlas de ilustraciones.
+Archivo final: C:/rep/foods/output/pdf/recursos-fudia/ilustraciones-fudia-azul.png
+Se retiraron los acentos verdes artificiales de los gráficos y uniformes.
+Los alimentos y plantas conservan su color natural. Las capturas reales de la interfaz no se recolorearon.
+
+Prompt final:
+Edit target: this existing 3 by 3 atlas of 9 Fudia restaurant illustrations. Keep ALL people, faces, poses, objects, scene positions, exact 3x3 cell registration, transparent alpha background, and the same square canvas dimensions unchanged. Change ONLY artificial green branding accents to Fudia electric blue #0052FC or deep navy #052352: the QR scanning brackets become blue, upward chart arrow becomes blue, courier's green delivery bag becomes electric blue with navy straps, the payment checkmark and invoice checkmarks become blue, calculator green key becomes blue. Do not recolor real leaves, vegetables or food, which keep natural colors. Uniforms remain blue/navy/white. Do not add, move, crop or resize any scene. No new lettering or logos. Preserve truly transparent background and clean cutout edges.

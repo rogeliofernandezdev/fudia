@@ -1,0 +1,68 @@
+{
+  "total_tables": 12,
+  "occupied_tables": 8,
+  "free_tables": 4,
+  "open_consumption": "560.00",
+  "tables": [
+    {
+      "table": 1,
+      "consumption": "42",
+      "occupied": true
+    },
+    {
+      "table": 2,
+      "consumption": "50",
+      "occupied": true
+    },
+    {
+      "table": 3,
+      "consumption": "58",
+      "occupied": true
+    },
+    {
+      "table": 4,
+      "consumption": "66",
+      "occupied": true
+    },
+    {
+      "table": 5,
+      "consumption": "74",
+      "occupied": true
+    },
+    {
+      "table": 6,
+      "consumption": "82",
+      "occupied": true
+    },
+    {
+      "table": 7,
+      "consumption": "90",
+      "occupied": true
+    },
+    {
+      "table": 8,
+      "consumption": "98",
+      "occupied": true
+    },
+    {
+      "table": 9,
+      "consumption": "0.00",
+      "occupied": false
+    },
+    {
+      "table": 10,
+      "consumption": "0.00",
+      "occupied": false
+    },
+    {
+      "table": 11,
+      "consumption": "0.00",
+      "occupied": false
+    },
+    {
+      "table": 12,
+      "consumption": "0.00",
+      "occupied": false
+    }
+  ]
+}

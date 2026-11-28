@@ -1,0 +1,5 @@
+Modo: herramienta incorporada ImageGen, generación de fotografía conceptual para el brochure.
+Archivo: C:/rep/foods/output/pdf/recursos-fudia/lomo-recetas-premium.png
+
+Prompt final:
+Use case: photorealistic-natural. Asset type: premium restaurant SaaS brochure food photograph for a recipe-control feature. A beautifully plated authentic Peruvian lomo saltado: tender seared beef strips, red onion petals, tomato wedges, golden thick fries and a compact neat portion of white rice, subtle parsley, natural appetizing texture, no excess oil. White ceramic plate, refined warm-neutral off-white tabletop and soft neutral background. Clean professional editorial food photography, soft diffused daylight, 45-degree three-quarter view, shallow depth of field while keeping the food crisp, tasteful contemporary Peruvian restaurant styling. Landscape 4:3 composition, plate centered and fully visible with modest surrounding negative space; no human, hands, cutlery, text, typography, watermark, logo, UI or decorative brand colors. High-quality realistic photograph, not illustration.
