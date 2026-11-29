@@ -238,6 +238,20 @@ se reintenta con espera creciente (5 → 60 s). La sesión, el perfil, el panel 
 reparto y el chat web conservan su propia consulta: no dependen del local de la
 sesión de administración.
 
+## Chat público en vivo
+
+`useChatEvents` abre una sola conexión `EventSource` por QR mientras la sesión del
+chat es válida: `GET /api/public/chat/{qr}/events`. La ruta BFF exige
+`Sec-Fetch-Site: same-origin` (EventSource no envía `Origin` en el mismo origen),
+toma visitante y capacidad de las cookies HttpOnly firmadas, reenvía el flujo de
+Concierge sin plazo y lo corta al cerrar la pestaña o cambiar de QR; la URL no
+lleva credenciales. Cada aviso `change` relee `['web-chat', qr]` y al conectar o
+perder el canal también se relee. Con canal, la consulta queda de respaldo (5 s
+mientras el local responde, 30 s en reposo); sin canal conserva el sondeo de
+siempre (1,2 s / 4 s / 12 s). El canal reintenta con espera creciente y variación
+aleatoria (5 → 60 s) y no se reabre si la sesión venció (`expired`). Enviar sigue
+siendo `POST …/messages`.
+
 ## Fechas de venta en Menús y combos
 
 `availableFrom`/`availableUntil` viajan al API como instantes ISO, pero el formulario

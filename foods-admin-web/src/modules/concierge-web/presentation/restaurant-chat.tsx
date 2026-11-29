@@ -9,6 +9,7 @@ import {Dialog} from "@/design-system/dialog";
 import type {ChatAction,ChatInput,ChatMessage,ChatProduct,ProductOptions} from "../domain/types";
 import {loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
 import {OrderTracking} from "./order-tracking";
+import {CHAT_LIVE_POLL,useChatEvents} from "./use-chat-events";
 import "./restaurant-chat.css";
 
 // Solo énfasis de texto: React escapa el contenido y nunca interpreta HTML.
@@ -79,8 +80,13 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const activeAt=useRef(0);
   const reviewedCart=useRef("");
   const session=useQuery({queryKey:["web-chat-session",qr],queryFn:()=>openChat(qr,scan),retry:false,staleTime:Infinity,gcTime:0});
-  // Sondeo según la conversación: rápido mientras el local responde, normal durante el minuto siguiente a la última actividad y espaciado cuando el chat está quieto.
-  const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:query=>query.state.data?.pending?1200:Date.now()-activeAt.current<60_000?4000:12_000});
+  // Una sesión vencida o un chat que no carga no mantiene abierto el canal. Se lee
+  // de la caché porque `chat` se declara después; su cambio vuelve a renderizar.
+  const chatFailed=client.getQueryState(["web-chat",qr])?.status==="error";
+  const connected=useChatEvents(qr,session.isSuccess&&!chatFailed);
+  // Con el canal en vivo cada cambio llega como aviso y la consulta queda de respaldo.
+  // Sin canal: rápido mientras el local responde, normal durante el minuto siguiente a la última actividad y espaciado cuando el chat está quieto.
+  const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:query=>connected?(query.state.data?.pending?CHAT_LIVE_POLL.pending:CHAT_LIVE_POLL.idle):query.state.data?.pending?1200:Date.now()-activeAt.current<60_000?4000:12_000});
   const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess,retry:false,refetchInterval:showMenu?30_000:false});
   const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void client.invalidateQueries({queryKey:["web-chat",qr]});void client.invalidateQueries({queryKey:["web-chat-menu",qr]})},onError:(_error,input)=>setFailed(input)});
   const state=chat.data;

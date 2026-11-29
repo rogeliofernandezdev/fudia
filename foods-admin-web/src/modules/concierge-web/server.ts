@@ -1,1 +1,1 @@
-export {proxyChat} from "./infrastructure/chat-bff";
+export {proxyChat,proxyChatEvents} from "./infrastructure/chat-bff";
