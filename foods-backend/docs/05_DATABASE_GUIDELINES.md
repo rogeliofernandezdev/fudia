@@ -197,6 +197,16 @@ transacción. Los platos toman el local de su pedido; los productos avisan a tod
 empresa (local vacío). `TestLiveChangesReachOnlyTheirLocationAfterCommit` comprueba
 que el aviso llega solo tras el commit, una vez y solo al local correcto.
 
+La migración 000159 suma los temas `inventory` (movimientos de Kardex y saldos),
+`purchases` (órdenes, recepciones y devoluciones del local; proveedores avisan a
+toda la empresa), `delivery` también para entregas fallidas y tarifas por
+distancia, y `access` (roles, asignaciones `user_roles` y módulos de la empresa;
+avisa a todos sus locales para que cada sesión vuelva a leer su contexto).
+`user_roles` no tiene `organization_id`: `notify_live_access_change()` toma la
+empresa del rol. `TestLiveAccessReachesEveryLocationAndDeliveryOnlyItsOwn`
+comprueba que los accesos llegan a todos los locales de la empresa y las tarifas
+solo a su local, nunca a otra empresa.
+
 ## Cobrado neto del pedido (`orders.paid_amount`)
 
 Es un derivado de los documentos, nunca un dato que se escriba a mano. Los

@@ -1,0 +1,12 @@
+DROP TRIGGER IF EXISTS user_roles_live ON user_roles;
+DROP FUNCTION IF EXISTS notify_live_access_change();
+DROP TRIGGER IF EXISTS organization_modules_live ON organization_modules;
+DROP TRIGGER IF EXISTS roles_live ON roles;
+DROP TRIGGER IF EXISTS delivery_fee_tiers_live ON delivery_fee_tiers;
+DROP TRIGGER IF EXISTS delivery_failed_deliveries_live ON delivery_failed_deliveries;
+DROP TRIGGER IF EXISTS suppliers_live ON suppliers;
+DROP TRIGGER IF EXISTS purchase_returns_live ON purchase_returns;
+DROP TRIGGER IF EXISTS purchase_receipts_live ON purchase_receipts;
+DROP TRIGGER IF EXISTS purchase_orders_live ON purchase_orders;
+DROP TRIGGER IF EXISTS stock_balances_inventory_live ON stock_balances;
+DROP TRIGGER IF EXISTS stock_movements_live ON stock_movements;

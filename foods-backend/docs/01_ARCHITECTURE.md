@@ -10,7 +10,7 @@ Todos los flujos del backend usan los módulos y repositorios descritos en
 `internal/legacy` fue retirado.
 
 `platform/realtime` reparte los avisos de cambio a las pantallas abiertas. La
-migración 000138 agrega triggers que emiten `pg_notify('foods_live',
+migración 000138 (ampliada en 000159 con inventario, compras, delivery y accesos) agrega triggers que emiten `pg_notify('foods_live',
 'empresa:local:tema')` al escribir en las tablas operativas; `cmd/api` mantiene
 una conexión dedicada con `LISTEN` (sacada del pool) y el endpoint
 `GET /v1/admin/events` transmite por SSE solo los temas del local de la sesión,
