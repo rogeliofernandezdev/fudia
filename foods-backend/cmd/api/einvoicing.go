@@ -27,7 +27,7 @@ func newEInvoicing(db *pgxpool.Pool, work unitofwork.Manager, audit audit.Reposi
 	registry := ports.NewRegistry().WithJurisdiction(pe.New()).WithProvider(sunat.New()).WithProvider(fake.New())
 	repo := einvoicingpg.New(db)
 	documents := einvoicingapp.NewDocuments(repo, audit, orders, taxes, access, registry)
-	documents.WithDispatcher(dispatch.NewInProcess(documents.Process))
+	documents.WithDispatcher(dispatch.NewInProcess(documents.Process)).WithWork(work)
 	settings := einvoicingapp.NewSettings(repo, work, audit, access, registry)
 	if keyring, err := secretbox.FromEnv("FUDIA_EINVOICING"); err == nil {
 		documents.WithCipher(keyring)

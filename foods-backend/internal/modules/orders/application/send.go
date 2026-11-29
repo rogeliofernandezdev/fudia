@@ -7,7 +7,7 @@ import (
 	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
-	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 )
 
 // SendUnsent es «Enviar comanda»: pasa a Cocina/Barra lo guardado sin enviar
@@ -17,11 +17,14 @@ import (
 // preparación conserva el envío clásico por estado.
 func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Order, error) {
 	var result domain.Order
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.send:"+id, struct{}{})
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar la comanda.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	current, channel, _, _, completed, waiterID, err := a.repo.LockOrderStatus(tx.Context(), s, id)
 	if errors.Is(err, ErrNotFound) {
@@ -42,6 +45,7 @@ func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Ord
 	}
 	if !pending {
 		if current == "nuevo" {
+			// La reversión libera la clave; el envío clásico la registra como cambio de estado.
 			_ = tx.Rollback(ctx)
 			return a.SetStatus(ctx, s, id, OrderStatusInput{Status: "confirmado"})
 		}
@@ -82,7 +86,7 @@ func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Ord
 			}
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar la comanda.")
 	}
 	_ = a.audit.Record(ctx, s, "order.sent", "order", id)

@@ -13,6 +13,7 @@ import (
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	orgcontracts "github.com/foods-platform/foods-backend/internal/modules/organizations/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
 
 // OrderSource reads the charged order (items, delivery fee, total).
@@ -40,6 +41,7 @@ type Documents struct {
 	registry   *ports.Registry
 	dispatcher Dispatcher
 	cipher     Cipher
+	work       unitofwork.Manager
 }
 
 var _ contracts.Issuer = (*Documents)(nil)
@@ -458,20 +460,6 @@ func (a *Documents) OrderDocument(ctx context.Context, s scope, orderID string) 
 	}
 	summary := a.summary(row)
 	return &contracts.DocumentRef{ID: summary.ID, DocumentType: summary.DocumentType, Label: summary.Label, Number: summary.Number, Status: summary.Status}, nil
-}
-
-// Retry sends again a document that failed for a temporary reason.
-func (a *Documents) Retry(ctx context.Context, s scope, id string) (DocumentDetail, error) {
-	command, err := a.repo.RetryDocument(ctx, s, id)
-	if err != nil {
-		return DocumentDetail{}, failure(apperror.Unavailable, "fiscal_documents_unavailable", "No pudimos reintentar el comprobante.")
-	}
-	if command == 0 {
-		return DocumentDetail{}, failure(apperror.Conflict, "fiscal_document_not_retryable", "Solo se reintentan comprobantes con error de envío.")
-	}
-	_ = a.audit.Record(ctx, s, "fiscal_document.retried", "fiscal_document", id)
-	a.Dispatch(id)
-	return a.Get(ctx, s, id)
 }
 
 type CheckoutOptions struct {

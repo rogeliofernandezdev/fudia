@@ -4,15 +4,18 @@ import (
 	"context"
 	"errors"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
-	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 )
 
 func (a *Orders) CompletePaid(ctx context.Context, s scope, id string) error {
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[struct{}](ctx, a.work, s, "orders.complete:"+id, struct{}{})
 	if err != nil {
-		return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar el pedido.")
+		return err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return nil
+	}
 	var total, paid float64
 	var status string
 	var salon bool
@@ -45,7 +48,7 @@ func (a *Orders) CompletePaid(ctx context.Context, s scope, id string) error {
 		if !closed {
 			return orderFailure(apperror.Conflict, "delivery_required", "Cierra la cuenta y completa las entregas antes de finalizar.")
 		}
-		if err = tx.Commit(ctx); err != nil {
+		if err = tx.CommitResult(ctx, struct{}{}); err != nil {
 			return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar.")
 		}
 		_ = a.audit.Record(ctx, s, "order.completed", "order", id)
@@ -72,7 +75,7 @@ func (a *Orders) CompletePaid(ctx context.Context, s scope, id string) error {
 			return err
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.CommitResult(ctx, struct{}{}); err != nil {
 		return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar el pedido.")
 	}
 	_ = a.audit.Record(ctx, s, "order.completed", "order", id)

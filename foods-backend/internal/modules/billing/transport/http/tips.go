@@ -5,7 +5,9 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/billing/application"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"net/http"
+	"strings"
 )
 
 type Tips struct{ service *application.Tips }
@@ -47,6 +49,11 @@ func (h *Tips) Payout(w http.ResponseWriter, r *http.Request) {
 		shared.Fail(w, 400, "invalid_tip_payout", "Revisa los datos de la entrega de propinas.")
 		return
 	}
-	out, err := h.service.Payout(r.Context(), billingScope(r), r.PathValue("id"), in)
+	// The body requestKey stays a valid alternative to Idempotency-Key.
+	ctx := r.Context()
+	if key := strings.TrimSpace(in.RequestKey); idempotency.ValidKey(key) {
+		ctx = idempotency.WithFallback(ctx, key)
+	}
+	out, err := h.service.Payout(ctx, billingScope(r), r.PathValue("id"), in)
 	billingResponse(w, 201, out, err)
 }

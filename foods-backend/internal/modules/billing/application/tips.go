@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
 	"strconv"
@@ -221,16 +222,29 @@ func (a *Tips) Workspace(ctx context.Context, s scope, shiftID string) (TipWorks
 	return out, tx.Commit(ctx)
 }
 func (a *Tips) Payout(ctx context.Context, s scope, shiftID string, in domain.TipPayoutInput) (domain.TipPayoutView, error) {
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	in.RequestKey = strings.TrimSpace(in.RequestKey)
+	if key := idempotency.Key(ctx); in.RequestKey == "" && key != "" {
+		// Idempotency-Key is the alternative to the body key; the stored
+		// business key keeps its 8..100 limit and never repeats the raw header.
+		digest, err := idempotency.Digest(key)
+		if err != nil {
+			return domain.TipPayoutView{}, err
+		}
+		in.RequestKey = "header-" + digest[:40]
+	}
+	tx, err := idempotency.Begin[domain.TipPayoutView](ctx, a.work, s, "billing.tips.payout:"+shiftID, in)
 	if err != nil {
 		return domain.TipPayoutView{}, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	out, err := a.payoutInTransaction(tx.Context(), s, shiftID, in)
 	if err != nil {
 		return out, err
 	}
-	return out, tx.Commit(ctx)
+	return out, tx.CommitResult(ctx, out)
 }
 
 // The closing use case passes its transaction so delivery and closure commit together.

@@ -50,11 +50,14 @@ func (a *Orders) RequireDelivered(ctx context.Context, s scope, orderID, status 
 }
 func (a *Orders) CloseBill(ctx context.Context, s scope, id string) (domain.Order, error) {
 	var result domain.Order
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.bill.close:"+id, struct{}{})
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cerrar la cuenta.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	o, err := a.lockService(tx.Context(), s, id)
 	if err != nil {
 		return result, err
@@ -73,17 +76,21 @@ func (a *Orders) CloseBill(ctx context.Context, s scope, id string) (domain.Orde
 	if err == nil {
 		closed, err = a.CompleteDeliveredAccount(tx.Context(), s, o.ID)
 	}
-	if err == nil {
-		err = tx.Commit(ctx)
-	}
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cerrar la cuenta.")
+	}
+	// The snapshot is read inside the transaction so a replay returns it unchanged.
+	if result, err = a.Get(tx.Context(), s, o.ID); err != nil {
+		return domain.Order{}, err
+	}
+	if err = tx.CommitResult(ctx, result); err != nil {
+		return domain.Order{}, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cerrar la cuenta.")
 	}
 	_ = a.audit.Record(ctx, s, "order.bill.closed", "order", o.ID)
 	if closed {
 		_ = a.audit.Record(ctx, s, "order.completed", "order", o.ID)
 	}
-	return a.Get(ctx, s, o.ID)
+	return result, nil
 
 }
 func (a *Orders) DeliverItem(ctx context.Context, s scope, id string, itemID string) (domain.Order, error) {
