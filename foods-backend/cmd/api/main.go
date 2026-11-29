@@ -94,7 +94,8 @@ func main() {
 	// ListenAndServe returns as soon as Shutdown starts; wait for in-flight
 	// requests before closing the pool and flushing traces.
 	<-stopped
-	flushCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	// Stays inside the Cloud Run grace: drain 2 s + shutdown 7 s + flush.
+	flushCtx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	_ = shutdownTracing(flushCtx)
 }
