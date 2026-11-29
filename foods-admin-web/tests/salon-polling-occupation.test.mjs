@@ -28,6 +28,31 @@ test("no se inventa una antigüedad sin una hora válida",()=>{
   assert.equal(formatTableOccupation(opened,Date.parse("2026-10-11T10:00:00Z")).known,false);
  }
 });
+const arrivalSource=readFileSync(new URL("../src/modules/operations/salon/domain/reservation-arrival.ts",import.meta.url),"utf8");
+const arrivalModule={exports:{}};
+runInNewContext(ts.transpileModule(arrivalSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:arrivalModule,exports:arrivalModule.exports,Date,Number,Math,String});
+const {reservationArrival}=arrivalModule.exports;
+
+test("la tolerancia de la reserva corre de su valor configurado a cero",()=>{
+ const starts="2026-11-28T20:30:00Z";
+ const begin=reservationArrival(starts,15,Date.parse(starts));
+ assert.equal(begin.label,"15:00");
+ assert.equal(begin.fraction,1);
+ assert.equal(begin.warning,false);
+ const middle=reservationArrival(starts,15,Date.parse("2026-11-28T20:37:30Z"));
+ assert.equal(middle.label,"7:30");
+ assert.equal(middle.fraction,0.5);
+ const late=reservationArrival(starts,15,Date.parse("2026-11-28T20:42:01Z"));
+ assert.equal(late.label,"2:59");
+ assert.equal(late.warning,true,"los últimos 3 minutos pasan a advertencia");
+ const over=reservationArrival(starts,15,Date.parse("2026-11-28T20:46:00Z"));
+ assert.equal(over.label,"0:00");
+ assert.equal(over.expired,true);
+ assert.equal(over.warning,false);
+ assert.equal(reservationArrival(starts,90,Date.parse(starts)).label,"1:30:00");
+ assert.equal(reservationArrival("invalida",15,Date.parse(starts)).expired,true,"sin hora válida no se inventa una espera");
+});
+
 test("la pantalla conserva el centrado, el polling parcial y estados semánticos",()=>{
  const page=readFileSync(new URL("../src/modules/operations/salon/presentation/salon-manager.tsx",import.meta.url),"utf8");
  assert.match(page,/meta:\{live:\["orders","kitchen","payments","salon","reservations"\],poll:10000\}/);
@@ -40,10 +65,20 @@ test("la pantalla conserva el centrado, el polling parcial y estados semánticos
  assert.doesNotMatch(page,/<Status tone="red">Ocupada<\/Status>/);
  assert.doesNotMatch(page,/className="salon-table-order-status"/);
  assert.match(page,/elapsed\?\.known&&<small className=\{`salon-table-elapsed/,"sin hora de apertura no se muestra «—»");
- assert.match(page,/<small className="salon-table-caption">/,"bajo el plato: mozo, origen QR o capacidad");
+ assert.match(page,/<div className=\{`salon-table-stage\$\{elapsed\?\.known\?" has-time":""\}`\}>\s*\{\/\*[^*]*\*\/\}\s*\{elapsed\?\.known&&<small className=\{`salon-table-elapsed\$\{elapsed\.needsReview\?" is-stale":""\}`\} title=\{elapsed\.description\}><Icon name="clock" size=\{14\}\/>\{elapsed\.label\}<\/small>\}/,"el tiempo ocupada va con reloj en la esquina del casetón (opción B)");
+ assert.doesNotMatch(page,/<b className="salon-table-total">\{money\(o\.total\)\}<\/b>\s*\{elapsed/,"el pie ya no lleva el tiempo bajo el importe");
+ assert.match(page,/<small className="salon-table-caption">\{tableCaption\}<\/small>/,"bajo el plato: mozo, origen QR o capacidad");
  assert.match(page,/Mozo: \{o\.waiterName\?o\.waiterName\.split\(\/\\s\+\/\)\.slice\(0,2\)/,"mozo con nombre y primer apellido");
- assert.match(page,/<span className="salon-table-who" data-reserved=\{Boolean\(reservation\)\}>\{reservation\?`Reserva de \$\{reservation\.customerName\}`:o\?\(o\.customerName\|\|t\.zone\|\|seats\):t\.zone\}<\/span>/,"la cabecera dice quién reservó, quién está o dónde; el plato ya identifica la mesa");
- assert.match(page,/className=\{`salon-table-plate \$\{plate\.length<=3\?"is-short"/,"el tamaño del nombre en el plato sigue a su largo");
+ assert.match(page,/<span className="salon-table-who">\{awaiting&&reservation\?`Reserva \$\{reservationTime\(reservation\.startsAt\)\}`:reservation\?\(t\.zone\|\|seats\):o\?\(o\.customerName\|\|t\.zone\|\|seats\):t\.zone\}<\/span>/,"a la espera la cabecera dice la hora; ya sentada, la zona como las demás mesas; si no, quién está o dónde");
+ assert.match(page,/\{reservation\?<span className="salon-table-wait">\s*<span className="salon-table-guest"><span title=\{reservation\.customerName\}>\{reservation\.customerName\}<\/span><\/span>\s*<small className="salon-table-caption">\{tableCaption\}<\/small>/,"ya sentada, quien reservó sigue bajo el plato, sobre el mozo");
+ assert.match(page,/customerName=\{reservation\.customerName\}/,"a la espera, el nombre de quien reservó va bajo la mesa");
+ const wait=readFileSync(new URL("../src/modules/operations/salon/presentation/reservation-wait.tsx",import.meta.url),"utf8");
+ assert.match(wait,/<span className="salon-table-guest"><Icon name="calendar" size=\{14\}\/><span title=\{customerName\}>\{customerName\}<\/span><\/span>\s*<small className="salon-table-caption">Tolerancia/,"nombre y cuenta regresiva juntos bajo el anillo");
+ assert.match(page,/const plateSize=plate\.length<=3\?"is-short":plate\.length<=6\?"is-medium":"is-long"/,"el tamaño del nombre en el plato sigue a su largo");
+ assert.match(page,/className=\{`salon-table-plate \$\{plateSize\}`\}/);
+ assert.match(page,/<ReservationWait plate=\{plate\} plateClassName=\{`salon-table-plate is-awaiting \$\{plateSize\}`\}[^>]*onExpire=\{refetchFloor\}\/>/,"la reserva a la espera muestra el anillo de tolerancia y refresca el plano al vencer");
+ assert.match(page,/\{reservation&&<span className=\{`salon-table-reserved\$\{viaQR\?" is-start":""\}`\}><Icon name="calendar" size=\{14\}\/><\/span>\}/,"la mesa sentada desde una reserva conserva el calendario sobre el plato");
+ assert.match(page,/formatRegionalDateTime\(value,\{country:location\?\.country,timeZone:location\?\.timezone\}/,"la hora de la reserva usa la zona horaria del local");
  assert.match(page,/viaQR&&<span className="salon-table-qr"><Icon name="whatsapp"/,"el pedido QR por WhatsApp lleva su distintivo sobre el plato");
  assert.match(page,/new Intl\.Collator\("es",\{numeric:true,sensitivity:"base"\}\)/,"orden natural por número de mesa");
  assert.match(page,/\[\.\.\.floor\.data\?\.items\?\?\[\]\]\.sort\(\(a,b\)=>tableOrder\.compare\(a\.name,b\.name\)\)/);
@@ -89,4 +124,6 @@ test("paleta de salón: acento Cobalto aprobado y color semántico solo en estad
  assert.match(page,/<b key=\{freeCount\}>\{freeCount\}<\/b>/,"la cifra lleva key para remontar al cambiar");
  assert.match(css,/\.salon-overview-stats \.occupied dt\{color:var\(--primary-700\)\}/);
  assert.match(css,/\.salon-table-elapsed\.is-stale\{color:var\(--warning-800\)/);
+ assert.match(css,/\.salon-table-stage\{position:relative;/,"el casetón ancla el reloj");
+ assert.match(css,/\.salon-table-elapsed\{position:absolute;top:var\(--space-2\);right:var\(--space-2-5\)/,"reloj en la esquina superior derecha");
 });

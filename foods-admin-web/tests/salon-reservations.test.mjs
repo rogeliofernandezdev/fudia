@@ -18,6 +18,7 @@ function render(tables){
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
   if(name==="@/providers")return{useMoney:()=>value=>String(value)};
   if(name.endsWith("/occupation-time"))return{formatTableOccupation:()=>null};
+  if(name.endsWith("/regional-format"))return{formatRegionalDateTime:()=>"13:00"};
   if(name.endsWith("/use-order-deep-link"))return{useOrderDeepLink:()=>{}};
   if(name.endsWith("/order-meta"))return{statusMeta:{nuevo:{label:"Sin enviar",tone:"gray"}}};
   return new Proxy({},{get:(_,key)=>String(key)});
@@ -26,26 +27,30 @@ function render(tables){
 }
 function nodes(root){return[root,...(Array.isArray(root)?root:root?.props?.children?Array.isArray(root.props.children)?root.props.children:[root.props.children]:[]).flatMap(child=>typeof child==="object"&&child?nodes(child):[child])].filter(Boolean)}
 const table=(id,reservation,order=null)=>({id,name:id,zone:"Salón",seats:4,reservation,order});
-const reservation={id:"reservation",customerName:"Rosa Quispe",startsAt:"2026-11-28T18:00:00Z",endsAt:"2026-11-28T19:30:00Z",status:"confirmed"};
+const reservation={id:"reservation",customerName:"Rosa Quispe",startsAt:"2026-11-28T18:00:00Z",endsAt:"2026-11-28T19:30:00Z",toleranceMinutes:15,status:"confirmed"};
 
 test("la mesa reservada identifica al cliente, bloquea la apertura y no cuenta como libre",()=>{
  const {tree,changes}=render([table("01",reservation),table("02")]);
- const all=nodes(tree),card=all.find(node=>node?.props?.className==="salon-table occupied");
- assert.ok(card);assert.equal(card.props.disabled,true);assert.match(card.props["aria-label"],/reserva de Rosa Quispe/);
- const content=nodes(card);assert.ok(content.includes("Reserva de Rosa Quispe"));assert.ok(content.includes("Reservada"));assert.ok(content.includes("Esperando al cliente"));
+ const all=nodes(tree),card=all.find(node=>node?.props?.className==="salon-table occupied awaiting has-guest");
+ assert.ok(card);assert.equal(card.props.disabled,true);assert.match(card.props["aria-label"],/reserva de Rosa Quispe, reservada, espera hasta las 13:00/);
+ const content=nodes(card);assert.ok(content.includes("Reserva 13:00"),"la cabecera dice la hora de la reserva");assert.ok(content.includes("Reservada"));assert.ok(content.includes("Esperando al cliente"));
+ const wait=content.find(node=>node?.props?.startsAt===reservation.startsAt);assert.equal(wait.props.toleranceMinutes,15,"el anillo cuenta la tolerancia configurada");assert.equal(wait.props.customerName,"Rosa Quispe","el nombre va bajo la mesa");
  card.props.onClick();assert.equal(changes.length,0,"una tarjeta obsoleta tampoco abre una comanda reservada");
  const free=all.find(node=>node?.props?.className==="free");assert.ok(nodes(free).some(node=>node?.type==="b"&&node.props.children===1));
 });
 test("ubicar al cliente habilita su comanda y precarga el nombre de la reserva",()=>{
  const {tree,changes}=render([table("01",{...reservation,status:"seated"})]);
- const card=nodes(tree).find(node=>node?.props?.className==="salon-table occupied");
+ const card=nodes(tree).find(node=>node?.props?.className==="salon-table occupied has-guest");
+ assert.ok(nodes(card).includes("Salón"),"ya sentada, la cabecera muestra la zona");
+ assert.ok(nodes(card).some(node=>node?.props?.className==="salon-table-guest"&&nodes(node).includes("Rosa Quispe")),"quien reservó sigue bajo el plato");
  const occupied=nodes(tree).find(node=>node?.props?.className==="occupied");assert.ok(nodes(occupied).some(node=>node?.type==="b"&&node.props.children===1));
- assert.equal(card.props.disabled,false);assert.ok(nodes(card).includes("En mesa"));card.props.onClick();
+ assert.equal(card.props.disabled,false);assert.ok(nodes(card).includes("En mesa"));
+ assert.ok(nodes(card).some(node=>node?.props?.className==="salon-table-reserved"),"ya en mesa, el plato conserva el calendario");card.props.onClick();
  const draft=changes.find(value=>value?.tableId==="01");assert.equal(draft.customerName,"Rosa Quispe");
 });
 test("una mesa atendida vuelve libre y la reserva no oculta el detalle de una cuenta abierta",()=>{
  const free=render([table("01")]);const freeCard=nodes(free.tree).find(node=>node?.props?.className==="salon-table free");
  assert.equal(freeCard.props.disabled,false);assert.ok(nodes(freeCard).includes("Libre"));freeCard.props.onClick();assert.ok(free.changes.some(value=>value?.tableId==="01"));
  const active=render([table("02",reservation,{id:"order",code:"PED-1",status:"nuevo",total:"10"})]);
- const card=nodes(active.tree).find(node=>node?.props?.className==="salon-table occupied");assert.equal(card.props.disabled,false);card.props.onClick();assert.ok(active.changes.includes("order"));
+ const card=nodes(active.tree).find(node=>node?.props?.className==="salon-table occupied has-guest");assert.equal(card.props.disabled,false);card.props.onClick();assert.ok(active.changes.includes("order"));
 });

@@ -5,6 +5,8 @@ import "../../styles/salon-comanda.css";
 import "../../styles/salon.css";
 import {useState,useCallback,useEffect} from "react";
 import {formatTableOccupation} from "../domain/occupation-time";
+import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
+import {ReservationWait} from "./reservation-wait";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
 import {ComandaView} from "../../orders/presentation/comanda-view";
@@ -64,7 +66,7 @@ const draftFromOrder=(o:Order):Draft=>({
 export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const qc=useQueryClient();
   const{notify}=useFeedback();
-  const{can,user}=useSession();
+  const{can,user,location}=useSession();
   const money=useMoney();
   const canManage=can("orders.manage");
 
@@ -90,6 +92,9 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments","salon","reservations"],poll:10000},
     refetchIntervalInBackground:false,
   });
+  const refetchFloor=floor.refetch;
+  // Hora de la reserva en la zona horaria del local, nunca la del navegador.
+  const reservationTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   const detail=useQuery({
     queryKey:["order",detailId],
     queryFn:()=>getSalonOrder(detailId!),
@@ -215,42 +220,56 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             const meta=o?statusMeta[o.status]??{label:o.status,tone:"gray" as const}:null;
             const elapsed=o?formatTableOccupation(t.occupiedSince,clock):null;
             const tableState=o||reservation?"occupied":"free";
+            // A la espera del cliente: sin pedido y reserva aún no sentada.
+            const awaiting=reserved&&!o;
             const plate=t.name.replace(/^mesa\s*/i,"")||t.name;
+            const plateSize=plate.length<=3?"is-short":plate.length<=6?"is-medium":"is-long";
             const viaQR=o?.channel==="whatsapp";
             const seats=`${t.seats} ${t.seats===1?"persona":"personas"}`;
+            const tableCaption=!o?seats:viaQR?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>;
+            const arrivalLimit=awaiting&&reservation?reservationTime(new Date(Date.parse(reservation.startsAt)+reservation.toleranceMinutes*60000).toISOString()):"";
             return(
               <button
                 key={t.id}
                 type="button"
-                className={`salon-table ${tableState}`}
+                className={`salon-table ${tableState}${awaiting?" awaiting":""}${reservation?" has-guest":""}`}
                 onClick={()=>o?setDetailId(o.id):canManage&&openNewDraft(t.id)}
                 disabled={!o&&(!canManage||reserved)}
-                aria-label={`Mesa ${t.name}${o?`, ocupada, pedido ${o.code}${viaQR?", pedido por QR":""}`:reservation?`, reserva de ${reservation.customerName}${reserved?", reservada":", en mesa"}`:", libre"}`}
+                aria-label={`Mesa ${t.name}${o?`, ocupada, pedido ${o.code}${viaQR?", pedido por QR":""}${reservation?`, reserva de ${reservation.customerName}`:""}`:reservation?`, reserva de ${reservation.customerName}${reserved?`, reservada, espera hasta las ${arrivalLimit}`:", en mesa"}`:", libre"}`}
               >
                 {/* Plano de mesa: quién o dónde y estado arriba; el plato es la mesa (lleno = ocupada). */}
                 <header className="salon-table-head">
-                  <span className="salon-table-who" data-reserved={Boolean(reservation)}>{reservation?`Reserva de ${reservation.customerName}`:o?(o.customerName||t.zone||seats):t.zone}</span>
+                  {/* Con reserva, quien reservó va bajo el plato (esperando o ya sentado); ya sentada, la cabecera muestra la zona como las demás mesas. */}
+                  <span className="salon-table-who">{awaiting&&reservation?`Reserva ${reservationTime(reservation.startsAt)}`:reservation?(t.zone||seats):o?(o.customerName||t.zone||seats):t.zone}</span>
                   {o&&meta?<Status tone={meta.tone} emphasis>{meta.label}</Status>:reservation?<Status tone={reserved?"blue":"sky"} emphasis>{reserved?"Reservada":"En mesa"}</Status>:<Status tone="green" emphasis>Libre</Status>}
                 </header>
 
-                <div className="salon-table-stage">
-                  <strong className={`salon-table-plate ${plate.length<=3?"is-short":plate.length<=6?"is-medium":"is-long"}`} aria-hidden="true">
-                    <span>{plate}</span>
-                    {viaQR&&<span className="salon-table-qr"><Icon name="whatsapp" size={14}/></span>}
-                  </strong>
-                  {/* Bajo el plato: quién la atiende (o el origen QR); libre, su capacidad. */}
-                  <small className="salon-table-caption">
-                    {!o?seats:viaQR?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>}
-                  </small>
+                <div className={`salon-table-stage${elapsed?.known?" has-time":""}`}>
+                  {/* Tiempo ocupada en la esquina superior del casetón (opción B, 2026-11-28). */}
+                  {elapsed?.known&&<small className={`salon-table-elapsed${elapsed.needsReview?" is-stale":""}`} title={elapsed.description}><Icon name="clock" size={14}/>{elapsed.label}</small>}
+                  {awaiting&&reservation?(
+                    <ReservationWait plate={plate} plateClassName={`salon-table-plate is-awaiting ${plateSize}`} customerName={reservation.customerName} startsAt={reservation.startsAt} toleranceMinutes={reservation.toleranceMinutes} onExpire={refetchFloor}/>
+                  ):<>
+                    <strong className={`salon-table-plate ${plateSize}`} aria-hidden="true">
+                      <span>{plate}</span>
+                      {viaQR&&<span className="salon-table-qr"><Icon name="whatsapp" size={14}/></span>}
+                      {/* La mesa sentada desde una reserva conserva su distintivo; con QR, al otro lado. */}
+                      {reservation&&<span className={`salon-table-reserved${viaQR?" is-start":""}`}><Icon name="calendar" size={14}/></span>}
+                    </strong>
+                    {/* Bajo el plato: quién reservó (misma posición que en la espera) y quién la atiende (o el origen QR); libre, su capacidad. */}
+                    {reservation?<span className="salon-table-wait">
+                      <span className="salon-table-guest"><span title={reservation.customerName}>{reservation.customerName}</span></span>
+                      <small className="salon-table-caption">{tableCaption}</small>
+                    </span>:<small className="salon-table-caption">{tableCaption}</small>}
+                  </>}
                 </div>
 
                 <footer className="salon-table-foot">
                   {o?<span className="salon-table-amount">
                     <b className="salon-table-total">{money(o.total)}</b>
-                    {elapsed?.known&&<small className={`salon-table-elapsed${elapsed.needsReview?" is-stale":""}`} title={elapsed.description}>{elapsed.label}</small>}
                   </span>
-                  :<b className="salon-table-open">{reserved?"Esperando al cliente":"Abrir mesa"}</b>}
-                  <span className="salon-table-go" aria-hidden="true"><Icon name={o?"orders":reserved?"calendar":"plus"} size={18}/></span>
+                  :<b className="salon-table-open">{awaiting?<><span className="salon-table-open-long">Esperando al cliente</span><span className="salon-table-open-short">En espera</span></>:"Abrir mesa"}</b>}
+                  <span className="salon-table-go" aria-hidden="true"><Icon name={o?"orders":awaiting?"tables":"plus"} size={18}/></span>
                 </footer>
               </button>
             );

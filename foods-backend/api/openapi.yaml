@@ -4145,12 +4145,13 @@ components:
         reservation:
           type: object
           description: Se omite sin reserva vigente. Seated permite abrir la cuenta del cliente ya ubicado.
-          required: [id, customerName, startsAt, endsAt, status]
+          required: [id, customerName, startsAt, endsAt, toleranceMinutes, status]
           properties:
             id: { type: string, format: uuid }
             customerName: { type: string }
             startsAt: { type: string, format: date-time }
             endsAt: { type: string, format: date-time }
+            toleranceMinutes: { type: integer, minimum: 0, description: "Minutos de espera desde startsAt. Al vencer sin sentar al cliente la reserva sale del plano y queda «No asistió»." }
             status: { type: string, enum: [pending, confirmed, seated] }
     ReservationStatus: { type: string, enum: [pending, confirmed, seated, attended, cancelled, no_show], description: "seated = «En mesa»; attended = «Asistió», solo de lectura para clientes: cuenta vinculada finalizada con entregas y pago completos, sin depender del horario" }
     ReservationDepositOption: { type: object, required: [paymentId, customerName, amount, methodName, startsAt, tableName, suggested], properties: { paymentId: { type: string, format: uuid }, customerName: { type: string }, amount: { type: string }, methodName: { type: string }, startsAt: { type: string, format: date-time }, tableName: { type: string }, suggested: { type: boolean, description: La reserva es de la mesa del pedido } } }

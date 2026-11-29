@@ -129,7 +129,8 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		  COALESCE(o.waiter_id::text,''),COALESCE(waiter.full_name,''),COALESCE(payment_totals.collectors,'{}'::text[]),COALESCE(to_char(o.bill_closed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  reservation.id::text,COALESCE(reservation.customer_name,''),COALESCE(reservation.status,''),
 		  COALESCE(to_char(reservation.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
-		  COALESCE(to_char(reservation.starts_at+make_interval(mins=>reservation.duration_minutes),'YYYY-MM-DD"T"HH24:MI:SSOF'),'')
+		  COALESCE(to_char(reservation.starts_at+make_interval(mins=>reservation.duration_minutes),'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
+		  COALESCE(reservation.tolerance_minutes,0)
 		FROM tables t
 		LEFT JOIN orders o
 		  ON o.table_id=t.id
@@ -187,7 +188,7 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 			&oid, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone,
 			&o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee,
 			&o.Total, &o.CreatedAt, &o.UpdatedAt, &o.ItemCount, &paidText, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt,
-			&reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt,
+			&reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt, &reservation.ToleranceMinutes,
 		); err != nil {
 			return nil, err
 		}

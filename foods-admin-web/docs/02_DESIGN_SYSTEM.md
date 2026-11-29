@@ -1135,15 +1135,45 @@ conserve el margen lateral; escritorio conserva búsqueda y zonas en la misma ta
 Las mesas se muestran en orden natural por nombre (01, 02… 10), en «Todas» y en
 cada zona; el API las agrupa por zona, lo que sin encabezados parecía desordenado.
 
-Desde el inicio de una reserva vigente, la tarjeta identifica «Reserva de
-[nombre]», con `Status blue` suave «Reservada» (misma semántica de Confirmada)
-y «Esperando al cliente». No permite abrir una comanda ni cuenta como libre.
+Desde el inicio de una reserva vigente, a la espera del cliente, la cabecera dice
+«Reserva 20:30» (hora en la zona del local) con `Status blue` suave «Reservada»
+(misma semántica de Confirmada). El nombre de quien reservó va **bajo la mesa**
+(opción 3, 2026-11-28: en la cabecera se recortaba junto al estado): calendario
+`primary-700` y nombre en una línea (`salon-table-guest`, 13 px bold `ink-950`,
+mayúscula inicial con `text-transform:capitalize`, sin «Reserva de», nombre
+completo en `title`), pegado a la cuenta regresiva (`salon-table-wait`, 2 px).
+El casetón de toda mesa con reserva (`has-guest`) crece 20 px (160 px; 124 px en móvil) y usa una
+columna `minmax(0,1fr)` para que un nombre largo termine en «…» sin desbordar.
+El pie dice «Esperando al cliente»; en móvil (≤600 px), «En espera», para no
+partirse en dos líneas. No permite abrir una comanda ni cuenta como libre, pero
+no lleva el velo de deshabilitada (`.salon-table.awaiting:disabled{opacity:1}`)
+para que la espera se lea.
+
+**Tolerancia de llegada (opción D, 2026-11-28):** mientras espera al cliente
+(`awaiting`), el plato es hueco (`is-awaiting`: superficie blanca, número
+`primary-700`, borde interior `primary-200`) dentro de un anillo SVG de 104 px
+(80 px en móvil) que se vacía con la tolerancia configurada (`toleranceMinutes`
+del plano): pista `primary-100`, avance `primary-600`. Bajo el plato,
+«Tolerancia 12:34» en cuenta regresiva (`m:ss`, `h:mm:ss` si pasa de una hora,
+cifras tabulares). Los últimos 3 minutos el anillo pasa a `warning-500` y la
+cifra a `warning-800`; nunca rojo. El disco del pie es `primary-100` con icono
+`tables`. Al llegar a cero, el API ya
+no envía la reserva y la mesa vuelve a «Libre» (la tarjeta pide el plano al
+vencer); el barrido la marca «No asistió», avisa al equipo y retiene la garantía
+si la hubo. Antes de su hora, la reserva no aparece en el plano.
+
 «Ubicar en mesa» en Reservas habilita abrir la comanda con el nombre precargado;
-sin cuenta todavía, usa el `Status sky` existente «En mesa». Con cuenta abierta,
-mantiene su estado de pedido y el nombre de la reserva. No cambia la paleta del
-plato ni los tokens. Al completar el cierre, las entregas y el pago de esa cuenta,
-la reserva pasa a «Asistió» y la mesa queda libre, incluso antes de terminar el
-horario reservado. La tolerancia de llegada conserva la política de «No asistió».
+sin cuenta todavía, usa el `Status sky` existente «En mesa». Ya sentada (2026-11-28),
+la cabecera muestra la zona como las demás mesas y quien reservó **mantiene su
+posición bajo el plato** (`salon-table-guest`, sin icono: el distintivo del plato
+ya marca la reserva), sobre el mozo, el origen QR o la capacidad. Con o sin
+cuenta, el plato lleno conserva un distintivo de calendario
+(`salon-table-reserved`, 26 px, `primary-700`, icono blanco) en su esquina
+inferior derecha; si la cuenta llegó por QR, el calendario pasa a la izquierda y
+el de WhatsApp queda a la derecha. Con cuenta abierta, mantiene su estado de
+pedido y el nombre de la reserva. Al completar el cierre, las entregas y el pago
+de esa cuenta, la reserva pasa a «Asistió» y la mesa queda libre, incluso antes
+de terminar el horario reservado.
 
 Las tarjetas de mesa son un **plano de mesa** y tienen la misma altura por fila
 de la grilla, con **como máximo cuatro por fila** (dos en móvil). De arriba abajo:
@@ -1172,8 +1202,14 @@ de la grilla, con **como máximo cuatro por fila** (dos en móvil). De arriba ab
 - **Pedido QR por WhatsApp** (canal `whatsapp`): un distintivo redondo
   `navigation-900` con el icono `whatsapp` sobre el plato y, bajo el plato,
   «Pedido por QR» con el icono en lugar del mozo.
-- **Pie sin banda:** el importe (`ink-950`, 22 px, cifras tabulares) con el tiempo
-  abierta debajo, o bien «Abrir mesa» en azul profundo (`primary-700` al 50 % sobre
+- **Tiempo ocupada** (opción B, 2026-11-28): reloj `clock` de 14 px y «24 min» en
+  la esquina superior derecha del casetón (`salon-table-elapsed`, absoluto a 8 px
+  arriba y 10 px a la derecha, 12 px `ink-500`, cifras tabulares). Cuenta desde que
+  se guardó la primera comanda de la mesa, no desde la reserva ni desde que se sentó.
+  Ya no va bajo el importe. En móvil (≤600 px) el casetón es angosto: con tiempo
+  visible (`has-time`) el plato baja 20 px (`padding-top`) y el casetón crece lo
+  mismo para que el reloj no toque el plato.
+- **Pie sin banda:** el importe (`ink-950`, 22 px, cifras tabulares), o bien «Abrir mesa» en azul profundo (`primary-700` al 50 % sobre
   `navigation-900`). A la derecha, un botón redondo de 44 px: **macizo en la
   libre** (mismo azul profundo con icono blanco desde el reposo, que se aviva en
   `primary-700` al pasar el cursor) y **neutro en la ocupada** (`cloud-100` con

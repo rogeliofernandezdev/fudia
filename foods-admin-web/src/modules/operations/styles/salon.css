@@ -133,7 +133,6 @@
 /* Quién a la izquierda y estado a la derecha; si no caben, el estado baja sin recortar el nombre. */
 .salon-table-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1-5) var(--space-2);min-height:var(--size-28)}
 .salon-table-who{flex:1 1 var(--size-96);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-800);font-size:var(--font-size-base);font-weight:var(--weight-semibold)}
-.salon-table-who[data-reserved=true]{white-space:normal;overflow-wrap:anywhere}
 .salon-table.free .salon-table-who{color:var(--ink-500)}
 /* Estado destacado: variante compartida `emphasized` (sin recolorear) y texto de 13 px. */
 .salon-table-head>.status{flex:none;font-size:var(--font-size-sm)}
@@ -141,7 +140,7 @@
 /* El plato: la ocupada lleva un casetón apenas teñido (primary-100 al 50 %) para que
    su único color pleno sea el plato; la libre es un casetón hundido en nube. El
    tamaño del texto sigue al largo del nombre. */
-.salon-table-stage{display:grid;place-items:center;align-content:center;gap:var(--space-2);height:var(--size-140);border-radius:var(--radius-tile);background:color-mix(in srgb, var(--primary-100) 50%, var(--surface));box-shadow:inset 0 0 0 var(--stroke-1) color-mix(in srgb, var(--primary-600) 12.5%, var(--cloud-150))}
+.salon-table-stage{position:relative;display:grid;place-items:center;align-content:center;gap:var(--space-2);height:var(--size-140);border-radius:var(--radius-tile);background:color-mix(in srgb, var(--primary-100) 50%, var(--surface));box-shadow:inset 0 0 0 var(--stroke-1) color-mix(in srgb, var(--primary-600) 12.5%, var(--cloud-150))}
 .salon-table.free .salon-table-stage{background:color-mix(in srgb, var(--primary-100) 50%, var(--cloud-50))}
 .salon-table-plate{position:relative;display:grid;place-items:center;width:var(--size-88);height:var(--size-88);padding:var(--space-1-5);border-radius:50%;background:var(--primary-600);color:var(--surface);font-weight:var(--weight-heavy);line-height:var(--line-height-tight);text-align:center;box-shadow:var(--elevation-primary-soft)}
 .salon-table.free .salon-table-plate{background:transparent;box-shadow:none;border:var(--stroke-2) dashed color-mix(in srgb, var(--primary-600) 50%, var(--line-strong));color:color-mix(in srgb, var(--primary-700) 50%, var(--ink-500))}
@@ -154,6 +153,33 @@
 .salon-table-caption>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .salon-table.free .salon-table-caption{color:var(--ink-500)}
 .salon-table-qr{position:absolute;right:calc(var(--space-1-5) * -1);bottom:calc(var(--space-1) * -1);display:grid;place-items:center;width:var(--size-26);height:var(--size-26);border:var(--stroke-2) solid var(--surface);border-radius:50%;background:var(--navigation-900);color:var(--surface)}
+/* Mesa sentada desde una reserva: distintivo de calendario sobre el plato (al otro lado si también hay QR). */
+.salon-table-reserved{position:absolute;right:calc(var(--space-1-5) * -1);bottom:calc(var(--space-1) * -1);display:grid;place-items:center;width:var(--size-26);height:var(--size-26);border:var(--stroke-2) solid var(--surface);border-radius:50%;background:var(--primary-700);color:var(--surface)}
+.salon-table-reserved.is-start{right:auto;left:calc(var(--space-1-5) * -1)}
+
+/* Reserva a la espera: plato hueco dentro de un anillo que se vacía con la tolerancia.
+   Los últimos 3 minutos el anillo y el contador pasan a advertencia (nunca rojo). */
+.salon-table-ring{position:relative;display:grid;place-items:center;width:var(--size-104);height:var(--size-104)}
+.salon-table-ring>svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke-width:4}
+.salon-table-ring-track{stroke:var(--primary-100)}
+.salon-table-ring-left{stroke:var(--primary-600);stroke-linecap:round;transition:stroke-dashoffset 1s linear,stroke var(--duration-base)}
+.salon-table-ring.is-warning .salon-table-ring-left{stroke:var(--warning-500)}
+.salon-table-plate.is-awaiting{background:var(--surface);color:var(--primary-700);box-shadow:inset 0 0 0 var(--stroke-2) var(--primary-200)}
+/* Bajo el plato: quién reservó (una línea, mayúscula inicial) junto a la cuenta regresiva
+   o, ya sentada, al mozo. El casetón de toda mesa con reserva crece 20 px para que entren. */
+.salon-table.has-guest .salon-table-stage{grid-template-columns:minmax(0,1fr);height:calc(var(--size-140) + var(--space-5))}
+.salon-table-wait{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:var(--space-0-5);width:100%;min-width:0}
+/* «Esperando al cliente» no cabe en una línea en la tarjeta móvil: allí dice «En espera». */
+.salon-table-open-short{display:none}
+.salon-table-guest{display:inline-flex;align-items:center;gap:var(--space-1);max-width:100%;padding:0 var(--space-3);color:var(--ink-950);font-size:var(--font-size-sm);font-weight:var(--weight-bold);white-space:nowrap}
+.salon-table-guest>svg{flex:none;color:var(--primary-700)}
+.salon-table-guest>span{min-width:0;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+.salon-table-countdown{color:var(--primary-700);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
+.salon-table-countdown.is-warning{color:var(--warning-800)}
+/* La reserva no se abre desde el salón, pero su cuenta regresiva debe leerse sin velo. */
+.salon-table.awaiting:disabled{opacity:1}
+.salon-table.awaiting .salon-table-go{background:var(--primary-100);color:var(--primary-700)}
+@media (prefers-reduced-motion:reduce){.salon-table-ring-left{transition:none}}
 
 /* Pie sin banda: importe y tiempo abierta, o «Abrir mesa». El disco del pie es
    macizo en la libre (azul marino profundo, icono blanco) y neutro en la ocupada,
@@ -163,13 +189,14 @@
 .salon-table-amount{min-width:0;display:grid;gap:var(--space-0-5)}
 .salon-table-total{color:var(--ink-950);font-size:var(--font-size-xl);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight);white-space:nowrap}
 .salon-table-open{color:color-mix(in srgb, var(--primary-700) 50%, var(--navigation-900));font-size:var(--font-size-base);font-weight:var(--weight-bold);line-height:var(--line-height-tight)}
-/* Tiempo de ocupación: neutro; más de un día abierta pasa a advertencia. */
-.salon-table-elapsed{color:var(--ink-500);font-size:var(--font-size-label)}
+/* Tiempo de ocupación: reloj en la esquina superior derecha del casetón, fuera del flujo
+   del plato; neutro, y más de un día abierta pasa a advertencia. */
+.salon-table-elapsed{position:absolute;top:var(--space-2);right:var(--space-2-5);display:inline-flex;align-items:center;gap:var(--space-1);color:var(--ink-500);font-size:var(--font-size-label);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight);white-space:nowrap}
 .salon-table-elapsed.is-stale{color:var(--warning-800);font-weight:var(--weight-semibold)}
 .salon-table-go{display:grid;place-items:center;flex:none;width:var(--size-44);height:var(--size-44);border-radius:var(--radius-pill);background:var(--cloud-100);color:var(--navigation-900);transition:var(--transition-surface)}
 .salon-table.free .salon-table-go{background:color-mix(in srgb, var(--primary-700) 50%, var(--navigation-900));color:var(--surface)}
 @media (hover:hover) and (pointer:fine){
-  .salon-table.occupied:hover .salon-table-go{background:var(--cloud-150)}
+  .salon-table.occupied:not(.awaiting):hover .salon-table-go{background:var(--cloud-150)}
   .salon-table.free:hover .salon-table-go{background:var(--primary-700)}
 }
 
@@ -229,6 +256,14 @@
   .salon-table{padding:var(--space-3);gap:var(--space-2-5)}
   .salon-table-stage{height:var(--size-104)}
   .salon-table-plate{width:var(--size-64);height:var(--size-64)}
+  .salon-table-ring{width:var(--size-80);height:var(--size-80)}
+  .salon-table.has-guest .salon-table-stage{height:calc(var(--size-104) + var(--space-5))}
+  /* Casetón angosto: con tiempo ocupada, el plato baja 20 px para no chocar con el reloj de la esquina. */
+  .salon-table-stage.has-time{padding-top:var(--space-5);height:calc(var(--size-104) + var(--space-5))}
+  .salon-table.has-guest .salon-table-stage.has-time{height:calc(var(--size-104) + var(--space-5) * 2)}
+  .salon-table-guest{padding:0 var(--space-1)}
+  .salon-table-open-long{display:none}
+  .salon-table-open-short{display:inline}
   .salon-table-plate.is-short{font-size:var(--font-size-xl)}
   .salon-table-total{font-size:var(--font-size-md)}
 }

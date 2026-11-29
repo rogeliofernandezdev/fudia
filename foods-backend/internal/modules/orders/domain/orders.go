@@ -346,7 +346,10 @@ type FloorReservation struct {
 	CustomerName string `json:"customerName"`
 	StartsAt     string `json:"startsAt"`
 	EndsAt       string `json:"endsAt"`
-	Status       string `json:"status"`
+	// ToleranceMinutes permite al salón mostrar la cuenta regresiva de llegada:
+	// al vencer, la reserva sale del plano y el barrido la marca «No asistió».
+	ToleranceMinutes int    `json:"toleranceMinutes"`
+	Status           string `json:"status"`
 }
 
 // TableAccountIdleLimit marca una cuenta de mesa como «anterior sin cerrar»: si la
