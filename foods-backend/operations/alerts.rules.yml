@@ -1,34 +1,278 @@
-# Proposed initial thresholds. Configure recipients and validate delivery in staging.
+# Reglas de alerta del backend Fudia (Prometheus 2.x/3.x y Google Managed
+# Prometheus). Severidades y procedimientos: docs/19_RUNBOOKS.md.
+#   P0 = servicio caído o pérdida de datos posible: atender de inmediato, 24/7.
+#   P1 = un flujo de negocio degradado (cobros, comprobantes, delivery): < 30 min.
+#   P2 = riesgo o deterioro sin impacto inmediato: siguiente día hábil.
+# Fuentes de métricas:
+#   job="fudia-backend"  -> GET /internal/operations/metrics (cabecera X-Fudia-Operations-Key).
+#   job="fudia-blackbox" -> blackbox_exporter (módulo http_2xx) sobre la URL pública del API.
+#   cloudsql_googleapis_com:* -> métricas de Cloud SQL vía Managed Prometheus.
+#   fudia_backup_* -> publicadas por el job de verificación de backups de infraestructura
+#                     (pendiente; ver docs/19_RUNBOOKS.md#fudiabackupmissing).
+# Umbrales iniciales: ajustarlos con datos de staging antes de activar la guardia.
 groups:
-  - name: fudia-backend
+  - name: fudia-availability
+    rules:
+      - alert: FudiaTargetDown
+        expr: up{job="fudia-backend"} == 0
+        for: 3m
+        labels: { severity: P0, team: backend }
+        annotations:
+          summary: "Prometheus no puede leer las métricas del API"
+          description: "El scrape de {{ $labels.instance }} falla hace 3 minutos: API caído, credencial operativa cambiada o red."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiatargetdown"
+      - alert: FudiaProbeFailed
+        expr: probe_success{job="fudia-blackbox"} == 0
+        for: 3m
+        labels: { severity: P0, team: backend }
+        annotations:
+          summary: "El API no responde desde fuera"
+          description: "La sonda externa a {{ $labels.instance }} falla hace 3 minutos."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiatargetdown"
+      - alert: FudiaNotReady
+        expr: fudia_ready == 0 and fudia_db_up == 1
+        for: 5m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Instancia del API fuera de servicio (readiness 503)"
+          description: "La instancia informa fudia_ready=0 con base disponible: terminación atascada o drenaje que no termina."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudianotready"
+      - alert: FudiaDatabaseUnreachable
+        expr: fudia_db_up == 0
+        for: 2m
+        labels: { severity: P0, team: backend }
+        annotations:
+          summary: "El API no alcanza PostgreSQL"
+          description: "El ping de la base falla hace 2 minutos; pedidos, caja y cobros no pueden registrarse."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiadatabaseunreachable"
+      - alert: FudiaOperationalMetricsFailing
+        expr: fudia_operational_metrics_up == 0 and fudia_db_up == 1
+        for: 10m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "La consulta de bandejas falla con la base disponible"
+          description: "Sin estas métricas las alertas de bandejas, comprobantes y delivery quedan ciegas."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaoperationalmetricsfailing"
+
+  - name: fudia-api
     rules:
       - alert: FudiaAPIErrors
-        expr: sum(rate(fudia_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(fudia_http_requests_total[5m])), 0.01) > 0.05
+        # Excluye las sondas de salud: /health/ready responde 503 a propósito
+        # durante la terminación.
+        expr: |
+          sum(rate(fudia_http_requests_total{status=~"5..",route!~".*/health.*"}[5m]))
+            / clamp_min(sum(rate(fudia_http_requests_total{route!~".*/health.*"}[5m])), 0.01) > 0.05
         for: 5m
-        labels: { severity: P1 }
-        annotations: { summary: "Errores sostenidos en el API" }
-      - alert: FudiaOutboxStalled
-        expr: fudia_outbox_oldest_age_seconds > 300
-        for: 5m
-        labels: { severity: P1 }
-        annotations: { summary: "Bandeja de salida estancada" }
-      - alert: FudiaOutboxExhausted
-        expr: fudia_outbox_dead_count > 0
-        for: 1m
-        labels: { severity: P1 }
-        annotations: { summary: "Eventos requieren revisión y recuperación" }
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Más del 5 % de respuestas 5xx"
+          description: "Tasa de errores {{ $value | humanizePercentage }} en los últimos 5 minutos."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaapierrors"
+      - alert: FudiaAPILatency
+        # El canal en vivo (SSE) dura minutos por diseño y no cuenta como latencia.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(fudia_http_duration_seconds_bucket{route!~".*/v1/admin/events"}[5m]))) > 1
+        for: 10m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Latencia p95 sobre 1 s"
+          description: "p95 = {{ $value | humanizeDuration }} sostenido 10 minutos."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaapilatency"
+
+  - name: fudia-database
+    rules:
       - alert: FudiaPoolSaturated
         expr: fudia_db_pool_acquired / fudia_db_pool_max > 0.9
         for: 5m
-        labels: { severity: P2 }
-        annotations: { summary: "Pool PostgreSQL cerca de su límite" }
-      - alert: FudiaAPILatency
-        expr: histogram_quantile(0.95, sum by (le) (rate(fudia_http_duration_seconds_bucket[5m]))) > 1
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Pool PostgreSQL sobre 90 % de su límite"
+          description: "Revisar esperas (fudia_db_pool_empty_acquire_wait_seconds_total) antes de subir DATABASE_MAX_CONNS."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiapoolsaturated"
+      - alert: FudiaPoolAcquireCanceled
+        expr: increase(fudia_db_pool_canceled_acquires_total[10m]) > 0
+        for: 0m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Peticiones abandonadas esperando una conexión"
+          description: "{{ $value }} adquisiciones canceladas en 10 minutos: el pool no alcanza y hay peticiones que fallan por plazo."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiapoolsaturated"
+      - alert: FudiaDatabaseDiskHigh
+        expr: max by (database_id) (cloudsql_googleapis_com:database_disk_utilization{monitored_resource="cloudsql_database"}) > 0.8
+        for: 30m
+        labels: { severity: P2, team: infrastructure }
+        annotations:
+          summary: "Disco de Cloud SQL sobre 80 %"
+          description: "Utilización {{ $value | humanizePercentage }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiadatabasediskhigh"
+      - alert: FudiaDatabaseDiskCritical
+        expr: max by (database_id) (cloudsql_googleapis_com:database_disk_utilization{monitored_resource="cloudsql_database"}) > 0.9
         for: 10m
-        labels: { severity: P2 }
-        annotations: { summary: "Latencia p95 elevada" }
+        labels: { severity: P1, team: infrastructure }
+        annotations:
+          summary: "Disco de Cloud SQL sobre 90 %"
+          description: "Utilización {{ $value | humanizePercentage }}: riesgo de que la base deje de aceptar escrituras."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiadatabasediskhigh"
+
+  - name: fudia-outboxes
+    rules:
+      - alert: FudiaOutboxStalled
+        expr: fudia_outbox_oldest_age_seconds{queue=~"customer|delivery"} > 300
+        for: 5m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Avisos de {{ $labels.queue }} sin entregar hace más de 5 minutos"
+          description: "El aviso más antiguo espera {{ $value | humanizeDuration }}: consumidor Concierge caído o reintentos fallando."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaoutboxstalled"
+      - alert: FudiaOutboxExhausted
+        # Los avisos agotados permanecen guardados y el contador no vuelve a
+        # cero: se alerta por agotados nuevos en la última hora.
+        expr: delta(fudia_outbox_dead_count{queue=~"customer|delivery"}[1h]) > 0
+        for: 0m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Nuevos avisos de {{ $labels.queue }} agotaron sus intentos"
+          description: "{{ $value }} avisos dejaron de reintentarse en la última hora; requieren revisión."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaoutboxexhausted"
+      - alert: FudiaOutboxRetrying
+        expr: fudia_outbox_retrying_count{queue=~"customer|delivery"} > 10
+        for: 10m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Muchos avisos de {{ $labels.queue }} en reintento"
+          description: "{{ $value }} avisos fallaron al menos una vez y esperan otro intento."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaoutboxstalled"
+      - alert: FudiaOutboxPublishSlow
+        expr: fudia_outbox_publish_latency_max_seconds{queue=~"customer|delivery"} > 120 and fudia_outbox_published_recent_count{queue=~"customer|delivery"} > 0
+        for: 15m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Avisos de {{ $labels.queue }} tardan más de 2 minutos en publicarse"
+          description: "Máximo de los últimos 15 minutos: {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiaoutboxstalled"
+
+  - name: fudia-fiscal
+    rules:
+      - alert: FudiaFiscalDocumentsExhausted
+        # Un reintento manual concede otro presupuesto y el contador baja.
+        expr: fudia_outbox_dead_count{queue="fiscal"} > 0
+        for: 5m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Comprobantes sin enviar a SUNAT tras agotar reintentos"
+          description: "{{ $value }} comprobantes requieren revisión y reintento manual."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiafiscaldocumentsexhausted"
+      - alert: FudiaFiscalBacklog
+        expr: fudia_outbox_oldest_age_seconds{queue="fiscal"} > 900
+        for: 10m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Emisión de comprobantes detenida"
+          description: "El comprobante pendiente más antiguo espera {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiafiscalbacklog"
+      - alert: FudiaFiscalFailing
+        expr: fudia_outbox_retrying_count{queue="fiscal"} > 5
+        for: 15m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "SUNAT u OSE devuelven errores técnicos"
+          description: "{{ $value }} comprobantes en estado de error esperan reintento."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiafiscalbacklog"
+      - alert: FudiaFiscalRejected
+        expr: fudia_fiscal_rejected_recent_count > 0
+        for: 0m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "SUNAT rechazó comprobantes en los últimos 15 minutos"
+          description: "{{ $value }} rechazos: requieren corrección de datos o nota de crédito, no un reintento."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiafiscalrejected"
+
+  - name: fudia-business
+    rules:
+      - alert: FudiaDeliveryStalled
+        expr: fudia_delivery_stalled_count > 0
+        for: 5m
+        labels: { severity: P1, team: backend }
+        annotations:
+          summary: "Despachos de delivery sin avance hace más de 10 minutos"
+          description: "{{ $value }} despachos siguen buscando central o aceptados sin movimiento."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiadeliverystalled"
       - alert: FudiaDetectedPaymentsAwaitingReview
         expr: fudia_pay_unassociated_count > 5
         for: 15m
-        labels: { severity: P2 }
-        annotations: { summary: "Pagos detectados esperan revisión opcional en caja" }
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Pagos detectados esperan revisión opcional en caja"
+          description: "{{ $value }} notificaciones Yape/Plin sin asociar hace más de 15 minutos. La asociación es opcional."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiadetectedpaymentsawaitingreview"
+
+  - name: fudia-mailing
+    rules:
+      - alert: FudiaMailingDead
+        expr: delta(fudia_outbox_dead_count{queue="mailing"}[1h]) > 0
+        for: 0m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Correos agotaron sus intentos"
+          description: "{{ $value }} correos pasaron a agotados en la última hora."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiamailingdead"
+      - alert: FudiaMailingBacklog
+        expr: fudia_outbox_oldest_age_seconds{queue="mailing"} > 3600
+        for: 15m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Correos pendientes hace más de una hora"
+          description: "El correo pendiente más antiguo espera {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiamailingdead"
+      - alert: FudiaMailingAlertsUnconfigured
+        # Métrica publicada por el emisor de correo (docs/18_MAILING.md).
+        expr: fudia_mailing_alerts_unconfigured > 0
+        for: 30m
+        labels: { severity: P2, team: backend }
+        annotations:
+          summary: "Las alertas por correo no tienen destinatarios o transporte"
+          description: "El evaluador de alertas por correo no puede avisar; Alertmanager sigue siendo el canal principal."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiamailingdead"
+
+  - name: fudia-infrastructure
+    rules:
+      - alert: FudiaBackupFailed
+        expr: fudia_backup_last_run_failed == 1
+        for: 0m
+        labels: { severity: P1, team: infrastructure }
+        annotations:
+          summary: "El último backup de Cloud SQL falló"
+          description: "Instancia {{ $labels.database_id }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiabackupfailed"
+      - alert: FudiaBackupTooOld
+        expr: time() - fudia_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 15m
+        labels: { severity: P1, team: infrastructure }
+        annotations:
+          summary: "Sin backup exitoso en las últimas 26 horas"
+          description: "Último backup correcto hace {{ $value | humanizeDuration }} (instancia {{ $labels.database_id }})."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiabackupfailed"
+      - alert: FudiaBackupMissing
+        expr: absent(fudia_backup_last_success_timestamp_seconds)
+        for: 6h
+        labels: { severity: P2, team: infrastructure }
+        annotations:
+          summary: "No hay métrica de verificación de backups"
+          description: "El job que publica fudia_backup_* no reporta: los backups no están siendo verificados."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiabackupmissing"
+      - alert: FudiaCertificateExpiring
+        expr: probe_ssl_earliest_cert_expiry{job="fudia-blackbox"} - time() < 14 * 86400
+        for: 1h
+        labels: { severity: P2, team: infrastructure }
+        annotations:
+          summary: "Certificado TLS de {{ $labels.instance }} vence en menos de 14 días"
+          description: "Vence en {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiacertificateexpiring"
+      - alert: FudiaCertificateExpiringCritical
+        expr: probe_ssl_earliest_cert_expiry{job="fudia-blackbox"} - time() < 3 * 86400
+        for: 10m
+        labels: { severity: P1, team: infrastructure }
+        annotations:
+          summary: "Certificado TLS de {{ $labels.instance }} vence en menos de 3 días"
+          description: "Vence en {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/rogeliofernandezdev/fudia/blob/master/foods-backend/docs/19_RUNBOOKS.md#fudiacertificateexpiring"

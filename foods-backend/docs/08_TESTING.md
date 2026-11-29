@@ -372,3 +372,34 @@ de empresa, no solo llamando directamente a handlers.
   único de `payment_id`. El ciclo bajada/subida de ambas migraciones y la
   verificación previa de 000160 con cobros repetidos se probaron con `psql`
   dentro de una transacción revertida.
+
+## Correlación, trazas, métricas operativas y terminación (2026-11-29)
+
+`internal/platform/observability/correlation_test.go` comprueba que
+`X-Request-ID`/`X-Correlation-ID` solo se aceptan con 8–64 caracteres
+`[A-Za-z0-9._:-]`, que el handler de slog agrega identificadores sin duplicar
+claves, que un `traceparent` válido conserva su trace id y uno inválido o
+ausente genera otro, que los trabajos se correlacionan por la fila procesada y
+que `ErrorAttrs` no filtra mensajes, direcciones ni credenciales. Sin
+`OTEL_EXPORTER_OTLP_ENDPOINT` no hay tracer; con un colector `httptest` los spans
+continúan la traza del llamador y llegan por OTLP/HTTP a `/v1/traces`.
+
+En `cmd/api`: `correlation_test.go` verifica que un log del caso de uso y la
+línea de acceso comparten `request_id`, `correlation_id`, `trace_id`, empresa y
+local, sin registrar la URL concreta; `shutdown_test.go`, que tras SIGTERM
+readiness responde 503 de inmediato, liveness sigue en 200 y `Shutdown` empieza
+recién después del drenaje, y que drenaje + cierre por defecto quedan bajo los
+10 s de Cloud Run; `operations_metrics_test.go` valida el formato de exposición
+(un `TYPE` por familia, muestras contiguas) y, con `DATABASE_URL`, el endpoint
+completo sobre la base migrada (colas `customer`/`delivery`/`fiscal`/`mailing`,
+latencias, reintentos, esperas del pool, sin etiquetas por empresa y
+`fudia_ready 0` al terminar).
+
+Reglas y Alertmanager se validan con las herramientas oficiales (runbooks en
+[19_RUNBOOKS.md](19_RUNBOOKS.md)):
+
+```
+docker run --rm --entrypoint promtool -v "$PWD/operations:/ops:ro" prom/prometheus:v3.5.0 check rules /ops/alerts.rules.yml
+# Sustituir las variables ${...} por valores de prueba en una copia temporal y:
+docker run --rm --entrypoint amtool -v "<copia>:/am:ro" prom/alertmanager:v0.28.1 check-config /am/alertmanager.yml
+```

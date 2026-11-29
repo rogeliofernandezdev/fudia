@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/subtle"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -28,29 +27,26 @@ func operationsAuth(key func() string, next http.Handler) http.Handler {
 	})
 }
 
-func registerOperations(mux *http.ServeMux, db *pgxpool.Pool, metrics *observability.HTTPMetrics) {
+func registerOperations(mux *http.ServeMux, lifetime context.Context, db *pgxpool.Pool, metrics *observability.HTTPMetrics) {
 	reports := reportapp.NewOperationalReports(reportpg.New(db))
 	key := func() string { return os.Getenv("FUDIA_OPERATIONS_KEY") }
 	mux.Handle("GET /internal/operations/metrics", operationsAuth(key, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
+		pingCtx, cancelPing := context.WithTimeout(ctx, 2*time.Second)
+		dbUp := db.Ping(pingCtx) == nil
+		cancelPing()
 		values, err := reports.Metrics(ctx)
 		if err != nil {
+			// Still answer 200: the scrape must report the database as down
+			// (fudia_db_up 0) instead of looking like a missing target.
 			slog.ErrorContext(ctx, "operational_metrics_failed", observability.ErrorAttrs(err)...)
-			httpapi.Fail(w, 503, "metrics_unavailable", "Métricas no disponibles.")
-			return
 		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		metrics.WritePrometheus(w)
-		for _, m := range values {
-			if m.Queue != "" {
-				fmt.Fprintf(w, "%s{queue=%q} %g\n", m.Name, m.Queue, m.Value)
-			} else {
-				fmt.Fprintf(w, "%s %g\n", m.Name, m.Value)
-			}
-		}
-		stats := db.Stat()
-		fmt.Fprintf(w, "fudia_db_pool_acquired %d\nfudia_db_pool_max %d\nfudia_db_pool_empty_acquires_total %d\n", stats.AcquiredConns(), stats.MaxConns(), stats.EmptyAcquireCount())
+		writeProcessMetrics(w, processState{dbUp: dbUp, ready: dbUp && lifetime.Err() == nil, operationalUp: err == nil})
+		writeOperationalMetrics(w, values)
+		writePoolMetrics(w, db.Stat())
 	})))
 	mux.Handle("GET /internal/operations/reconciliation", operationsAuth(key, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)

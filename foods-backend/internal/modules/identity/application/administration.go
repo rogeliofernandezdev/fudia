@@ -8,6 +8,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/identity/domain"
 	mailing "github.com/foods-platform/foods-backend/internal/modules/mailing/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"log/slog"
@@ -318,11 +319,11 @@ func (a *Administration) notifySignup(ctx context.Context, s requestscope.Scope,
 	}
 	destination, err := a.repo.ContextDestination(ctx, s.OrganizationID, s.LocationID)
 	if err != nil {
-		slog.WarnContext(ctx, "signup_mail_destination_unavailable", "error", err.Error())
+		slog.WarnContext(ctx, "signup_mail_destination_unavailable", observability.ErrorAttrs(err)...)
 		return
 	}
 	if err = a.mailer.SendSignup(ctx, mailing.SignupWelcome{Name: in.FullName, Email: in.Email, Organization: destination.OrganizationName}); err != nil {
-		slog.WarnContext(ctx, "signup_mail_failed", "error", err.Error())
+		slog.WarnContext(ctx, "signup_mail_failed", observability.ErrorAttrs(err)...)
 	}
 }
 func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope, id string, active bool) error {

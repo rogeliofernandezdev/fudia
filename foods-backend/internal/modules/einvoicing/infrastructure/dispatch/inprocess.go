@@ -7,6 +7,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 )
 
 type InProcess struct {
@@ -19,10 +21,13 @@ func NewInProcess(process func(context.Context, string) error) InProcess {
 
 func (d InProcess) Dispatch(documentID string) {
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		ctx, end := observability.StartJob(context.Background(), "fiscal_document", documentID)
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
-		if err := d.process(ctx, documentID); err != nil {
-			slog.Error("einvoicing_dispatch_failed", "document_id", documentID, "error", err.Error())
+		err := d.process(ctx, documentID)
+		end(err)
+		if err != nil {
+			slog.ErrorContext(ctx, "einvoicing_dispatch_failed", append([]any{"document_id", documentID}, observability.ErrorAttrs(err)...)...)
 		}
 	}()
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/einvoicing/providers/sunat"
 	einvoicinghttp "github.com/foods-platform/foods-backend/internal/modules/einvoicing/transport/http"
 	orgcontracts "github.com/foods-platform/foods-backend/internal/modules/organizations/contracts"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/secretbox"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -33,7 +34,7 @@ func newEInvoicing(db *pgxpool.Pool, work unitofwork.Manager, audit audit.Reposi
 		documents.WithCipher(keyring)
 		settings.WithCipher(keyring)
 	} else if err != secretbox.ErrNotConfigured {
-		slog.Error("einvoicing_master_key_invalid", "error", err.Error())
+		slog.Error("einvoicing_master_key_invalid", observability.ErrorAttrs(err)...)
 	}
 	return documents, einvoicinghttp.New(documents, settings, func() string { return os.Getenv("FUDIA_EINVOICING_WORKER_KEY") })
 }

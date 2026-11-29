@@ -68,6 +68,9 @@ Cloud Run exige el transporte HTTP porque bloquea los puertos SMTP.
 La clave privada FUDIA_OPERATIONS_KEY habilita métricas y conciliación de solo
 lectura. Aplicar migraciones antes del API; no publicar esa clave en clientes.
 
+Correlación de logs, trazas OTLP opcionales, alertas, Alertmanager y
+procedimientos por alerta: [docs/19_RUNBOOKS.md](docs/19_RUNBOOKS.md).
+
 Una restauración local aislada puede verificarse con go run ./cmd/verify-restore,
 configurando RESTORE_DATABASE_URL hacia localhost y una base foods_restore_*.
 El comando no carga .env ni escribe datos.

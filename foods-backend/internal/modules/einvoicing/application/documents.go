@@ -13,6 +13,7 @@ import (
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	orgcontracts "github.com/foods-platform/foods-backend/internal/modules/organizations/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 )
 
 // OrderSource reads the charged order (items, delivery fee, total).
@@ -311,7 +312,12 @@ func (a *Documents) Sweep(ctx context.Context, limit int) (int, error) {
 			failures = append(failures, ctx.Err())
 			break
 		}
-		if err := a.Process(ctx, id); err != nil {
+		// Each document logs under its own correlation (its id), so every
+		// retry of the same comprobante can be followed across sweeps.
+		itemCtx, end := observability.StartJob(ctx, "fiscal_document", id)
+		err := a.Process(itemCtx, id)
+		end(err)
+		if err != nil {
 			failures = append(failures, err)
 		}
 		processed++

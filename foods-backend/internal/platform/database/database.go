@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"os"
 	"strconv"
@@ -32,6 +33,10 @@ func Open(ctx context.Context) (*pgxpool.Pool, error) {
 	config.HealthCheckPeriod = 30 * time.Second
 	if config.ConnConfig.ConnectTimeout == 0 {
 		config.ConnConfig.ConnectTimeout = 5 * time.Second
+	}
+	// Spans per statement only when OpenTelemetry export is configured.
+	if tracer := observability.Tracer(); tracer != nil {
+		config.ConnConfig.Tracer = queryTracer{tracer: tracer}
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {

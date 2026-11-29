@@ -10,6 +10,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	einvoicing "github.com/foods-platform/foods-backend/internal/modules/einvoicing/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
 
@@ -142,7 +143,7 @@ func (a *Payments) depositOptions(ctx context.Context, s scope, orderID string) 
 	options, err := a.deposits.DepositOptions(ctx, s, orderID)
 	if err != nil {
 		// El cobro sigue sin garantías, pero el fallo debe quedar visible en el log.
-		slog.Default().Warn("deposit_options_failed", "order", orderID, "error", err)
+		slog.WarnContext(ctx, "deposit_options_failed", append([]any{"order_id", orderID}, observability.ErrorAttrs(err)...)...)
 		return []domain.DepositOption{}
 	}
 	return options
@@ -263,20 +264,19 @@ func (a *Payments) IssueRetainedReceipt(ctx context.Context, s scope, orderID st
 		Customer:     einvoicing.Customer{Name: strings.TrimSpace(order.CustomerName)},
 	})
 	if err != nil || ref.ID == "" {
-		slog.Default().Info("retained_deposit_receipt_skipped", "order", orderID, "reason", errorText(err))
+		attrs := []any{"order_id", orderID}
+		if err != nil {
+			attrs = append(attrs, observability.ErrorAttrs(err)...)
+		} else {
+			attrs = append(attrs, "reason", "no_fiscal_document")
+		}
+		slog.InfoContext(ctx, "retained_deposit_receipt_skipped", attrs...)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return
 	}
 	a.fiscal.Dispatch(ref.ID)
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
 }
 
 // RetainBatch acota cuántas garantías retiene cada barrido.

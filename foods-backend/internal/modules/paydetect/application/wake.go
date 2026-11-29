@@ -9,6 +9,7 @@ import (
 
 	"github.com/foods-platform/foods-backend/internal/modules/paydetect/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 )
 
 // ErrPushTokenGone lo devuelve el Pusher cuando el servicio de push ya no
@@ -88,7 +89,7 @@ func (w *Waker) Wake(ctx context.Context, s scope, now time.Time) (domain.WakeRe
 		default:
 			// Caja no se entera (es de mejor esfuerzo), pero queda en el log: sin
 			// esto, una cuota o un permiso de FCM fallaban en silencio.
-			slog.Warn("pay_wake_push_failed", "device_id", targets[i].DeviceID, "error", err.Error())
+			slog.WarnContext(ctx, "pay_wake_push_failed", append([]any{"device_id", targets[i].DeviceID}, observability.ErrorAttrs(err)...)...)
 		}
 	}
 	return domain.WakeResult{Devices: devices, Sent: sent}, nil

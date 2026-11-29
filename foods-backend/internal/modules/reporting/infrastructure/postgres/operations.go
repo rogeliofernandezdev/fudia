@@ -28,8 +28,37 @@ func (r *Repository) OperationalMetrics(ctx context.Context) ([]application.Oper
  FROM queues q LEFT JOIN notices n USING(queue) GROUP BY q.queue
  ), fiscal AS (
  SELECT count(*) FILTER(WHERE attempts<max_attempts) pending,count(*) FILTER(WHERE attempts>=max_attempts) dead,
- COALESCE(EXTRACT(epoch FROM now()-min(created_at) FILTER(WHERE attempts<max_attempts)),0) age
+ COALESCE(EXTRACT(epoch FROM now()-min(created_at) FILTER(WHERE attempts<max_attempts)),0) age,
+ count(*) FILTER(WHERE status='ERROR' AND attempts<max_attempts) retrying
  FROM fiscal_documents WHERE status IN ('PENDING','SENDING','ERROR')
+ ), mailing AS (
+ SELECT count(*) FILTER(WHERE status='pending') pending,count(*) FILTER(WHERE status='dead') dead,
+ COALESCE(EXTRACT(epoch FROM now()-min(created_at) FILTER(WHERE status='pending')),0) age,
+ count(*) FILTER(WHERE status='pending' AND attempts>0) retrying
+ FROM mailing_messages WHERE status IN ('pending','dead')
+ ), notice_retrying AS (
+ SELECT q.queue,count(n.queue) FILTER(WHERE n.attempts BETWEEN 1 AND 4 AND n.created_at>now()-interval '2 hours'
+ AND (n.claimed_until IS NULL OR n.claimed_until<now())) retrying
+ FROM queues q LEFT JOIN (
+ SELECT 'customer'::text queue,attempts,created_at,claimed_until FROM customer_notices WHERE status='pending'
+ UNION ALL SELECT 'delivery',attempts,created_at,claimed_until FROM delivery_partner_messages WHERE status='pending'
+ ) n USING(queue) GROUP BY q.queue
+ ), published AS (
+ -- Commit→publish over the last 15 minutes: creation (committed with the
+ -- business change) until the consumer confirmed, SUNAT accepted or the
+ -- provider took the mail. attempts>1 (mail: >0) means it needed a retry.
+ SELECT 'customer'::text queue,EXTRACT(epoch FROM dispatched_at-created_at) latency,attempts>1 retried
+ FROM customer_notices WHERE status='dispatched' AND dispatched_at>now()-interval '15 minutes'
+ UNION ALL SELECT 'delivery',EXTRACT(epoch FROM dispatched_at-created_at),attempts>1
+ FROM delivery_partner_messages WHERE status='dispatched' AND dispatched_at>now()-interval '15 minutes'
+ UNION ALL SELECT 'fiscal',EXTRACT(epoch FROM accepted_at-created_at),attempts>1
+ FROM fiscal_documents WHERE accepted_at IS NOT NULL AND accepted_at>now()-interval '15 minutes'
+ UNION ALL SELECT 'mailing',EXTRACT(epoch FROM delivered_at-created_at),attempts>0
+ FROM mailing_messages WHERE status='delivered' AND delivered_at>now()-interval '15 minutes'
+ ), published_totals AS (
+ SELECT q.queue,count(p.queue) published,count(p.queue) FILTER(WHERE p.retried) retried,
+ COALESCE(avg(p.latency),0) avg_latency,COALESCE(max(p.latency),0) max_latency
+ FROM (SELECT unnest(ARRAY['customer','delivery','fiscal','mailing']) queue) q LEFT JOIN published p USING(queue) GROUP BY q.queue
  )
  SELECT 'fudia_outbox_pending_count',queue,pending::float8 FROM totals
  UNION ALL SELECT 'fudia_outbox_dead_count',queue,dead::float8 FROM totals
@@ -37,6 +66,18 @@ func (r *Repository) OperationalMetrics(ctx context.Context) ([]application.Oper
  UNION ALL SELECT 'fudia_outbox_pending_count','fiscal',pending::float8 FROM fiscal
  UNION ALL SELECT 'fudia_outbox_dead_count','fiscal',dead::float8 FROM fiscal
  UNION ALL SELECT 'fudia_outbox_oldest_age_seconds','fiscal',age::float8 FROM fiscal
+ UNION ALL SELECT 'fudia_outbox_pending_count','mailing',pending::float8 FROM mailing
+ UNION ALL SELECT 'fudia_outbox_dead_count','mailing',dead::float8 FROM mailing
+ UNION ALL SELECT 'fudia_outbox_oldest_age_seconds','mailing',age::float8 FROM mailing
+ UNION ALL SELECT 'fudia_outbox_retrying_count',queue,retrying::float8 FROM notice_retrying
+ UNION ALL SELECT 'fudia_outbox_retrying_count','fiscal',retrying::float8 FROM fiscal
+ UNION ALL SELECT 'fudia_outbox_retrying_count','mailing',retrying::float8 FROM mailing
+ UNION ALL SELECT 'fudia_outbox_published_recent_count',queue,published::float8 FROM published_totals
+ UNION ALL SELECT 'fudia_outbox_published_after_retry_recent_count',queue,retried::float8 FROM published_totals
+ UNION ALL SELECT 'fudia_outbox_publish_latency_avg_seconds',queue,avg_latency::float8 FROM published_totals
+ UNION ALL SELECT 'fudia_outbox_publish_latency_max_seconds',queue,max_latency::float8 FROM published_totals
+ UNION ALL SELECT 'fudia_fiscal_rejected_recent_count','',count(*)::float8 FROM fiscal_documents
+ WHERE status='REJECTED' AND updated_at>now()-interval '15 minutes'
  UNION ALL SELECT 'fudia_pay_unassociated_count','',count(*)::float8 FROM pay_notifications
  WHERE status='detected' AND created_at<now()-interval '15 minutes'
  UNION ALL SELECT 'fudia_delivery_stalled_count','',count(*)::float8 FROM delivery_dispatches
