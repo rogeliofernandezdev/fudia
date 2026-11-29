@@ -16,6 +16,31 @@ import (
 type QROrderInput = contracts.QROrderInput
 type TableSubmission = contracts.TableSubmission
 
+// runBeforeCommit runs the caller's hook in the order transaction (txCtx). A
+// nil order is reread so the hook sees the persisted totals of an added round.
+func (a *Orders) runBeforeCommit(txCtx context.Context, s scope, hook contracts.BeforeCommit, orderID string, order *domain.Order) error {
+	if hook == nil {
+		return nil
+	}
+	var current domain.Order
+	if order != nil {
+		current = *order
+	} else {
+		var err error
+		if current, err = a.repo.Record(txCtx, s, orderID); err != nil {
+			return apperror.Wrap(apperror.Unavailable, "order_unavailable", "No pudimos registrar el aviso del pedido.", err)
+		}
+	}
+	if err := hook(txCtx, current); err != nil {
+		var failure *apperror.Error
+		if errors.As(err, &failure) {
+			return err
+		}
+		return apperror.Wrap(apperror.Unavailable, "order_unavailable", "No pudimos registrar el aviso del pedido.", err)
+	}
+	return nil
+}
+
 func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token string, in QROrderInput) (TableSubmission, error) {
 	var result TableSubmission
 	in.CustomerName = strings.TrimSpace(in.CustomerName)
@@ -175,6 +200,9 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 		if _, err = a.repo.AuditQRAppend(tx.Context(), s, tableID, in, openOrderID, openChannel); err != nil {
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar la trazabilidad del pedido.")
 		}
+		if err = a.runBeforeCommit(tx.Context(), s, in.BeforeCommit, openOrderID, nil); err != nil {
+			return result, err
+		}
 		if err = tx.Commit(ctx); err != nil {
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos confirmar los productos adicionales.")
 		}
@@ -242,6 +270,9 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 	}
 	if _, err = a.repo.AuditQRCreated(tx.Context(), s, tableID, in, out); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar la trazabilidad del pedido.")
+	}
+	if err = a.runBeforeCommit(tx.Context(), s, in.BeforeCommit, out.ID, &out); err != nil {
+		return result, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos confirmar el pedido.")

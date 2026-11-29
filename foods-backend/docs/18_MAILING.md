@@ -38,9 +38,27 @@ mismas etiquetas suaves del sistema visual (`Status`).
 solo encola (sin red dentro de transacciones de negocio), el barrido reclama
 con `FOR UPDATE SKIP LOCKED` y lease de dos minutos, entrega y marca; un fallo
 agenda reintento con backoff exponencial (1→30 min con jitter) y tras 5
-intentos el mensaje pasa a `dead` para revisión. El envío es *best effort*:
-la bienvenida de registro nunca bloquea el alta del usuario (igual que la
-auditoría).
+intentos el mensaje pasa a `dead` para revisión.
+
+Fencing (migración `000164`, 2026-11-29): el reclamo **consume el intento**
+(`attempts+1`) y genera un `processing_token` con `gen_random_uuid()`. Solo
+quien conserva ese token marca entregado, fallido o libera el mensaje; un
+despachador antiguo recibe `ErrLeaseLost` y no escribe. Un despachador que cae
+a mitad del envío gasta su intento: al vencer la concesión otro lo retoma y,
+agotados los 5, el siguiente reclamo lo pasa a `dead` en vez de reintentarlo
+para siempre. Si en una tanda ya pasó media concesión, los mensajes aún no
+enviados se liberan devolviendo su intento. Los logs no incluyen el
+destinatario ni el texto del error del proveedor (solo tipo, id técnico,
+intentos y clase de error); `last_error` guarda hasta 300 caracteres para la
+pantalla de Plataforma.
+
+`Enqueue` y la consulta del switch usan la transacción del llamador cuando el
+contexto la trae. La bienvenida de registro se encola **en la transacción del
+alta del usuario**, junto con su auditoría (`user.created`/`user.updated`): un
+rollback no deja correo ni auditoría, y un commit nunca pierde ninguno. El
+envío sigue siendo asíncrono; kill-switch, switch apagado o correo mal formado
+solo omiten la bienvenida. Un fallo de la base al encolar o auditar sí falla el
+guardado con `user_unavailable`, porque la transacción ya no puede confirmarse.
 
 ## Transportes
 
@@ -69,11 +87,53 @@ las condiciones respaldadas en la base, alineadas con
 
 Las reglas de tasa 5xx y latencia p95 viven en métricas de proceso y quedan
 para un collector futuro; este evaluador no las duplica. Los destinatarios
-vienen de `MAILING_OPS_RECIPIENTS` (nunca del repositorio ni del llamador) y
-la deduplicación es por instancia y condición con ventana de silencio de 30
-minutos: con más de una réplica puede avisarse dos veces, lo aceptable para
-avisos informativos. Un aviso que no logra encolar libera su ventana y se
-reintenta en la siguiente pasada.
+vienen de `MAILING_OPS_RECIPIENTS` (nunca del repositorio ni del llamador).
+
+Estado compartido (migración `000164`): `mailing_alert_states` guarda por
+condición `open`/`resolved` y la última notificación. Cada condición se evalúa
+en una transacción que bloquea su fila, cambia el estado y encola el correo:
+réplicas y reinicios deciden un solo aviso por ventana de silencio (30 min).
+Cuando la condición deja de cumplirse se envía **una** notificación de
+resolución («Fudia · Resuelta: …»); si reaparece es una apertura nueva. Un
+correo que no logra encolar revierte el cambio de estado y se reintenta en la
+siguiente pasada. La primera evaluación corre al arrancar.
+
+Configuración incompleta: con `MAILING_ENABLED` apagado, sin transporte o sin
+destinatarios el evaluador no falla en silencio: registra una sola vez
+`mailing_alerts_unconfigured` con el motivo (`mailing_disabled`,
+`transport_unavailable`, `no_recipients`), no toca el estado (las condiciones
+abiertas se avisan al configurarlo) y `GET /internal/operations/metrics`
+expone `fudia_mailing_alerts_unconfigured 1`.
+
+## Retención y reencolado manual
+
+Un trabajo horario (`internal/platform/maintenance`, arrancado en `cmd/api`)
+borra en lotes de 500 filas, hasta 20 lotes por tabla y pasada, con
+`FOR UPDATE SKIP LOCKED`:
+
+| Variable | Default | Filas |
+| --- | --- | --- |
+| `FUDIA_RETENTION_NOTICE_DAYS` | 90 | `customer_notices` y `delivery_partner_messages` despachados, o agotados (5 intentos o ventana de 2 h) sin concesión viva |
+| `FUDIA_RETENTION_MAIL_DAYS` | 90 | `mailing_messages` `delivered`/`dead` |
+| `FUDIA_RETENTION_OPERATION_DAYS` | 180 | `operation_requests` completadas |
+
+`0` desactiva cada grupo. Nunca borra pendientes vigentes ni filas en
+concesión ni solicitudes sin completar. La retención del diario idempotente
+debe superar la ventana de reintento de los clientes (el diario del admin web
+conserva un intento incierto 15 minutos; se aplica un piso de 1 día) y lo que
+el negocio necesite para reconstruir respuestas de documentos; ajustarla a la
+baja solo con esa revisión. La migración `000165` agrega los índices parciales
+de borrado.
+
+`POST /internal/operations/reconciliation/requeue` (clave
+`FUDIA_OPERATIONS_KEY`) reencola elementos agotados: `customer_notice`,
+`delivery_message` (solo dentro de su ventana de 2 h: un aviso caducado no se
+reenvía) y `mailing` (`dead`). Es vista previa por defecto; con
+`"dryRun":false` exige `operator` (o cabecera `X-Fudia-Operator`), una
+etiqueta sin correo ni datos personales, admite `ticket` corto, acepta hasta 50
+elementos y escribe la fila de `operation_repairs` con los intentos previos en
+la misma transacción. Los comprobantes fiscales no se reencolan aquí: usan
+`POST /v1/admin/fiscal-documents/{id}/retry`, que conserva serie y número.
 
 ## Extremos y límites conocidos
 

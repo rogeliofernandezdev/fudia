@@ -173,7 +173,7 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 	mailingTransport := mailingsender.FromEnvironment()
 	mailing := mailingapp.NewService(mailingSettings, mailingMessages, mailingTransport, mailingMaster, mailingAppLink, mailingOpsRecipients)
 	operationalReports := reportapp.NewOperationalReports(reportpg.New(db))
-	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports})
+	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports}, mailingpg.NewAlertStates(db), work)
 
 	return httpapi.NewWithHandlers(httpapi.Handlers{
 		Live: live,

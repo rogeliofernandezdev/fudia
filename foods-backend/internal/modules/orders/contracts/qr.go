@@ -2,7 +2,18 @@
 // Consumers do not depend on Orders use-case implementations.
 package contracts
 
-import "github.com/foods-platform/foods-backend/internal/modules/orders/domain"
+import (
+	"context"
+
+	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
+)
+
+// BeforeCommit lets the caller write its own durable records (for example the
+// staff notice of a Concierge order) in the Orders transaction. It runs only
+// when a new order or round was persisted, never on an idempotent replay; ctx
+// carries the transaction and an error rolls the whole order back. Order holds
+// the persisted order (for an added round, its id, code, customer and total).
+type BeforeCommit func(ctx context.Context, order Order) error
 
 type QROrderInput struct {
 	CustomerName   string                  `json:"customerName"`
@@ -11,6 +22,8 @@ type QROrderInput struct {
 	RequestID      string                  `json:"requestId"`
 	Notes          string                  `json:"notes"`
 	Items          []domain.OrderItemInput `json:"items"`
+	// BeforeCommit is not part of the payload nor of its idempotency hash.
+	BeforeCommit BeforeCommit `json:"-"`
 }
 
 type TableSubmission struct {
@@ -51,6 +64,8 @@ type ConciergeDeliveryInput struct {
 	Items              []domain.OrderItemInput `json:"items"`
 	// CounterTableID es el mostrador del QR que originó una venta por mostrador; solo se audita.
 	CounterTableID string `json:"-"`
+	// BeforeCommit is not part of the payload nor of its idempotency hash.
+	BeforeCommit BeforeCommit `json:"-"`
 }
 
 // ConciergeOrderState indica si el pedido de una conversación sigue en

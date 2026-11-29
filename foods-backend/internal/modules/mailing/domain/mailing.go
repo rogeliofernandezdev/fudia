@@ -65,9 +65,11 @@ type Content struct {
 }
 
 // ClaimedMessage is a due message leased to a dispatcher.
+// Attempts already counts this claim; Token fences the result writes.
 type ClaimedMessage struct {
 	ID, Type, Recipient, Subject, Body string
 	Attempts                           int
+	Token                              string
 }
 
 const templateFooter = "\n\n— Fudia\nEste correo es operativo; no respondas a esta dirección."
@@ -128,6 +130,16 @@ func Render(kind string, data map[string]string) (Content, error) {
 		at := get("detectedAt")
 		if at == "" {
 			at = time.Now().UTC().Format("2006-01-02 15:04 MST")
+		}
+		if get("state") == "resolved" {
+			return Content{
+				Subject: "Fudia · Resuelta: " + condition,
+				Body: "Una condición operativa avisada antes dejó de cumplirse.\n\n" +
+					"Condición: " + condition + "\n" +
+					"Detalle: " + detail + "\n" +
+					"Resuelta: " + at + "\n\n" +
+					"Consulta las métricas del backend (GET /internal/operations/metrics) para confirmar el estado." + templateFooter,
+			}, nil
 		}
 		return Content{
 			Subject: "Fudia · " + condition,

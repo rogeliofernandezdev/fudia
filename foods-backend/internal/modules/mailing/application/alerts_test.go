@@ -6,17 +6,19 @@ import (
 	"time"
 
 	"github.com/foods-platform/foods-backend/internal/modules/mailing/contracts"
+	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
 
 type fakeSource struct{ snapshot ConditionsSnapshot }
 
-func (f fakeSource) Snapshot(context.Context) (ConditionsSnapshot, error) {
+func (f *fakeSource) Snapshot(context.Context) (ConditionsSnapshot, error) {
 	return f.snapshot, nil
 }
 
 type fakeNotifier struct {
-	calls []contracts.OpsAlert
-	fail  bool
+	calls        []contracts.OpsAlert
+	fail         bool
+	unconfigured string
 }
 
 func (f *fakeNotifier) SendOpsAlert(_ context.Context, in contracts.OpsAlert) error {
@@ -27,22 +29,74 @@ func (f *fakeNotifier) SendOpsAlert(_ context.Context, in contracts.OpsAlert) er
 	return nil
 }
 
+func (f *fakeNotifier) AlertsConfigured() (bool, string) {
+	return f.unconfigured == "", f.unconfigured
+}
+
 var errFake = fakeError{}
 
 type fakeError struct{}
 
 func (fakeError) Error() string { return "enqueue failed" }
 
-func newTestAlerts(notify *fakeNotifier, source ConditionsSource) *Alerts {
-	alerts := NewAlerts(notify, source)
-	alerts.now = func() time.Time { return time.Unix(0, 0).UTC() }
-	return alerts
+// fakeWork applies staged state changes only on commit, like a transaction.
+type fakeWork struct{ states *fakeStates }
+type fakeTx struct {
+	ctx    context.Context
+	states *fakeStates
+}
+
+func (w fakeWork) Begin(ctx context.Context, _ unitofwork.Options) (unitofwork.Transaction, error) {
+	w.states.staged = map[string]fakeState{}
+	return &fakeTx{ctx: ctx, states: w.states}, nil
+}
+func (t *fakeTx) Context() context.Context { return t.ctx }
+func (t *fakeTx) Commit(context.Context) error {
+	for key, state := range t.states.staged {
+		t.states.rows[key] = state
+	}
+	t.states.staged = nil
+	return nil
+}
+func (t *fakeTx) Rollback(context.Context) error { t.states.staged = nil; return nil }
+
+type fakeState struct {
+	open     bool
+	notified time.Time
+}
+
+type fakeStates struct {
+	rows   map[string]fakeState
+	staged map[string]fakeState
+	now    time.Time
+}
+
+func (f *fakeStates) Open(_ context.Context, key string, quiet time.Duration) (bool, error) {
+	row, ok := f.rows[key]
+	if ok && row.open && f.now.Sub(row.notified) < quiet {
+		return false, nil
+	}
+	f.staged[key] = fakeState{open: true, notified: f.now}
+	return true, nil
+}
+
+func (f *fakeStates) Resolve(_ context.Context, key string) (bool, error) {
+	row, ok := f.rows[key]
+	if !ok || !row.open {
+		return false, nil
+	}
+	f.staged[key] = fakeState{open: false, notified: row.notified}
+	return true, nil
+}
+
+func newTestAlerts(notify *fakeNotifier, source ConditionsSource) (*Alerts, *fakeStates) {
+	states := &fakeStates{rows: map[string]fakeState{}, now: time.Unix(0, 0).UTC()}
+	return NewAlerts(notify, source, states, fakeWork{states}), states
 }
 
 func TestAlertsNotifyOncePerQuietWindow(t *testing.T) {
 	notify := &fakeNotifier{}
-	source := fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 3}}
-	alerts := newTestAlerts(notify, source)
+	alerts, states := newTestAlerts(notify, &fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 3}})
 	ctx := context.Background()
 	for range 3 {
 		if err := alerts.Evaluate(ctx); err != nil {
@@ -53,31 +107,70 @@ func TestAlertsNotifyOncePerQuietWindow(t *testing.T) {
 		t.Fatalf("quiet window broken: %d notifications", len(notify.calls))
 	}
 	// La ventana vence y vuelve a notificar una sola vez.
-	alerts.now = func() time.Time { return time.Unix(0, 0).UTC().Add(defaultQuiet + time.Minute) }
+	states.now = states.now.Add(defaultQuiet + time.Minute)
 	for range 2 {
 		if err := alerts.Evaluate(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(notify.calls) != 2 {
-		t.Fatalf("expected a second notification, got %d", len(notify.calls))
+	if len(notify.calls) != 2 || notify.calls[0].Condition != conditionOutboxDead || notify.calls[1].Resolved {
+		t.Fatalf("expected a second open notification, got %+v", notify.calls)
 	}
-	if notify.calls[0].Condition != conditionOutboxDead {
-		t.Fatalf("condition=%q", notify.calls[0].Condition)
+}
+
+func TestAlertsSharedStateSurvivesRestart(t *testing.T) {
+	notify := &fakeNotifier{}
+	source := &fakeSource{snapshot: ConditionsSnapshot{FiscalDead: 1}}
+	first, states := newTestAlerts(notify, source)
+	if err := first.Evaluate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// Otra réplica o un reinicio comparte el estado persistido: no repite.
+	second := NewAlerts(notify, source, states, fakeWork{states})
+	if err := second.Evaluate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(notify.calls) != 1 {
+		t.Fatalf("restart duplicated the alert: %+v", notify.calls)
+	}
+}
+
+func TestAlertsSendResolutionOnce(t *testing.T) {
+	notify := &fakeNotifier{}
+	source := &fakeSource{snapshot: ConditionsSnapshot{OutboxOldestAgeSeconds: 900}}
+	alerts, _ := newTestAlerts(notify, source)
+	ctx := context.Background()
+	if err := alerts.Evaluate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	source.snapshot = ConditionsSnapshot{}
+	for range 2 {
+		if err := alerts.Evaluate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(notify.calls) != 2 || !notify.calls[1].Resolved || notify.calls[1].Condition != conditionOutboxStall || notify.calls[1].Detail != resolvedDetail {
+		t.Fatalf("expected one open and one resolution, got %+v", notify.calls)
+	}
+	// Reaparece: es una apertura nueva y vuelve a avisar.
+	source.snapshot = ConditionsSnapshot{OutboxOldestAgeSeconds: 900}
+	if err := alerts.Evaluate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(notify.calls) != 3 || notify.calls[2].Resolved {
+		t.Fatalf("reopened condition must notify: %+v", notify.calls)
 	}
 }
 
 func TestAlertsEvaluateMultipleConditions(t *testing.T) {
 	notify := &fakeNotifier{}
-	source := fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 1, OutboxOldestAgeSeconds: 900, FiscalDead: 2, PoolAcquired: 95, PoolMax: 100}}
-	alerts := newTestAlerts(notify, source)
+	alerts, _ := newTestAlerts(notify, &fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 1, OutboxOldestAgeSeconds: 900, FiscalDead: 2, PoolAcquired: 95, PoolMax: 100}})
 	if err := alerts.Evaluate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(notify.calls) != 4 {
 		t.Fatalf("expected outbox dead, stalled, fiscal dead and pool, got %d: %+v", len(notify.calls), notify.calls)
 	}
-	// La siguiente pasada dentro de la ventana no repite.
 	if err := alerts.Evaluate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +181,7 @@ func TestAlertsEvaluateMultipleConditions(t *testing.T) {
 
 func TestAlertsHealthySnapshotStaysSilent(t *testing.T) {
 	notify := &fakeNotifier{}
-	alerts := newTestAlerts(notify, fakeSource{snapshot: ConditionsSnapshot{PoolAcquired: 2, PoolMax: 100}})
+	alerts, _ := newTestAlerts(notify, &fakeSource{snapshot: ConditionsSnapshot{PoolAcquired: 2, PoolMax: 100}})
 	if err := alerts.Evaluate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -97,22 +190,45 @@ func TestAlertsHealthySnapshotStaysSilent(t *testing.T) {
 	}
 }
 
-func TestAlertsReleaseSlotOnFailure(t *testing.T) {
+func TestAlertsFailedEnqueueKeepsStateForRetry(t *testing.T) {
 	notify := &fakeNotifier{fail: true}
-	alerts := newTestAlerts(notify, fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 1}})
+	alerts, states := newTestAlerts(notify, &fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 1}})
 	if err := alerts.Evaluate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(notify.calls) != 0 {
-		t.Fatal("failing notifier must not count as delivered")
+	if len(notify.calls) != 0 || len(states.rows) != 0 {
+		t.Fatalf("failed enqueue must roll the state back: %+v %+v", notify.calls, states.rows)
 	}
-	// El fallo liberó la ventana: al reintentar vuelve a intentar el aviso.
 	notify.fail = false
 	if err := alerts.Evaluate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if len(notify.calls) != 1 {
-		t.Fatalf("released slot should notify on retry, got %d", len(notify.calls))
+		t.Fatalf("retry should notify, got %d", len(notify.calls))
+	}
+}
+
+func TestAlertsUnconfiguredWarnsAndKeepsState(t *testing.T) {
+	notify := &fakeNotifier{unconfigured: "no_recipients"}
+	alerts, states := newTestAlerts(notify, &fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 1}})
+	if !alerts.Unconfigured() {
+		t.Fatal("gauge must report the missing configuration")
+	}
+	for range 2 {
+		if err := alerts.Evaluate(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !alerts.warned.Load() || len(states.rows) != 0 || len(notify.calls) != 0 {
+		t.Fatalf("unconfigured alerts must warn and leave state untouched: %+v", states.rows)
+	}
+	// Configurado después: la condición abierta se avisa normalmente.
+	notify.unconfigured = ""
+	if err := alerts.Evaluate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if alerts.Unconfigured() || alerts.warned.Load() || len(notify.calls) != 1 {
+		t.Fatalf("configured alerts must notify: %+v", notify.calls)
 	}
 }
 
@@ -124,7 +240,7 @@ func TestSnapshotConditionsPoolThreshold(t *testing.T) {
 			tripped++
 		}
 	}
-	if tripped != 1 || conditions[len(conditions)-1].key != "pool_saturated" {
+	if tripped != 1 || !conditions[len(conditions)-1].tripped || conditions[len(conditions)-1].key != "pool_saturated" {
 		t.Fatalf("expected only pool tripped, got %+v", conditions)
 	}
 	under := snapshotConditions(ConditionsSnapshot{PoolAcquired: 89, PoolMax: 100})

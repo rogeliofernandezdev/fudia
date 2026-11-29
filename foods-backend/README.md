@@ -65,8 +65,11 @@ Correo de la plataforma con tipos, switches y bandeja de reintentos:
 Cloud Run exige el transporte HTTP porque bloquea los puertos SMTP.
 
 /health/live comprueba proceso y /health/ready comprueba PostgreSQL (2 s).
-La clave privada FUDIA_OPERATIONS_KEY habilita métricas y conciliación de solo
-lectura. Aplicar migraciones antes del API; no publicar esa clave en clientes.
+La clave privada FUDIA_OPERATIONS_KEY habilita métricas, conciliación de solo
+lectura y el reencolado auditado de bandejas (vista previa por defecto). Aplicar
+migraciones antes del API; no publicar esa clave en clientes. La retención
+horaria de bandejas y del diario idempotente se configura con
+FUDIA_RETENTION_* (docs/18_MAILING.md).
 
 Correlación de logs, trazas OTLP opcionales, alertas, Alertmanager y
 procedimientos por alerta: [docs/19_RUNBOOKS.md](docs/19_RUNBOOKS.md).

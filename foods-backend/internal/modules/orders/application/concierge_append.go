@@ -115,6 +115,9 @@ func (a *Orders) appendConciergeDelivery(ctx context.Context, s scope, in Concie
 	if err = a.audit.Record(tx.Context(), s, "concierge.delivery_order.items_added", "order", o.ID); err != nil {
 		return result, err
 	}
+	if err = a.runBeforeCommit(tx.Context(), s, in.BeforeCommit, o.ID, nil); err != nil {
+		return result, err
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return result, err
 	}

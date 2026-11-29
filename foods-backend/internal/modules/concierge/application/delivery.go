@@ -212,17 +212,16 @@ func (a *Concierge) SubmitDelivery(ctx context.Context, token string, in Deliver
 		order.DistanceKm = &distance
 		order.DeliveryFee = quoted.fee
 	}
-	out, err := a.orders.SubmitConciergeDelivery(ctx, qr.Scope, order)
-	if err == nil {
-		o := out.Order
+	// El aviso al personal se escribe en la transacción del pedido.
+	order.BeforeCommit = func(txCtx context.Context, o ordercontracts.Order) error {
 		notice := noticecontracts.RemoteOrder(order.Channel, o.ID, o.Code, o.CustomerName, productCount(order.Items), noticecontracts.Money(qr.CurrencySymbol, o.Total))
 		if in.OrderID != "" {
 			notice.Title = "Productos adicionales para un pedido"
 			notice.DedupeKey = "addition:" + in.RequestID
 		}
-		a.notify(ctx, qr.Scope, notice)
+		return a.publish(txCtx, qr.Scope, notice)
 	}
-	return out, err
+	return a.orders.SubmitConciergeDelivery(ctx, qr.Scope, order)
 }
 
 func (a *Concierge) OrderStatus(ctx context.Context, token, orderID, conversationID string) (domain.OrderStatusView, error) {

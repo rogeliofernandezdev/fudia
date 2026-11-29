@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/subtle"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -27,7 +28,7 @@ func operationsAuth(key func() string, next http.Handler) http.Handler {
 	})
 }
 
-func registerOperations(mux *http.ServeMux, lifetime context.Context, db *pgxpool.Pool, metrics *observability.HTTPMetrics) {
+func registerOperations(mux *http.ServeMux, lifetime context.Context, db *pgxpool.Pool, metrics *observability.HTTPMetrics, gauges ...func(io.Writer)) {
 	reports := reportapp.NewOperationalReports(reportpg.New(db))
 	key := func() string { return os.Getenv("FUDIA_OPERATIONS_KEY") }
 	mux.Handle("GET /internal/operations/metrics", operationsAuth(key, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +48,11 @@ func registerOperations(mux *http.ServeMux, lifetime context.Context, db *pgxpoo
 		writeProcessMetrics(w, processState{dbUp: dbUp, ready: dbUp && lifetime.Err() == nil, operationalUp: err == nil})
 		writeOperationalMetrics(w, values)
 		writePoolMetrics(w, db.Stat())
+		for _, gauge := range gauges {
+			gauge(w)
+		}
 	})))
+	registerOperationsRepair(mux, db, key)
 	mux.Handle("GET /internal/operations/reconciliation", operationsAuth(key, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
