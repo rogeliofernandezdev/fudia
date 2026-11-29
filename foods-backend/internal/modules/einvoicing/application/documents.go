@@ -247,7 +247,14 @@ func (a *Documents) Process(ctx context.Context, id string) error {
 		}
 	}
 	if err != nil {
-		return a.repo.FailDocument(ctx, id, claimed.ProcessingToken, "No se pudo confirmar la respuesta del proveedor. Reintenta el mismo comprobante.", retry)
+		message := "No se pudo confirmar la respuesta del proveedor. Reintenta el mismo comprobante."
+		// The provider may already hold the document (SUNAT 1033): it stays
+		// retryable with the same number and the reason is explained.
+		var unconfirmed *ports.UnconfirmedError
+		if errors.As(err, &unconfirmed) && unconfirmed.Message != "" {
+			message = unconfirmed.Message
+		}
+		return a.repo.FailDocument(ctx, id, claimed.ProcessingToken, message, retry)
 	}
 	if result.Status != domain.StatusAccepted && result.Status != domain.StatusObserved {
 		result.Status = domain.StatusRejected

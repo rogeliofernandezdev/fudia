@@ -144,6 +144,23 @@ type CredentialField struct {
 	Required bool   `json:"required"`
 }
 
+// UnconfirmedError is a temporary failure where the provider may already
+// hold the document (SUNAT 1033 after a lost answer) but its outcome could
+// not be read yet. The document stays retryable with the same number and is
+// never rejected; Message explains it to the administrator.
+type UnconfirmedError struct {
+	Message string
+	Err     error
+}
+
+func (e *UnconfirmedError) Error() string {
+	if e.Err != nil {
+		return e.Message + ": " + e.Err.Error()
+	}
+	return e.Message
+}
+func (e *UnconfirmedError) Unwrap() error { return e.Err }
+
 // CredentialError is a credential the administrator must fix.
 type CredentialError struct{ Message string }
 

@@ -20,7 +20,7 @@ la referencia del módulo `einvoicing` (contexto EInvoicing; clave comercial
 | Dominio | `domain.Compute`: desglose exacto desde el monto cobrado (precios con impuesto), por línea y por componente del impuesto vigente; absorbe hasta 5 céntimos de redondeo en la última línea y rechaza diferencias mayores (`fiscal_total_mismatch`). |
 | Perú | `jurisdictions/pe`: boleta `03` y factura `01`; factura con RUC válido (dígito verificador) y razón social; boleta anónima hasta S/ 700, identificada con DNI, CE, RUC o pasaporte; series `B###` y `F###` sugeridas por posición del local. |
 | Proveedor SUNAT | `providers/sunat` (motor propio): XML UBL 2.1 (`ubl.go`), firma XMLDSig enveloped RSA-SHA1 con C14N inclusivo (`sign.go`), ZIP + `sendBill` SOAP con WS-Security y lectura del CDR (`soap.go`), importe en letras (`words.go`). Beta usa el usuario público de SUNAT y un certificado autofirmado en memoria; producción exige usuario SOL secundario, clave SOL y certificado `.pfx` de la empresa. |
-| Resultado SUNAT | CDR con código `0` → ACCEPTED; con notas → OBSERVED; fault 2000–3999 o 1033 → REJECTED (definitivo, guarda el XML); cualquier otro fault, HTTP sin XML (beta responde 401 si se envía muy rápido) o red → ERROR con reintento. |
+| Resultado SUNAT | CDR con código `0` → ACCEPTED; con notas → OBSERVED; fault 2000–3999 → REJECTED (definitivo, guarda el XML); fault 1033 → consulta del CDR (ver «Código 1033»), **nunca** REJECTED por sí solo; cualquier otro fault, HTTP sin XML (beta responde 401 si se envía muy rápido) o red → ERROR con reintento. |
 | Proveedor de pruebas | `providers/fake` (solo ambiente de pruebas, sin red): acepta todo; un nombre con «[rechazar]» devuelve rechazo y «[error]» una falla temporal. |
 | Credenciales | Cada proveedor declara sus campos (`CredentialFields`, tipos texto, secreto o archivo en base64) y los valida (`ValidateCredentials`, que devuelve solo metadatos visibles: usuario, titular y vencimiento del certificado). Se cifran con AES-256-GCM (`internal/platform/secretbox`) y datos asociados `einvoicing|organización|perfil|proveedor`, con versión de llave para rotar. El API nunca las devuelve. |
 | Emisor | `ValidateIssuer` de la jurisdicción (Perú: RUC con dígito verificador y razón social de Mi restaurante) bloquea la emisión mientras sea inválido; la dirección es la del local. |
@@ -319,6 +319,47 @@ Envío directo a SUNAT (SEE-Del contribuyente) con `providers/sunat`:
 | --- | --- | --- |
 | Pruebas | `https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService` | Usuario público de SUNAT y certificado autofirmado; no requiere datos de la empresa. |
 | Producción | `https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService` | Usuario SOL secundario (se envía como RUC + usuario), clave SOL y certificado digital `.pfx` de la empresa. |
+
+### Código 1033 y consulta del CDR (2026-11-29, migraciones: ninguna)
+
+SUNAT responde 1033 («registrado previamente») cuando ya tiene un comprobante
+con el mismo RUC, tipo, serie y número. Ocurre sobre todo al reintentar un
+envío que SUNAT aceptó pero cuya respuesta se perdió (timeout). Antes se
+marcaba REJECTED y el comprobante aceptado quedaba como rechazado. Ahora:
+
+1. El proveedor consulta `getStatusCdr` de `billConsultService` con
+   `rucComprobante`, `tipoComprobante`, `serieComprobante` y
+   `numeroComprobante`, y el mismo usuario SOL (RUC + usuario) y clave.
+2. Si SUNAT entrega el CDR, el resultado es el del CDR (ACCEPTED, OBSERVED o
+   REJECTED con su código) y se guarda como archivo `cdr`; el mensaje termina
+   en «Constancia recuperada por consulta a SUNAT.». La firma y el XML son los
+   mismos del primer envío (XML determinista).
+3. El CDR debe describir este comprobante: si trae `DocumentReference/ID`
+   distinto de `serie-número`, o un receptor distinto del cliente del
+   comprobante, no se usa.
+4. Sin servicio de consulta, sin red, con fault, sin CDR (`statusCode` sin
+   `content`), con CDR ilegible o de otros datos, el comprobante queda en
+   **ERROR** con reintento automático y manual (estado existente, mismo
+   correlativo) y un mensaje que explica el 1033
+   (`ports.UnconfirmedError`). Nunca se genera un correlativo nuevo.
+
+| Ambiente | Consulta (`getStatusCdr`) |
+| --- | --- |
+| Pruebas | No existe en SUNAT beta: el 1033 queda en ERROR con «este ambiente no permite consultar su constancia». |
+| Producción | `https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService` |
+
+Riesgos residuales: SUNAT documenta la consulta del CDR para facturas y notas
+(serie `F`); una boleta con 1033 puede quedar en ERROR hasta agotar el
+presupuesto de intentos y requiere revisión en SUNAT y reintento manual. Si
+otro sistema usó el mismo número con otros datos y el CDR no trae referencia
+ni receptor, la verificación del punto 3 no puede distinguirlo. El fault 1032
+(informado y anulado/rechazado) sigue como ERROR con reintento, sin consulta.
+El proveedor `fake` no tiene este caso. Pruebas:
+`providers/sunat/recovery_test.go` (timeout → 1033 → consulta → ACCEPTED con
+CDR; consulta no disponible, red, fault, sin CDR y CDR de otro documento →
+reintento; CDR observado o rechazado; 2017/2800/3105 siguen REJECTED sin
+consultar) y `application/process_test.go` (el error no confirmado deja ERROR
+con su mensaje, nunca REJECTED).
 
 Mapeo UBL: `CustomizationID` 2.0, tipo de operación `0101`, importe en letras
 (nota `1000`), forma de pago Contado en facturas, IGV `1000` con el porcentaje

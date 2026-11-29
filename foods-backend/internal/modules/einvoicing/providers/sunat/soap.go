@@ -30,6 +30,10 @@ type cdr struct {
 	ResponseCode string
 	Description  string
 	Notes        []string
+	// DocumentID (serie-número) and RecipientID (buyer's document) identify
+	// the document the CDR answers; empty when SUNAT omits them.
+	DocumentID  string
+	RecipientID string
 }
 
 var faultCode = regexp.MustCompile(`(\d{4})`)
@@ -56,30 +60,68 @@ func escape(value string) string {
 	return b.String()
 }
 
-// sendBill posts the zipped, signed document and returns the zipped CDR.
-func sendBill(ctx context.Context, client *http.Client, endpoint, username, password, fileName string, content []byte) ([]byte, error) {
+// soapCall posts one operation with WS-Security (SOL user) and returns the
+// parsed answer; a SOAP fault is returned as *fault.
+func soapCall(ctx context.Context, client *http.Client, endpoint, action, username, password, body string) (*etree.Document, int, error) {
 	envelope := `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ser="http://service.sunat.gob.pe" xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">` +
 		`<soapenv:Header><wsse:Security><wsse:UsernameToken><wsse:Username>` + escape(username) + `</wsse:Username><wsse:Password>` + escape(password) + `</wsse:Password></wsse:UsernameToken></wsse:Security></soapenv:Header>` +
-		`<soapenv:Body><ser:sendBill><fileName>` + escape(fileName) + `</fileName><contentFile>` + base64.StdEncoding.EncodeToString(content) + `</contentFile></ser:sendBill></soapenv:Body></soapenv:Envelope>`
+		`<soapenv:Body>` + body + `</soapenv:Body></soapenv:Envelope>`
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(envelope))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	request.Header.Set("Content-Type", "text/xml; charset=utf-8")
-	request.Header.Set("SOAPAction", "urn:sendBill")
+	request.Header.Set("SOAPAction", "urn:"+action)
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("no se pudo conectar con SUNAT: %w", err)
+		return nil, 0, fmt.Errorf("no se pudo conectar con SUNAT: %w", err)
 	}
 	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 10<<20))
+	raw, err := io.ReadAll(io.LimitReader(response.Body, 10<<20))
+	if err != nil {
+		return nil, response.StatusCode, err
+	}
+	doc, err := parseSOAP(response.StatusCode, raw)
+	return doc, response.StatusCode, err
+}
+
+// sendBill posts the zipped, signed document and returns the zipped CDR.
+func sendBill(ctx context.Context, client *http.Client, endpoint, username, password, fileName string, content []byte) ([]byte, error) {
+	doc, status, err := soapCall(ctx, client, endpoint, "sendBill", username, password,
+		`<ser:sendBill><fileName>`+escape(fileName)+`</fileName><contentFile>`+base64.StdEncoding.EncodeToString(content)+`</contentFile></ser:sendBill>`)
 	if err != nil {
 		return nil, err
 	}
-	return parseSendBillResponse(response.StatusCode, body)
+	return applicationResponse(status, doc)
 }
 
-func parseSendBillResponse(status int, body []byte) ([]byte, error) {
+// cdrStatus is billConsultService's statusCdr: Content is the zipped CDR,
+// empty when SUNAT has none to give (Code/Message say why).
+type cdrStatus struct {
+	Code    string
+	Message string
+	Content []byte
+}
+
+// getStatusCdr asks SUNAT for the CDR of a document it already registered,
+// with the same SOL user as sendBill.
+func getStatusCdr(ctx context.Context, client *http.Client, endpoint, username, password, ruc, fiscalCode, series string, number int) (cdrStatus, error) {
+	doc, _, err := soapCall(ctx, client, endpoint, "getStatusCdr", username, password,
+		`<ser:getStatusCdr><rucComprobante>`+escape(ruc)+`</rucComprobante><tipoComprobante>`+escape(fiscalCode)+`</tipoComprobante>`+
+			`<serieComprobante>`+escape(series)+`</serieComprobante><numeroComprobante>`+strconv.Itoa(number)+`</numeroComprobante></ser:getStatusCdr>`)
+	if err != nil {
+		return cdrStatus{}, err
+	}
+	out := cdrStatus{Code: strings.TrimSpace(elementText(doc.Root(), "statusCode")), Message: strings.TrimSpace(elementText(doc.Root(), "statusMessage"))}
+	if encoded := strings.TrimSpace(elementText(doc.Root(), "content")); encoded != "" {
+		if out.Content, err = base64.StdEncoding.DecodeString(encoded); err != nil {
+			return cdrStatus{}, fmt.Errorf("constancia de SUNAT ilegible: %w", err)
+		}
+	}
+	return out, nil
+}
+
+func parseSOAP(status int, body []byte) (*etree.Document, error) {
 	doc := etree.NewDocument()
 	if err := doc.ReadFromBytes(body); err != nil {
 		snippet := strings.TrimSpace(string(body))
@@ -98,6 +140,10 @@ func parseSendBillResponse(status int, body []byte) ([]byte, error) {
 		}
 		return nil, &fault{Code: code, Message: strings.TrimSpace(message)}
 	}
+	return doc, nil
+}
+
+func applicationResponse(status int, doc *etree.Document) ([]byte, error) {
 	encoded := elementText(doc.Root(), "applicationResponse")
 	if encoded == "" {
 		return nil, fmt.Errorf("SUNAT respondió HTTP %d sin constancia de recepción", status)
@@ -142,6 +188,12 @@ func readCDR(zipped []byte) (cdr, error) {
 		root := doc.Root()
 		out.ResponseCode = strings.TrimSpace(elementText(root, "ResponseCode"))
 		out.Description = strings.TrimSpace(elementText(root, "Description"))
+		if el := root.FindElement("//DocumentResponse/DocumentReference/ID"); el != nil {
+			out.DocumentID = strings.TrimSpace(el.Text())
+		}
+		if el := root.FindElement("//DocumentResponse/RecipientParty/PartyIdentification/ID"); el != nil {
+			out.RecipientID = strings.TrimSpace(el.Text())
+		}
 		for _, note := range root.SelectElements("Note") {
 			out.Notes = append(out.Notes, strings.TrimSpace(note.Text()))
 		}

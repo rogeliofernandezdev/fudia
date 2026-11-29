@@ -28,8 +28,11 @@ import (
 const (
 	EndpointBeta       = "https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService"
 	EndpointProduction = "https://e-factura.sunat.gob.pe/ol-ti-itcpfegem/billService"
-	betaUser           = "MODDATOS"
-	betaPassword       = "MODDATOS"
+	// EndpointConsultProduction is billConsultService (getStatusCdr). SUNAT
+	// beta has no consult service, so the test environment has none.
+	EndpointConsultProduction = "https://e-factura.sunat.gob.pe/ol-it-wsconscpegem/billConsultService"
+	betaUser                  = "MODDATOS"
+	betaPassword              = "MODDATOS"
 
 	FieldSOLUser             = "solUser"
 	FieldSOLPassword         = "solPassword"
@@ -42,6 +45,7 @@ var solUserPattern = regexp.MustCompile(`^[A-Za-z0-9]{1,20}$`)
 type Provider struct {
 	client    *http.Client
 	endpoints map[string]string
+	consult   map[string]string
 	testOnce  sync.Once
 	testCert  signer
 	testErr   error
@@ -53,12 +57,26 @@ func New() *Provider {
 	return &Provider{
 		client:    &http.Client{Timeout: 45 * time.Second},
 		endpoints: map[string]string{domain.EnvironmentTest: EndpointBeta, domain.EnvironmentProduction: EndpointProduction},
+		consult:   map[string]string{domain.EnvironmentProduction: EndpointConsultProduction},
 	}
 }
 
 // WithEndpoints overrides SUNAT URLs (tests use a local server).
 func (p *Provider) WithEndpoints(test, production string) *Provider {
 	p.endpoints = map[string]string{domain.EnvironmentTest: test, domain.EnvironmentProduction: production}
+	return p
+}
+
+// WithConsultEndpoints overrides the getStatusCdr URLs; empty means the
+// environment cannot consult (SUNAT beta).
+func (p *Provider) WithConsultEndpoints(test, production string) *Provider {
+	p.consult = map[string]string{domain.EnvironmentTest: test, domain.EnvironmentProduction: production}
+	return p
+}
+
+// WithClient overrides the HTTP client (tests shorten its timeout).
+func (p *Provider) WithClient(client *http.Client) *Provider {
+	p.client = client
 	return p
 }
 
@@ -171,9 +189,16 @@ func (p *Provider) credentials(d ports.Document) (string, string, signer, error)
 	return username, password, s, err
 }
 
+// codeAlreadyRegistered is SUNAT's fault 1033: a document with the same RUC,
+// type, series and number already exists. It typically answers a retry whose
+// first send was accepted but its answer was lost (timeout), so it is never a
+// rejection: the real outcome is read with getStatusCdr.
+const codeAlreadyRegistered = 1033
+
 // Issue signs and sends one factura or boleta. Rejections (SUNAT codes
-// 2000-3999) are final; connection problems and other SUNAT exceptions are
-// returned as errors so the document is retried after they are fixed.
+// 2000-3999) are final; 1033 recovers the CDR SUNAT already holds;
+// connection problems and other SUNAT exceptions are returned as errors so
+// the same document (same number and signature) is retried.
 func (p *Provider) Issue(ctx context.Context, d ports.Document) (ports.Result, error) {
 	if d.FiscalCode != "01" && d.FiscalCode != "03" {
 		return ports.Result{}, fmt.Errorf("tipo de comprobante %s no soportado", d.FiscalCode)
@@ -205,7 +230,9 @@ func (p *Provider) Issue(ctx context.Context, d ports.Document) (ports.Result, e
 	var f *fault
 	if errors.As(err, &f) {
 		switch {
-		case f.Code >= 2000 && f.Code < 4000, f.Code == 1033:
+		case f.Code == codeAlreadyRegistered:
+			return p.recoverRegistered(ctx, d, username, password, name, result)
+		case f.Code >= 2000 && f.Code < 4000:
 			result.Status, result.Code, result.Message = domain.StatusRejected, fmt.Sprintf("%04d", f.Code), f.Message
 			return result, nil
 		default:
@@ -219,7 +246,12 @@ func (p *Provider) Issue(ctx context.Context, d ports.Document) (ports.Result, e
 	if err != nil {
 		return result, fmt.Errorf("constancia de SUNAT ilegible: %w", err)
 	}
-	result.Files = append(result.Files, ports.File{Kind: "cdr", Name: "R-" + name + ".zip", ContentType: "application/zip", Content: response})
+	return withCDR(result, name, response, receipt, ""), nil
+}
+
+// withCDR sets the outcome read from a CDR and keeps the CDR file.
+func withCDR(result ports.Result, name string, zipped []byte, receipt cdr, suffix string) ports.Result {
+	result.Files = append(result.Files, ports.File{Kind: "cdr", Name: "R-" + name + ".zip", ContentType: "application/zip", Content: zipped})
 	result.Code, result.Message = receipt.ResponseCode, receipt.Description
 	switch {
 	case receipt.ResponseCode == "0" && len(receipt.Notes) > 0:
@@ -229,6 +261,38 @@ func (p *Provider) Issue(ctx context.Context, d ports.Document) (ports.Result, e
 	default:
 		result.Status = domain.StatusRejected
 	}
+	result.Message += suffix
 	result.Reference = name
-	return result, nil
+	return result
+}
+
+// recoverRegistered answers SUNAT 1033 by reading the CDR SUNAT already holds
+// (billConsultService getStatusCdr, same SOL user). Without consult service
+// (beta), without network, without a CDR yet or with a CDR of other data,
+// the document stays retryable: never rejected and never renumbered.
+func (p *Provider) recoverRegistered(ctx context.Context, d ports.Document, username, password, name string, result ports.Result) (ports.Result, error) {
+	const registered = "SUNAT ya tiene registrado este comprobante (código 1033)"
+	endpoint := p.consult[d.Environment]
+	if endpoint == "" {
+		return result, &ports.UnconfirmedError{Message: registered + " y este ambiente no permite consultar su constancia. Se reintentará el mismo comprobante; si persiste, revisa su estado en SUNAT."}
+	}
+	status, err := getStatusCdr(ctx, p.client, endpoint, username, password, d.Issuer.TaxID, d.FiscalCode, d.Series, d.Number)
+	if err != nil {
+		return result, &ports.UnconfirmedError{Message: registered + ", pero no pudimos consultar su constancia. Se reintentará el mismo comprobante.", Err: err}
+	}
+	if len(status.Content) == 0 {
+		detail := strings.TrimSpace(status.Code + " " + status.Message)
+		return result, &ports.UnconfirmedError{Message: registered + " y aún no entrega su constancia (" + detail + "). Se reintentará el mismo comprobante."}
+	}
+	receipt, err := readCDR(status.Content)
+	if err != nil {
+		return result, &ports.UnconfirmedError{Message: registered + ", pero su constancia es ilegible. Se reintentará el mismo comprobante.", Err: err}
+	}
+	// The CDR must describe this document: a number registered by another
+	// system with other data is not this document's outcome.
+	if (receipt.DocumentID != "" && !strings.EqualFold(receipt.DocumentID, d.FormattedNumber)) ||
+		(receipt.RecipientID != "" && receipt.RecipientID != "-" && d.Customer.DocumentNumber != "" && receipt.RecipientID != d.Customer.DocumentNumber) {
+		return result, &ports.UnconfirmedError{Message: registered + " con datos distintos a los de este comprobante. Revisa el comprobante en SUNAT antes de reintentar."}
+	}
+	return withCDR(result, name, status.Content, receipt, " Constancia recuperada por consulta a SUNAT."), nil
 }
