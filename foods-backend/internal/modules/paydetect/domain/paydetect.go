@@ -242,8 +242,32 @@ type NotificationPage struct {
 	Total int            `json:"total"`
 }
 
+// Identidad de un pago real entre dispositivos (migración 000161). Dos
+// teléfonos del local con la misma cuenta reportan la misma notificación con
+// claves distintas (la clave de Android es local a cada teléfono). La copia de
+// otro dispositivo se guarda descartada y enlazada a la primera:
+//   - con número de operación en ambas: mismo proveedor, monto y número dentro
+//     de OperationNumberWindow (de cualquier dispositivo);
+//   - si alguna no lo trae: otro dispositivo, mismo proveedor, monto y
+//     remitente normalizado, con hora del pago a lo sumo DuplicateWindow de
+//     distancia, y el original todavía sin copia de ese dispositivo (cada
+//     teléfono ve cada pago una vez: dos pagos iguales seguidos se emparejan
+//     uno a uno, el más cercano en hora primero).
+// Números de operación distintos nunca se fusionan.
+const (
+	DuplicateWindow       = 2 * time.Minute
+	OperationNumberWindow = 24 * time.Hour
+)
+
+// Resultados por evento de un reporte.
+const (
+	OutcomeRegistered = "registered"
+	OutcomeDuplicate  = "duplicate"
+)
+
 // EventOutcome es el resultado por evento de un reporte: registrado ahora o
-// duplicado (la idempotencia lo conserva tal cual).
+// duplicado (la idempotencia lo conserva tal cual; la copia de otro
+// dispositivo del mismo pago también vuelve como duplicate).
 type EventOutcome struct {
 	EventKey string `json:"eventKey"`
 	Status   string `json:"status"` // registered | duplicate

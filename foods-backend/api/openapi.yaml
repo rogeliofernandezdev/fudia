@@ -2323,7 +2323,7 @@ paths:
     get:
       operationId: listPayNotifications
       summary: Lista los pagos detectados por los dispositivos del local
-      description: "Requiere cash.read. Filtros opcionales por estado y proveedor; del más reciente al más antiguo. Con page (desde 1) y size (10 a 100, 20 por defecto) pagina en el servidor; sin page devuelve los 50 más recientes (aviso flotante). total cuenta lo que cumple los filtros."
+      description: "Requiere cash.read. Filtros opcionales por estado y proveedor; del más reciente al más antiguo. Con page (desde 1) y size (10 a 100, 20 por defecto) pagina en el servidor; sin page devuelve los 50 más recientes (aviso flotante). total cuenta lo que cumple los filtros. Las copias del mismo pago reportadas por otro dispositivo no se listan ni se cuentan."
       security: [{ sessionCookie: [] }]
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [detected, associated, confirmed, dismissed] } }
@@ -2351,7 +2351,7 @@ paths:
     post:
       operationId: associatePayNotification
       summary: Asocia el pago detectado a un pedido y registra el cobro real
-      description: "Requiere cash.manage. Solo desde detected: registra el cobro con el flujo de pagos existente (turno y movimientos del cajero), liga la notificación al pedido y al pago creado. Un importe superior al saldo lo rechaza el cobro con sus reglas. Cada movimiento se asocia una sola vez; la tenencia la resuelve la sesión."
+      description: "Requiere cash.manage. Solo desde detected: registra el cobro con el flujo de pagos existente (turno y movimientos del cajero), liga la notificación al pedido y al pago creado. Un importe superior al saldo lo rechaza el cobro con sus reglas. Cada movimiento se asocia una sola vez y un cobro se liga a lo sumo a una notificación (409); la tenencia la resuelve la sesión."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [orderId, method], properties: { orderId: { type: string, format: uuid }, method: { type: string, enum: [yape, plin], description: "Código del catálogo que coincide con el proveedor del evento. El backend rechaza cambiarlo por otro medio." } } } } } }
       responses:
@@ -2413,7 +2413,7 @@ paths:
     post:
       operationId: reportPayNotifications
       summary: Reporta lotes de notificaciones detectadas por el dispositivo
-      description: "Idempotente por (dispositivo, eventKey): el mismo evento vuelve como duplicate y el dispositivo lo retira de su cola local. Máximo 20 eventos por solicitud."
+      description: "Idempotente por (dispositivo, eventKey): el mismo evento vuelve como duplicate y el dispositivo lo retira de su cola local. La copia del mismo pago reportada por otro dispositivo del local (mismo proveedor y monto con el mismo número de operación, o sin él con remitente igual y hora a lo sumo 2 minutos de distancia) también vuelve como duplicate: se guarda descartada y enlazada al original, no se lista ni se asocia y no genera aviso. Máximo 20 eventos por solicitud."
       security: [{ deviceToken: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PayReportInput" } } } }
       responses:

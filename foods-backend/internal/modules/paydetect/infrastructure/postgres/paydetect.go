@@ -16,6 +16,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -210,7 +211,9 @@ func (r *Pay) RevokeDevice(ctx context.Context, s scope, deviceID string) (domai
 // ListNotifications returns the detected payments of the location, most
 // recent first, with optional status and provider filters.
 func notificationWhere(s scope, filter domain.NotificationFilter) (string, []any) {
-	where := ` WHERE n.organization_id=$1 AND n.location_id=$2`
+	// Las copias de otro dispositivo (migración 000161) no se listan ni cuentan:
+	// Caja ve cada pago real una sola vez.
+	where := ` WHERE n.organization_id=$1 AND n.location_id=$2 AND n.duplicate_of IS NULL`
 	args := []any{s.OrganizationID, s.LocationID}
 	if filter.Status != "" {
 		args = append(args, filter.Status)
@@ -302,9 +305,15 @@ func (r *Pay) AssociateNotification(ctx context.Context, s scope, id, orderID, u
 // registered by the payments flow. Only a notification still in detected
 // state can be linked: two cashiers cannot use the same movement.
 func (r *Pay) LinkNotification(ctx context.Context, s scope, id, orderID, paymentID, userID string, now time.Time) (domain.Notification, error) {
-	if err := r.guardedTransition(ctx, s, id, `
+	err := r.guardedTransition(ctx, s, id, `
 		SET status='associated', order_id=$4, payment_id=$5, updated_at=now()`,
-		"AND status='detected'", []any{orderID, paymentID}); err != nil {
+		"AND status='detected' AND duplicate_of IS NULL", []any{orderID, paymentID})
+	// A charge is linked to at most one notification (migración 000160).
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "pay_notifications_payment_unique" {
+		return domain.Notification{}, application.ErrNotificationConflict
+	}
+	if err != nil {
 		return domain.Notification{}, err
 	}
 	return r.Notification(ctx, s, id)
@@ -511,27 +520,73 @@ func (r *Pay) TouchDevice(ctx context.Context, deviceID string, now time.Time) e
 	return err
 }
 
-// ReportEvents inserts the reported notifications; the idempotency lives in
-// the unique (device_id, event_key): an event already registered stays as
-// duplicate and the device clears it from its local queue.
+// normalizedSender compares senders without case, accents or repeated spaces.
+func normalizedSender(column string) string {
+	return `btrim(regexp_replace(translate(lower(` + column + `),'áéíóúüñ','aeiouun'),'\s+',' ','g'))`
+}
+
+// reportEvent inserts one event. The idempotency of a device lives in the
+// unique (device_id, event_key); the copy of the same payment reported by
+// another device (rule in domain.DuplicateWindow) is stored dismissed and
+// linked to the original, so it is never listed nor associated.
+var reportEvent = `
+	WITH original AS (
+		SELECT p.id
+		FROM pay_notifications p
+		WHERE p.organization_id=$2 AND p.location_id=$3 AND p.provider=$4 AND p.amount=round($7::numeric, 2)
+		  AND p.duplicate_of IS NULL AND NOT (p.device_id=$1 AND p.event_key=$5)
+		  AND (
+		    ($10<>'' AND p.operation_number=$10
+		      AND p.occurred_at BETWEEN $9::timestamptz-make_interval(secs=>$12) AND $9::timestamptz+make_interval(secs=>$12))
+		    OR (($10='' OR p.operation_number='') AND p.device_id<>$1
+		      AND p.occurred_at BETWEEN $9::timestamptz-make_interval(secs=>$11) AND $9::timestamptz+make_interval(secs=>$11)
+		      AND ` + normalizedSender("p.sender_name") + `=` + normalizedSender("$6") + `
+		      AND NOT EXISTS (SELECT 1 FROM pay_notifications c WHERE c.duplicate_of=p.id AND c.device_id=$1))
+		  )
+		ORDER BY ($10<>'' AND p.operation_number=$10) DESC, abs(extract(epoch FROM p.occurred_at-$9::timestamptz)), p.created_at, p.id
+		LIMIT 1
+	)
+	INSERT INTO pay_notifications (device_id, organization_id, location_id, provider, event_key, sender_name, amount, currency, occurred_at, operation_number, status, duplicate_of)
+	SELECT $1, $2, $3, $4, $5, $6, round($7::numeric, 2), $8, $9, $10,
+	       CASE WHEN o.id IS NULL THEN 'detected' ELSE 'dismissed' END, o.id
+	FROM (SELECT 1) one LEFT JOIN original o ON true
+	ON CONFLICT (device_id, event_key) DO NOTHING
+	RETURNING duplicate_of IS NOT NULL`
+
+// ReportEvents inserts the reported notifications; an event already
+// registered by the device, or the copy of a payment another device already
+// reported, comes back as duplicate and the device clears it from its queue.
+// It runs inside the report transaction: a lock per location and provider
+// serializes concurrent reports so two copies cannot both become originals.
 func (r *Pay) ReportEvents(ctx context.Context, session domain.DeviceSession, events []domain.Event, currency string) ([]domain.EventOutcome, error) {
+	providers := map[string]bool{}
+	for _, event := range events {
+		providers[event.Provider] = true
+	}
+	// Fixed order (plin, yape) so two reports never wait on each other.
+	for _, provider := range []string{domain.ProviderPlin, domain.ProviderYape} {
+		if !providers[provider] {
+			continue
+		}
+		if _, err := r.db(ctx).Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('pay_notifications:'||$1::text||':'||$2::text, 0))`, session.LocationID, provider); err != nil {
+			return nil, err
+		}
+	}
 	outcomes := make([]domain.EventOutcome, 0, len(events))
 	for _, event := range events {
-		var id *string
-		err := r.db(ctx).QueryRow(ctx, `
-			INSERT INTO pay_notifications (device_id, organization_id, location_id, provider, event_key, sender_name, amount, currency, occurred_at, operation_number)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-			ON CONFLICT (device_id, event_key) DO NOTHING
-			RETURNING id::text
-		`, session.DeviceID, session.OrganizationID, session.LocationID, event.Provider, event.EventKey, event.SenderName, event.Amount, currency, event.OccurredAt, event.OperationNumber).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			outcomes = append(outcomes, domain.EventOutcome{EventKey: event.EventKey, Status: "duplicate"})
+		var copied bool
+		err := r.db(ctx).QueryRow(ctx, reportEvent,
+			session.DeviceID, session.OrganizationID, session.LocationID, event.Provider, event.EventKey, event.SenderName,
+			event.Amount, currency, event.OccurredAt, event.OperationNumber,
+			domain.DuplicateWindow.Seconds(), domain.OperationNumberWindow.Seconds()).Scan(&copied)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && copied) {
+			outcomes = append(outcomes, domain.EventOutcome{EventKey: event.EventKey, Status: domain.OutcomeDuplicate})
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		outcomes = append(outcomes, domain.EventOutcome{EventKey: event.EventKey, Status: "registered"})
+		outcomes = append(outcomes, domain.EventOutcome{EventKey: event.EventKey, Status: domain.OutcomeRegistered})
 	}
 	return outcomes, nil
 }

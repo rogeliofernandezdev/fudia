@@ -192,8 +192,9 @@ func NewDetector(repo DeviceRepository, work unitofwork.Manager) *Detector {
 	return &Detector{repo: repo, work: work}
 }
 
-// WithNotices registra cada pago detectado en la campana de caja (mejor
-// esfuerzo: un aviso fallido no bloquea la sincronización del dispositivo).
+// WithNotices registra cada pago detectado en la campana de caja, en la misma
+// transacción del reporte: si el aviso falla, el reporte se revierte y el
+// dispositivo lo reintenta desde su cola.
 func (a *Detector) WithNotices(notices noticecontracts.Publisher) *Detector {
 	a.notices = notices
 	return a
@@ -377,13 +378,17 @@ func (a *Detector) Report(ctx context.Context, session domain.DeviceSession, eve
 	if err = a.repo.TouchDevice(tx.Context(), session.DeviceID, now); err != nil {
 		return domain.ReportResult{}, payFailure(apperror.Unavailable, "paydetect_unavailable", "No pudimos registrar las notificaciones.", err)
 	}
+	// The cash bell notice is written in the same transaction: a committed
+	// payment always has its notice, and a failed notice makes the device retry.
+	if err = a.announce(tx.Context(), session, normalized, outcomes); err != nil {
+		return domain.ReportResult{}, payFailure(apperror.Unavailable, "paydetect_unavailable", "No pudimos registrar las notificaciones.", err)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return domain.ReportResult{}, payFailure(apperror.Unavailable, "paydetect_unavailable", "No pudimos registrar las notificaciones.", err)
 	}
-	a.announce(ctx, session, normalized, outcomes)
 	result := domain.ReportResult{Events: outcomes}
 	for _, outcome := range outcomes {
-		if outcome.Status == "registered" {
+		if outcome.Status == domain.OutcomeRegistered {
 			result.Registered++
 		} else {
 			result.Duplicates++
@@ -535,14 +540,15 @@ func (a *Notifications) Associate(ctx context.Context, s scope, id, orderID, met
 }
 
 // announce deja en la campana de caja un aviso por cada pago registrado
-// ahora; los duplicados no vuelven a avisar porque ya están publicados.
-func (a *Detector) announce(ctx context.Context, session domain.DeviceSession, events []domain.Event, outcomes []domain.EventOutcome) {
+// ahora, dentro de la transacción del reporte; los duplicados (del mismo
+// dispositivo o la copia de otro) no avisan porque el original ya lo hizo.
+func (a *Detector) announce(ctx context.Context, session domain.DeviceSession, events []domain.Event, outcomes []domain.EventOutcome) error {
 	if a.notices == nil {
-		return
+		return nil
 	}
 	registered := make(map[string]bool, len(outcomes))
 	for _, outcome := range outcomes {
-		if outcome.Status == "registered" {
+		if outcome.Status == domain.OutcomeRegistered {
 			registered[outcome.EventKey] = true
 		}
 	}
@@ -552,8 +558,11 @@ func (a *Detector) announce(ctx context.Context, session domain.DeviceSession, e
 			continue
 		}
 		provider := strings.ToUpper(event.Provider[:1]) + event.Provider[1:]
-		_ = a.notices.Publish(ctx, s, noticecontracts.PayDetected(provider, currencySymbol(session.Currency), domain.FormatAmount(event.Amount), event.SenderName, event.EventKey))
+		if err := a.notices.Publish(ctx, s, noticecontracts.PayDetected(provider, currencySymbol(session.Currency), domain.FormatAmount(event.Amount), event.SenderName, event.EventKey)); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // Dismiss marks a notification as irrelevant or duplicated: it does not

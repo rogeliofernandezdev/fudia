@@ -352,3 +352,23 @@ envío, desactivación, oferta sin filtro de distritos y aceptación concurrente
 [15_DELIVERY_GEOGRAPHY.md](15_DELIVERY_GEOGRAPHY.md). Ejecutar la suite completa
 con PostgreSQL temporal; los permisos de administración de centrales se prueban con cookie real
 de empresa, no solo llamando directamente a handlers.
+
+## SUNAT 1033 y duplicados de Fudia Pay (2026-11-29)
+
+- `einvoicing/providers/sunat/recovery_test.go`, con un servidor SOAP local
+  que distingue `sendBill` y `getStatusCdr`: timeout del primer envío, 1033 en
+  el reintento, consulta con RUC/tipo/serie/número y usuario SOL, y ACCEPTED
+  con el CDR guardado y la misma firma; consulta inexistente (beta), red
+  caída, fault, sin CDR y CDR de otro número o receptor quedan como error
+  reintentable (`ports.UnconfirmedError`), nunca REJECTED; CDR observado o
+  rechazado conserva el resultado real; 2017, 2800 y 3105 siguen REJECTED sin
+  consultar. `einvoicing/application/process_test.go` comprueba que el error
+  no confirmado deja ERROR con su mensaje.
+- `paydetect_dedupe_integration_test.go` (PostgreSQL efímero, migraciones
+  000160 y 000161): copia de otro teléfono, emparejamiento uno a uno de pagos
+  iguales, pagos distintos conservados, número de operación, reportes
+  concurrentes, avisos de campana escritos en la transacción del reporte,
+  asociaciones concurrentes sobre original y copia (un solo cobro) e índice
+  único de `payment_id`. El ciclo bajada/subida de ambas migraciones y la
+  verificación previa de 000160 con cobros repetidos se probaron con `psql`
+  dentro de una transacción revertida.

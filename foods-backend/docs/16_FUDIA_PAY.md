@@ -118,7 +118,58 @@ nuevo crea una nueva. La credencial anterior no vuelve a servir.
 - `pay_notifications`: evento con `UNIQUE (device_id, event_key)` — la
   idempotencia soporta reintentos y solicitudes concurrentes. Estados:
   `detected → associated (→ dismissed)`; `order_id` y `payment_id` referencian
-  el pedido y el cobro real creado por la asociación.
+  el pedido y el cobro real creado por la asociación. Desde la migración
+  000160 un cobro se liga a lo sumo a una notificación
+  (`pay_notifications_payment_unique`, índice único parcial; la migración se
+  detiene con un mensaje si encuentra datos que lo violan, sin borrar nada).
+
+### Mismo pago en varios teléfonos (migración 000161, 2026-11-29)
+
+Dos teléfonos del mismo local con la misma cuenta de Yape/Plin reciben la
+misma notificación. La clave de evento la arma Android con la clave local de
+la notificación y un hash del texto (`paquete:clave:hash`), así que cada
+teléfono reporta el mismo pago con otra clave y antes Caja veía dos pagos que
+podían asociarse a dos ventas distintas. Ahora la copia se **guarda** (el
+teléfono recibe `duplicate` y la retira de su cola), queda `dismissed` con
+`duplicate_of` apuntando a la original y una restricción impide asociarla
+(`pay_notifications_duplicate_not_associable`: sin pedido ni cobro). No se
+lista, no se cuenta, no genera aviso en la campana y no entra en métricas ni
+conciliación de pendientes.
+
+Regla, siempre dentro de la misma empresa, local y proveedor, con el mismo
+monto y contra originales (no contra copias):
+
+1. Ambas traen número de operación: es el mismo pago si el número es igual y
+   las horas del pago difieren a lo sumo 24 horas, de cualquier teléfono.
+   Números distintos nunca se fusionan.
+2. Alguna no lo trae: es copia si viene de **otro** teléfono, el remitente
+   coincide sin mayúsculas, tildes ni espacios repetidos, la hora del pago
+   (`occurredAt`, el `when` de la notificación) difiere a lo sumo **2
+   minutos** y la original todavía no tiene copia de ese teléfono. Si hay
+   varias candidatas se elige la más cercana en hora.
+
+Pagos del mismo monto y remitente en un mismo teléfono nunca se fusionan.
+Como cada teléfono ve cada pago una vez, dos pagos iguales seguidos vistos
+por ambos teléfonos se emparejan uno a uno. Un bloqueo transaccional por
+local y proveedor (`pg_advisory_xact_lock`) serializa los reportes
+simultáneos para que dos copias no queden ambas como originales.
+
+Riesgo residual: si el cliente paga dos veces el mismo monto en menos de 2
+minutos, sin número de operación, y **cada** teléfono pierde una notificación
+distinta, ambas se tomarían como el mismo pago y Caja vería uno solo (el otro
+se cobra manualmente). Si un teléfono recibe la notificación más de 2 minutos
+tarde (sin red o congelado) y no hay número de operación, Caja vuelve a ver
+las dos, como antes: la copia sigue siendo asociable y el cajero debe
+descartarla. La regla no se aplica retroactivamente a notificaciones
+anteriores a la migración.
+
+### Aviso de la campana
+
+El aviso `pay_detected` se escribe en la transacción del reporte
+(`announce(tx.Context())`, el repositorio de avisos usa `ExecutorFor`): un
+pago confirmado siempre tiene su aviso y, si el aviso falla, el reporte se
+revierte y el teléfono lo reintenta desde su cola. Antes se publicaba después
+del commit con mejor esfuerzo.
 
 ## Contratos
 
@@ -275,3 +326,11 @@ paso único por teléfono, documentado también en el README de la app.
 - `internal/transport/httpapi` `TestPayDetectPairingReportAndCashReview`: canje,
   reporte idempotente, aislamiento entre restaurantes, asociación con cobro
   real (1 pago en `payments`), duplicado 409 y revocación 401.
+- `TestPayDetectCrossDeviceDuplicates`: copia de otro teléfono (con tildes y
+  espacios distintos) devuelta como `duplicate` y enlazada; dos pagos iguales
+  vistos por ambos teléfonos emparejados uno a uno; un tercero visto por un
+  solo teléfono, los del mismo teléfono, fuera de ventana, otro remitente u
+  otro monto se conservan; número de operación igual fusiona y distinto no;
+  reportes concurrentes de ambos teléfonos; lista, total y avisos sin copias;
+  20 asociaciones concurrentes sobre original y copia → un solo cobro; índice
+  único de `payment_id` y copia no reactivable.
