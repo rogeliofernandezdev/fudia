@@ -1,0 +1,79 @@
+# Ejemplo de Alertmanager para Fudia. No contiene secretos: cada valor ${...}
+# se sustituye al desplegar desde el gestor de secretos (envsubst o la
+# plantilla del entorno). Validar con `amtool check-config` después de
+# sustituir. Severidades y procedimientos: docs/19_RUNBOOKS.md.
+#
+# Variables esperadas:
+#   ALERT_SMTP_SMARTHOST   host:puerto del relay SMTP (p. ej. smtp-relay.brevo.com:587)
+#   ALERT_SMTP_FROM        remitente de las alertas
+#   ALERT_SMTP_USERNAME    usuario SMTP
+#   ALERT_SMTP_PASSWORD    contraseña SMTP (secreto)
+#   ALERT_EMAIL_ONCALL     guardia técnica (P0/P1)
+#   ALERT_EMAIL_TEAM       equipo backend/infraestructura (P2)
+#   ALERT_WEBHOOK_URL      canal secundario: webhook de chat o de paging (secreto)
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: "${ALERT_SMTP_SMARTHOST}"
+  smtp_from: "${ALERT_SMTP_FROM}"
+  smtp_auth_username: "${ALERT_SMTP_USERNAME}"
+  smtp_auth_password: "${ALERT_SMTP_PASSWORD}"
+  smtp_require_tls: true
+
+route:
+  receiver: team-email
+  group_by: [alertname, severity, queue]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    # P0: servicio caído. Correo + canal secundario, agrupación corta y
+    # recordatorio cada hora hasta resolver.
+    - matchers: ['severity="P0"']
+      receiver: oncall-email-and-webhook
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
+    # P1: flujo de negocio degradado. Mismos canales, recordatorio cada 4 h.
+    - matchers: ['severity="P1"']
+      receiver: oncall-email-and-webhook
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+    # P2: riesgo sin impacto inmediato. Solo correo al equipo, una vez al día.
+    - matchers: ['severity="P2"']
+      receiver: team-email
+      group_wait: 5m
+      group_interval: 30m
+      repeat_interval: 24h
+
+inhibit_rules:
+  # Con el API o la base caídos, las alertas derivadas (bandejas, latencia,
+  # comprobantes, delivery) son consecuencia: se silencian mientras dure.
+  - source_matchers: ['alertname=~"FudiaTargetDown|FudiaProbeFailed|FudiaDatabaseUnreachable"']
+    target_matchers: ['severity=~"P1|P2"']
+  # Un P1 del mismo nombre silencia su variante P2 (disco 90 % sobre 80 %,
+  # certificado a 3 días sobre 14 días).
+  - source_matchers: ['alertname="FudiaDatabaseDiskCritical"']
+    target_matchers: ['alertname="FudiaDatabaseDiskHigh"']
+    equal: [database_id]
+  - source_matchers: ['alertname="FudiaCertificateExpiringCritical"']
+    target_matchers: ['alertname="FudiaCertificateExpiring"']
+    equal: [instance]
+
+receivers:
+  - name: oncall-email-and-webhook
+    email_configs:
+      - to: "${ALERT_EMAIL_ONCALL}"
+        send_resolved: true
+        headers:
+          Subject: '[Fudia {{ .CommonLabels.severity }}] {{ .CommonLabels.alertname }} ({{ .Status }})'
+    webhook_configs:
+      - url: "${ALERT_WEBHOOK_URL}"
+        send_resolved: true
+        max_alerts: 20
+  - name: team-email
+    email_configs:
+      - to: "${ALERT_EMAIL_TEAM}"
+        send_resolved: true
+        headers:
+          Subject: '[Fudia {{ .CommonLabels.severity }}] {{ .CommonLabels.alertname }} ({{ .Status }})'

@@ -3104,11 +3104,11 @@ paths:
   /internal/operations/metrics:
     get:
       summary: Métricas HTTP, pool y bandejas; sin etiquetas por empresa ni PII
+      description: "Responde 200 aunque PostgreSQL no responda: fudia_db_up, fudia_ready y fudia_operational_metrics_up informan el estado (docs/19_RUNBOOKS.md)."
       security: [{ operationsKey: [] }]
       responses:
         "200": { description: Prometheus, content: { text/plain: { schema: { type: string } } } }
         "401": { description: Credencial operativa ausente o inválida }
-        "503": { description: No se pudo medir PostgreSQL }
   /internal/operations/reconciliation:
     get:
       summary: Diagnóstico de solo lectura para revisión operativa
