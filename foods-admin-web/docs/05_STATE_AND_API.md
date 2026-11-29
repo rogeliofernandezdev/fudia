@@ -202,6 +202,21 @@ Revisión de rendimiento (2026-11-20):
 - La suscripción (plan y cupos) se revisa cada 60 s y al recuperar foco si el dato
   tiene más de un minuto, en lugar de cada 30 s y en cada foco.
 
+### Auditoría de efectos (FE-10, 2026-11-29)
+
+Revisión estática de los 55 archivos con `useEffect` y del lint con las reglas
+del compilador de React: cada escucha de ventana o documento, intervalo,
+observador, `BroadcastChannel` y `EventSource` se cierra al desmontar; ningún
+efecto vuelve a pedir datos por su cuenta (TanStack Query decide cuándo); los
+relojes de un segundo viven en la tarjeta que los muestra (`OfferCountdown`,
+`ReservationWait`), no en la lista; los proveedores globales entregan valores
+estables (`useMemo` o datos de caché). No hubo problema reproducido, así que no
+se añadieron `useMemo` ni `useCallback`. `tests/effect-cleanup.test.mjs` impide
+introducir escuchas, intervalos u observadores sin limpieza y efectos que pidan
+datos; las únicas escuchas permanentes son el audio compartido de la página y
+las del propio `EventSource`. Pendiente: medir con React Profiler sobre datos
+reales si aparece una pantalla lenta concreta.
+
 ## Actualizaciones en vivo
 
 `LiveUpdates` (montado en el layout de administración) abre
