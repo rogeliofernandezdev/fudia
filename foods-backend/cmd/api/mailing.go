@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"strconv"
@@ -10,6 +12,7 @@ import (
 
 	mailingapp "github.com/foods-platform/foods-backend/internal/modules/mailing/application"
 	reportapp "github.com/foods-platform/foods-backend/internal/modules/reporting/application"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -105,29 +108,46 @@ func sweepMailing(ctx context.Context, logger *slog.Logger, service *mailingapp.
 		case <-ticker.C:
 			alertCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 			if err := service.Dispatch(alertCtx); err != nil && ctx.Err() == nil {
-				logger.Warn("mailing_dispatch_failed", "error", err)
+				logger.Warn("mailing_dispatch_failed", observability.ErrorAttrs(err)...)
 			}
 			cancel()
 		}
 	}
 }
 
-// evaluateMailingAlerts checks the operational conditions on a slower cadence;
-// the quiet window inside the evaluator bounds repetition per condition.
+// evaluateMailingAlerts checks the operational conditions on a slower cadence.
+// The first pass runs at startup so a missing configuration is reported right
+// away; the state persisted in PostgreSQL keeps replicas from repeating alerts.
 func evaluateMailingAlerts(ctx context.Context, logger *slog.Logger, alerts *mailingapp.Alerts) {
 	interval := mailingAlertInterval()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	evaluate := func() {
+		alertCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := alerts.Evaluate(alertCtx); err != nil && ctx.Err() == nil {
+			logger.Warn("mailing_alerts_failed", observability.ErrorAttrs(err)...)
+		}
+	}
+	evaluate()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			alertCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			if err := alerts.Evaluate(alertCtx); err != nil && ctx.Err() == nil {
-				logger.Warn("mailing_alerts_failed", "error", err)
-			}
-			cancel()
+			evaluate()
 		}
+	}
+}
+
+// mailingAlertMetrics exposes fudia_mailing_alerts_unconfigured: 1 while the
+// kill-switch, the transport or the recipients keep alerts from reaching anyone.
+func mailingAlertMetrics(alerts *mailingapp.Alerts) func(io.Writer) {
+	return func(w io.Writer) {
+		value := 0
+		if alerts.Unconfigured() {
+			value = 1
+		}
+		fmt.Fprintf(w, "fudia_mailing_alerts_unconfigured %d\n", value)
 	}
 }

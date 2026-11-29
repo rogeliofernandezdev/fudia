@@ -3,15 +3,22 @@ package application
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math/rand"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/foods-platform/foods-backend/internal/modules/mailing/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/mailing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 )
+
+// ErrLeaseLost means another dispatcher owns the message now: the processing
+// token of this claim no longer matches, so its result must not be written.
+var ErrLeaseLost = errors.New("mailing lease lost")
 
 // SettingsRepository stores the per-type switch; the catalog stays in domain.
 type SettingsRepository interface {
@@ -21,11 +28,18 @@ type SettingsRepository interface {
 }
 
 // MessagesRepository is the durable outbox; enqueue never performs network I/O.
+// Enqueue and the settings lookup join the caller's transaction when its
+// context carries one, so a business write and its email commit together.
 type MessagesRepository interface {
 	Enqueue(ctx context.Context, kind, recipient, subject, body string) error
-	Claim(ctx context.Context, limit int, lease time.Duration) ([]domain.ClaimedMessage, error)
-	MarkDelivered(ctx context.Context, id string) error
-	MarkFailed(ctx context.Context, id string, attempts int, retryAt time.Time, lastError string, dead bool) error
+	// Claim leases due messages: it consumes one attempt, issues a fresh
+	// processing token and first moves exhausted, unleased messages to dead.
+	Claim(ctx context.Context, limit int, lease time.Duration, maxAttempts int) ([]domain.ClaimedMessage, error)
+	// MarkDelivered, MarkFailed and Release require the claim token and return
+	// ErrLeaseLost when another dispatcher reclaimed the message.
+	MarkDelivered(ctx context.Context, id, token string) error
+	MarkFailed(ctx context.Context, id, token string, retryAt time.Time, lastError string, dead bool) error
+	Release(ctx context.Context, id, token string) error
 	List(ctx context.Context, filter MessageFilter) (MessagePage, error)
 }
 
@@ -134,7 +148,7 @@ func (s *Service) Send(ctx context.Context, in SendInput) error {
 	if err = s.messages.Enqueue(ctx, in.Kind, recipient, content.Subject, content.Body); err != nil {
 		return mailingFailure(apperror.Unavailable, "mailing_unavailable", "No pudimos registrar el correo para su envío.")
 	}
-	slog.InfoContext(ctx, "mailing_enqueued", "type", in.Kind, "recipient", recipient)
+	slog.InfoContext(ctx, "mailing_enqueued", "type", in.Kind)
 	return nil
 }
 
@@ -145,6 +159,20 @@ func (s *Service) SendSignup(ctx context.Context, in contracts.SignupWelcome) er
 		Recipient: in.Email,
 		Data:      map[string]string{"name": in.Name, "organization": in.Organization},
 	})
+}
+
+// AlertsConfigured reports whether operational alerts can reach someone and,
+// when not, a stable reason for logs: kill-switch, transport or recipients.
+func (s *Service) AlertsConfigured() (bool, string) {
+	switch {
+	case s.master == nil || !s.master():
+		return false, "mailing_disabled"
+	case s.transport == nil || !s.transport.Available():
+		return false, "transport_unavailable"
+	case s.opsRecipients == nil || len(s.opsRecipients()) == 0:
+		return false, "no_recipients"
+	}
+	return true, ""
 }
 
 // SendOpsAlert implements the published contract for operational alerts. The
@@ -159,11 +187,15 @@ func (s *Service) SendOpsAlert(ctx context.Context, in contracts.OpsAlert) error
 	if s.now != nil {
 		detected = s.now().UTC().Format(time.RFC3339)
 	}
+	state := ""
+	if in.Resolved {
+		state = "resolved"
+	}
 	for _, recipient := range recipients {
 		if err := s.Send(ctx, SendInput{
 			Kind:      domain.TypeOpsAlert,
 			Recipient: recipient,
-			Data:      map[string]string{"condition": in.Condition, "detail": in.Detail, "detectedAt": detected},
+			Data:      map[string]string{"condition": in.Condition, "detail": in.Detail, "detectedAt": detected, "state": state},
 		}); err != nil {
 			return err
 		}
@@ -171,34 +203,68 @@ func (s *Service) SendOpsAlert(ctx context.Context, in contracts.OpsAlert) error
 	return nil
 }
 
-// Dispatch claims due messages and delivers them one by one. A send failure
-// schedules a retry with backoff until the attempt budget marks the message
-// dead for review.
+// Dispatch claims due messages and delivers them one by one. The claim already
+// consumed an attempt, so a dispatcher that dies mid-send cannot retry a
+// message forever: once the budget is spent the next claim marks it dead.
+// Results are written only with the claim token (fencing). Messages still
+// unsent when half the lease has elapsed are released, so another pass sends
+// them without spending an attempt and without racing a reclaim.
 func (s *Service) Dispatch(ctx context.Context) error {
 	if s.transport == nil || !s.transport.Available() {
 		return nil
 	}
-	batch, err := s.messages.Claim(ctx, s.maxClaims, defaultLease)
+	claimedAt := s.now()
+	batch, err := s.messages.Claim(ctx, s.maxClaims, defaultLease, defaultMaxAttempts)
 	if err != nil {
 		return err
 	}
-	for _, message := range batch {
-		if err = s.transport.Send(ctx, message.Recipient, message.Subject, message.Body); err == nil {
-			if markErr := s.messages.MarkDelivered(ctx, message.ID); markErr != nil {
+	for index, message := range batch {
+		if s.now().Sub(claimedAt) > defaultLease/2 {
+			for _, pending := range batch[index:] {
+				if releaseErr := s.messages.Release(ctx, pending.ID, pending.Token); releaseErr != nil && !errors.Is(releaseErr, ErrLeaseLost) {
+					return releaseErr
+				}
+			}
+			slog.WarnContext(ctx, "mailing_dispatch_released", "count", len(batch)-index)
+			return nil
+		}
+		sendErr := s.transport.Send(ctx, message.Recipient, message.Subject, message.Body)
+		if sendErr == nil {
+			markErr := s.messages.MarkDelivered(ctx, message.ID, message.Token)
+			if errors.Is(markErr, ErrLeaseLost) {
+				slog.WarnContext(ctx, "mailing_lease_lost", "type", message.Type, "message_id", message.ID)
+				continue
+			}
+			if markErr != nil {
 				return markErr
 			}
 			slog.InfoContext(ctx, "mailing_delivered", "type", message.Type)
 			continue
 		}
-		attempts := message.Attempts + 1
-		dead := attempts >= defaultMaxAttempts
-		retryAt := s.now().Add(s.backoff(attempts))
-		if markErr := s.messages.MarkFailed(ctx, message.ID, attempts, retryAt, err.Error(), dead); markErr != nil {
+		dead := message.Attempts >= defaultMaxAttempts
+		retryAt := s.now().Add(s.backoff(message.Attempts))
+		markErr := s.messages.MarkFailed(ctx, message.ID, message.Token, retryAt, storedError(sendErr), dead)
+		if errors.Is(markErr, ErrLeaseLost) {
+			slog.WarnContext(ctx, "mailing_lease_lost", "type", message.Type, "message_id", message.ID)
+			continue
+		}
+		if markErr != nil {
 			return markErr
 		}
-		slog.WarnContext(ctx, "mailing_send_failed", "type", message.Type, "attempts", attempts, "dead", dead, "error", err.Error())
+		attrs := append([]any{"type", message.Type, "message_id", message.ID, "attempts", message.Attempts, "dead", dead}, observability.ErrorAttrs(sendErr)...)
+		slog.WarnContext(ctx, "mailing_send_failed", attrs...)
 	}
 	return nil
+}
+
+// storedError keeps a bounded transport error for the platform review screen.
+// Logs never receive it: providers may echo addresses or credentials.
+func storedError(err error) string {
+	text := strings.TrimSpace(err.Error())
+	if utf8.RuneCountInString(text) <= 300 {
+		return text
+	}
+	return string([]rune(text)[:300])
 }
 
 type SettingView struct {

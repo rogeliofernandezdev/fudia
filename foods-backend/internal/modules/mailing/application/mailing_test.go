@@ -46,32 +46,55 @@ type fakeMessages struct {
 	claimed   []domain.ClaimedMessage
 	delivered []string
 	failed    []failedMark
+	released  []string
+	// lost simulates a reclaim by another dispatcher: its token is stale.
+	lost     map[string]bool
+	attempts map[string]int
 }
 
 type failedMark struct {
-	id       string
-	attempts int
-	dead     bool
+	id        string
+	attempts  int
+	dead      bool
+	lastError string
 }
 
 func (f *fakeMessages) Enqueue(_ context.Context, kind, recipient, subject, body string) error {
 	f.queue = append(f.queue, queuedMessage{kind, recipient, subject, body})
 	return nil
 }
-func (f *fakeMessages) Claim(_ context.Context, limit int, _ time.Duration) ([]domain.ClaimedMessage, error) {
+
+// Claim mirrors the repository: each claim consumes an attempt and issues a token.
+func (f *fakeMessages) Claim(_ context.Context, limit int, _ time.Duration, _ int) ([]domain.ClaimedMessage, error) {
 	batch := f.claimed
 	if len(batch) > limit {
 		batch = batch[:limit]
 	}
 	f.claimed = []domain.ClaimedMessage{}
+	f.attempts = map[string]int{}
+	for index := range batch {
+		batch[index].Attempts++
+		batch[index].Token = "token-" + batch[index].ID
+		f.attempts[batch[index].ID] = batch[index].Attempts
+	}
 	return batch, nil
 }
-func (f *fakeMessages) MarkDelivered(_ context.Context, id string) error {
+func (f *fakeMessages) MarkDelivered(_ context.Context, id, _ string) error {
+	if f.lost[id] {
+		return ErrLeaseLost
+	}
 	f.delivered = append(f.delivered, id)
 	return nil
 }
-func (f *fakeMessages) MarkFailed(_ context.Context, id string, attempts int, _ time.Time, _ string, dead bool) error {
-	f.failed = append(f.failed, failedMark{id: id, attempts: attempts, dead: dead})
+func (f *fakeMessages) MarkFailed(_ context.Context, id, _ string, _ time.Time, lastError string, dead bool) error {
+	if f.lost[id] {
+		return ErrLeaseLost
+	}
+	f.failed = append(f.failed, failedMark{id: id, attempts: f.attempts[id], dead: dead, lastError: lastError})
+	return nil
+}
+func (f *fakeMessages) Release(_ context.Context, id, _ string) error {
+	f.released = append(f.released, id)
 	return nil
 }
 func (f *fakeMessages) List(context.Context, MessageFilter) (MessagePage, error) {
@@ -250,5 +273,59 @@ func TestSendOpsAlertUsesConfiguredRecipients(t *testing.T) {
 	}
 	if len(messages.queue) != 1 {
 		t.Fatalf("without recipients it must not enqueue, got %d", len(messages.queue))
+	}
+	if ok, reason := service.AlertsConfigured(); ok || reason != "no_recipients" {
+		t.Fatalf("missing recipients must be reported: %v %q", ok, reason)
+	}
+	if ok, reason := newTestService(settings, messages, &fakeTransport{available: true}, false).AlertsConfigured(); ok || reason != "mailing_disabled" {
+		t.Fatalf("kill-switch must be reported: %v %q", ok, reason)
+	}
+	if ok, _ := newTestService(settings, messages, &fakeTransport{available: true}, true).AlertsConfigured(); !ok {
+		t.Fatal("configured alerts reported as unconfigured")
+	}
+	// La resolución usa la misma plantilla con asunto propio.
+	resolved := newTestService(settings, &fakeMessages{}, &fakeTransport{available: true}, true)
+	if err := resolved.SendOpsAlert(context.Background(), contracts.OpsAlert{Condition: "Prueba", Detail: "ok", Resolved: true}); err != nil {
+		t.Fatal(err)
+	}
+	if queue := resolved.messages.(*fakeMessages).queue; len(queue) != 1 || !strings.HasPrefix(queue[0].subject, "Fudia · Resuelta: Prueba") {
+		t.Fatalf("resolution subject: %+v", queue)
+	}
+}
+
+func TestDispatchFencingSkipsLostLeasesAndBoundsStoredErrors(t *testing.T) {
+	settings := &fakeSettings{active: map[string]bool{domain.TypeOpsAlert: true}}
+	messages := &fakeMessages{
+		claimed: []domain.ClaimedMessage{{ID: "lost"}, {ID: "kept"}},
+		lost:    map[string]bool{"lost": true},
+	}
+	transport := &fakeTransport{available: true, fail: true}
+	service := newTestService(settings, messages, transport, true)
+	if err := service.Dispatch(context.Background()); err != nil {
+		t.Fatalf("a lost lease must not abort the batch: %v", err)
+	}
+	if len(messages.failed) != 1 || messages.failed[0].id != "kept" || messages.failed[0].attempts != 1 {
+		t.Fatalf("failed=%+v", messages.failed)
+	}
+	long := strings.Repeat("x", 500)
+	if got := storedError(errors.New(long)); len([]rune(got)) != 300 {
+		t.Fatalf("stored error must be bounded, got %d", len(got))
+	}
+}
+
+func TestDispatchReleasesClaimsAfterHalfLease(t *testing.T) {
+	settings := &fakeSettings{active: map[string]bool{domain.TypeOpsAlert: true}}
+	messages := &fakeMessages{claimed: []domain.ClaimedMessage{{ID: "a"}, {ID: "b"}, {ID: "c"}}}
+	transport := &fakeTransport{available: true}
+	service := newTestService(settings, messages, transport, true)
+	start := time.Unix(0, 0).UTC()
+	calls := 0
+	// Cada consulta del reloj avanza: tras el primer envío ya pasó media concesión.
+	service.now = func() time.Time { calls++; return start.Add(time.Duration(calls-1) * defaultLease / 3) }
+	if err := service.Dispatch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(messages.delivered) != 1 || len(messages.released) != 2 {
+		t.Fatalf("delivered=%v released=%v", messages.delivered, messages.released)
 	}
 }
