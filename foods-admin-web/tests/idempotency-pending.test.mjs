@@ -18,40 +18,142 @@ function fakeSessionStorage(){
 }
 const payload=amount=>JSON.stringify({orderId:"order",method:"card",amount});
 
-test("el diario reutiliza la clave de un intento sin confirmar y la libera al confirmar",()=>{
+const journalOf=storage=>JSON.parse(storage.getItem("foods.pendingOperations")??"{}");
+
+test("el diario reutiliza la clave de un intento incierto y la libera al confirmar",()=>{
  const storage=fakeSessionStorage();
  const {beginPendingOperation,endPendingOperation}=compile("shared/api/idempotency.ts",{sessionStorage:storage,crypto:{randomUUID:()=>"test-key"}});
- const slot="POST /api/admin/payments";
+ const scope="POST /api/admin/payments";
  // Primer envío: guarda la clave con la huella del cuerpo.
- assert.equal(beginPendingOperation(slot,payload(50),"key-1"),"key-1");
+ assert.equal(beginPendingOperation(scope,payload(50),"key-1"),"key-1");
  // Recarga: clave nueva en memoria, mismo cuerpo → reutiliza la clave guardada.
- assert.equal(beginPendingOperation(slot,payload(50),"key-2"),"key-1","un reintento tras recarga no duplica la operación");
+ assert.equal(beginPendingOperation(scope,payload(50),"key-2"),"key-1","un reintento tras recarga no duplica la operación");
  // Mismo intento en memoria con datos editados: conserva su clave; si el anterior
  // quedó confirmado, el backend responde 409 en lugar de aceptar un duplicado.
- assert.equal(beginPendingOperation(slot,payload(70),"key-1"),"key-1");
- // Intento distinto con otros datos: clave nueva y la entrada pasa a ese intento.
- assert.equal(beginPendingOperation(slot,payload(80),"key-3"),"key-3");
- assert.equal(beginPendingOperation(slot,payload(80),"key-4"),"key-3");
+ assert.equal(beginPendingOperation(scope,payload(70),"key-1"),"key-1");
+ // Intento distinto con otros datos: clave propia.
+ assert.equal(beginPendingOperation(scope,payload(80),"key-3"),"key-3");
+ assert.equal(beginPendingOperation(scope,payload(80),"key-4"),"key-3");
  // Éxito: libera la entrada; la operación legítima siguiente usa su propia clave.
- endPendingOperation(slot);
- assert.equal(beginPendingOperation(slot,payload(80),"key-5"),"key-5");
+ endPendingOperation(scope,"key-3");
+ assert.equal(beginPendingOperation(scope,payload(80),"key-5"),"key-5");
+});
+
+test("intentos independientes de otro pedido u otra cuenta no reemplazan uno pendiente",()=>{
+ const storage=fakeSessionStorage();
+ const {beginPendingOperation}=compile("shared/api/idempotency.ts",{sessionStorage:storage,crypto:{randomUUID:()=>"test-key"}});
+ const send=id=>`POST /api/admin/orders/${id}/send`;
+ assert.equal(beginPendingOperation(send("order-a"),"","key-a"),"key-a");
+ assert.equal(beginPendingOperation(send("order-b"),"","key-b"),"key-b");
+ // Tras recargar, cada pedido recupera su propia clave pendiente.
+ assert.equal(beginPendingOperation(send("order-a"),"","fresh-a"),"key-a");
+ assert.equal(beginPendingOperation(send("order-b"),"","fresh-b"),"key-b");
+ // La misma ruta con cuerpos de cuentas distintas tampoco se pisa.
+ const pay=order=>JSON.stringify({orderId:order,method:"card",amount:20});
+ assert.equal(beginPendingOperation("POST /api/admin/payments",pay("one"),"pay-1"),"pay-1");
+ assert.equal(beginPendingOperation("POST /api/admin/payments",pay("two"),"pay-2"),"pay-2");
+ assert.equal(beginPendingOperation("POST /api/admin/payments",pay("one"),"fresh"),"pay-1");
+ assert.equal(beginPendingOperation("POST /api/admin/payments",pay("two"),"fresh"),"pay-2");
+ assert.equal(Object.keys(journalOf(storage)).length,4);
+});
+
+test("solo un resultado incierto conserva la clave; una respuesta definitiva la libera",()=>{
+ const storage=fakeSessionStorage();
+ const {beginPendingOperation,settlePendingOperation,isUncertainOutcome}=compile("shared/api/idempotency.ts",{sessionStorage:storage,crypto:{randomUUID:()=>"test-key"}});
+ const scope="POST /api/admin/expenses/e1/void";
+ const body=JSON.stringify({reason:"Duplicado"});
+ for(const status of [500,502,503,504,408]){
+  assert.equal(isUncertainOutcome(status),true,`${status} es incierto`);
+  beginPendingOperation(scope,body,"kept");
+  settlePendingOperation(scope,"kept",status);
+  assert.equal(beginPendingOperation(scope,body,"other"),"kept",`${status} conserva la clave`);
+ }
+ for(const status of [200,201,204,400,403,404,409,422]){
+  assert.equal(isUncertainOutcome(status),false,`${status} es definitivo`);
+  const key=beginPendingOperation(scope,body,`definitive-${status}`);
+  settlePendingOperation(scope,key,status);
+  assert.equal(beginPendingOperation(scope,body,`next-${status}`),`next-${status}`,`${status} libera la clave`);
+  settlePendingOperation(scope,`next-${status}`,200);
+ }
 });
 
 test("una entrada vencida no reutiliza la clave de intentos antiguos",()=>{
  const storage=fakeSessionStorage();
  const {beginPendingOperation}=compile("shared/api/idempotency.ts",{sessionStorage:storage,crypto:{randomUUID:()=>"test-key"}});
- const slot="POST /api/admin/expenses";
- beginPendingOperation(slot,payload(20),"key-a");
- const name="foods.pending."+slot;
- const stored=JSON.parse(storage.getItem(name)??"{}");
- storage.setItem(name,JSON.stringify({...stored,at:Date.now()-16*60*1000}));
- assert.equal(beginPendingOperation(slot,payload(20),"key-b"),"key-b");
+ const scope="POST /api/admin/expenses";
+ beginPendingOperation(scope,payload(20),"key-a");
+ const journal=journalOf(storage);
+ for(const id of Object.keys(journal))journal[id].at=Date.now()-16*60*1000;
+ storage.setItem("foods.pendingOperations",JSON.stringify(journal));
+ assert.equal(beginPendingOperation(scope,payload(20),"key-b"),"key-b");
+ // La entrada vencida se poda al escribir.
+ assert.deepEqual(Object.values(journalOf(storage)).map(entry=>entry.key),["key-b"]);
 });
 
 test("sin sessionStorage el diario no interrumpe las escrituras",()=>{
- const {beginPendingOperation,endPendingOperation}=compile("shared/api/idempotency.ts",{crypto:{randomUUID:()=>"test-key"}});
+ const {beginPendingOperation,endPendingOperation,settlePendingOperation}=compile("shared/api/idempotency.ts",{crypto:{randomUUID:()=>"test-key"}});
  assert.equal(beginPendingOperation("POST /api/admin/payments",payload(50),"key-1"),"key-1");
- endPendingOperation("POST /api/admin/payments");
+ endPendingOperation("POST /api/admin/payments","key-1");
+ settlePendingOperation("POST /api/admin/payments","key-1",503);
+});
+
+test("authenticatedFetch libera la clave ante un 4xx definitivo y la conserva ante un 5xx",async()=>{
+ const storage=fakeSessionStorage();
+ const sent=[];
+ const statuses=[409,503,200];
+ const fetch=async(url,init)=>{
+  sent.push({headers:init.headers});
+  const status=statuses.shift();
+  return{ok:status<300,status,text:async()=>JSON.stringify(status<300?{ok:true}:{code:"conflict",message:"No"})};
+ };
+ const {authenticatedFetch}=compile("shared/api/client.ts",{sessionStorage:storage,fetch},name=>
+  name==="@/shared/session/expire-session"?{expireBrowserSession(){}}:
+  name==="@/shared/api/idempotency"?compile("shared/api/idempotency.ts",{sessionStorage:storage,crypto:{randomUUID:()=>"test-key"}}):
+  require(name));
+ const close=key=>authenticatedFetch("/api/admin/orders/o1/bill/close",{method:"POST",headers:{"Idempotency-Key":key}});
+ await assert.rejects(close("click-1"));
+ // 409 es definitivo: el siguiente intento usa la clave del componente.
+ await assert.rejects(close("click-2"));
+ assert.equal(sent[1].headers["Idempotency-Key"],"click-2");
+ // 503 es incierto: tras recargar se reutiliza la clave enviada.
+ await close("click-3");
+ assert.equal(sent[2].headers["Idempotency-Key"],"click-2","un 5xx conserva la clave del intento");
+});
+
+test("las escrituras críticas envían Idempotency-Key desde el intento que las inicia",()=>{
+ const source=file=>readFileSync(new URL(file,root),"utf8");
+ const sends=(file,...functions)=>{
+  const text=source(file);
+  for(const name of functions){
+   const start=text.search(new RegExp(`(function|const) ${name}\\b`));
+   assert.notEqual(start,-1,`${name} existe en ${file}`);
+   const next=text.indexOf("\nexport ",start+1);
+   const body=text.slice(start,next===-1?undefined:next);
+   assert.match(body,/idempotencyHeader\(|"Idempotency-Key":/,`${name} envía la cabecera`);
+  }
+ };
+ sends("modules/operations/orders/infrastructure/orders-api.ts","sendOrder","updateOrderStatus");
+ sends("modules/operations/orders/infrastructure/service-api.ts","closeOrderAccount");
+ sends("modules/operations/salon/infrastructure/salon-api.ts","sendSalonOrder","updateSalonOrderStatus","updateSalonOrder");
+ sends("modules/operations/reservations/infrastructure/reservations-api.ts","saveReservation","chargeReservationDeposit","refundReservationDeposit");
+ sends("modules/operations/tips/infrastructure/tips-api.ts","createTipPayout");
+ sends("modules/expenses/infrastructure/expenses-api.ts","voidExpense");
+ sends("modules/supply/purchases/infrastructure/purchases-api.ts","approvePurchaseOrder");
+ sends("modules/einvoicing/infrastructure/einvoicing-api.ts","retryFiscalDocument");
+ // La clave nace con el intento del registro y rota al confirmarlo.
+ for(const [file,intent] of [
+  ["modules/operations/orders/presentation/orders-manager.tsx","send:"],
+  ["modules/operations/orders/presentation/order-service-controls.tsx","bill-close:"],
+  ["modules/operations/salon/presentation/salon-manager.tsx","status:"],
+  ["modules/operations/reservations/presentation/reservations-page.tsx","deposit-refund:"],
+  ["modules/expenses/presentation/expenses-page.tsx","void:"],
+  ["modules/supply/purchases/presentation/purchases-page.tsx","approve:"],
+  ["modules/einvoicing/presentation/fiscal-documents-page.tsx","retry:"],
+ ]){
+  const text=source(file);
+  assert.ok(text.includes(`intents.keyFor(\`${intent}`),`${file} usa la clave del intento ${intent}`);
+  assert.ok(text.includes(`intents.settle(\`${intent}`)||text.includes("intents.settle(v.status"),`${file} rota la clave al confirmar`);
+ }
 });
 
 test("authenticatedFetch conserva la clave ante resultado incierto y la libera al confirmar",async()=>{

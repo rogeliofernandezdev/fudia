@@ -458,3 +458,24 @@ Con PostgreSQL 16 desechable (`docs/18_MAILING.md`):
 
 `inventory/application/TestPurchaseLedgerTreatsRepeatedLineAsReplay` cubre la
 repetición del libro de compras sin base.
+
+## Matriz de idempotencia por módulo — 2026-11-29
+
+`idempotency_matrix_integration_test.go` aplica a cada escritura con
+`Idempotency-Key` el mismo arnés (`checkIdempotentWrite`) sobre PostgreSQL real:
+un fallo inyectado al confirmar (trigger sobre `operation_requests`) revierte el
+efecto y no consume la clave; 20 solicitudes simultáneas con la misma clave dejan
+un solo efecto y la misma respuesta; la repetición devuelve la instantánea
+original; la misma clave con otros datos responde 409
+`idempotency_payload_conflict` sin efecto; una clave nueva repite el efecto solo
+donde es legítimo (cobros parciales, movimientos, gastos, entradas, ajustes,
+transferencias, recepciones, devoluciones, reservas y ediciones). Cubre alta,
+edición, cancelación (las porciones vuelven una sola vez), envío a cocina, cierre
+de cuenta y finalización de pedidos; apertura, movimiento y cierre de caja,
+cobros, cobro y devolución de garantía; gastos y su anulación (la repetición
+devuelve el gasto anulado); inventario; compras (aprobación, recepción y
+devolución) y reservas. La misma clave desde otro actor y desde otra empresa crea
+su propio pedido. Las pruebas existentes suman la repetición con clave de la
+entrega de propinas por cabecera, el reintento fiscal manual, el reintento manual
+de despacho y el cobro SaaS; `TestOperationJournalConcurrencyRollbackAndIsolation`
+agrega otro actor y otra empresa.

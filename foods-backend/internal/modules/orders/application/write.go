@@ -7,7 +7,6 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
-	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strconv"
 	"strings"
 )
@@ -164,11 +163,14 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 		return result, orderFailure(apperror.Invalid, "invalid_order", "La comanda necesita al menos un producto y montos válidos.")
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.update:"+id, in)
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	var currentStatus, channel, waiterID string
 	err = func() error {
@@ -267,7 +269,7 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 			o.ItemCount += int(qty)
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
 	}
 	_ = a.audit.Record(ctx, s, "updated", "order", o.ID)
@@ -279,11 +281,15 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 	if !domain.ValidOrderStatus(in.Status) {
 		return result, orderFailure(apperror.Invalid, "invalid_status", "El estado no es válido.")
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	// Cancelar revierte stock: la clave del intento evita una segunda reversa.
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.status:"+id, in)
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	var current, channel, tableID, waiterID string
 	var completed bool
@@ -442,7 +448,7 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 			return result, err
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
 	}
 	action := "status_updated"

@@ -1,4 +1,5 @@
 import {apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import type {CheckoutOptions,CredentialsInput,EInvoicingSettings,FiscalDocumentDetail,FiscalDocumentsPage,FiscalFileKind,LocationSettingsInput,ProfileSettingsInput} from "../domain/types";
 
 export const getCheckoutOptions=()=>apiFetch<CheckoutOptions>("einvoicing/checkout-options");
@@ -13,4 +14,4 @@ export function listFiscalDocuments(input:{q:string;status:string;page:number;pa
 export const getFiscalDocument=(id:string)=>apiFetch<FiscalDocumentDetail>(`fiscal-documents/${encodeURIComponent(id)}`);
 /** Same-origin BFF path; the browser downloads it with the session cookie. */
 export const fiscalDocumentFileUrl=(id:string,kind:FiscalFileKind)=>`/api/admin/fiscal-documents/${encodeURIComponent(id)}/files/${kind}`;
-export const retryFiscalDocument=(id:string)=>apiFetch<FiscalDocumentDetail>(`fiscal-documents/${encodeURIComponent(id)}/retry`,{method:"POST"});
+export const retryFiscalDocument=(id:string,operationKey:string)=>apiFetch<FiscalDocumentDetail>(`fiscal-documents/${encodeURIComponent(id)}/retry`,{method:"POST",headers:idempotencyHeader(operationKey)});

@@ -7,7 +7,7 @@ export function listExpenses(query:ExpensesQuery){
  return apiFetch<ExpensesResponse>("expenses?"+params.toString());
 }
 export function createExpense(draft:ExpenseDraft,operationKey:string){return apiFetch<Expense>("expenses",{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify(draft)})}
-export function voidExpense(id:string,reason:string){return apiFetch<Expense>("expenses/"+id+"/void",{method:"POST",body:JSON.stringify({reason})})}
+export function voidExpense(id:string,reason:string,operationKey:string){return apiFetch<Expense>("expenses/"+id+"/void",{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify({reason})})}
 export function listExpenseCategories(input:{q?:string;status?:string;page?:number;pageSize?:number}={}){
  const params=new URLSearchParams({q:input.q??"",status:input.status??"",page:String(input.page??1),pageSize:String(input.pageSize??20)});
  return apiFetch<ExpenseCategoriesResponse>("expense-categories?"+params.toString());

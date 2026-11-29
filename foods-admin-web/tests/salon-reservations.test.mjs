@@ -21,6 +21,7 @@ function render(tables){
   if(name.endsWith("/occupation-time"))return{formatTableOccupation:()=>null};
   if(name.endsWith("/regional-format"))return{formatRegionalDateTime:()=>"13:00"};
   if(name.endsWith("/use-order-deep-link"))return{useOrderDeepLink:()=>{}};
+  if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name.endsWith("/order-meta"))return{statusMeta:{nuevo:{label:"Sin enviar",tone:"gray"}}};
   return new Proxy({},{get:(_,key)=>String(key)});
  }});

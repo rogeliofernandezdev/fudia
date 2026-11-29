@@ -180,9 +180,22 @@ func (a *Expenses) Void(ctx context.Context, s requestscope.Scope, id, reason st
 	if len(reason) < 4 || len(reason) > 240 {
 		return result, methodFailure(apperror.Invalid, "invalid_expense_void", "El motivo debe tener entre 4 y 240 caracteres.")
 	}
+	// A replay returns the original voided expense instead of expense_already_void.
+	tx, err := idempotency.Begin[domain.ExpenseView](ctx, a.work, s, "billing.expense.void:"+id, struct {
+		Reason string `json:"reason"`
+	}{reason})
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
+	outer := ctx
+	ctx = tx.Context()
 
 	var status, shiftStatus string
-	err := func() error { v, shift, e := a.repo.Status(ctx, s, id); status, shiftStatus = v, shift; return e }()
+	err = func() error { v, shift, e := a.repo.Status(ctx, s, id); status, shiftStatus = v, shift; return e }()
 	if errors.Is(err, ErrNotFound) {
 		return result, methodFailure(apperror.NotFound, "expense_not_found", "El gasto no existe en este local.")
 	}
@@ -202,11 +215,14 @@ func (a *Expenses) Void(ctx context.Context, s requestscope.Scope, id, reason st
 	if voided == 0 {
 		return result, methodFailure(apperror.Conflict, "expense_cash_shift_closed", "El turno de este gasto se cerró mientras lo anulabas; ya no se puede anular.")
 	}
-	_ = a.audit.Record(ctx, s, "voided", "expense", id)
 	item, err := a.repo.Get(ctx, s, id)
 	if err != nil {
-		return result, methodFailure(apperror.Unavailable, "expenses_unavailable", "El gasto se anuló, pero no pudimos cargar su detalle.")
+		return result, methodFailure(apperror.Unavailable, "expenses_unavailable", "No pudimos cargar el gasto anulado.")
 	}
+	if err = tx.CommitResult(outer, item); err != nil {
+		return result, err
+	}
+	_ = a.audit.Record(outer, s, "voided", "expense", id)
 	return item, nil
 
 }

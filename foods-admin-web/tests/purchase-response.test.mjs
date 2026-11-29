@@ -40,6 +40,7 @@ function mount({status="draft",api,refresh=Promise.resolve()}={}){
   if(name==="next/dynamic")return{__esModule:true,default:()=>"LazyDialog"};
   if(name==="react-hook-form"||name.includes("purchase-schema")||name.endsWith(".css"))return{};
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
+  if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:value=>String(value),formatRegionalDateTime:()=>"8 oct. 2026",formatRegionalCalendarDate:()=>"8 oct. 2026"};
   if(name.startsWith("../domain/")&&!name.includes("purchase-schema")){
    const domain={};

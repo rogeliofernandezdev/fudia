@@ -6,6 +6,7 @@ import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
+import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {formatRegionalCalendarDate,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {fiscalStatusView} from "../domain/fiscal";
 import type {FiscalFileKind} from "../domain/types";
@@ -53,7 +54,8 @@ export function FiscalDocumentsPage(){
 export function FiscalDocumentDialog({id,canRetry,close}:{id:string;canRetry:boolean;close:()=>void}){
  const{location}=useSession();const{notify}=useFeedback();const money=useMoney();const client=useQueryClient();
  const detail=useQuery({queryKey:["fiscal-document",id],queryFn:()=>getFiscalDocument(id)});
- const retry=useMutation({mutationFn:()=>retryFiscalDocument(id),onSuccess:document=>{client.setQueryData(["fiscal-document",id],document);void client.invalidateQueries({queryKey:["fiscal-documents"]});notify({tone:"success",title:"Comprobante reenviado",message:`${document.label} ${document.number} · estado: ${fiscalStatusView[document.status].label.toLowerCase()}.`})},onError:error=>notify({tone:"danger",title:"No se pudo reenviar",message:error.message})});
+ const intents=useIntentKeys();
+ const retry=useMutation({mutationFn:()=>retryFiscalDocument(id,intents.keyFor(`retry:${id}`)),onSuccess:document=>{intents.settle(`retry:${id}`);client.setQueryData(["fiscal-document",id],document);void client.invalidateQueries({queryKey:["fiscal-documents"]});notify({tone:"success",title:"Comprobante reenviado",message:`${document.label} ${document.number} · estado: ${fiscalStatusView[document.status].label.toLowerCase()}.`})},onError:error=>notify({tone:"danger",title:"No se pudo reenviar",message:error.message})});
  const[printing,setPrinting]=useState(false);
  const data=detail.data;
  const percent=(rate:string)=>`${formatRegionalNumber(Math.round(Number(rate)*1_000_000)/10_000,location?.country,{maximumFractionDigits:4})} %`;

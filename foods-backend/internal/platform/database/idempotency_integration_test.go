@@ -103,15 +103,42 @@ func TestOperationJournalConcurrencyRollbackAndIsolation(t *testing.T) {
 	if _, err = run("same-attempt", 1, false, other); err != nil {
 		t.Fatal(err)
 	}
+	// The same key and payload from another actor or another company is
+	// another intent: it never returns someone else's result.
+	original, err := run("same-attempt", 1, false, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := s
+	if err = pool.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&actor.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := run("same-attempt", 1, false, actor); err != nil || id == original {
+		t.Fatalf("another actor reused the result: %s %v", id, err)
+	}
+	company := s
+	if err = pool.QueryRow(ctx, `INSERT INTO organizations(legal_name,trade_name,tax_id) VALUES('Hardening other','Hardening other',$1) RETURNING id::text`, fmt.Sprintf("%011d", (time.Now().UnixNano()+1)%100000000000)).Scan(&company.OrganizationID); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		pool.Exec(context.Background(), `DELETE FROM hardening_idempotency_effects WHERE organization_id=$1`, company.OrganizationID)
+		pool.Exec(context.Background(), `DELETE FROM organizations WHERE id=$1`, company.OrganizationID)
+	}()
+	if id, err := run("same-attempt", 1, false, company); err != nil || id == original {
+		t.Fatalf("another company reused the result: %s %v", id, err)
+	}
 	var count int
-	if err = pool.QueryRow(ctx, `SELECT count(*) FROM hardening_idempotency_effects WHERE organization_id=$1`, s.OrganizationID).Scan(&count); err != nil || count != 4 {
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM hardening_idempotency_effects WHERE organization_id=$1`, company.OrganizationID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("other company effects=%d err=%v", count, err)
+	}
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM hardening_idempotency_effects WHERE organization_id=$1`, s.OrganizationID).Scan(&count); err != nil || count != 5 {
 		t.Fatalf("effects=%d err=%v", count, err)
 	}
 	// Claim/result and business effect disappear together on rollback.
 	if err = pool.QueryRow(ctx, `SELECT count(*) FROM operation_requests WHERE organization_id=$1 AND result IS NULL`, s.OrganizationID).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("orphan claims=%d err=%v", count, err)
 	}
-	if err = pool.QueryRow(ctx, `SELECT count(*) FROM operation_requests WHERE organization_id=$1`, s.OrganizationID).Scan(&count); err != nil || count != 4 {
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM operation_requests WHERE organization_id=$1`, s.OrganizationID).Scan(&count); err != nil || count != 5 {
 		t.Fatalf("journal=%d err=%v", count, err)
 	}
 }

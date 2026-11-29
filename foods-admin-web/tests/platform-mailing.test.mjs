@@ -8,7 +8,7 @@ import ts from "typescript";
 const require=createRequire(import.meta.url),root=new URL("../",import.meta.url);
 const read=file=>readFileSync(new URL(file,root),"utf8");
 function compile(file,resolve,context={}){const exports={};vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:resolve,...context});return exports;}
-const idempotency={newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key}),beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{}};
+const idempotency={newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key}),beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{},settlePendingOperation:()=>{}};
 const sessionStub=()=>({location:{country:"PE",timezone:"America/Lima"},user:{platformAdmin:true}});
 
 test("correos: la API usa las rutas de plataforma del contrato",async()=>{

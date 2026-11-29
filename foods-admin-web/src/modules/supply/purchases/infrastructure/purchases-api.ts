@@ -42,8 +42,8 @@ export function savePurchaseOrder(draft:PurchaseOrderDraft){
 export function setPurchaseOrderStatus(id:string,status:"draft"|"pending_approval"|"cancelled"){
   return apiFetch<void>(`purchase-orders/${id}/status`,{method:"PATCH",body:JSON.stringify({status})});
 }
-export function approvePurchaseOrder(id:string){
-  return apiFetch<void>(`purchase-orders/${id}/approve`,{method:"POST"});
+export function approvePurchaseOrder(id:string,operationKey:string){
+  return apiFetch<void>(`purchase-orders/${id}/approve`,{method:"POST",headers:{"Idempotency-Key":operationKey}});
 }
 
 export function receivePurchaseOrder(draft:PurchaseReceiptDraft){

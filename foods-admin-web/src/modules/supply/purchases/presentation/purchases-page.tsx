@@ -10,6 +10,7 @@ import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Inp
 import {useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {formatRegionalCalendarDate,formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
+import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {purchaseOrderResolver,supplierResolver} from "../domain/purchase-schema";
 import {purchaseLineTotal,purchaseOrderTotal,requiresWholeQuantity} from "../domain/purchase-totals";
 import {canReviewPurchase,purchaseStatusMeta} from "../domain/purchase-status";
@@ -133,10 +134,11 @@ export function PurchasesPage(){
     onError:error=>notify({tone:"danger",title:"No se pudo actualizar la orden",message:error.message}),
     onSettled:refreshOrderState,
   });
+  const intents=useIntentKeys();
   const approve=useMutation({
     retry:false,
-    mutationFn:approvePurchaseOrder,
-    onSuccess:()=>{setDetailId(null);notify({tone:"success",title:"Orden aprobada",message:"La orden ya está disponible para recepción."})},
+    mutationFn:(id:string)=>approvePurchaseOrder(id,intents.keyFor(`approve:${id}`)),
+    onSuccess:(_,id)=>{intents.settle(`approve:${id}`);setDetailId(null);notify({tone:"success",title:"Orden aprobada",message:"La orden ya está disponible para recepción."})},
     onError:error=>notify({tone:"danger",title:"No se pudo aprobar",message:error.message}),
     onSettled:refreshOrderState,
   });

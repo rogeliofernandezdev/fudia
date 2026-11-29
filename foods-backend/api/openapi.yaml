@@ -138,9 +138,9 @@ paths:
     post:
       operationId: createTipPayout
       summary: Entrega auditada de propinas al personal
-      description: Exige cash.manage, turno abierto asignado y titularidad de apertura o administrador reservado. Efectivo reduce el cajón; transferencia solo reduce pendiente. requestKey es obligatorio e idempotente para el mismo actor, turno y contenido. Bloquea saldos antes de asignarlos e impide sobregiros concurrentes.
+      description: Exige cash.manage, turno abierto asignado y titularidad de apertura o administrador reservado. Efectivo reduce el cajón; transferencia solo reduce pendiente. Se exige requestKey en el cuerpo o la cabecera Idempotency-Key (alternativas); cualquiera de las dos es idempotente para el mismo actor, turno y contenido. Bloquea saldos antes de asignarlos e impide sobregiros concurrentes.
       security: [{ sessionCookie: [] }]
-      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TipPayoutInput" } } } }
       responses:
         "201": { description: Entrega registrada o repetición de la misma solicitud, content: { application/json: { schema: { $ref: "#/components/schemas/TipPayout" } } } }
@@ -257,7 +257,7 @@ paths:
       summary: Edita una reserva pendiente o confirmada
       description: "Requiere reservations.manage. Sin toleranceMinutes conserva la tolerancia de la reserva. Sin customerId, prerregistra en Clientes a quien reserva por su teléfono (7 dígitos o más): reutiliza el cliente si el número ya existe en la empresa, con o sin código de país, o lo crea con el nombre y teléfono escritos; sin teléfono la reserva queda sin cliente."
       security: [{ sessionCookie: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReservationInput" } } } }
       responses:
         "200": { description: Reserva actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
@@ -283,7 +283,7 @@ paths:
       summary: Cobra en Caja la garantía de una reserva pendiente o confirmada
       description: "Registra un cobro del turno de caja sin pedido, ligado a la reserva: el efectivo entra al cuadre (movimiento reservation_deposit) y los medios digitales suman a su medio en el turno. Exige reservations.manage y turno de cobro (como POST /v1/admin/payments). Una reserva tiene como máximo una garantía cobrada."
       security: [{ sessionCookie: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [method], properties: { method: { type: string }, reference: { type: string, maxLength: 120 }, shiftId: { type: string, format: uuid, description: "Solo administrador, como en PaymentInput" } } } } } }
       responses:
         "201": { description: Garantía cobrada, content: { application/json: { schema: { type: object, required: [paymentId, amount, methodName], properties: { paymentId: { type: string, format: uuid }, amount: { type: string }, methodName: { type: string } } } } } }
@@ -295,7 +295,7 @@ paths:
       summary: Devuelve la garantía cobrada que aún no se descontó ni se retuvo
       description: "Devolución normal (payment_refunds) desde el turno de caja del usuario; en efectivo registra el movimiento reservation_deposit_refund."
       security: [{ sessionCookie: [] }]
-      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
       responses:
         "204": { description: Garantía devuelta }
         "409": { description: "deposit_not_available o cash_shift_required" }
@@ -1230,6 +1230,7 @@ paths:
   /v1/admin/fiscal-documents/{id}/retry:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: retryFiscalDocument
       description: "Reenvía un comprobante con error temporal de envío. Permiso orders.manage; auditoría fiscal_document.retried."
       security: [{ sessionCookie: [] }]
@@ -1839,6 +1840,7 @@ paths:
   /v1/admin/purchase-orders/{id}/approve:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: approvePurchaseOrder
       summary: Aprueba una orden por aprobar; requiere purchases.approve
       security: [{ sessionCookie: [] }]
@@ -1924,9 +1926,10 @@ paths:
   /v1/admin/expenses/{id}/void:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: voidExpense
       summary: Anula un gasto conservando el registro y su trazabilidad
-      description: "Si el gasto salió del efectivo de un turno, solo se anula con ese turno abierto y el importe vuelve al turno con un ingreso `expense_void`. Con el turno cerrado responde 409 `expense_cash_shift_closed`."
+      description: "Si el gasto salió del efectivo de un turno, solo se anula con ese turno abierto y el importe vuelve al turno con un ingreso `expense_void`. Con el turno cerrado responde 409 `expense_cash_shift_closed`. Con Idempotency-Key, repetir la anulación devuelve el gasto anulado original en lugar de 409 `expense_already_void`."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ExpenseVoidInput" } } } }
       responses: { "200": { description: Gasto anulado, content: { application/json: { schema: { $ref: "#/components/schemas/Expense" } } } }, "404": { description: Gasto no encontrado }, "409": { description: Gasto ya anulado o turno de origen cerrado }, "403": { $ref: "#/components/responses/Forbidden" } }
@@ -2481,6 +2484,7 @@ paths:
   /v1/operations/pos/orders/{id}/complete:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: completePaidOrder
       summary: Finaliza un pedido completamente pagado
       description: Requiere cash.manage. En Salón la entrega debe haberse confirmado antes; el flujo normal cierra automáticamente al completar pago y entrega. No sustituye la confirmación de entrega de una mesa.
@@ -2616,6 +2620,7 @@ paths:
   /v1/operations/orders/{id}/status:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     patch:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: updateOperationalOrderStatus
       description: "Las mesas asignadas solo admiten acciones de atención de su mozo, además de orders.manage; otro usuario recibe 403 order_assigned_to_another_waiter. En Salón la entrega puede registrarse antes del cobro. La mesa se libera automáticamente con cuenta cerrada, entrega y pago completos; completedAt identifica ese cierre. Cancelar exige ausencia de pagos, preparación iniciada y productos entregados; Entrega directa lista sin servir sigue siendo cancelable. Pedidos históricos sin detalle de servicio solo se cancelan desde Nuevo/Confirmado. Un delivery con central de Delivery Fudia asignada (aceptado, recogido o entregado) no se cancela una vez listo o en camino: 409 delivery_in_progress_not_cancellable; el delivery propio conserva sus reglas. Cocina y Caja conservan sus permisos independientes."
       summary: Aplica una transición operativa permitida del pedido
@@ -2751,6 +2756,7 @@ paths:
       security: [{ sessionCookie: [] }]
       responses: { "200": { description: Pedido con líneas de detalle, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "404": { description: No encontrado } }
     patch:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: updateOrder
       summary: Actualiza una comanda aún editable
       description: "Exige orders.manage y, para una mesa asignada, ser su mozo. Cambiar waiterId en el cuerpo no transfiere la asignación. Pedidos preparados, con rondas o con pagos requieren sus flujos específicos."
@@ -2781,6 +2787,7 @@ paths:
   /v1/admin/orders/{id}/bill/close:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: closeOrderBill
       summary: Cerrar cuenta para cobrar
       description: "orders.manage y mozo asignado. Exige estado Entregado y todos los productos de todas las rondas entregados; pendientes devuelven 409 products_not_delivered. Marca Por cobrar sin liberar mesa. Desde el cierre no admite más consumo ni reapertura."
@@ -2799,6 +2806,7 @@ paths:
   /v1/admin/orders/{id}/status:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     patch:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: updateOrderStatus
       description: "Exige orders.manage y, para una mesa asignada, ser su mozo; otro usuario recibe 403 order_assigned_to_another_waiter. Entregado registra la entrega aunque haya saldo. La mesa se libera automáticamente con cuenta cerrada, entrega y pago completos. Cancelar revierte cantidades solo sin pagos, preparación iniciada ni productos entregados; una Entrega directa lista pero sin servir es cancelable. Pedidos históricos sin detalle de servicio conservan la restricción a Nuevo/Confirmado. Un delivery con central de Delivery Fudia asignada no se cancela una vez listo o en camino (409 delivery_in_progress_not_cancellable). En camino exige saldo en cero: todo delivery se cobra en caja antes de salir (409 payment_required_before_dispatch, 2026-11-25). Cocina y Caja mantienen sus permisos independientes."
       security: [{ sessionCookie: [] }]
@@ -2807,6 +2815,7 @@ paths:
   /v1/admin/orders/{id}/send:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: sendOrder
       summary: Enviar comanda
       description: "Pasa a Cocina/Barra lo guardado sin enviar: un pedido Nuevo o las rondas que el cliente pidió por Fudia Concierge (ítems con status nuevo, «Sin enviar»; Cocina no los ve). La hora del ticket empieza al enviarlo. Quien envía queda como responsable (waiterId) si el pedido aún no tiene uno; en una mesa asignada solo su mozo puede enviar (403 order_assigned_to_another_waiter). Cada WhatsApp que pidió lo enviado recibe el aviso order_sent («en preparación»). Exige orders.manage. Sin nada por enviar responde 409 nothing_to_send."
@@ -2852,6 +2861,7 @@ paths:
   /v1/admin/orders/{id}/delivery-dispatch/retry:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: retryOrderDeliveryDispatch
       summary: Vuelve a ofrecer el pedido a todas las centrales activas (nueva vuelta)
       description: "Solo Plataforma (2026-11-23): los reintentos normales son automáticos (cada 2 min sin asignar, hasta 3 vueltas). Permitido si ninguna central aceptó (unassigned) o si el local había elegido su delivery propio (own), mientras el pedido de delivery siga en preparación o listo. Incluye a las centrales que lo habían liberado."
@@ -4310,13 +4320,13 @@ components:
         createdAt: { type: string, format: date-time }
     TipPayoutInput:
       type: object
-      required: [recipientId, amount, method, requestKey]
+      required: [recipientId, amount, method]
       properties:
         recipientId: { type: string, format: uuid }
         amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
         method: { type: string, enum: [cash, transfer] }
         note: { type: string, maxLength: 240 }
-        requestKey: { type: string, minLength: 8, maxLength: 100 }
+        requestKey: { type: string, minLength: 8, maxLength: 100, description: "Obligatorio si no se envía Idempotency-Key." }
     TipPayout:
       type: object
       required: [id, recipientId, recipientName, amount, method, note, createdByName, createdAt]

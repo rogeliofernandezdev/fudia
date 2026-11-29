@@ -9,6 +9,7 @@ import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Inp
 import {useCurrency,useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {newOperationKey} from "@/shared/api/idempotency";
+import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {listTables} from "../../tables/infrastructure/tables-api";
 import {parseReservationDate,reservationResolver} from "../domain/reservation-schema";
 import type {Reservation,ReservationDepositDecision,ReservationDraft,ReservationStatus} from "../domain/types";
@@ -63,8 +64,9 @@ export function ReservationsPage(){
   const save=useMutation({mutationFn:({draft,key}:{draft:ReservationDraft;key:string})=>saveReservation(draft,key),onSuccess:()=>{setDraft(null);void qc.invalidateQueries({queryKey:["reservations"]});notify({tone:"success",title:"Reserva guardada",message:"La reserva quedó disponible para el equipo del local."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
   const refreshCash=()=>{for(const key of ["reservations","salon-floor","cash-shift","cash-registers","pos-order","sales","dashboard"])void qc.invalidateQueries({queryKey:[key]})};
   const change=useMutation({mutationFn:({id,status,deposit,tableId}:{id:string;status:ReservationStatus;deposit?:ReservationDepositDecision;tableId?:string})=>setReservationStatus(id,status,{deposit,tableId}),onSuccess:(_,variables)=>{setStatusTarget(null);setSeatTarget(null);refreshCash();notify({tone:"success",title:"Reserva actualizada",message:variables.deposit==="refund"?"La garantía se devolvió desde tu turno de caja.":variables.deposit==="retain"?"La garantía quedó en el local con su comprobante.":"El estado se guardó correctamente."})},onError:e=>notify({tone:"danger",title:"No se pudo actualizar",message:e.message})});
-  const charge=useMutation({mutationFn:({id,draft}:{id:string;draft:Parameters<typeof chargeReservationDeposit>[1]})=>chargeReservationDeposit(id,draft),onSuccess:receipt=>{setChargeTarget(null);refreshCash();notify({tone:"success",title:"Garantía cobrada",message:`Se registró ${money(Number(receipt.amount))} con ${receipt.methodName} en tu turno de caja.`})},onError:e=>notify({tone:"danger",title:"No se pudo cobrar la garantía",message:e.message})});
-  const refund=useMutation({mutationFn:(id:string)=>refundReservationDeposit(id),onSuccess:()=>{setRefundTarget(null);refreshCash();notify({tone:"success",title:"Garantía devuelta",message:"La devolución quedó registrada en tu turno de caja."})},onError:e=>notify({tone:"danger",title:"No se pudo devolver la garantía",message:e.message})});
+  const intents=useIntentKeys();
+  const charge=useMutation({mutationFn:({id,draft}:{id:string;draft:Parameters<typeof chargeReservationDeposit>[1]})=>chargeReservationDeposit(id,draft,intents.keyFor(`deposit:${id}`)),onSuccess:(receipt,{id})=>{intents.settle(`deposit:${id}`);setChargeTarget(null);refreshCash();notify({tone:"success",title:"Garantía cobrada",message:`Se registró ${money(Number(receipt.amount))} con ${receipt.methodName} en tu turno de caja.`})},onError:e=>notify({tone:"danger",title:"No se pudo cobrar la garantía",message:e.message})});
+  const refund=useMutation({mutationFn:(id:string)=>refundReservationDeposit(id,intents.keyFor(`deposit-refund:${id}`)),onSuccess:(_,id)=>{intents.settle(`deposit-refund:${id}`);setRefundTarget(null);refreshCash();notify({tone:"success",title:"Garantía devuelta",message:"La devolución quedó registrada en tu turno de caja."})},onError:e=>notify({tone:"danger",title:"No se pudo devolver la garantía",message:e.message})});
   const depositHeld=statusTarget?.status==="cancelled"&&statusTarget.item.depositStatus==="paid";
   const date=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"});
   const time=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
@@ -104,7 +106,7 @@ export function ReservationsPage(){
 }
 
 function ReservationDialog({value:initial,tables,tablesLoading,tablesError,busy,close,save}:{value:ReservationDraft;tables:Array<{id:string;name:string;seats:number;active:boolean}>;tablesLoading:boolean;tablesError:string;busy:boolean;close:()=>void;save:(v:ReservationDraft,operationKey:string)=>void}){
-  // Clave del intento de alta; editar una reserva existente no la necesita y el API la omite.
+  // Clave del intento: cubre el alta y también la edición de una reserva existente.
   const[operationKey]=useState(()=>newOperationKey());
   const{
     control,register,handleSubmit,

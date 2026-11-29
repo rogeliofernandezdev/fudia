@@ -24,6 +24,7 @@ function mount({response=data,pending=false,error=false,placeholder=false,canMan
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
   if(name==="@/providers")return{useMoney:()=>value=>`S/ ${value}`};
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
+  if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name==="@/modules/delivery")return{OrderDispatchActions:"OrderDispatchActions"};
   if(name==="./use-order-deep-link")return{useOrderDeepLink:()=>{}};
   if(name==="./order-meta")return meta;

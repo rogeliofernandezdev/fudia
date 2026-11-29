@@ -10,6 +10,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	einvoicing "github.com/foods-platform/foods-backend/internal/modules/einvoicing/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
@@ -56,11 +57,14 @@ func (a *Payments) ChargeDeposit(ctx context.Context, s scope, reservationID str
 	if strings.TrimSpace(reservationID) == "" || len(in.Reference) > 120 {
 		return out, paymentFailure(apperror.Invalid, "invalid_deposit", "Revisa los datos de la garantía.")
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.DepositReceipt](ctx, a.work, s, "billing.deposit.charge:"+reservationID, in)
 	if err != nil {
-		return out, depositsUnavailable()
+		return out, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	method, err := a.methods.Find(tx.Context(), s.OrganizationID, in.Method, "sales")
 	if errors.Is(err, ErrNotFound) {
 		return out, paymentFailure(apperror.Invalid, "invalid_payment_method", "Selecciona un medio de pago activo.")
@@ -99,11 +103,12 @@ func (a *Payments) ChargeDeposit(ctx context.Context, s scope, reservationID str
 			return out, paymentFailure(apperror.Unavailable, "deposits_unavailable", "No pudimos reflejar la garantía en caja.")
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return out, depositsUnavailable()
+	out = domain.DepositReceipt{PaymentID: id, Amount: strconv.FormatFloat(reservation.Amount, 'f', 2, 64), MethodName: method.Name}
+	if err := tx.CommitResult(ctx, out); err != nil {
+		return domain.DepositReceipt{}, depositsUnavailable()
 	}
 	_ = a.audit.Record(ctx, s, "reservation_deposit.charged", "payment", id)
-	return domain.DepositReceipt{PaymentID: id, Amount: strconv.FormatFloat(reservation.Amount, 'f', 2, 64), MethodName: method.Name}, nil
+	return out, nil
 }
 
 // applyDeposit descuenta una garantía cobrada de la cuenta del pedido dentro
@@ -202,15 +207,18 @@ func (a *Payments) RefundHeldDeposit(ctx context.Context, s scope, reservationID
 // RefundDeposit devuelve la garantía en su propia transacción (Reservas, con la
 // reserva todavía abierta o ya sentada).
 func (a *Payments) RefundDeposit(ctx context.Context, s scope, reservationID string) error {
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[struct{}](ctx, a.work, s, "billing.deposit.refund:"+reservationID, struct{}{})
 	if err != nil {
-		return depositsUnavailable()
+		return err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return nil
+	}
 	if err := a.RefundHeldDeposit(tx.Context(), s, reservationID); err != nil {
 		return err
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, struct{}{}); err != nil {
 		return depositsUnavailable()
 	}
 	return nil

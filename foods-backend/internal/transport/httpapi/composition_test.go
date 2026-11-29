@@ -117,7 +117,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	registry := einvoicingports.NewRegistry().WithJurisdiction(pe.New()).WithProvider(fake.New()).WithProvider(sunat.New().WithEndpoints(os.Getenv("FUDIA_TEST_SUNAT_URL"), os.Getenv("FUDIA_TEST_SUNAT_URL")))
 	keyring, _ := secretbox.New(1, map[int][]byte{1: []byte("integration-test-master-key-32b!")})
 	fiscal := einvoicingapp.NewDocuments(einvoicingpg.New(db), auditpg.New(db), orders, taxes, access, registry)
-	fiscal.WithDispatcher(syncDispatcher{fiscal}).WithCipher(keyring)
+	fiscal.WithDispatcher(syncDispatcher{fiscal}).WithCipher(keyring).WithWork(database.NewUnitOfWork(db))
 	fiscalSettings := einvoicingapp.NewSettings(einvoicingpg.New(db), database.NewUnitOfWork(db), auditpg.New(db), access, registry).WithCipher(keyring)
 	payments := billingapp.NewPayments(billingpg.NewPayments(db), database.NewUnitOfWork(db), auditpg.New(db), billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db)), orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscal).WithDeposits(billingpg.NewPayments(db))
 	reservations := serviceapp.NewReservations(servicepg.NewReservations(db), database.NewUnitOfWork(db), auditpg.New(db)).WithNotices(notices).WithDeposits(payments)

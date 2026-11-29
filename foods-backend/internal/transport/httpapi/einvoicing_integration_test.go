@@ -222,6 +222,14 @@ func TestCheckoutIssuesElectronicReceiptsAndInvoices(t *testing.T) {
 	if st, attempts := status(errorID); st != "ERROR" || attempts != 2 {
 		t.Fatalf("retry must send again: %s %d", st, attempts)
 	}
+	// A repeated manual retry with the same key returns the first answer and sends once.
+	keyed, again := idempotentRequest(e.Retry, s, errorID, "fiscal-retry-key", ""), idempotentRequest(e.Retry, s, errorID, "fiscal-retry-key", "")
+	if keyed.Code != 200 || again.Code != 200 || keyed.Body.String() != again.Body.String() {
+		t.Fatalf("keyed fiscal retry: %d %s / %d %s", keyed.Code, keyed.Body.String(), again.Code, again.Body.String())
+	}
+	if st, attempts := status(errorID); st != "ERROR" || attempts != 3 {
+		t.Fatalf("keyed retry replay must not send again: %s %d", st, attempts)
+	}
 	rejectedID, _ := documentOf(pay(order([3]string{"Causa", "1", "15.00"}), "15", `{"documentType":"receipt","customer":{"name":"[rechazar]"}}`, 201))
 	if st, _ := status(rejectedID); st != "REJECTED" {
 		t.Fatalf("rejection: %s", st)

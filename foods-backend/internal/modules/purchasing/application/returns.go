@@ -7,7 +7,6 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/purchasing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
-	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
 	"strings"
 	"unicode/utf8"
@@ -148,11 +147,14 @@ func (a *Purchasing) Return(ctx context.Context, s scope, id string, in domain.P
 
 }
 func (a *Purchasing) Approve(ctx context.Context, s scope, id string) error {
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[struct{}](ctx, a.work, s, "purchasing.approve:"+id, struct{}{})
 	if err != nil {
-		return purchaseFailure(apperror.Unavailable, "purchase_unavailable", "No pudimos aprobar la orden.")
+		return err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return nil
+	}
 	var status string
 	err = func() error { var err error; status, err = a.repo.LockApprovalOrder(tx.Context(), s, id); return err }()
 	if errors.Is(err, ErrNotFound) {
@@ -167,7 +169,7 @@ func (a *Purchasing) Approve(ctx context.Context, s scope, id string) error {
 	if _, err = a.repo.ApproveOrder(tx.Context(), s, id); err != nil {
 		return purchaseFailure(apperror.Unavailable, "purchase_unavailable", "No pudimos aprobar la orden.")
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = tx.CommitResult(ctx, struct{}{}); err != nil {
 		return purchaseFailure(apperror.Unavailable, "purchase_unavailable", "No pudimos confirmar la aprobación.")
 	}
 	_ = a.audit.Record(ctx, s, "purchase.approved", "purchase_order", id)

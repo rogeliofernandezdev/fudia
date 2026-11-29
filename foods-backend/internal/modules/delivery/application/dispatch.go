@@ -8,6 +8,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/domain"
 	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
@@ -417,11 +418,15 @@ func (a *Dispatcher) Retry(ctx context.Context, s scope, orderID string) (domain
 	fail := func(err error) (domain.Dispatch, error) {
 		return domain.Dispatch{}, unavailable("delivery_dispatch_unavailable", "No pudimos volver a ofrecer el pedido.", err)
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	// A repeated click with the same key must not start another round.
+	tx, err := idempotency.Begin[domain.Dispatch](ctx, a.work, s, "delivery.dispatch.retry:"+orderID, struct{}{})
 	if err != nil {
-		return fail(err)
+		return domain.Dispatch{}, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	tctx := tx.Context()
 	facts, err := a.repo.OrderFacts(tctx, s, orderID)
 	if errors.Is(err, ErrNotFound) {
@@ -472,10 +477,14 @@ func (a *Dispatcher) Retry(ctx context.Context, s scope, orderID string) (domain
 	if err = a.publish(tctx, s, notice); err != nil {
 		return fail(err)
 	}
-	if err = tx.Commit(ctx); err != nil {
+	out, err := a.Dispatch(tctx, s, orderID)
+	if err != nil {
+		return domain.Dispatch{}, err
+	}
+	if err = tx.CommitResult(ctx, out); err != nil {
 		return fail(err)
 	}
-	return a.Dispatch(ctx, s, orderID)
+	return out, nil
 }
 
 // UseOwn deja el pedido para el delivery propio del local y retira las ofertas.

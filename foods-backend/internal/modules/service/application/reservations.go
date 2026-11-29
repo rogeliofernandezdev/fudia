@@ -203,8 +203,18 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 		return result, serviceFailure(apperror.Invalid, "invalid_reservation", "Completa cliente, fecha, hora y personas; la tolerancia va de 0 a 240 minutos y la garantía admite hasta dos decimales.")
 	}
 	in.StartsAt = startsAt.UTC().Format(time.RFC3339)
+	// The claim comes first: a replay answers the original edit even if the
+	// reservation was seated or cancelled afterwards.
+	tx, err := idempotency.Begin[domain.ReservationView](ctx, a.work, s, "service.reservation.update:"+id, in)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	var current string
-	if err := func() error { v, e := a.repo.Status(ctx, s, id, false); current = v; return e }(); errors.Is(err, ErrNotFound) {
+	if err := func() error { v, e := a.repo.Status(tx.Context(), s, id, false); current = v; return e }(); errors.Is(err, ErrNotFound) {
 		return result, serviceFailure(apperror.NotFound, "reservation_not_found", "La reserva no existe.")
 	} else if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar la reserva.")
@@ -212,11 +222,6 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 	if current != "pending" && current != "confirmed" {
 		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "Solo una reserva pendiente o confirmada puede editarse.")
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
-	if err != nil {
-		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")
-	}
-	defer tx.Rollback(ctx)
 	if err := a.validateReferences(tx.Context(), s, in, id); err != nil {
 		return result, err
 	}
@@ -240,7 +245,7 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 	if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, item); err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")
 	}
 	_ = a.audit.Record(ctx, s, "reservation.updated", "reservation", item.ID)

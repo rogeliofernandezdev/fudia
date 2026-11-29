@@ -14,7 +14,7 @@ function compile(file,resolve){
 }
 
 test("un 403 es un error de permiso; otros errores no",()=>{
-  const client=compile("src/shared/api/client.ts",name=>name==="@/shared/session/expire-session"?{expireBrowserSession:()=>{}}:name==="@/shared/api/idempotency"?{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{}}:require(name));
+  const client=compile("src/shared/api/client.ts",name=>name==="@/shared/session/expire-session"?{expireBrowserSession:()=>{}}:name==="@/shared/api/idempotency"?{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{},settlePendingOperation:()=>{}}:require(name));
   const forbidden=new client.ApiClientError("Tu rol no incluye el permiso «Ver inventario». Pide a un administrador que lo agregue en Usuarios y roles.","forbidden",403);
   assert.equal(client.isPermissionError(forbidden),true);
   assert.equal(client.isPermissionError(new client.ApiClientError("Servicio no disponible","inventory_unavailable",503)),false);
