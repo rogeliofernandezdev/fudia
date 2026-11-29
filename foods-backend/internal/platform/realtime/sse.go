@@ -16,8 +16,8 @@ const Path = "/v1/admin/events"
 
 // Events transmite por Server-Sent Events los temas que cambian en el local de
 // la sesión. Agrupa los avisos que llegan juntos (Coalesce) en un solo evento
-// «change», envía un comentario cada Heartbeat para que proxies y balanceadores
-// no corten la conexión y la cierra tras MaxDuration o al apagar la API (Done);
+// «change», envía un evento «ping» cada Heartbeat para que proxies y balanceadores
+// no corten la conexión y el navegador detecte una conexión muerta, y la cierra tras MaxDuration o al apagar la API (Done);
 // EventSource reconecta solo.
 type Events struct {
 	Hub         *Hub
@@ -107,7 +107,9 @@ func (e Events) Serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
-			if !write(": ping\n\n") {
+			// Evento con nombre, no comentario: el navegador lo ve y, si deja de
+			// llegar, da la conexión por muerta y abre otra.
+			if !write("event: ping\ndata: {}\n\n") {
 				return
 			}
 		}

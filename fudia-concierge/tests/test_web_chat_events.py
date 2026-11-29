@@ -137,7 +137,14 @@ def test_events_stream_requires_the_capability_and_relays_changes(monkeypatch: p
         writer.join()
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
-        events = [line for line in response.text.splitlines() if line and line != ": ping"]
+        # The heartbeat is a named event the browser watches; drop it with its data line.
+        lines = response.text.splitlines()
+        assert "event: ping" in lines, "the browser needs a visible heartbeat"
+        events = [
+            line
+            for index, line in enumerate(lines)
+            if line and line != "event: ping" and not (index and lines[index - 1] == "event: ping")
+        ]
         assert events[:3] == ["retry: 5000", "event: ready", "data: {}"]
         assert events[3:] == ["event: change", "data: {}"], "one change, then the stream closes by its limit"
         assert capability not in response.text

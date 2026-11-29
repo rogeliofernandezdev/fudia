@@ -79,11 +79,13 @@ function hook(){
   }
   const invalidations=[];const timers=[];const states=[];let cleanup;
   const client={invalidateQueries:(filters,options)=>invalidations.push({filters,options})};
-  const exports={};
-  vm.runInNewContext(ts.transpileModule(read("src/modules/concierge-web/presentation/use-chat-events.ts"),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText,{
-    exports,Math,encodeURIComponent,EventSource:FakeEventSource,
-    setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},
-    require:name=>name==="react"?{useState:value=>[value,next=>states.push(next)],useEffect:effect=>{cleanup=effect()}}:name==="@tanstack/react-query"?{useQueryClient:()=>client}:require(name),
+  const exports={},stream={};
+  const globals={Math,Object,String,encodeURIComponent,EventSource:FakeEventSource,setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{}};
+  const transpile=file=>ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
+  vm.runInNewContext(transpile("src/shared/live/event-stream.ts"),{exports:stream,...globals});
+  vm.runInNewContext(transpile("src/modules/concierge-web/presentation/use-chat-events.ts"),{
+    exports,...globals,
+    require:name=>name==="react"?{useState:value=>[value,next=>states.push(next)],useEffect:effect=>{cleanup=effect()}}:name==="@tanstack/react-query"?{useQueryClient:()=>client}:name==="@/shared/live/event-stream"?stream:require(name),
   });
   return {exports,sources,invalidations,timers,states,cleanup:()=>cleanup?.()};
 }

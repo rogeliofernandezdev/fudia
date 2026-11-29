@@ -210,7 +210,7 @@ sin datos en `fudia:web:{hash}:events`. Cada proceso mantiene una sola conexión
 `PSUBSCRIBE` (`WebChatEvents`) y entrega el aviso solo a los flujos de ese chat;
 la cola de cada flujo guarda un aviso pendiente y agrupa los seguidos (200 ms).
 El navegador vuelve a leer `/state` con sus permisos de siempre, así que no hay
-mensajes duplicados ni orden que reconstruir. El flujo envía un ping cada 20 s,
+mensajes duplicados ni orden que reconstruir. El flujo envía un evento `ping` cada 20 s (el navegador lo vigila para detectar una conexión muerta),
 avisa `expired` si la capacidad venció y se cierra a los 10 minutos (el navegador
 reconecta y relee). Si se pierde Redis, los flujos se cierran y el chat sigue con
 su consulta periódica.

@@ -14,7 +14,7 @@ migración 000138 (ampliada en 000159 con inventario, compras, delivery y acceso
 'empresa:local:tema')` al escribir en las tablas operativas; `cmd/api` mantiene
 una conexión dedicada con `LISTEN` (sacada del pool) y el endpoint
 `GET /v1/admin/events` transmite por SSE solo los temas del local de la sesión,
-agrupados cada 250 ms, con un ping cada 25 s y cierre a los 15 minutos (el
+agrupados cada 250 ms, con un evento `ping` cada 25 s (el navegador lo vigila para detectar una conexión muerta) y cierre a los 15 minutos (el
 navegador reconecta). El aviso no lleva datos: cada pantalla vuelve a leer por su
 endpoint con sus permisos. Si se pierde la escucha, el endpoint responde 503 y las
 pantallas siguen con su consulta periódica. Requiere conexión directa a

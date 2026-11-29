@@ -357,7 +357,9 @@ async def chat_events(request: Request) -> StreamingResponse:
                         # La sesión venció: el navegador vuelve a abrir el chat.
                         yield "event: expired\ndata: {}\n\n"
                         return
-                    yield ": ping\n\n"
+                    # Named event, not a comment: the browser watches it to
+                    # detect a dead connection and open a new one.
+                    yield "event: ping\ndata: {}\n\n"
                     continue
                 if item is None:
                     return

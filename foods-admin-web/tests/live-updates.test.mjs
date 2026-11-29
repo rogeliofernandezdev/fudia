@@ -54,12 +54,15 @@ test("en vivo: abre el canal del local, invalida por tema y reintenta sin canal"
   const invalidations=[];
   const client={invalidateQueries:(filters,options)=>{invalidations.push({filters,options})}};
   let cleanup;const timers=[];
+  const globals={EventSource:FakeEventSource,setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},Object,String};
+  const stream=compile("src/shared/live/event-stream.ts",{},globals);
   const {LiveUpdates}=compile("src/shared/live/live-updates.tsx",{
     react:{useEffect:effect=>{cleanup=effect()}},
     "@tanstack/react-query":{useQueryClient:()=>client},
     "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})},
     "./live-state":live,
-  },{EventSource:FakeEventSource,setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{}});
+    "./event-stream":stream,
+  },globals);
   assert.equal(LiveUpdates(),null);
   assert.equal(sources.length,1);assert.equal(sources[0].url,"/api/admin/events");
   sources[0].emit("ready","{}");
@@ -72,14 +75,14 @@ test("en vivo: abre el canal del local, invalida por tema y reintenta sin canal"
   assert.equal(predicate(query({live:["cash"]})),false);
   sources[0].emit("change","no-json");
   assert.equal(invalidations.length,2,"un evento ilegible no rompe el canal");
-  // 503 sin canal: EventSource queda cerrado y se reintenta con espera creciente.
+  // 503 sin canal: EventSource queda cerrado y se reintenta con espera creciente y aleatoria.
   sources[0].readyState=2;sources[0].onerror();
   assert.equal(live.isLiveConnected(),false);
-  assert.equal(timers.at(-1).ms,5000);
+  assert.ok(timers.at(-1).ms>=3750&&timers.at(-1).ms<=6250);
   timers.at(-1).fn();
   assert.equal(sources.length,2);
   sources[1].readyState=2;sources[1].onerror();
-  assert.equal(timers.at(-1).ms,10000);
+  assert.ok(timers.at(-1).ms>=7500&&timers.at(-1).ms<=12500);
   cleanup();
   assert.equal(sources[1].closed,true);
   assert.equal(live.isLiveConnected(),false);

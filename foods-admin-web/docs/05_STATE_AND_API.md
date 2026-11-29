@@ -262,6 +262,18 @@ se reintenta con espera creciente (5 → 60 s). La sesión, el perfil, el panel 
 reparto y el chat web conservan su propia consulta: no dependen del local de la
 sesión de administración.
 
+Ciclo de vida del canal (revisión FE-09, 2026-11-29): el panel y el chat público
+usan `openEventStream` (`shared/live/event-stream.ts`). Una sola conexión por
+local o por QR, que se cierra al cerrar sesión, cambiar de local o desmontar sin
+disparar relecturas. Los reintentos esperan 5 → 60 s con variación de ±25 % para
+que las pestañas no reconecten a la vez tras reiniciar la API. El API y Concierge
+envían `event: ping` (antes un comentario que el navegador no ve): recibido el
+primero, 70 s sin ningún evento dan la conexión por muerta (equipo suspendido,
+cambio de red) y se abre otra. Recuperar la red (`online`) o volver a la pestaña
+tras más de 60 s oculta también abre una conexión nueva. El canal no repite
+eventos ni garantiza una sola entrega: cada conexión o pérdida vuelve a leer por
+HTTP.
+
 ## Chat público en vivo
 
 `useChatEvents` abre una sola conexión `EventSource` por QR mientras la sesión del
