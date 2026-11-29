@@ -142,7 +142,9 @@ func (a *Stock) ApplyOrderQuantityDelta(ctx context.Context, s scope, orderID st
 			writes.Balances = append(writes.Balances, BalanceWrite{ItemID: inventoryItemID, Quantity: nextBalance, AverageCost: averageCost})
 			if math.Abs(balanceDelta) > 0.000001 {
 				productRef := productID
-				writes.Movements = append(writes.Movements, valuedMovement(&productRef, inventoryItemID, movementType, balanceDelta, nextBalance, averageCost, averageCost, "order", orderID, orderMovementNote(movementType)))
+				movement := valuedMovement(&productRef, inventoryItemID, movementType, balanceDelta, nextBalance, averageCost, averageCost, "order", orderID, orderMovementNote(movementType))
+				movement.SourceLine = domain.TransactionSourceLine
+				writes.Movements = append(writes.Movements, movement)
 			}
 		default:
 			return stockFailure(apperror.Unavailable, "quantity_control_invalid", "El producto tiene un control de cantidad inválido.")
@@ -251,7 +253,9 @@ func (a *Stock) ApplyRecipeUsageDelta(ctx context.Context, s scope, orderID stri
 			movement = "recipe_reversal"
 			note = "Reversa de consumo por receta"
 		}
-		writes.Movements = append(writes.Movements, valuedMovement(bal.ProductID, itemID, movement, -change, after, bal.AverageUnitCost, bal.AverageUnitCost, "order", orderID, note))
+		recorded := valuedMovement(bal.ProductID, itemID, movement, -change, after, bal.AverageUnitCost, bal.AverageUnitCost, "order", orderID, note)
+		recorded.SourceLine = domain.TransactionSourceLine
+		writes.Movements = append(writes.Movements, recorded)
 	}
 	if err := a.repo.ApplyStockWrites(ctx, s, writes); err != nil {
 		return stockFailure(apperror.Unavailable, "recipe_inventory_unavailable", "No pudimos registrar el Kárdex de receta.")

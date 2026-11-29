@@ -442,7 +442,7 @@ func (r *Repository) SaveLocationSettings(ctx context.Context, s scope, location
 		case last > 0:
 			return application.ErrSeriesInUse
 		default:
-			_, err = r.db(ctx).Exec(ctx, `UPDATE einvoicing_series SET series=$1,updated_at=now() WHERE location_id=$2 AND document_type=$3`, series, locationID, documentType)
+			_, err = r.db(ctx).Exec(ctx, `UPDATE einvoicing_series SET series=$1,updated_at=now() WHERE location_id=$2 AND organization_id=$4 AND document_type=$3`, series, locationID, documentType, s.OrganizationID)
 		}
 		if err != nil {
 			return classify(err)

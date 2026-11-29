@@ -84,8 +84,12 @@ func (a *Orders) appendConciergeDelivery(ctx context.Context, s scope, in Concie
 	if err != nil {
 		return result, err
 	}
-	if _, err = a.repo.IdentifyRound(tx.Context(), s, roundID, AppendInput{RequestKey: in.RequestID}); err != nil {
+	identified, err := a.repo.IdentifyRound(tx.Context(), s, roundID, AppendInput{RequestKey: in.RequestID})
+	if err != nil {
 		return result, err
+	}
+	if identified != 1 {
+		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos identificar el envío.")
 	}
 	if err = a.repo.InsertItems(tx.Context(), s, o.ID, roundID, prepared); err != nil {
 		return result, err

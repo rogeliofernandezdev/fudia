@@ -17,6 +17,7 @@ type purchaseLedgerFake struct {
 	writes                       int
 	seenContext                  context.Context
 	movementErr                  error
+	recorded                     map[string]bool
 }
 
 func (f *purchaseLedgerFake) EnsureEntryBalance(ctx context.Context, _ scope, _ string) (int64, error) {
@@ -41,7 +42,20 @@ func (f *purchaseLedgerFake) SaveMovement(ctx context.Context, _ scope, m contra
 	f.seenContext = ctx
 	f.movement = m
 	f.writes++
+	if f.movementErr == nil && m.SourceLine != "" {
+		if f.recorded == nil {
+			f.recorded = map[string]bool{}
+		}
+		f.recorded[movementIdentity(m)] = true
+	}
 	return f.movementErr
+}
+func (f *purchaseLedgerFake) MovementRecorded(ctx context.Context, _ scope, m contracts.Movement) (bool, error) {
+	f.seenContext = ctx
+	return f.recorded[movementIdentity(m)], nil
+}
+func movementIdentity(m contracts.Movement) string {
+	return m.SourceType + "|" + m.SourceID + "|" + m.SourceLine + "|" + m.ItemID + "|" + m.Type
 }
 func near(a, b float64) bool { return math.Abs(a-b) < 0.00001 }
 
@@ -149,5 +163,35 @@ func TestPurchaseLedgerPropagatesMovementFailuresForCallerRollback(t *testing.T)
 	})
 	if !errors.Is(err, f.movementErr) {
 		t.Fatalf("caller must receive persistence error for transaction rollback: %v", err)
+	}
+}
+
+// Una línea de recepción o devolución ya aplicada es una repetición: no cambia
+// saldo ni Kárdex. Otra línea del mismo documento, o la devolución después de
+// la recepción, siguen aplicándose.
+func TestPurchaseLedgerTreatsRepeatedLineAsReplay(t *testing.T) {
+	f := &purchaseLedgerFake{current: 2, average: 10}
+	ledger := NewPurchaseLedger(f)
+	receipt := contracts.PurchaseReceipt{ItemID: "item", ReceiptID: "receipt", LineID: "line-1", Quantity: 3, UnitsPerPresentation: 1, UnitCost: 10}
+	if err := ledger.ReceivePurchase(context.Background(), scope{}, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if f.writes != 2 || f.movement.SourceLine != "line-1" || f.updatedQuantity != 5 {
+		t.Fatalf("first receipt line: %#v", f)
+	}
+	if err := ledger.ReceivePurchase(context.Background(), scope{}, receipt); err != nil || f.writes != 2 {
+		t.Fatalf("repeated receipt line must be a replay: writes=%d err=%v", f.writes, err)
+	}
+	receipt.LineID = "line-2"
+	if err := ledger.ReceivePurchase(context.Background(), scope{}, receipt); err != nil || f.writes != 4 {
+		t.Fatalf("another line of the same receipt must apply: writes=%d err=%v", f.writes, err)
+	}
+	f.balance = contracts.Balance{Quantity: 8, AverageUnitCost: 10}
+	back := contracts.PurchaseReturn{ItemID: "item", ReturnID: "return", LineID: "receipt-line", Kind: "supplier_return", Quantity: 1, UnitsPerPresentation: 1, UnitCost: 10}
+	if err := ledger.ReturnPurchase(context.Background(), scope{}, back); err != nil || f.writes != 6 {
+		t.Fatalf("return after receipt must apply: writes=%d err=%v", f.writes, err)
+	}
+	if err := ledger.ReturnPurchase(context.Background(), scope{}, back); err != nil || f.writes != 6 {
+		t.Fatalf("repeated return line must be a replay: writes=%d err=%v", f.writes, err)
 	}
 }

@@ -132,7 +132,7 @@ func (a *Purchasing) Receive(ctx context.Context, s scope, id string, in domain.
 		if err = a.stock.ReceivePurchase(tx.Context(), s, inventorycontracts.PurchaseReceipt{
 			ItemID: line.InventoryItemID, ProductID: line.ProductID,
 			Quantity: line.ReceiveQuantity, UnitsPerPresentation: line.UnitsPerPresentation,
-			UnitCost: line.UnitCost, ReceiptID: receiptID, Note: note,
+			UnitCost: line.UnitCost, ReceiptID: receiptID, LineID: line.ID, Note: note,
 		}); err != nil {
 			return result, purchaseFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el ingreso de mercadería en inventario.")
 		}

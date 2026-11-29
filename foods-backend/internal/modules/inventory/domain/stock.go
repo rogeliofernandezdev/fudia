@@ -6,6 +6,13 @@ import (
 	"time"
 )
 
+// TransactionSourceLine identifica los movimientos de un pedido por la
+// transacción que aplica el evento (alta, ronda, edición o cancelación): cada
+// evento del pedido es su propia transacción bajo el bloqueo del pedido, así
+// que el mismo evento aplicado dos veces deja un solo movimiento y los eventos
+// siguientes (otra ronda, la reversa) siguen permitidos.
+const TransactionSourceLine = "@transaction"
+
 type InventoryItemView struct {
 	InventoryItemID string    `json:"inventoryItemId"`
 	ProductID       *string   `json:"productId"`

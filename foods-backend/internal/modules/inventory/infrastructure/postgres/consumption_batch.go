@@ -139,7 +139,10 @@ func (r *Stock) LockProductInventories(ctx context.Context, s scope, productIDs 
 }
 
 // ApplyStockWrites guarda porciones vendidas, saldos y movimientos de Kárdex en
-// una sola ida y vuelta, en el orden recibido.
+// una sola ida y vuelta, en el orden recibido. Cada saldo con movimiento se
+// guarda en la misma sentencia que inserta el movimiento: si el evento de
+// origen ya estaba aplicado (stock_movements_source_event_idx), no se inserta
+// el movimiento ni cambia el saldo, y el evento cuenta una sola vez.
 func (r *Stock) ApplyStockWrites(ctx context.Context, s scope, w application.StockWrites) error {
 	batch := &pgx.Batch{}
 	for _, p := range w.Portions {
@@ -149,13 +152,34 @@ func (r *Stock) ApplyStockWrites(ctx context.Context, s scope, w application.Sto
 			WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND business_date=$4::date`,
 			s.OrganizationID, s.LocationID, p.ProductID, p.BusinessDate, p.SoldQuantity)
 	}
-	for _, b := range w.Balances {
-		batch.Queue(`UPDATE stock_balances SET quantity=$4,average_unit_cost=$5,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND inventory_item_id=$3`,
-			s.OrganizationID, s.LocationID, b.ItemID, b.Quantity, b.AverageCost)
-	}
 	userID := movementUser(s)
+	movements := make(map[string]application.Movement, len(w.Movements))
 	for _, m := range w.Movements {
-		batch.Queue(insertMovementSQL, s.OrganizationID, s.LocationID, m.ProductID, m.ItemID, m.Type, m.Delta, m.Balance, m.SourceType, m.SourceID, m.Note, userID, m.UnitCost, m.ValueDelta, m.BalanceValue)
+		movements[m.ItemID] = m
+	}
+	for _, b := range w.Balances {
+		m, ok := movements[b.ItemID]
+		if !ok {
+			batch.Queue(`UPDATE stock_balances SET quantity=$4,average_unit_cost=$5,updated_at=now() WHERE organization_id=$1 AND location_id=$2 AND inventory_item_id=$3`,
+				s.OrganizationID, s.LocationID, b.ItemID, b.Quantity, b.AverageCost)
+			continue
+		}
+		delete(movements, b.ItemID)
+		batch.Queue(`
+			WITH inserted AS (`+insertMovementSQL+movementSourceEventConflict+` DO NOTHING
+			  RETURNING inventory_item_id
+			)
+			UPDATE stock_balances sb SET quantity=$16,average_unit_cost=$17,updated_at=now()
+			FROM inserted
+			WHERE sb.organization_id=$1 AND sb.location_id=$2 AND sb.inventory_item_id=inserted.inventory_item_id`,
+			s.OrganizationID, s.LocationID, m.ProductID, m.ItemID, m.Type, m.Delta, m.Balance, m.SourceType, m.SourceID, m.Note, userID, m.UnitCost, m.ValueDelta, m.BalanceValue, m.SourceLine, b.Quantity, b.AverageCost)
+	}
+	for _, m := range w.Movements {
+		if _, pending := movements[m.ItemID]; !pending {
+			continue
+		}
+		batch.Queue(insertMovementSQL+movementSourceEventConflict+` DO NOTHING`,
+			s.OrganizationID, s.LocationID, m.ProductID, m.ItemID, m.Type, m.Delta, m.Balance, m.SourceType, m.SourceID, m.Note, userID, m.UnitCost, m.ValueDelta, m.BalanceValue, m.SourceLine)
 	}
 	if batch.Len() == 0 {
 		return nil

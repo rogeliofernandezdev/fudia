@@ -179,7 +179,8 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar la nueva comanda.")
 	}
-	if _, err = a.repo.IdentifyRound(tx.Context(), s, roundID, in); err != nil {
+	// La ronda recién creada está en el alcance de la sesión; si no se marca, se revierte.
+	if identified, err := a.repo.IdentifyRound(tx.Context(), s, roundID, in); err != nil || identified != 1 {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos identificar el envío.")
 	}
 	items, added, prepErr := a.prepareItems(tx.Context(), s, "", in.Items)

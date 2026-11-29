@@ -250,6 +250,7 @@ paths:
       responses:
         "201": { description: Reserva registrada, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
         "400": { description: "invalid_reservation, invalid_customer, invalid_table, table_capacity o reservation_conflict" }
+        "409": { description: "reservation_conflict: otra reserva de la mesa se confirmó en ese horario entre la validación y el guardado (restricción reservations_table_no_overlap)" }
   /v1/admin/reservations/{id}:
     patch:
       operationId: updateReservation
@@ -262,7 +263,7 @@ paths:
         "200": { description: Reserva actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
         "400": { description: "invalid_reservation, invalid_customer, invalid_table, table_capacity o reservation_conflict" }
         "404": { description: reservation_not_found }
-        "409": { description: reservation_not_editable }
+        "409": { description: "reservation_not_editable, o reservation_conflict si otra reserva de la mesa se confirmó en ese horario entre la validación y el guardado" }
   /v1/admin/reservations/{id}/status:
     patch:
       operationId: updateReservationStatus

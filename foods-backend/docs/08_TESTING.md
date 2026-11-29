@@ -352,3 +352,31 @@ envío, desactivación, oferta sin filtro de distritos y aceptación concurrente
 [15_DELIVERY_GEOGRAPHY.md](15_DELIVERY_GEOGRAPHY.md). Ejecutar la suite completa
 con PostgreSQL temporal; los permisos de administración de centrales se prueban con cookie real
 de empresa, no solo llamando directamente a handlers.
+
+## Consistencia en base de datos (2026-11-29, migraciones 000168–000170)
+
+`hardening_consistency_integration_test.go` (PostgreSQL efímero):
+
+- `TestDeliveryAcceptanceGuardHasOneWinnerWithoutApplicationLock`: cinco
+  centrales aceptan a la vez el mismo despacho llamando al repositorio sin
+  `LockOfferByToken`; gana una, las demás reciben `ErrOfferTaken`, no quedan
+  ofertas pendientes, el despacho queda con la central ganadora y una segunda
+  oferta aceptada viola `delivery_dispatch_offers_one_accepted_idx`.
+- `TestDeliveryUnassignedNoticeRollsBackWithDispatch` y
+  `TestReservationNoShowNoticeRollsBackWithExpiry`: un publicador que guarda el
+  aviso y luego falla demuestra que el rollback no deja despacho, vencimiento
+  ni aviso; con el publicador real ambos se confirman juntos.
+- `TestReservationOverlapExclusionHasOneWinner`: dos altas simultáneas sin
+  validación de aplicación terminan en una reserva y un `ErrConflict`; por HTTP,
+  una 201 y otra `reservation_conflict`; horarios contiguos y reservas
+  canceladas no bloquean.
+- `TestStockMovementSourceIdentityKeepsOneMovementPerEvent`: el mismo consumo
+  dos veces en su transacción descuenta una vez; ronda, cancelación y ediciones
+  siguen; la misma línea de recepción o devolución es una repetición, otra línea
+  se aplica, y el saldo coincide con la suma del Kárdex.
+- `TestDeliveryOrderCreatesDoNotExhaustASmallPool`: ocho altas de delivery con
+  punto en el mapa sobre un pool de dos conexiones terminan sin esperar otra
+  conexión (la distancia se lee con la transacción abierta).
+
+`inventory/application/TestPurchaseLedgerTreatsRepeatedLineAsReplay` cubre la
+repetición del libro de compras sin base.

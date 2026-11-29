@@ -17,6 +17,9 @@ type PurchaseLedgerRepository interface {
 	LockBalance(context.Context, scope, string) (contracts.Balance, error)
 	SaveBalance(context.Context, scope, string, float64, float64) (int64, error)
 	SaveMovement(context.Context, scope, contracts.Movement) error
+	// MovementRecorded indica si el evento de origen (documento, línea, artículo
+	// y tipo de movimiento) ya tiene su movimiento de Kárdex.
+	MovementRecorded(context.Context, scope, contracts.Movement) (bool, error)
 }
 
 // PurchaseLedger executes within a caller-supplied transaction context.
@@ -41,6 +44,11 @@ func (l *PurchaseLedger) ReceivePurchase(ctx context.Context, s scope, in contra
 	if err != nil {
 		return err
 	}
+	// Con el saldo bloqueado, una línea de recepción ya aplicada es una
+	// repetición: no vuelve a sumar stock ni a escribir Kárdex.
+	if replay, err := l.replayed(ctx, s, contracts.Movement{ItemID: in.ItemID, Type: "entry", SourceType: "purchase_receipt", SourceID: in.ReceiptID, SourceLine: in.LineID}); err != nil || replay {
+		return err
+	}
 	balance := domain.RoundStockQuantity(current + quantity)
 	unitCost := in.UnitCost / in.UnitsPerPresentation
 	average := currentAverage
@@ -53,7 +61,7 @@ func (l *PurchaseLedger) ReceivePurchase(ctx context.Context, s scope, in contra
 	return l.repo.SaveMovement(ctx, s, contracts.Movement{
 		ProductID: in.ProductID, ItemID: in.ItemID, Type: "entry",
 		Delta: quantity, Balance: balance, UnitCost: unitCost,
-		SourceType: "purchase_receipt", SourceID: in.ReceiptID, Note: in.Note,
+		SourceType: "purchase_receipt", SourceID: in.ReceiptID, SourceLine: in.LineID, Note: in.Note,
 		ValueDelta:   math.Round(quantity*unitCost*10000) / 10000,
 		BalanceValue: math.Round(balance*average*10000) / 10000,
 	})
@@ -69,6 +77,9 @@ func (l *PurchaseLedger) ReturnPurchase(ctx context.Context, s scope, in contrac
 	quantity := math.Round(in.Quantity*in.UnitsPerPresentation*1000) / 1000
 	balance, err := l.repo.LockBalance(ctx, s, in.ItemID)
 	if err != nil {
+		return err
+	}
+	if replay, err := l.replayed(ctx, s, contracts.Movement{ItemID: in.ItemID, Type: in.Kind, SourceType: "purchase_return", SourceID: in.ReturnID, SourceLine: in.LineID}); err != nil || replay {
 		return err
 	}
 	if quantity > balance.Quantity+1e-9 {
@@ -91,8 +102,17 @@ func (l *PurchaseLedger) ReturnPurchase(ctx context.Context, s scope, in contrac
 	return l.repo.SaveMovement(ctx, s, contracts.Movement{
 		ProductID: balance.ProductID, ItemID: in.ItemID, Type: in.Kind,
 		Delta: -quantity, Balance: after, UnitCost: math.Round(unitCost*10000) / 10000,
-		SourceType: "purchase_return", SourceID: in.ReturnID, Note: in.Note,
+		SourceType: "purchase_return", SourceID: in.ReturnID, SourceLine: in.LineID, Note: in.Note,
 		ValueDelta:   math.Round((balanceValue-valueBefore)*10000) / 10000,
 		BalanceValue: balanceValue,
 	})
+}
+
+// replayed reconoce una línea ya aplicada. Sin línea (clientes anteriores) no
+// hay identidad que comparar y se conserva el comportamiento previo.
+func (l *PurchaseLedger) replayed(ctx context.Context, s scope, m contracts.Movement) (bool, error) {
+	if m.SourceLine == "" {
+		return false, nil
+	}
+	return l.repo.MovementRecorded(ctx, s, m)
 }

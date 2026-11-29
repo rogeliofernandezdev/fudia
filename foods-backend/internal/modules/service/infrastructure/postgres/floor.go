@@ -27,7 +27,8 @@ func serviceError(err error) error {
 		return application.ErrNotFound
 	}
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" {
+	// 23505: único repetido; 23P01: exclusión (reservations_table_no_overlap).
+	if errors.As(err, &pg) && (pg.Code == "23505" || pg.Code == "23P01") {
 		return application.ErrConflict
 	}
 	return err
