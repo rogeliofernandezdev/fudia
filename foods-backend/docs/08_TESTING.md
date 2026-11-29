@@ -352,3 +352,30 @@ envío, desactivación, oferta sin filtro de distritos y aceptación concurrente
 [15_DELIVERY_GEOGRAPHY.md](15_DELIVERY_GEOGRAPHY.md). Ejecutar la suite completa
 con PostgreSQL temporal; los permisos de administración de centrales se prueban con cookie real
 de empresa, no solo llamando directamente a handlers.
+
+## Bandejas, retención y reencolado (migraciones 000164–000165)
+
+Con PostgreSQL 16 desechable (`docs/18_MAILING.md`):
+
+- `outbox_hardening_integration_test.go`: un aviso al cliente insertado en una
+  transacción revertida no persiste; tras el commit sin publicar nada el barrido
+  lo encuentra; dos workers reclaman a la vez avisos al cliente y mensajes a
+  centrales sin repetir ninguno, y una concesión vencida se recupera con un
+  intento más. Un trigger sintético que hace fallar `staff_notices` solo para la
+  empresa de prueba comprueba que pedidos de mostrador/mesa y llamados de
+  Concierge se revierten con su aviso (y un reintento del pedido no avisa otra
+  vez). La retención borra solo filas terminales vencidas (no pendientes, en
+  concesión ni solicitudes sin completar) y respeta `0` y el piso de 1 día; el
+  reencolado en vista previa no cambia datos ni audita, rechaza operador con
+  correo, comprobantes y lotes mayores a 50, y al aplicarse deja la fila de
+  `operation_repairs` con los intentos previos.
+- `user_audit_mail_tx_integration_test.go`: alta de usuario con auditoría y
+  bienvenida en la misma transacción; si la auditoría falla no queda usuario ni
+  correo.
+- `mailing/infrastructure/postgres`: el reclamo incrementa intentos y emite
+  token; un token antiguo no marca entregado/fallido; la caída a mitad del envío
+  termina en `dead` al agotar el presupuesto; dos reclamos concurrentes no se
+  solapan; el estado de alertas decide un solo aviso de apertura y uno de
+  resolución con cuatro evaluadores simultáneos.
+- `cmd/api/operations_test.go`: el reencolado exige la clave operativa y
+  rechaza comprobantes antes de consultar la base.

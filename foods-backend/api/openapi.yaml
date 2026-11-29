@@ -3138,6 +3138,60 @@ paths:
                         locationId: { type: string, format: uuid }
         "401": { description: Credencial operativa ausente o inválida }
         "503": { description: Diagnóstico no disponible }
+  /internal/operations/reconciliation/requeue:
+    post:
+      summary: Reencolado auditado de elementos agotados de las bandejas
+      description: >-
+        Vista previa por defecto (dryRun=true, sin escrituras). Con dryRun=false reinicia el presupuesto
+        de intentos de hasta 50 avisos al cliente o mensajes a centrales agotados dentro de su ventana
+        de dos horas, o correos en estado dead, y registra una fila en operation_repairs con el operador
+        y los intentos previos. No crea cobros ni correlativos: los comprobantes usan
+        POST /v1/admin/fiscal-documents/{id}/retry.
+      security: [{ operationsKey: [] }]
+      parameters:
+        - { name: X-Fudia-Operator, in: header, required: false, description: "Etiqueta del operador si no viaja en el cuerpo; sin correo ni datos personales.", schema: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [customer_notice, delivery_message, mailing] }
+                ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                limit: { type: integer, minimum: 1, maximum: 50, default: 20 }
+                dryRun: { type: boolean, default: true }
+                operator: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$", description: "Obligatorio con dryRun=false." }
+                ticket: { type: string, pattern: "^[A-Za-z0-9._#:-]{0,64}$" }
+      responses:
+        "200":
+          description: Elementos seleccionados y, si se aplicó, la auditoría
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dryRun, kind, items, requeued]
+                properties:
+                  dryRun: { type: boolean }
+                  kind: { type: string }
+                  requeued: { type: integer }
+                  repairId: { type: string, format: uuid }
+                  items:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      required: [id, previousAttempts]
+                      properties:
+                        id: { type: string, format: uuid }
+                        organizationId: { type: string, format: uuid }
+                        locationId: { type: string, format: uuid }
+                        previousAttempts: { type: integer }
+        "400": { description: Clase, lote, operador o ticket inválidos; los comprobantes responden fiscal_requires_document_retry }
+        "401": { description: Credencial operativa ausente o inválida }
+        "503": { description: Reencolado no disponible }
 
   /v1/admin/inventory/transfers:
     get:

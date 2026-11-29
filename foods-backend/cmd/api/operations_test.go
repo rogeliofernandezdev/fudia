@@ -28,3 +28,30 @@ func TestOperationsAuthenticationFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+// El reencolado exige la clave operativa y rechaza comprobantes antes de
+// tocar la base: su reintento es la acción existente por documento.
+func TestOperationsRequeueRequiresKeyAndExcludesFiscal(t *testing.T) {
+	key := strings.Repeat("k", 32)
+	mux := http.NewServeMux()
+	registerOperationsRepair(mux, nil, func() string { return key })
+	call := func(sent, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/internal/operations/reconciliation/requeue", strings.NewReader(body))
+		r.Header.Set("X-Fudia-Operations-Key", sent)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	if w := call("", `{"kind":"mailing"}`); w.Code != 401 {
+		t.Fatalf("missing key: %d", w.Code)
+	}
+	if w := call(key, `{"kind":"mailing","extra":1}`); w.Code != 400 || !strings.Contains(w.Body.String(), "invalid_json") {
+		t.Fatalf("unknown field: %d %s", w.Code, w.Body.String())
+	}
+	if w := call(key, `{"kind":"fiscal_document","dryRun":false,"operator":"oncall"}`); w.Code != 400 || !strings.Contains(w.Body.String(), "fiscal_requires_document_retry") {
+		t.Fatalf("fiscal requeue: %d %s", w.Code, w.Body.String())
+	}
+	if w := call(key, `{"kind":"mailing","dryRun":false}`); w.Code != 400 || !strings.Contains(w.Body.String(), "operator_required") {
+		t.Fatalf("operator required: %d %s", w.Code, w.Body.String())
+	}
+}
