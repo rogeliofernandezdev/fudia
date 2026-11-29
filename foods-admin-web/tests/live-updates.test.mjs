@@ -105,3 +105,23 @@ test("en vivo: layout, BFF y QueryClient conectan el canal sin plazo de 40 s",()
     assert.doesNotMatch(source,/refetchInterval:\d/,`${file} no fija un intervalo propio`);
   }
 });
+
+test("en vivo: inventario, Kardex, compras, delivery y accesos escuchan los temas de 000159",()=>{
+  const state=read("src/shared/live/live-state.ts");
+  for(const topic of ["inventory","purchases","access"])assert.ok(state.includes(`"${topic}"`),`LiveTopic incluye ${topic}`);
+  assert.match(read("src/modules/supply/inventory/presentation/inventory-page.tsx"),/listInventory\([^)]*\),meta:\{live:\["inventory"\]\}/,"el stock se refresca con movimientos confirmados");
+  assert.match(read("src/modules/supply/inventory/presentation/kardex-page.tsx"),/meta:\{live:\["inventory"\]\}/,"el Kardex relee sus movimientos persistidos");
+  const purchases=read("src/modules/supply/purchases/presentation/purchases-page.tsx");
+  assert.equal((purchases.match(/meta:\{live:\["purchases"\]\}/g)??[]).length,7,"listados, resúmenes y detalle de compras");
+  assert.match(read("src/modules/delivery/presentation/failed-deliveries.tsx"),/meta:\{live:\["delivery"\]\}/);
+  const fees=read("src/modules/delivery/presentation/delivery-fees-panel.tsx");
+  assert.match(fees,/meta:\{live:\["delivery"\]\}/);
+  assert.match(fees,/remote!==base&&!save\.isPending/,"un cambio ajeno se avisa sin reemplazar el borrador");
+  assert.match(fees,/Otra persona cambió las tarifas/);
+  const session=read("src/providers/session-context.tsx");
+  assert.match(session,/meta:\{live:\["access"\],poll:30000\}/,"permisos revocados llegan por aviso; 30 s queda de respaldo");
+  assert.doesNotMatch(session,/refetchInterval:30000/);
+  for(const file of ["src/modules/supply/inventory/presentation/kardex-page.tsx","src/modules/supply/purchases/presentation/purchases-page.tsx","src/modules/delivery/presentation/delivery-fees-panel.tsx"]){
+    assert.doesNotMatch(read(file),/setQueryData\([^)]*(stock|movements)/,`${file} no inventa stock ni movimientos en el cliente`);
+  }
+});

@@ -2,9 +2,12 @@ import type {Query} from "@tanstack/react-query";
 
 /**
  * Temas que el backend avisa por el canal en vivo (`GET /v1/admin/events`) cuando
- * se confirma una escritura del local. Coinciden con la migración 000138.
+ * se confirma una escritura del local. Coinciden con las migraciones 000138 y
+ * 000159: `inventory` (Kardex y saldos), `purchases` (órdenes, recepciones,
+ * devoluciones y proveedores) y `access` (roles, asignaciones y módulos de la
+ * empresa, que cambian el contexto de sesión).
  */
-export type LiveTopic="orders"|"kitchen"|"payments"|"cash"|"notices"|"pay"|"availability"|"catalog"|"delivery"|"salon"|"reservations";
+export type LiveTopic="orders"|"kitchen"|"payments"|"cash"|"notices"|"pay"|"availability"|"catalog"|"delivery"|"salon"|"reservations"|"inventory"|"purchases"|"access";
 
 /** Intervalo de consulta: fijo, apagado o calculado con el estado de la consulta. */
 export type LivePoll=number|false|((query:Query)=>number|false|undefined);

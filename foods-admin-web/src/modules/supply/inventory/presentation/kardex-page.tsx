@@ -31,7 +31,7 @@ export function KardexPage(){
  const[to,setTo]=useState("");
  const[page,setPage]=useState(1);
  const[size,setSize]=useState(25);
- const movements=useQuery({queryKey:["inventory-movements",inventoryItemId,movementType,sourceType,from,to,page,size],queryFn:()=>listStockMovements({inventoryItemId,movementType,sourceType,from,to,page,pageSize:size})});
+ const movements=useQuery({queryKey:["inventory-movements",inventoryItemId,movementType,sourceType,from,to,page,size],queryFn:()=>listStockMovements({inventoryItemId,movementType,sourceType,from,to,page,pageSize:size}),meta:{live:["inventory"]}});
  const items=movements.data?.items??[];
  const activeFilters=[inventoryItemId,movementType,sourceType,from,to].filter(Boolean).length;
  function resetFilters(){setItemFilter(null);setMovementType("");setSourceType("");setFrom("");setTo("");setPage(1)}

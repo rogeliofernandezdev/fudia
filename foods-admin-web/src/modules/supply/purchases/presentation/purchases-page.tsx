@@ -61,28 +61,34 @@ export function PurchasesPage(){
 
   const orders=useQuery({
     queryKey:["purchase-orders",debouncedQ,status,page,size],
+    meta:{live:["purchases"]},
     queryFn:()=>listPurchaseOrders({q:debouncedQ,status,page,pageSize:size}),
     enabled:tab==="orders",
   });
   const receipts=useQuery({
     queryKey:["purchase-orders","receipts",debouncedQ,status,page,size],
+    meta:{live:["purchases"]},
     queryFn:()=>listPurchaseOrders({q:debouncedQ,status:status||"receivable",page,pageSize:size}),
     enabled:tab==="receipts",
   });
   const ordersSummary=useQuery({
     queryKey:["purchase-orders","summary"],
+    meta:{live:["purchases"]},
     queryFn:()=>listPurchaseOrders({q:"",status:"",page:1,pageSize:1}),
   });
   const suppliersSummary=useQuery({
     queryKey:["suppliers","summary"],
+    meta:{live:["purchases"]},
     queryFn:()=>listSuppliers({page:1,pageSize:1}),
   });
   const receivableSummary=useQuery({
     queryKey:["purchase-orders","receivable-summary"],
+    meta:{live:["purchases"]},
     queryFn:()=>listPurchaseOrders({q:"",status:"receivable",page:1,pageSize:1}),
   });
   const suppliers=useQuery({
     queryKey:["suppliers",debouncedQ,status,page,size],
+    meta:{live:["purchases"]},
     queryFn:()=>listSuppliers({q:debouncedQ,status,page,pageSize:size}),
     enabled:tab==="suppliers",
   });
@@ -100,6 +106,7 @@ export function PurchasesPage(){
   });
   const detail=useQuery({
     queryKey:["purchase-order",detailId],
+    meta:{live:["purchases"]},
     queryFn:()=>getPurchaseOrder(detailId!),
     enabled:Boolean(detailId),
   });

@@ -18,10 +18,15 @@ export function DeliveryFeesPanel(){
  const{notify}=useFeedback();
  const client=useQueryClient();
  const canManage=can("organizations.manage");
- const query=useQuery({queryKey,queryFn:getDeliveryFees});
- const[draft,setDraft]=useState<DeliveryFeeRow[]|null>(null);
+ // Otro administrador puede cambiar las tarifas del local: el aviso «delivery»
+ // las vuelve a leer, pero el borrador en edición nunca se reemplaza.
+ const query=useQuery({queryKey,queryFn:getDeliveryFees,meta:{live:["delivery"]}});
+ const[draft,setDraftRows]=useState<DeliveryFeeRow[]|null>(null);
+ const[base,setBase]=useState("");
  const[submitted,setSubmitted]=useState(false);
  const rows=draft??(query.data?deliveryFeeRows(query.data.tiers):[]);
+ const remote=query.data?JSON.stringify(query.data.tiers):"";
+ function setDraft(next:DeliveryFeeRow[]|null){if(next&&!draft)setBase(remote);if(!next)setBase("");setDraftRows(next)}
  const errors=submitted?deliveryFeeErrors(rows):{};
  const save=useMutation({
   mutationFn:()=>saveDeliveryFees(deliveryFeesPayload(rows)),
@@ -31,6 +36,8 @@ export function DeliveryFeesPanel(){
   },
   onError:e=>notify({tone:"danger",title:"No se pudieron guardar",message:e.message}),
  });
+ // El propio guardado también llega como aviso: mientras guarda no es un cambio ajeno.
+ const changedElsewhere=Boolean(draft&&base&&remote&&remote!==base&&!save.isPending);
  function update(key:string,patch:Partial<DeliveryFeeRow>){setDraft(rows.map(row=>row.key===key?{...row,...patch}:row))}
  function add(){setDraft([...rows,{key:globalThis.crypto.randomUUID(),maxDistanceKm:"",fee:""}])}
  function remove(key:string){setDraft(rows.filter(row=>row.key!==key))}
@@ -40,6 +47,7 @@ export function DeliveryFeesPanel(){
   <p className="delivery-fees-intro">El chatbot cotiza el envío por la distancia en línea recta desde el local hasta la ubicación que comparte el cliente.</p>
   {query.isLoading?<DeliveryFeesSkeleton/>:query.isError?<ErrorState title="No pudimos cargar las tarifas de delivery" text={query.error.message} onRetry={()=>void query.refetch()} retrying={query.isFetching}/>:query.data&&<>
    {!query.data.hasCoordinates&&<InlineNotice tone="warning" title="Falta la ubicación del local" action={<Link className="button secondary" href={pageRoutes.locations}>Ir a Locales</Link>}>Ubica {query.data.locationName} en el mapa para cotizar el delivery. Mientras tanto el chatbot solo ofrece recojo.</InlineNotice>}
+   {changedElsewhere&&<InlineNotice tone="warning" title="Otra persona cambió las tarifas" action={<Button kind="secondary" icon="refresh" onClick={()=>{setDraft(null);setSubmitted(false)}}>Ver tarifas nuevas</Button>}>Tus cambios siguen aquí sin guardar. Si guardas, reemplazarán las tarifas nuevas.</InlineNotice>}
    {rows.length?<div className="delivery-fee-table" role="table" aria-label="Rangos de costo de envío">
     <div className="delivery-fee-row head" role="row"><span role="columnheader">HASTA (KM)</span><span role="columnheader">COSTO DE ENVÍO</span>{canManage&&<span role="columnheader" className="sr-only">Acciones</span>}</div>
     {rows.map((row,index)=><div className="delivery-fee-row" role="row" key={row.key}>

@@ -14,7 +14,9 @@ const isUnauthorizedError=(error:unknown)=>String(error).includes("context_401")
 
 export function SessionProvider({children}:{children:React.ReactNode}){
   // Un 401 es definitivo: reintentarlo solo retrasa la salida al login.
-  const query=useQuery({queryKey:["session-context"],queryFn:loadSessionContext,staleTime:300000,refetchInterval:30000,refetchOnWindowFocus:"always",retry:(failures,error)=>!isUnauthorizedError(error)&&failures<1});
+  // Cambios de roles, asignaciones o módulos llegan por el tema «access»; la
+  // consulta periódica queda como respaldo (60 s con el canal conectado).
+  const query=useQuery({queryKey:["session-context"],queryFn:loadSessionContext,staleTime:300000,meta:{live:["access"],poll:30000},refetchOnWindowFocus:"always",retry:(failures,error)=>!isUnauthorizedError(error)&&failures<1});
   const isUnauthorized=query.isError&&isUnauthorizedError(query.error);
   useEffect(()=>{if(isUnauthorized)expireBrowserSession()},[isUnauthorized]);
   const {data,isLoading,isError}=query;

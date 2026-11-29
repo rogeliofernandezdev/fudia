@@ -209,8 +209,21 @@ Revisión de rendimiento (2026-11-20):
 `app/api/admin/events` reenvía el flujo del API sin plazo ni almacenamiento y lo
 corta al cerrar la pestaña o cambiar de local. Cada evento `change` trae los temas
 confirmados (`orders`, `kitchen`, `payments`, `cash`, `notices`, `pay`,
-`availability`, `catalog`, `delivery`, `salon`, `reservations`) y solo invalida las
-consultas que los declararon.
+`availability`, `catalog`, `delivery`, `salon`, `reservations`, y desde 000159
+`inventory`, `purchases` y `access`) y solo invalida las consultas que los
+declararon.
+
+- Inventario y Kardex escuchan `inventory`: releen el stock y los movimientos
+  persistidos; el cliente nunca suma, resta ni inventa un movimiento. Una compra
+  creada sin recepción solo avisa `purchases`; al recibirla avisan también
+  `inventory` y `availability` porque cambian saldos y Kardex.
+- Compras escucha `purchases` en sus listados, resúmenes y detalle; los filtros y
+  la página se conservan porque forman parte de la clave.
+- Entregas fallidas y Tarifas de envío escuchan `delivery`. Si otra persona cambia
+  las tarifas mientras hay un borrador, el borrador se conserva y aparece el aviso
+  «Otra persona cambió las tarifas» con la opción de ver las nuevas.
+- El contexto de sesión escucha `access` (`poll` 30 s como respaldo): conceder o
+  revocar un rol actualiza menú y botones sin esperar la consulta periódica.
 
 Una consulta en vivo no fija `refetchInterval`: declara
 `meta:{live:[temas],poll:intervalo}` (`poll` puede ser una función del estado, p. ej.

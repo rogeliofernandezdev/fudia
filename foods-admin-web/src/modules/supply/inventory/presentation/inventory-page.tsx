@@ -42,7 +42,7 @@ export function InventoryPage(){
  const[transferOpen,setTransferOpen]=useState(false);
  const refresh=()=>{for(const key of inventoryQueries)void client.invalidateQueries({queryKey:[key]})};
 
- const inventory=useQuery({queryKey:["inventory",debouncedSearch,status,page,size],queryFn:()=>listInventory({q:debouncedSearch,status,page,pageSize:size})});
+ const inventory=useQuery({queryKey:["inventory",debouncedSearch,status,page,size],queryFn:()=>listInventory({q:debouncedSearch,status,page,pageSize:size}),meta:{live:["inventory"]}});
  const locations=useQuery({queryKey:["transfer-locations"],queryFn:listTransferLocations,enabled:transferOpen,staleTime:30000});
  const detail=useQuery({queryKey:["inventory-item",settingsItem?.inventoryItemId],queryFn:()=>getInventoryItem(settingsItem?.inventoryItemId??""),enabled:Boolean(settingsItem)});
  const units=useQuery({queryKey:["inventory-unit-options"],queryFn:listInventoryUnitOptions,enabled:Boolean(settingsItem),staleTime:60000});

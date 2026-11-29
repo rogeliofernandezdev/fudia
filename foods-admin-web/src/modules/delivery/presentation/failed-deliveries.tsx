@@ -17,7 +17,7 @@ const columns=["Pedido","Cliente","Central","Comida","Reembolso","Central asume"
  */
 export function FailedDeliveries(){
   const{location}=useSession();
-  const failed=useQuery({queryKey:["delivery-failed"],queryFn:getLocationFailedDeliveries});
+  const failed=useQuery({queryKey:["delivery-failed"],queryFn:getLocationFailedDeliveries,meta:{live:["delivery"]}});
   const items=failed.data?.items??[];
   const failedPage=useClientPagination(items);
   const date=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone});
