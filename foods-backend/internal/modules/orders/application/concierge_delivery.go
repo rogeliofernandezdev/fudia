@@ -76,6 +76,7 @@ func (a *Orders) SubmitCounter(ctx context.Context, s scope, counterTableID stri
 		Notes:          in.Notes,
 		Items:          in.Items,
 		CounterTableID: counterTableID,
+		BeforeCommit:   in.BeforeCommit,
 	}
 	if message := normalizeCounterOrder(&order); message != "" {
 		return TableSubmission{}, orderFailure(apperror.Invalid, "invalid_order", message)
@@ -171,6 +172,9 @@ func (a *Orders) submitWithoutTable(ctx context.Context, s scope, in ConciergeDe
 	}
 	if err = a.repo.AuditConciergeDeliveryCreated(tx.Context(), s, in, created.ID); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar la trazabilidad del pedido.")
+	}
+	if err = a.runBeforeCommit(tx.Context(), s, in.BeforeCommit, created.ID, &created); err != nil {
+		return result, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos confirmar el pedido.")

@@ -94,11 +94,39 @@ func (a *Concierge) WithNotices(notices noticecontracts.Publisher) *Concierge {
 	return a
 }
 
-// notify publica un aviso después de registrar el evento; un fallo no afecta al comensal.
+// notify publica un aviso que no acompaña a otra escritura (p. ej. cuenta
+// anterior sin cerrar); un fallo no afecta al comensal.
 func (a *Concierge) notify(ctx context.Context, s scope, notice noticecontracts.Notice) {
 	if a.notices != nil {
 		_ = a.notices.Publish(ctx, s, notice)
 	}
+}
+
+// publish escribe el aviso al personal con el contexto de la transacción del
+// evento que lo origina: pedido, cuenta o llamado y aviso confirman o se
+// revierten juntos, y un fallo del aviso falla la operación en vez de perderse.
+func (a *Concierge) publish(txCtx context.Context, s scope, notice noticecontracts.Notice) error {
+	if a.notices == nil {
+		return nil
+	}
+	return a.notices.Publish(txCtx, s, notice)
+}
+
+// within ejecuta fn en una transacción propia para que el evento y su aviso
+// se confirmen juntos. Sin unidad de trabajo configurada corre sin ella.
+func (a *Concierge) within(ctx context.Context, fn func(context.Context) error) error {
+	if a.work == nil {
+		return fn(ctx)
+	}
+	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err = fn(tx.Context()); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // productCount suma las cantidades pedidas para el aviso al personal.
@@ -195,26 +223,28 @@ func (a *Concierge) Submit(ctx context.Context, token string, in ordercontracts.
 	if qr.ServiceType == servicecontracts.ServiceTypeDelivery {
 		return ordercontracts.TableSubmission{}, errDeliveryLinkOnly
 	}
+	products := productCount(in.Items)
+	// El aviso al personal se escribe en la transacción del pedido (Orders
+	// ejecuta BeforeCommit solo al crear el pedido o la ronda, no al repetirlo).
 	if qr.ServiceType == servicecontracts.ServiceTypeCounter {
-		out, err := a.orders.SubmitCounter(ctx, qr.Scope, qr.TableID, token, in)
-		if err == nil {
-			o := out.Order
-			a.notify(ctx, qr.Scope, noticecontracts.CounterOrder(qr.TableName, o.ID, o.Code, o.CustomerName, productCount(in.Items), noticecontracts.Money(qr.CurrencySymbol, o.Total)))
+		in.BeforeCommit = func(txCtx context.Context, o ordercontracts.Order) error {
+			return a.publish(txCtx, qr.Scope, noticecontracts.CounterOrder(qr.TableName, o.ID, o.Code, o.CustomerName, products, noticecontracts.Money(qr.CurrencySymbol, o.Total)))
 		}
-		return out, err
+		return a.orders.SubmitCounter(ctx, qr.Scope, qr.TableID, token, in)
+	}
+	// Mismo criterio de idempotencia que Orders: sin requestId cuenta la conversación.
+	requestID := strings.TrimSpace(in.RequestID)
+	if requestID == "" {
+		requestID = strings.TrimSpace(in.ConversationID)
+	}
+	customer := strings.TrimSpace(in.CustomerName)
+	in.BeforeCommit = func(txCtx context.Context, o ordercontracts.Order) error {
+		return a.publish(txCtx, qr.Scope, noticecontracts.TableOrder(qr.TableID, qr.TableName, o.ID, customer, products, requestID))
 	}
 	out, err := a.orders.SubmitTable(ctx, qr.Scope, qr.TableID, token, in)
 	var failure *apperror.Error
 	if errors.As(err, &failure) && failure.Code == ordercontracts.StaleTableAccountCode {
 		a.warnStaleAccount(ctx, qr)
-	}
-	if err == nil {
-		// Mismo criterio de idempotencia que Orders: sin requestId cuenta la conversación.
-		requestID := strings.TrimSpace(in.RequestID)
-		if requestID == "" {
-			requestID = strings.TrimSpace(in.ConversationID)
-		}
-		a.notify(ctx, qr.Scope, noticecontracts.TableOrder(qr.TableID, qr.TableName, out.Order.ID, strings.TrimSpace(in.CustomerName), productCount(in.Items), requestID))
 	}
 	return out, err
 }
@@ -243,13 +273,17 @@ func (a *Concierge) Bill(ctx context.Context, token string, in domain.BillReques
 		return result, err
 	}
 
-	recorded, err := a.repo.RecordBillRequest(ctx, s, qr, out, in)
+	// Solicitud y aviso se confirman juntos. Un reintento con el mismo
+	// requestId no se registra de nuevo ni vuelve a avisar.
+	err = a.within(ctx, func(txCtx context.Context) error {
+		recorded, err := a.repo.RecordBillRequest(txCtx, s, qr, out, in)
+		if err != nil || recorded == 0 {
+			return err
+		}
+		return a.publish(txCtx, s, noticecontracts.BillRequested(qr.TableID, qr.TableName, out.ID, noticecontracts.Money(qr.CurrencySymbol, out.RemainingAmount), in.RequestID))
+	})
 	if err != nil {
 		return result, conciergeFailure(apperror.Unavailable, "bill_unavailable", "No pudimos registrar la solicitud de cuenta.")
-	}
-	// Un reintento con el mismo requestId no se registra de nuevo ni vuelve a avisar.
-	if recorded > 0 {
-		a.notify(ctx, s, noticecontracts.BillRequested(qr.TableID, qr.TableName, out.ID, noticecontracts.Money(qr.CurrencySymbol, out.RemainingAmount), in.RequestID))
 	}
 
 	return Bill{
@@ -297,17 +331,22 @@ func (a *Concierge) Handoff(ctx context.Context, token string, in domain.Handoff
 		return result, errDeliveryLinkOnly
 	}
 
+	// Llamado y aviso al personal se confirman juntos.
 	var id string
-	err = func() error { var err error; id, err = a.repo.RequestHandoff(ctx, s, qr, in); return err }()
+	var out domain.HandoffView
+	err = a.within(ctx, func(txCtx context.Context) error {
+		var err error
+		if id, err = a.repo.RequestHandoff(txCtx, s, qr, in); err != nil {
+			return err
+		}
+		if out, err = a.repo.Handoff(txCtx, s, id, qr); err != nil {
+			return err
+		}
+		return a.publish(txCtx, s, noticecontracts.AssistanceRequested(qr.TableID, qr.TableName, out.Reason, id))
+	})
 	if err != nil {
 		return result, conciergeFailure(apperror.Unavailable, "handoff_unavailable", "No pudimos avisar al personal.")
 	}
-
-	out, err := a.repo.Handoff(ctx, s, id, qr)
-	if err != nil {
-		return result, conciergeFailure(apperror.Unavailable, "handoff_unavailable", "No pudimos recuperar la solicitud de atención.")
-	}
-	a.notify(ctx, s, noticecontracts.AssistanceRequested(qr.TableID, qr.TableName, out.Reason, id))
 	return out, nil
 
 }

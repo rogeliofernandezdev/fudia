@@ -296,34 +296,52 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 			return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos cerrar las sesiones anteriores del usuario.")
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
-		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos guardar el usuario.")
-	}
 	action := "user.created"
 	if id != "" {
 		action = "user.updated"
 	}
-	_ = a.audit.Record(ctx, s, action, "user", saved)
+	// Audit and welcome email commit with the user: neither is lost after a
+	// commit nor left behind by a rollback.
+	if err = a.audit.Record(tx.Context(), s, action, "user", saved); err != nil {
+		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos registrar la auditoría del usuario.")
+	}
 	if id == "" {
-		a.notifySignup(ctx, s, in)
+		if err = a.notifySignup(tx.Context(), s, in); err != nil {
+			return "", err
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos guardar el usuario.")
 	}
 	return saved, nil
 }
 
-// notifySignup sends the registration welcome after the user is committed.
-// Best effort, like the audit trail: a mail problem never fails the signup.
-func (a *Administration) notifySignup(ctx context.Context, s requestscope.Scope, in domain.UserInput) {
+// notifySignup enqueues the registration welcome in the user transaction
+// (txCtx). Delivery stays asynchronous: switches, kill-switch or a malformed
+// address only skip the email. A storage failure aborts the transaction, so
+// it fails the save visibly instead of committing a user without its email.
+func (a *Administration) notifySignup(txCtx context.Context, s requestscope.Scope, in domain.UserInput) error {
 	if a.mailer == nil {
-		return
+		return nil
 	}
-	destination, err := a.repo.ContextDestination(ctx, s.OrganizationID, s.LocationID)
+	destination, err := a.repo.ContextDestination(txCtx, s.OrganizationID, s.LocationID)
+	if errors.Is(err, ErrNotFound) {
+		slog.WarnContext(txCtx, "signup_mail_destination_unavailable")
+		return nil
+	}
 	if err != nil {
-		slog.WarnContext(ctx, "signup_mail_destination_unavailable", "error", err.Error())
-		return
+		return failure(apperror.Unavailable, "user_unavailable", "No pudimos preparar el correo de bienvenida.")
 	}
-	if err = a.mailer.SendSignup(ctx, mailing.SignupWelcome{Name: in.FullName, Email: in.Email, Organization: destination.OrganizationName}); err != nil {
-		slog.WarnContext(ctx, "signup_mail_failed", "error", err.Error())
+	err = a.mailer.SendSignup(txCtx, mailing.SignupWelcome{Name: in.FullName, Email: in.Email, Organization: destination.OrganizationName})
+	var mailFailure *apperror.Error
+	if errors.As(err, &mailFailure) && mailFailure.Kind == apperror.Invalid {
+		slog.WarnContext(txCtx, "signup_mail_skipped", "code", mailFailure.Code)
+		return nil
 	}
+	if err != nil {
+		return failure(apperror.Unavailable, "user_unavailable", "No pudimos registrar el correo de bienvenida.")
+	}
+	return nil
 }
 func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope, id string, active bool) error {
 	if id == s.UserID {
