@@ -125,3 +125,18 @@ test("en vivo: inventario, Kardex, compras, delivery y accesos escuchan los tema
     assert.doesNotMatch(read(file),/setQueryData\([^)]*(stock|movements)/,`${file} no inventa stock ni movimientos en el cliente`);
   }
 });
+
+test("en vivo: mesas y pedidos se sincronizan sin conexiones por fila (FE-06)",()=>{
+  const salon=read("src/modules/operations/salon/presentation/salon-manager.tsx");
+  assert.match(salon,/queryKey:\["salon-floor"\][\s\S]{0,200}meta:\{live:\["orders","kitchen","payments","salon","reservations"\],poll:10000\}/,"el plano escucha mesas, pedidos y reservas");
+  const orders=read("src/modules/operations/orders/presentation/orders-manager.tsx");
+  assert.equal((orders.match(/meta:\{live:\["orders","kitchen","payments","delivery"\]/g)??[]).length,2,"listado y detalle de pedidos");
+  const pos=read("src/modules/operations/pos/presentation/pos-page.tsx");
+  assert.match(pos,/getPOSOrder\(detailId!\),\s*enabled:Boolean\(detailId\),[\s\S]{0,200}meta:\{live:\["orders","payments","kitchen"\]\}/,"el detalle abierto refleja cobros y platos de otros");
+  const payment=pos.slice(pos.indexOf("const paymentOrder=useQuery"),pos.indexOf("const paymentOrder=useQuery")+400);
+  assert.doesNotMatch(payment,/meta:/,"el diálogo de cobro conserva sus opciones propias");
+  assert.match(read("src/modules/operations/reservations/presentation/reservations-page.tsx"),/meta:\{live:\["reservations"\],poll:30000\}/);
+  for(const file of ["salon/presentation/salon-manager.tsx","orders/presentation/orders-manager.tsx","pos/presentation/pos-page.tsx"]){
+    assert.doesNotMatch(read(`src/modules/operations/${file}`),/new EventSource/,`${file} usa el canal único del layout`);
+  }
+});

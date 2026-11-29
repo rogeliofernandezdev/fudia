@@ -74,6 +74,9 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
     queryKey:["pos-order",detailId],
     queryFn:()=>getPOSOrder(detailId!),
     enabled:Boolean(detailId),
+    // Otro cajero puede cobrar o el mozo agregar platos con el detalle abierto.
+    // El diálogo de cobro comparte la clave pero fija sus propias opciones.
+    meta:{live:["orders","payments","kitchen"]},
   });
   const paymentOrder=useQuery({
     queryKey:["pos-order",paymentOrderId],

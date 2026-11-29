@@ -222,6 +222,14 @@ declararon.
 - Entregas fallidas y Tarifas de envío escuchan `delivery`. Si otra persona cambia
   las tarifas mientras hay un borrador, el borrador se conserva y aparece el aviso
   «Otra persona cambió las tarifas» con la opción de ver las nuevas.
+- Mesas y pedidos (revisión FE-06, 2026-11-29): el plano de Salón escucha
+  `orders`, `kitchen`, `payments`, `salon` y `reservations`; Pedidos (listado y
+  detalle), Reservas y el listado del POS ya escuchaban sus temas. El detalle de
+  pedido del POS ahora escucha `orders`, `payments` y `kitchen` para reflejar un
+  cobro o platos agregados por otra persona; el diálogo de cobro comparte la
+  clave pero conserva sus propias opciones. La administración de mesas y la lista
+  de mesas del formulario de reservas no se suscriben: son configuración que
+  cambia poco y una relectura podría interrumpir una edición en línea.
 - El contexto de sesión escucha `access` (`poll` 30 s como respaldo): conceder o
   revocar un rol actualiza menú y botones sin esperar la consulta periódica.
 
