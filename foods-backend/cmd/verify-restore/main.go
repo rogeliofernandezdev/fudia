@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -15,19 +16,45 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	allowRemote := flag.Bool("allow-remote-host", false, "allow a non-local host (for example a Cloud SQL clone); the database must still be foods_restore_* and the connection must use TLS or a /cloudsql socket")
+	flag.Parse()
+	if err := run(*allowRemote); err != nil {
 		fmt.Fprintln(os.Stderr, "restore verification failed:", err)
 		os.Exit(1)
 	}
 }
-func run() error {
+
+// validateTarget only admits an isolated restore: a foods_restore_* database on
+// localhost or, with the explicit opt-in, on a remote host reached through TLS
+// or the Cloud SQL socket. The checks always run in a read-only transaction.
+func validateTarget(cfg *pgxpool.Config, allowRemote bool) error {
+	if !strings.HasPrefix(cfg.ConnConfig.Database, "foods_restore_") {
+		return errors.New("only databases named foods_restore_* are allowed")
+	}
+	host := cfg.ConnConfig.Host
+	if host == "127.0.0.1" || host == "localhost" || host == "::1" {
+		return nil
+	}
+	if !allowRemote {
+		return errors.New("only localhost databases are allowed; pass -allow-remote-host for an isolated Cloud SQL clone")
+	}
+	if strings.HasPrefix(host, "/cloudsql/") || cfg.ConnConfig.TLSConfig != nil {
+		return nil
+	}
+	return errors.New("a remote restore requires sslmode=require (or stronger) or a /cloudsql socket")
+}
+
+func run(allowRemote bool) error {
 	cfg, err := pgxpool.ParseConfig(os.Getenv("RESTORE_DATABASE_URL"))
 	if err != nil {
 		return errors.New("invalid RESTORE_DATABASE_URL")
 	}
-	if (cfg.ConnConfig.Host != "127.0.0.1" && cfg.ConnConfig.Host != "localhost") || !strings.HasPrefix(cfg.ConnConfig.Database, "foods_restore_") {
-		return errors.New("only localhost databases named foods_restore_* are allowed")
+	if err = validateTarget(cfg, allowRemote); err != nil {
+		return err
 	}
+	// Defence in depth: every session of the pool starts read-only.
+	cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	cfg.MaxConns = 2
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
