@@ -10,6 +10,7 @@ import (
 
 	mailingapp "github.com/foods-platform/foods-backend/internal/modules/mailing/application"
 	reportapp "github.com/foods-platform/foods-backend/internal/modules/reporting/application"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -103,11 +104,14 @@ func sweepMailing(ctx context.Context, logger *slog.Logger, service *mailingapp.
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			alertCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-			if err := service.Dispatch(alertCtx); err != nil && ctx.Err() == nil {
-				logger.Warn("mailing_dispatch_failed", "error", err)
-			}
+			passCtx, end := observability.StartJob(ctx, "mailing_dispatch", "")
+			alertCtx, cancel := context.WithTimeout(passCtx, 2*time.Minute)
+			err := service.Dispatch(alertCtx)
 			cancel()
+			end(err)
+			if err != nil && ctx.Err() == nil {
+				logger.WarnContext(passCtx, "mailing_dispatch_failed", observability.ErrorAttrs(err)...)
+			}
 		}
 	}
 }
@@ -123,11 +127,14 @@ func evaluateMailingAlerts(ctx context.Context, logger *slog.Logger, alerts *mai
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			alertCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			if err := alerts.Evaluate(alertCtx); err != nil && ctx.Err() == nil {
-				logger.Warn("mailing_alerts_failed", "error", err)
-			}
+			passCtx, end := observability.StartJob(ctx, "mailing_alerts", "")
+			alertCtx, cancel := context.WithTimeout(passCtx, 30*time.Second)
+			err := alerts.Evaluate(alertCtx)
 			cancel()
+			end(err)
+			if err != nil && ctx.Err() == nil {
+				logger.WarnContext(passCtx, "mailing_alerts_failed", observability.ErrorAttrs(err)...)
+			}
 		}
 	}
 }

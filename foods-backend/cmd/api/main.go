@@ -18,7 +18,6 @@ import (
 	paydetectpg "github.com/foods-platform/foods-backend/internal/modules/paydetect/infrastructure/postgres"
 	"github.com/foods-platform/foods-backend/internal/platform/config"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
-	"github.com/foods-platform/foods-backend/internal/platform/httpapi"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 )
@@ -35,23 +34,29 @@ type healthResponse struct {
 }
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logger := slog.New(observability.NewContextHandler(slog.NewJSONHandler(os.Stdout, nil)))
 	slog.SetDefault(logger)
 	if err := config.LoadDotEnv(".env"); err != nil {
-		logger.Error("configuration_unavailable", "error", err)
+		logger.Error("configuration_unavailable", observability.ErrorAttrs(err)...)
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	shutdownTracing, err := observability.SetupTracing(ctx, "foods-backend", version)
+	if err != nil {
+		// Tracing is optional: the API keeps serving without exported spans.
+		logger.Warn("tracing_unavailable", observability.ErrorAttrs(err)...)
+		shutdownTracing = func(context.Context) error { return nil }
+	}
 	db, err := database.Open(ctx)
 	if err != nil {
-		logger.Error("database_unavailable", "error", err)
+		logger.Error("database_unavailable", observability.ErrorAttrs(err)...)
 		os.Exit(1)
 	}
 	defer db.Close()
 	images, closeImages, err := configureProductImages(ctx, db)
 	if err != nil {
-		logger.Error("image_configuration_unavailable", "error", err)
+		logger.Error("image_configuration_unavailable", observability.ErrorAttrs(err)...)
 		os.Exit(1)
 	}
 	defer closeImages()
@@ -70,20 +75,28 @@ func main() {
 	go evaluateMailingAlerts(ctx, logger, mailingMaintenance.alerts)
 	registerHealth(mux, ctx, db)
 	metrics := observability.NewHTTPMetrics()
-	registerOperations(mux, db, metrics)
+	registerOperations(mux, ctx, db, metrics)
 	go sweepFiscalDocuments(ctx, logger, maintenance.documents)
 	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, mux), metrics))
-	logger.Info("api_started", "address", server.Addr, "version", version)
+	logger.Info("api_started", "address", server.Addr, "version", version, "tracing", observability.Tracer() != nil)
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_ = server.Shutdown(shutdownCtx)
+		// /health/ready already answers 503 (ctx is done); keep serving during
+		// the drain so the balancer stops routing before connections close.
+		drainAndShutdown(server, shutdownDrainDelay(), shutdownTimeout, logger)
 	}()
 	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		logger.Error("api_stopped", "error", err)
+		logger.Error("api_stopped", observability.ErrorAttrs(err)...)
 		os.Exit(1)
 	}
+	// ListenAndServe returns as soon as Shutdown starts; wait for in-flight
+	// requests before closing the pool and flushing traces.
+	<-stopped
+	flushCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = shutdownTracing(flushCtx)
 }
 
 // deliverySweepInterval es cada cuánto se revisan ofertas vencidas a centrales,
@@ -126,8 +139,11 @@ func sweepDeliveryDispatch(ctx context.Context, logger *slog.Logger, dispatcher 
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := dispatcher.Sweep(ctx); err != nil && ctx.Err() == nil {
-				logger.Warn("delivery_sweep_failed", "error", err)
+			passCtx, end := observability.StartJob(ctx, "delivery_sweep", "")
+			err := dispatcher.Sweep(passCtx)
+			end(err)
+			if err != nil && ctx.Err() == nil {
+				logger.WarnContext(passCtx, "delivery_sweep_failed", observability.ErrorAttrs(err)...)
 			}
 		}
 	}
@@ -151,20 +167,22 @@ func sweepReservations(ctx context.Context, logger *slog.Logger, reservations re
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			expired, err := reservations.ExpireOverdue(ctx)
+			passCtx, end := observability.StartJob(ctx, "reservation_sweep", "")
+			expired, err := reservations.ExpireOverdue(passCtx)
 			if err != nil && ctx.Err() == nil {
-				logger.Warn("reservation_sweep_failed", "error", err)
+				logger.WarnContext(passCtx, "reservation_sweep_failed", observability.ErrorAttrs(err)...)
 			}
 			if expired > 0 {
-				logger.Info("reservation_sweep_expired", "expired", expired)
+				logger.InfoContext(passCtx, "reservation_sweep_expired", "expired", expired)
 			}
-			retained, err := reservations.RetainForfeitedDeposits(ctx)
-			if err != nil && ctx.Err() == nil {
-				logger.Warn("reservation_deposit_sweep_failed", "error", err)
+			retained, depositErr := reservations.RetainForfeitedDeposits(passCtx)
+			if depositErr != nil && ctx.Err() == nil {
+				logger.WarnContext(passCtx, "reservation_deposit_sweep_failed", observability.ErrorAttrs(depositErr)...)
 			}
 			if retained > 0 {
-				logger.Info("reservation_deposits_retained", "retained", retained)
+				logger.InfoContext(passCtx, "reservation_deposits_retained", "retained", retained)
 			}
+			end(errors.Join(err, depositErr))
 		}
 	}
 }
@@ -185,10 +203,13 @@ func sweepPayPairing(ctx context.Context, logger *slog.Logger, maintenance payPa
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if removed, err := maintenance.Sweep(ctx, time.Now()); err != nil && ctx.Err() == nil {
-				logger.Warn("pay_pairing_sweep_failed", "error", err)
+			passCtx, end := observability.StartJob(ctx, "pay_pairing_sweep", "")
+			removed, err := maintenance.Sweep(passCtx, time.Now())
+			end(err)
+			if err != nil && ctx.Err() == nil {
+				logger.WarnContext(passCtx, "pay_pairing_sweep_failed", observability.ErrorAttrs(err)...)
 			} else if removed > 0 {
-				logger.Info("pay_pairing_sweep_removed", "removed", removed)
+				logger.InfoContext(passCtx, "pay_pairing_sweep_removed", "removed", removed)
 			}
 		}
 	}
@@ -238,18 +259,24 @@ func requestLogger(logger *slog.Logger, next http.Handler, metrics ...*observabi
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
-		requestID := httpapi.NewCorrelationID()
+		requestID, correlationID := requestIdentifiers(r.Header)
 		w.Header().Set("X-Request-ID", requestID)
-		r = r.WithContext(observability.With(r.Context(), observability.Metadata{CorrelationID: requestID, Method: r.Method, Path: "http"}))
+		if correlationID != requestID {
+			w.Header().Set("X-Correlation-ID", correlationID)
+		}
+		ctx := observability.With(r.Context(), observability.Metadata{RequestID: requestID, CorrelationID: correlationID, Method: r.Method, Path: "http"})
+		ctx, endSpan := observability.StartRequest(ctx, r.Header, r.Method)
+		r = r.WithContext(ctx)
 		rw := &statusRecorder{ResponseWriter: w, status: 200}
 		next.ServeHTTP(rw, r)
 		duration := time.Since(started)
+		endSpan(r.Pattern, rw.status)
 		if len(metrics) > 0 && r.URL.Path != "/internal/operations/metrics" {
 			metrics[0].Observe(r.Method, safeRequestPath(r), rw.status, duration)
 		}
 		attrs := []any{
 			"request_id", requestID,
-			"correlation_id", requestID,
+			"correlation_id", correlationID,
 			"method", r.Method,
 			"path", safeRequestPath(r),
 			"status", rw.status,
@@ -260,14 +287,14 @@ func requestLogger(logger *slog.Logger, next http.Handler, metrics ...*observabi
 			attrs = append(attrs, "organization_id", meta.OrganizationID, "location_id", meta.LocationID)
 		}
 		if r.URL.Path == realtime.Path {
-			logger.Info("http_stream", attrs...)
+			logger.InfoContext(r.Context(), "http_stream", attrs...)
 			return
 		}
 		if duration >= slowAfter {
-			logger.Warn("http_request_slow", attrs...)
+			logger.WarnContext(r.Context(), "http_request_slow", attrs...)
 			return
 		}
-		logger.Info("http_request", attrs...)
+		logger.InfoContext(r.Context(), "http_request", attrs...)
 	})
 }
 
@@ -319,14 +346,16 @@ func sweepFiscalDocuments(ctx context.Context, logger *slog.Logger, documents fi
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
-		batchCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+		passCtx, end := observability.StartJob(ctx, "fiscal_sweep", "")
+		batchCtx, cancel := context.WithTimeout(passCtx, 25*time.Second)
 		count, err := documents.Sweep(batchCtx, 20)
 		cancel()
+		end(err)
 		if err != nil && ctx.Err() == nil {
-			logger.Warn("fiscal_sweep_failed", observability.ErrorAttrs(err)...)
+			logger.WarnContext(passCtx, "fiscal_sweep_failed", observability.ErrorAttrs(err)...)
 		}
 		if count > 0 {
-			logger.Info("fiscal_sweep_processed", "count", count)
+			logger.InfoContext(passCtx, "fiscal_sweep_processed", "count", count)
 		}
 		select {
 		case <-ctx.Done():
@@ -344,11 +373,13 @@ func purgeRateLimits(ctx context.Context, logger *slog.Logger, limits interface{
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			purgeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			passCtx, end := observability.StartJob(ctx, "rate_limit_purge", "")
+			purgeCtx, cancel := context.WithTimeout(passCtx, 5*time.Second)
 			err := limits.Purge(purgeCtx)
 			cancel()
+			end(err)
 			if err != nil && ctx.Err() == nil {
-				logger.Warn("rate_limit_purge_failed", observability.ErrorAttrs(err)...)
+				logger.WarnContext(passCtx, "rate_limit_purge_failed", observability.ErrorAttrs(err)...)
 			}
 		}
 	}

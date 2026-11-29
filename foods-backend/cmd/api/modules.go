@@ -51,6 +51,7 @@ import (
 	subscriptionpg "github.com/foods-platform/foods-backend/internal/modules/subscriptions/infrastructure/postgres"
 	subscriptionhttp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/transport/http"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	httpapi "github.com/foods-platform/foods-backend/internal/transport/httpapi"
@@ -219,7 +220,7 @@ func configurePayPush(ctx context.Context, logger *slog.Logger) paydetectapp.Pus
 	}
 	client, err := paydetectfcm.New(ctx, project)
 	if err != nil {
-		logger.Warn("pay_push_unavailable", "error", err)
+		logger.Warn("pay_push_unavailable", observability.ErrorAttrs(err)...)
 		return nil
 	}
 	return client

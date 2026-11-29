@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -29,7 +30,7 @@ func Listen(ctx context.Context, pool *pgxpool.Pool, hub *Hub, logger *slog.Logg
 		if time.Since(started) > time.Minute {
 			wait = time.Second
 		}
-		logger.Warn("live_listener_lost", "error", err, "retry_in_ms", wait.Milliseconds())
+		logger.Warn("live_listener_lost", append(observability.ErrorAttrs(err), "retry_in_ms", wait.Milliseconds())...)
 		select {
 		case <-ctx.Done():
 			return

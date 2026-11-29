@@ -8,6 +8,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/domain"
 	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
 
@@ -177,7 +178,9 @@ func (a *Dispatcher) Sweep(ctx context.Context) error {
 		return err
 	}
 	for _, ref := range refs {
-		_ = a.syncOrder(ctx, scope{OrganizationID: ref.OrganizationID, LocationID: ref.LocationID}, ref.OrderID)
+		itemCtx, end := observability.StartJob(ctx, "delivery_dispatch", ref.OrderID)
+		observability.SetScope(itemCtx, ref.OrganizationID, ref.LocationID)
+		end(a.syncOrder(itemCtx, scope{OrganizationID: ref.OrganizationID, LocationID: ref.LocationID}, ref.OrderID))
 	}
 	return nil
 }
