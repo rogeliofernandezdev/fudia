@@ -1,15 +1,23 @@
 import {ApiClientError,apiFetch} from "@/shared/api/client";
-import {idempotencyHeader} from "@/shared/api/idempotency";
+import {beginPendingOperation,endPendingOperation,idempotencyHeader} from "@/shared/api/idempotency";
 import {expireBrowserSession} from "@/shared/session/expire-session";
 import type {SpecialTaxRegime,SpecialTaxStatus} from "@/shared/fiscal/special-tax";
 import type {ConciergeLimitOverride,ConciergeUsageDetail,ConciergeUsagePage,ConciergeUsageSettings,ConciergeUsageSettingsInput,Country,Currency,OrganizationSubscription,PlatformModule,PlatformOnboardingContext,PlatformOnboardingDraft,PlatformOrganizationDetail,PlatformOrganizationFilters,PlatformOrganizationPage,PlatformSubscriptionPlan,SubscriptionPlanDraft,PlatformWhatsAppChannel,PlatformWhatsAppChannelDraft,WhatsAppProviderOption,WhatsAppConnection,WhatsAppChannelHistory,DeliveryPartner,DeliveryPartnerDraft,DeliveryOperator,DeliveryOperatorDraft,DeliveryOperatorCredentials,OrganizationDelivery} from "../domain/types";
 import {optionalLimit} from "../domain/concierge-usage";
 
 async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
- const response=await fetch(`/api/platform/${path}`,{
-  ...init,
-  headers:{"Content-Type":"application/json",...init?.headers},
- });
+ const target=`/api/platform/${path}`;
+ const method=init?.method??"GET";
+ const headers:Record<string,string>={"Content-Type":"application/json",...(init?.headers as Record<string,string>|undefined)};
+ const requestBody=typeof init?.body==="string"?init.body:undefined;
+ // Diario de intento pendiente: reintenta sin duplicar aunque el navegador se recargue.
+ let attemptSlot:string|null=null;
+ if(requestBody&&headers["Idempotency-Key"]&&method!=="GET"&&method!=="HEAD"){
+  attemptSlot=`platform ${method} ${target}`;
+  headers["Idempotency-Key"]=beginPendingOperation(attemptSlot,requestBody,headers["Idempotency-Key"]);
+ }
+ const response=await fetch(target,{...init,headers});
+ if(attemptSlot&&response.ok)endPendingOperation(attemptSlot);
  if(response.status===401)expireBrowserSession();
  if(response.status===204)return undefined as T;
  const raw=await response.text();

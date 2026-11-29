@@ -1,5 +1,6 @@
 "use client";
 import {expireBrowserSession} from "@/shared/session/expire-session";
+import {beginPendingOperation,endPendingOperation} from "@/shared/api/idempotency";
 
 export class ApiClientError extends Error {
   constructor(
@@ -33,10 +34,22 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 export async function authenticatedFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = init?.method ?? "GET";
+  const headers: Record<string, string> = {"Content-Type": "application/json", ...(init?.headers as Record<string, string> | undefined)};
+  const requestBody = typeof init?.body === "string" ? init.body : undefined;
+  // Diario de intento pendiente: si la clave de escritura ya se envió y no
+  // llegó respuesta de éxito, un reintento (incluso tras recargar el navegador)
+  // reutiliza la clave guardada en vez de crear una operación duplicada.
+  let attemptSlot: string | null = null;
+  if (requestBody && headers["Idempotency-Key"] && method !== "GET" && method !== "HEAD") {
+    attemptSlot = `${method} ${path}`;
+    headers["Idempotency-Key"] = beginPendingOperation(attemptSlot, requestBody, headers["Idempotency-Key"]);
+  }
   const response = await fetch(path, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers,
   });
+  if (attemptSlot && response.ok) endPendingOperation(attemptSlot);
   if(response.status===401)expireBrowserSession();
   if (response.status === 204) return undefined as T;
   const raw = await response.text();

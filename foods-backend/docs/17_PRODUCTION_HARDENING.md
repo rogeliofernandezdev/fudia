@@ -76,10 +76,17 @@ reenvía la cabecera junto con la cookie en `/api/admin/*` y `/api/platform/*`;
 sin ese reenvío la garantía moría en el proxy. Concierge ya repite sus
 operaciones con la clave del intento (`fudia-concierge/docs/08_RECOVERY_AND_OPERATIONS.md`).
 
-Límite conocido: una recarga del navegador durante una escritura en vuelo
-pierde la clave en memoria y el intento posterior usa clave nueva. El diario de
-idempotencia conserva el intento original para reconciliación y la verificación
-con datos del negocio sigue pendiente para G1/G7.
+Límite conocido cerrado el 2026-11-29: la clave vive en memoria del diálogo y una
+recarga durante una escritura en vuelo la perdía. El cliente HTTP mantiene ahora
+un diario de intento pendiente en `sessionStorage` (sobrevive a la recarga, muere
+con la pestaña): al enviar guarda clave y huella del cuerpo, la respuesta de
+éxito libera la entrada y un fallo o resultado incierto la conserva quince
+minutos. Tras recargar, reintentar con los mismos datos reutiliza la clave
+guardada y recupera el resultado confirmado; con datos distintos usa clave
+nueva, y el mismo intento editado conserva su clave para que el backend
+responda 409 si el anterior confirmó. Sin `sessionStorage` el diario no
+interrumpe las escrituras. Prueba: `foods-admin-web/tests/idempotency-pending.test.mjs`.
+La verificación con datos del negocio sigue pendiente para G1/G7.
 
 ## Cobertura del documento adjunto
 
@@ -237,7 +244,8 @@ el contenedor con las bases desechables después de recopilar la evidencia.
 
 Los registros y reportes locales quedan en `C:/rep/foods/.cache/hardening-*`
 (ignorados por Git). Permanecen pendientes la verificación de claves con datos
-del negocio (incluida la recarga en vuelo), alertas con entrega a destinatarios
-reales, trazas exportadas, IAM/almacenamiento, SUNAT y dispositivos reales,
-carga de negocio prolongada y backup/PITR cloud.
+del negocio, alertas con entrega a destinatarios reales, trazas exportadas,
+IAM/almacenamiento, SUNAT y dispositivos reales, carga de negocio prolongada y
+backup/PITR cloud.
 No se realizó deploy ni push a remoto, y no se certifica producción.
+y no se certifica producción.
