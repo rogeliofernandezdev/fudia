@@ -130,6 +130,19 @@ mediante `BroadcastChannel`, sin transmitir tokens ni información sensible, y
 el contexto se vuelve a consultar al recuperar el foco. Si una pestaña detecta
 que la identidad cambió, descarta el estado anterior y navega al primer acceso
 válido de la identidad nueva; nunca conserva una ruta que pertenecía al usuario
-anterior. Las pruebas simultáneas de roles distintos requieren perfiles o
+anterior. El cambio de empresa o local se comparte entre pestañas por la misma cookie:
+la pestaña que cambia avisa `context-changed` por el mismo canal, y las demás
+vacían la caché de TanStack Query y se recargan con el local nuevo. Si el aviso
+no llega (sin `BroadcastChannel`, pestaña suspendida), `SessionProvider` detecta
+que el contexto consultado pertenece a otro local y hace lo mismo una sola vez;
+ninguna pantalla sigue mostrando datos del local anterior bajo el encabezado
+del nuevo ni envía acciones al local nuevo con datos del anterior.
+
+Un 403 de cualquier consulta o mutación vuelve a leer el contexto de sesión
+como máximo una vez cada 15 s, para que el menú y los botones `can(...)` dejen de
+ofrecer un permiso revocado con la sesión abierta. Los 403 no se reintentan. La
+autorización efectiva sigue en el backend; la interfaz solo se pone al día.
+
+Las pruebas simultáneas de roles distintos requieren perfiles o
 contextos de navegador aislados. Varias ventanas incógnitas del mismo perfil no
 son contextos aislados: comparten una sola cookie mientras permanezcan abiertas.

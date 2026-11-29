@@ -1,8 +1,9 @@
 "use client";
-import {createContext,useContext,useEffect,useMemo} from "react";
-import {useQuery} from "@tanstack/react-query";
+import {createContext,useContext,useEffect,useMemo,useRef} from "react";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {loadSessionContext} from "@/shared/session/session-api";
 import {expireBrowserSession} from "@/shared/session/expire-session";
+import {expectContextChange,isContextChangeExpected} from "@/shared/session/session-events";
 
 export type SessionUser={id:string;name:string;platformAdmin:boolean};
 export type SessionContext={user:SessionUser|null;organization:{id:string;name:string}|null;location:{id:string;name:string;country:string;timezone:string}|null;modules:Record<string,boolean>|null;menuAccess:string[];permissions:string[];setupRequired:boolean;cashCollection:boolean;canAccess:(access:string)=>boolean;can:(permission:string)=>boolean;isLoading:boolean;isError:boolean;isUnauthorized:boolean};
@@ -17,6 +18,21 @@ export function SessionProvider({children}:{children:React.ReactNode}){
   const isUnauthorized=query.isError&&isUnauthorizedError(query.error);
   useEffect(()=>{if(isUnauthorized)expireBrowserSession()},[isUnauthorized]);
   const {data,isLoading,isError}=query;
+  // La empresa o el local cambiaron fuera de esta pestaña (otra pestaña con la
+  // misma cookie, sin BroadcastChannel o con el aviso perdido): la caché y la
+  // pantalla son del local anterior. Se descartan y se recarga una sola vez.
+  const client=useQueryClient();
+  const scopeRef=useRef("");
+  const scope=data?.organization&&data.location?`${data.organization.id}:${data.location.id}`:"";
+  useEffect(()=>{
+    if(!scope)return;
+    const previous=scopeRef.current;
+    scopeRef.current=scope;
+    if(!previous||previous===scope||isContextChangeExpected())return;
+    expectContextChange();
+    client.clear();
+    window.location.reload();
+  },[client,scope]);
   // Un valor estable evita volver a renderizar a todos los consumidores de
   // useSession() cada vez que el proveedor se renderiza.
   const value=useMemo<SessionContext>(()=>{

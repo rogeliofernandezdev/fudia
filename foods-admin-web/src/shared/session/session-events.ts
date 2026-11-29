@@ -1,7 +1,14 @@
-export type SessionEvent="signed-in"|"signed-out";
+/**
+ * Avisos entre pestañas del mismo navegador. `context-changed`: otra pestaña
+ * cambió la empresa o el local de la sesión (la cookie es compartida), así que
+ * lo que esta pestaña tiene en pantalla y en caché pertenece al local anterior.
+ */
+export type SessionEvent="signed-in"|"signed-out"|"context-changed";
 
 const channelName="fudia-session";
+const events:ReadonlySet<string>=new Set<SessionEvent>(["signed-in","signed-out","context-changed"]);
 let sourceId="";
+let contextChangeExpected=false;
 
 function currentSource():string{
   if(!sourceId)sourceId=globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random()}`;
@@ -19,9 +26,16 @@ export function listenForSessionChange(handler:(event:SessionEvent)=>void):()=>v
   if(typeof BroadcastChannel==="undefined")return()=>{};
   const channel=new BroadcastChannel(channelName);
   channel.onmessage=message=>{
-    const data=message.data as {event?:SessionEvent;source?:string};
+    const data=message.data as {event?:string;source?:string};
     if(data.source===currentSource())return;
-    if(data.event==="signed-in"||data.event==="signed-out")handler(data.event);
+    if(data.event&&events.has(data.event))handler(data.event as SessionEvent);
   };
   return()=>channel.close();
 }
+
+/**
+ * Esta pestaña va a cambiar de local por su cuenta y ya navega a la pantalla
+ * correcta: el contexto nuevo que detecte no debe provocar otra recarga.
+ */
+export function expectContextChange():void{contextChangeExpected=true}
+export function isContextChangeExpected():boolean{return contextChangeExpected}

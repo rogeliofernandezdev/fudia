@@ -1,9 +1,48 @@
 "use client";
-import {QueryClient,QueryClientProvider} from "@tanstack/react-query";import {useEffect,useState} from "react";
+import {MutationCache,QueryCache,QueryClient,QueryClientProvider} from "@tanstack/react-query";import {useEffect,useState} from "react";
 import {FeedbackProvider} from "./feedback-provider";
-import {listenForSessionChange} from "@/shared/session/session-events";
+import {expectContextChange,listenForSessionChange} from "@/shared/session/session-events";
 import {TooltipLayer} from "@/design-system/tooltip-layer";
 import {NumberInputBehavior} from "@/design-system/number-input-behavior";
 import {PayCollectionProvider} from "@/modules/payment-devices";
 import {liveRefetchInterval} from "@/shared/live/live-state";
-export function Providers({children}:{children:React.ReactNode}){const[client]=useState(()=>new QueryClient({defaultOptions:{queries:{staleTime:20_000,retry:1,refetchInterval:liveRefetchInterval}}}));useEffect(()=>listenForSessionChange(()=>{client.clear();window.location.assign("/login")}),[client]);return <QueryClientProvider client={client}><FeedbackProvider><PayCollectionProvider>{children}<TooltipLayer/><NumberInputBehavior/></PayCollectionProvider></FeedbackProvider></QueryClientProvider>}
+import {isPermissionError} from "@/shared/api/client";
+
+/** Un 403 refresca el contexto de sesión como máximo una vez en este lapso. */
+const PERMISSION_REFRESH_MS=15_000;
+
+function createClient(){
+  let permissionRefreshAt=0;
+  // Un 403 suele significar que el rol cambió con la sesión abierta: se vuelve a
+  // leer el contexto una sola vez para que menú y botones dejen de ofrecer la
+  // acción. El backend ya la rechazó; esto solo pone la pantalla al día.
+  const onError=(error:unknown)=>{
+    if(!isPermissionError(error))return;
+    const now=Date.now();
+    if(now-permissionRefreshAt<PERMISSION_REFRESH_MS)return;
+    permissionRefreshAt=now;
+    void client.invalidateQueries({queryKey:["session-context"]});
+  };
+  const client:QueryClient=new QueryClient({
+    queryCache:new QueryCache({onError}),
+    mutationCache:new MutationCache({onError}),
+    // Reintentar un 403 no lo resuelve: solo retrasa el mensaje.
+    defaultOptions:{queries:{staleTime:20_000,retry:(failures,error)=>!isPermissionError(error)&&failures<1,refetchInterval:liveRefetchInterval}},
+  });
+  return client;
+}
+
+export function Providers({children}:{children:React.ReactNode}){
+  const[client]=useState(createClient);
+  useEffect(()=>listenForSessionChange(event=>{
+    client.clear();
+    if(event==="context-changed"){
+      // Otra pestaña cambió de local: se recarga aquí con el contexto nuevo.
+      expectContextChange();
+      window.location.reload();
+      return;
+    }
+    window.location.assign("/login");
+  }),[client]);
+  return <QueryClientProvider client={client}><FeedbackProvider><PayCollectionProvider>{children}<TooltipLayer/><NumberInputBehavior/></PayCollectionProvider></FeedbackProvider></QueryClientProvider>;
+}
