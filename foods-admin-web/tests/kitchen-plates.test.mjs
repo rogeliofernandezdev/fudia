@@ -142,3 +142,28 @@ test("el tablero muestra el contador del plato con tokens del sistema",()=>{
   assert.ok(css.includes(".kitchen-ticket-item .kitchen-plate-timer[data-tone=late]{"));
   assert.match(css,/\.kitchen-ticket-item \.kitchen-plate-timer\{[^}]*white-space:nowrap/,"el contador cabe en una línea");
 });
+
+test("con platos guardándose, ni el aviso en vivo ni el respaldo pisan el marcado optimista (FE-07)",()=>{
+  const board=read("src/modules/operations/kitchen/presentation/kitchen-board.tsx");
+  assert.match(board,/const platesInFlight=\(\)=>qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)>0;/);
+  assert.match(board,/meta:\{live:\(\)=>platesInFlight\(\)\?\[\]:KITCHEN_TOPICS,poll:\(\)=>platesInFlight\(\)\?false:10000\}/);
+  assert.match(board,/const KITCHEN_TOPICS:readonly LiveTopic\[\]=\["kitchen","orders"\];/);
+  assert.match(board,/if\(qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)===1\)void qc\.invalidateQueries\(\{queryKey:\["kitchen-tickets"\]\}\)/,"el último plato confirmado relee el tablero");
+  // Así se comporta el canal con esos temas dinámicos.
+  const live=compile("src/shared/live/live-state.ts");
+  let saving=true;
+  const query={meta:{live:()=>saving?[]:["kitchen","orders"],poll:()=>saving?false:10000},state:{}};
+  const kitchen=new Set(["kitchen"]);
+  assert.equal(live.matchesLiveTopics(query,kitchen),false,"un aviso de otra comanda espera");
+  assert.equal(live.matchesLiveTopics(query),false,"reconectar tampoco relee en medio del guardado");
+  assert.equal(live.liveRefetchInterval(query),false,"el respaldo se pausa");
+  saving=false;
+  assert.equal(live.matchesLiveTopics(query,kitchen),true);
+  assert.equal(live.liveRefetchInterval(query),10000);
+  live.setLiveConnected(true);
+  assert.equal(live.liveRefetchInterval(query),live.LIVE_FALLBACK_MS);
+  // El estado ficticio no sobrevive a un error ni la comanda avanza sin respuesta.
+  const advance=board.slice(board.indexOf("const advance"),board.indexOf("const[pendingPlates"));
+  assert.doesNotMatch(advance,/onMutate|setQueriesData|setQueryData/,"avanzar la comanda espera al servidor");
+  assert.match(advance,/onError:error=>notify\(\{tone:"danger",title:"No se pudo actualizar la comanda"/);
+});

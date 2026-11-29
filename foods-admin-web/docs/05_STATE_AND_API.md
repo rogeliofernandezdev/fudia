@@ -230,6 +230,12 @@ declararon.
   clave pero conserva sus propias opciones. La administración de mesas y la lista
   de mesas del formulario de reservas no se suscriben: son configuración que
   cambia poco y una relectura podría interrumpir una edición en línea.
+- Cocina y comandas (revisión FE-07, 2026-11-29): el tablero escucha `kitchen`
+  y `orders` (10 s de respaldo). Avanzar una comanda espera al servidor; marcar un
+  plato es optimista y se revierte si el API lo rechaza. Mientras haya platos
+  guardándose, el tablero no relee por aviso ni por respaldo (sus temas pasan a
+  `[]` y `poll` a `false`): una lectura previa a la confirmación devolvería el
+  estado anterior y el plato parpadearía. El último plato confirmado relee.
 - El contexto de sesión escucha `access` (`poll` 30 s como respaldo): conceder o
   revocar un rol actualiza menú y botones sin esperar la consulta periódica.
 

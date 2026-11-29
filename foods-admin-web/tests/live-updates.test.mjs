@@ -94,7 +94,6 @@ test("en vivo: layout, BFF y QueryClient conectan el canal sin plazo de 40 s",()
   assert.ok(route.includes('headers.set("cookie",cookie)'));
   assert.ok(route.includes('"Content-Type":"text/event-stream"'));
   for(const [file,topics] of [
-    ["src/modules/operations/kitchen/presentation/kitchen-board.tsx",'["kitchen","orders"]'],
     ["src/modules/operations/pos/presentation/pos-page.tsx",'["orders","payments"]'],
     ["src/modules/operations/cash/presentation/cash-page.tsx",'["cash","payments"]'],
     ["src/modules/notifications/application/use-notices.ts",'["notices"]'],

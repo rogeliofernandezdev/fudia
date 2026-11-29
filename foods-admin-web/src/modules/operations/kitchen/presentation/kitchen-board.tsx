@@ -3,6 +3,7 @@ import "../../styles/salon-comanda.css";
 import "./kitchen.css";
 import {useEffect,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import type {LiveTopic} from "@/shared/live/live-state";
 import {Button,ErrorState,Icon,IconName,PageHeader,Skeleton,Tabs,type TabTone} from "@/design-system";
 import {useFeedback,useSession} from "@/providers";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
@@ -40,6 +41,8 @@ function urgencyCopy(tone:KitchenUrgency):{label:string|null;icon:IconName}{
   return {label:null,icon:"clock"};
 }
 
+const KITCHEN_TOPICS:readonly LiveTopic[]=["kitchen","orders"];
+
 export function KitchenBoard(){
   const qc=useQueryClient();
   const{notify}=useFeedback();
@@ -55,11 +58,15 @@ export function KitchenBoard(){
     return()=>window.clearInterval(timer);
   },[]);
 
+  // Con platos guardándose, una lectura que llegue antes de la confirmación
+  // devolvería el estado anterior y el plato marcado parpadearía. El aviso en vivo
+  // y el respaldo esperan: el último plato confirmado vuelve a leer el tablero.
+  const platesInFlight=()=>qc.isMutating({mutationKey:["kitchen-plate"]})>0;
   const tickets=useQuery({
     queryKey:["kitchen-tickets",channel,destination],
     queryFn:()=>listKitchenTickets(channel,destination),
     // Con el canal en vivo se refresca al cambiar una comanda; el intervalo queda de respaldo.
-    meta:{live:["kitchen","orders"],poll:10000},
+    meta:{live:()=>platesInFlight()?[]:KITCHEN_TOPICS,poll:()=>platesInFlight()?false:10000},
     // Una pantalla de cocina visible sigue refrescando; una pestaña oculta o minimizada
     // no (nadie la ve) y se actualiza al recuperar el foco.
     refetchIntervalInBackground:false,
