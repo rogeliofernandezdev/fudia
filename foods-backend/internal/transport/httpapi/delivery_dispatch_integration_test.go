@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 )
 
 // Delivery Fudia: con la empresa activada, cuando cocina inicia la preparación el
@@ -419,6 +421,17 @@ func TestDeliveryFudiaPartnerCascade(t *testing.T) {
 		if dispatchStatus(id) != "unassigned" || round(id) != 3 || len(claim()) != 0 {
 			t.Fatalf("retried after the last round: %s %d", dispatchStatus(id), round(id))
 		}
+		// Platform retries by hand; repeating the click with the same key opens one round.
+		retried := call(func(w http.ResponseWriter, r *http.Request) {
+			d.RetryDispatch(w, r.WithContext(idempotency.WithKey(r.Context(), "dispatch-retry-key")))
+		}, "POST", "", id, s)
+		replayed := call(func(w http.ResponseWriter, r *http.Request) {
+			d.RetryDispatch(w, r.WithContext(idempotency.WithKey(r.Context(), "dispatch-retry-key")))
+		}, "POST", "", id, s)
+		if retried.Code != 200 || replayed.Body.String() != retried.Body.String() || round(id) != 4 {
+			t.Fatalf("keyed manual retry: %d %s / %s round %d", retried.Code, retried.Body.String(), replayed.Body.String(), round(id))
+		}
+		expireAll()
 		if own := call(d.UseOwnDelivery, "POST", "", id, s); own.Code != 200 || dispatchStatus(id) != "own" {
 			t.Fatalf("own after rounds: %d %s", own.Code, own.Body.String())
 		}

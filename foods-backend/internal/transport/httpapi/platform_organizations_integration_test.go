@@ -181,6 +181,21 @@ func TestPlatformOrganizationsReportPlanAndPaymentStanding(t *testing.T) {
 	if company.Usage.Locations != 1 || len(company.Locations) != 1 || company.Payments.PaidCount != 1 || company.Payments.TotalPaid != "120.00" || company.PaymentStanding != "up_to_date" {
 		t.Fatalf("detail must report usage, locations and payments: %#v %#v", company.Usage, company.Payments)
 	}
+	// A SaaS payment repeated with the same Idempotency-Key is recorded once.
+	saasPayment := func(amount string) *httptest.ResponseRecorder {
+		return idempotentRequest(api.recordSubscriptionPayment, platformActor, actor.OrganizationID, "saas-payment-key", fmt.Sprintf(`{"amount":%q,"currency":"PEN","status":"paid","provider":"manual","externalReference":"key-%d","paidAt":""}`, amount, nonce))
+	}
+	saasPayments := func() int {
+		return countRows(t, pool, `SELECT count(*) FROM subscription_payments WHERE organization_id=$1`, actor.OrganizationID)
+	}
+	beforeKeyed := saasPayments()
+	keyed, replayed := saasPayment("120.00"), saasPayment("120.00")
+	if keyed.Code != 201 || replayed.Code != 201 || keyed.Body.String() != replayed.Body.String() || saasPayments() != beforeKeyed+1 {
+		t.Fatalf("keyed SaaS payment: %d %s / %d %s", keyed.Code, keyed.Body.String(), replayed.Code, replayed.Body.String())
+	}
+	if w := saasPayment("121.00"); w.Code != 409 || saasPayments() != beforeKeyed+1 {
+		t.Fatalf("SaaS payment key reused with other data: %d %s", w.Code, w.Body.String())
+	}
 
 	missing := httptest.NewRequest("GET", "/v1/platform/organizations/not-a-uuid/subscription", nil)
 	missing.SetPathValue("id", "not-a-uuid")

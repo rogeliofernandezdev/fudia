@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -212,6 +213,21 @@ func TestTipsCollectionPayoutIsolationAndClosingSnapshot(t *testing.T) {
 	}
 	if success != 1 || conflict != 1 || workspace(next.ID).Available != "1.00" {
 		t.Fatal("concurrent payouts overdrew tips")
+	}
+	// Idempotency-Key is an alternative to the body requestKey: a replay returns
+	// the original delivery and other data with the same key is rejected.
+	headerPayout := func(amount string) *httptest.ResponseRecorder {
+		return idempotentRequest(api.handlers.Tips.Payout, s, next.ID, "tip-header-key", fmt.Sprintf(`{"recipientId":%q,"amount":%s,"method":"transfer"}`, recipient, amount))
+	}
+	firstHeader, replayHeader := headerPayout("0.5"), headerPayout("0.5")
+	if firstHeader.Code != 201 || replayHeader.Code != 201 || firstHeader.Body.String() != replayHeader.Body.String() {
+		t.Fatalf("header payout replay: %d %s / %d %s", firstHeader.Code, firstHeader.Body.String(), replayHeader.Code, replayHeader.Body.String())
+	}
+	if w := headerPayout("0.6"); w.Code != 409 || !strings.Contains(w.Body.String(), "idempotency_payload_conflict") {
+		t.Fatalf("header payout with other data: %d %s", w.Code, w.Body.String())
+	}
+	if workspace(next.ID).Available != "0.50" {
+		t.Fatal("header payout replay delivered tips twice")
 	}
 	after := call("GET", "/v1/admin/cash-shifts/"+shift.ID+"/report", nil)
 	expect(after, 200)
