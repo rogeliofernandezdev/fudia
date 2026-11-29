@@ -50,12 +50,12 @@ function mount({unitError=false,emptyUnits=false}={}){
   if(name==="@/providers")return{useSession:()=>({can:()=>true,organization:{id:"org"}}),useFeedback:()=>({notify:value=>notices.push(value)})};
   if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","ConfirmDialog","EmptyState","ErrorState","FieldLabel","Icon","Input","Select","PageHeader","RowActionButton","Status","Textarea","ModalHeader","ModalFooter","ModalForm","Skeleton","DataTable","Dialog"].map(key=>[key,key]).concat([["createLookupSelectStyles",()=>({})]]));
   if(name==="./recipes.css")return{};
-  if(name==="@/shared/hooks/use-client-pagination")return{useClientPagination:items=>({rows:items,pagination:{page:1,size:10,total:items.length,onPage:()=>{},onSize:()=>{}}})};
+  if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/stock-status")return{stockStatus:(quantity,minimum)=>{if(!(quantity>0))return{key:"out",tone:"gray",label:"Sin stock",hint:""};if(minimum>0&&quantity<=minimum)return{key:"low",tone:"orange",label:"Stock bajo",hint:""};return{key:"ok",tone:"green",label:"Saludable",hint:""}}};
   if(name==="@/shared/api/client")return{isPermissionError:()=>false,missingPermissionLabel:()=>""};
   if(name==="@/shared/units/measurement-unit")return unitsApi;
   if(name==="../infrastructure/recipes-api")return{getRecipe:async()=>recipe,saveRecipe:draft=>{saved.push(draft)},listRecipeInventory:()=>{},listRecipes:()=>{},listRecipeUnits:()=>{}};
-  if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:()=>{}}),useMutation:options=>({isPending:false,mutate:async draft=>options.mutationFn(draft)}),useQuery:({queryKey})=>queryKey[0]==="recipes"?{data:{items:[recipe]},isLoading:false,isError:false}:queryKey[0]==="recipe-units"?{data:{items:emptyUnits?[]:units},isLoading:false,isError:unitError,error:new Error("Sin conexión"),refetch:()=>{}}:{data:{items:[]},isLoading:false,isError:false}};
+  if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:()=>{}}),useMutation:options=>({isPending:false,mutate:async draft=>options.mutationFn(draft)}),useQuery:({queryKey})=>queryKey[0]==="recipes"?{data:{items:[recipe],total:1},isLoading:false,isError:false}:queryKey[0]==="recipe-units"?{data:{items:emptyUnits?[]:units},isLoading:false,isError:unitError,error:new Error("Sin conexión"),refetch:()=>{}}:{data:{items:[]},isLoading:false,isError:false}};
   return require(name);
  });
  const nodes=tree=>{const result=[];function visit(node){if(Array.isArray(node)){node.forEach(visit);return}if(node&&typeof node==="object"){result.push(node);visit(node.props?.children);visit(node.props?.action)}}visit(tree);return result};

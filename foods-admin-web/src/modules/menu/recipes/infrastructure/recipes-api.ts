@@ -8,7 +8,11 @@ export type RecipeDraft={productId:string;yieldQuantity:string;notes:string;acti
 
 export function listRecipeUnits(){return apiFetch<{items:MeasurementUnit[]}>("inventory/units")}
 
-export function listRecipes(q=""){return apiFetch<{items:RecipeSummary[];total:number}>(`recipes?q=${encodeURIComponent(q)}&page=1&pageSize=100`)}
+/** Listado paginado en el servidor: el API corta cada página en 100, así que nunca se pide «todo». */
+export function listRecipes({q="",page=1,pageSize=10}:{q?:string;page?:number;pageSize?:number}={}){
+ const params=new URLSearchParams({q,page:String(page),pageSize:String(pageSize)});
+ return apiFetch<{items:RecipeSummary[];total:number}>(`recipes?${params.toString()}`);
+}
 export function getRecipe(productId:string){return apiFetch<Recipe>(`recipes/${productId}`)}
 export function saveRecipe(draft:RecipeDraft){return apiFetch<{id:string;productId:string;productName:string}>(`recipes/${draft.productId}`,{method:"PUT",body:JSON.stringify({
  yieldQuantity:Number(draft.yieldQuantity),notes:draft.notes.trim(),active:draft.active,

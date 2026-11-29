@@ -3,8 +3,9 @@
 import {useState} from "react";
 
 /**
- * Paginación en el navegador para listas que el API entrega completas (Recetas, Entregas
- * fallidas, historiales de Plataforma). Devuelve las filas de la página y las props de la
+ * Paginación en el navegador para listas que el API entrega completas y acotadas (Entregas
+ * fallidas de 90 días, historiales de Plataforma). Un listado que puede crecer sin límite
+ * pagina en el servidor: el API corta cada página en 100. Devuelve las filas de la página y las props de la
  * primitiva compartida `Pagination`, así toda tabla de gestión pagina igual. `resetKey`
  * (búsqueda, filtro) vuelve a la primera página cuando cambia.
  */

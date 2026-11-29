@@ -1,11 +1,11 @@
 "use client";
-import {useClientPagination} from "@/shared/hooks/use-client-pagination";
+import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import "./recipes.css";
 import dynamic from "next/dynamic";
 import {useState} from "react";
-import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Skeleton} from "@/design-system/skeleton";
 import {createLookupSelectStyles} from "@/design-system/search-select-styles";
 import {Button,ConfirmDialog,Pagination,EmptyState,ErrorState,FieldLabel,Icon,Input,Select,PageHeader,RowActionButton,Status,Textarea,Tooltip,ModalHeader,ModalFooter,ModalForm} from "@/design-system";
@@ -60,6 +60,9 @@ export function RecipesPage(){
  const{notify}=useFeedback();
  const{can,organization}=useSession();
  const[q,setQ]=useState("");
+ const debouncedQ=useDebouncedValue(q);
+ const[page,setPage]=useState(1);
+ const[size,setSize]=useState(10);
  const[draft,setDraft]=useState<RecipeDraft|null>(null);
  const[editingProductId,setEditingProductId]=useState("");
  const[loadingId,setLoadingId]=useState("");
@@ -69,7 +72,9 @@ export function RecipesPage(){
  const[ingredientOptions,setIngredientOptions]=useState<Record<string,RecipeLookupOption>>({});
  const canManage=can("recipes.manage");
 
- const recipes=useQuery({queryKey:["recipes",q],queryFn:()=>listRecipes(q)});
+ // Paginado en el servidor (el API corta en 100) y con la búsqueda en pausa de 300 ms:
+ // una receta 101 sigue apareciendo y escribir no lanza una petición por tecla.
+ const recipes=useQuery({queryKey:["recipes",debouncedQ,page,size],queryFn:()=>listRecipes({q:debouncedQ,page,pageSize:size}),placeholderData:keepPreviousData});
  const ingredientDefaults=useQuery({queryKey:["recipe-inventory-options","initial"],queryFn:()=>listRecipeInventory(""),enabled:Boolean(draft)});
  const unitCatalog=useQuery({queryKey:["recipe-units",organization?.id],queryFn:listRecipeUnits,enabled:Boolean(draft),staleTime:30000});
  const units=unitCatalog.data?.items??[];
@@ -184,7 +189,9 @@ export function RecipesPage(){
  }
 
  const items=recipes.data?.items??[];
- const recipePage=useClientPagination(items,q);
+ // Al desactivar o filtrar, la página actual puede quedar más allá del total: vuelve a la última.
+ const lastPage=Math.max(1,Math.ceil((recipes.data?.total??0)/size));
+ if(recipes.data&&page>lastPage)setPage(lastPage);
 
  return <>
   <PageHeader
@@ -195,13 +202,13 @@ export function RecipesPage(){
 
   <section className="panel standardized-management">
    <div className="toolbar">
-    <label className="ds-input-shell"><Icon name="search" size={18}/><Input value={q} onChange={e=>setQ(e.target.value)} placeholder="Buscar plato con receta..."/></label>
+    <label className="ds-input-shell"><Icon name="search" size={18}/><Input value={q} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar plato con receta..."/></label>
    </div>
    {recipes.isLoading?<RecipeListSkeleton/>:recipes.isError?
     <ErrorState title={missingPermissionLabel(recipes.error)?`Falta el permiso «${missingPermissionLabel(recipes.error)}»`:isPermissionError(recipes.error)?"Falta un permiso para ver las recetas":"No pudimos cargar las recetas"} text={recipes.error.message} onRetry={isPermissionError(recipes.error)?undefined:()=>void recipes.refetch()} retrying={recipes.isFetching}/>
    :!items.length?
     <EmptyState icon="cookingPot" title="Aún no hay recetas" text="Configura una receta para descontar insumos automáticamente al vender un plato preparado." action={canManage?<Button icon="plus" onClick={openNew}>Nueva receta</Button>:undefined}/>
-   :<><DataTable label="Listado de recetas" containerClassName="hover-scroll"><thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{recipePage.rows.map((r,i)=><tr className={i%2?"alternate":""} key={r.id}><td><b>{r.productName}</b></td><td>{r.yieldQuantity}</td><td>{r.itemCount}</td><td><Status active={r.active}>{r.active?"Activa":"Inactiva"}</Status></td><td>{canManage?<div className="table-actions"><RowActionButton action="edit" label={loadingId===r.productId?"Cargando receta":"Editar receta"} disabled={loadingId===r.productId||statusChange.isPending} onClick={()=>void edit(r.productId)}/><RowActionButton action={r.active?"deactivate":"activate"} stateLabel={`Estado de ${r.productName}`} label={r.active?"Desactivar receta":"Activar receta"} disabled={statusChange.isPending||loadingId===r.productId} onClick={()=>r.active?setStatusTarget(r):statusChange.mutate({productId:r.productId,active:true})}/></div>:<span className="recipe-read-only">Solo lectura</span>}</td></tr>)}</tbody></DataTable><Pagination {...recipePage.pagination}/></>}
+   :<><DataTable label="Listado de recetas" containerClassName="hover-scroll"><thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{items.map((r,i)=><tr className={i%2?"alternate":""} key={r.id}><td><b>{r.productName}</b></td><td>{r.yieldQuantity}</td><td>{r.itemCount}</td><td><Status active={r.active}>{r.active?"Activa":"Inactiva"}</Status></td><td>{canManage?<div className="table-actions"><RowActionButton action="edit" label={loadingId===r.productId?"Cargando receta":"Editar receta"} disabled={loadingId===r.productId||statusChange.isPending} onClick={()=>void edit(r.productId)}/><RowActionButton action={r.active?"deactivate":"activate"} stateLabel={`Estado de ${r.productName}`} label={r.active?"Desactivar receta":"Activar receta"} disabled={statusChange.isPending||loadingId===r.productId} onClick={()=>r.active?setStatusTarget(r):statusChange.mutate({productId:r.productId,active:true})}/></div>:<span className="recipe-read-only">Solo lectura</span>}</td></tr>)}</tbody></DataTable><Pagination page={page} size={size} total={recipes.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/></>}
   </section>
 
   {draft&&<div className="modal-backdrop modal-overlay-in" role="presentation">

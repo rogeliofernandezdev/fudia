@@ -217,6 +217,24 @@ datos; las únicas escuchas permanentes son el audio compartido de la página y
 las del propio `EventSource`. Pendiente: medir con React Profiler sobre datos
 reales si aparece una pantalla lenta concreta.
 
+### Peticiones y carga diferida (FE-11, 2026-11-29)
+
+Medido sobre el build de producción (manifiesto de cliente por ruta): ninguna
+ruta carga al inicio Mapbox (1,7 MB sin comprimir), TipTap (394 KB) ni jsPDF
+(352 KB); llegan con `import()` o `next/dynamic` al abrir el mapa, el diálogo
+del producto o el PDF. La base común pesa unos 211 KB y las rutas más pesadas
+(Configuración › Organización e Impuestos, 468 KB) suman zod y React Hook Form,
+que sus formularios usan; no se justificaba más carga diferida.
+`tests/requests-and-lazy-loading.test.mjs` impide importar esas librerías de
+forma estática fuera de su módulo diferido.
+
+Recetas pedía `pageSize=100` y paginaba en el navegador, pero el API corta cada
+página en 100: desde la receta 101 no aparecían y el total quedaba en 100. Ahora
+pagina en el servidor (`['recipes', q, page, size]`, `keepPreviousData`) y la
+búsqueda espera 300 ms (`useDebouncedValue`) en vez de pedir por cada tecla. La
+paginación en el navegador queda solo para listas acotadas: entregas fallidas de
+90 días y los historiales de Plataforma.
+
 ## Actualizaciones en vivo
 
 `LiveUpdates` (montado en el layout de administración) abre

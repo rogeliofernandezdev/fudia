@@ -77,9 +77,11 @@ test("tablas que crecen con el tiempo paginan con la primitiva compartida aunque
   const hook=read("src/shared/hooks/use-client-pagination.ts");
   assert.match(hook,/rows:items\.slice\(\(current-1\)\*size,current\*size\)/);
   assert.match(hook,/if\(key!==resetKey\)\{setKey\(resetKey\);setPage\(1\);\}/,"una búsqueda nueva vuelve a la primera página");
-  for(const [file,name] of [["src/modules/menu/recipes/presentation/recipes-page.tsx","recipePage"],["src/modules/delivery/presentation/failed-deliveries.tsx","failedPage"],["src/modules/platform/presentation/platform-subscription-page.tsx","paymentPage"],["src/modules/platform/presentation/platform-concierge-usage.tsx","historyPage"]]){
+  for(const [file,name] of [["src/modules/delivery/presentation/failed-deliveries.tsx","failedPage"],["src/modules/platform/presentation/platform-subscription-page.tsx","paymentPage"],["src/modules/platform/presentation/platform-concierge-usage.tsx","historyPage"]]){
     const source=read(file);
     assert.ok(source.includes(`${name}.rows.map(`),`${file} pinta solo la página actual`);
     assert.ok(source.includes(`<Pagination {...${name}.pagination}/>`),`${file} muestra la paginación compartida`);
   }
+  // Recetas puede crecer sin límite: pagina en el servidor con la misma primitiva (FE-11).
+  assert.match(read("src/modules/menu/recipes/presentation/recipes-page.tsx"),/<Pagination page=\{page\} size=\{size\} total=\{recipes\.data\?\.total\?\?0\}/);
 });
