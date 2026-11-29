@@ -9,7 +9,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 
 const require=createRequire(import.meta.url),exports={};
 const source=readFileSync("src/modules/concierge-web/presentation/restaurant-chat.tsx","utf8");
-vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports,require:name=>name.endsWith(".css")||name.endsWith("order-tracking")||name.includes("chat-api")||name.startsWith("@/design-system")?{}:require(name)});
+vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports,require:name=>name.endsWith(".css")||name.endsWith("order-tracking")||name.endsWith("use-chat-events")||name.includes("chat-api")||name.startsWith("@/design-system")?{}:require(name)});
 const render=(text,assistant=true)=>renderToStaticMarkup(React.createElement(exports.ChatMessageText,{text,assistant}));
 
 test("el chat destaca la acción con negrita real, sin marcas visibles",()=>{

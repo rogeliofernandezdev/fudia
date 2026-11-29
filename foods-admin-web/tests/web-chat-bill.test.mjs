@@ -16,7 +16,8 @@ function render(overrides={}){
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
   if(name.endsWith(".css")||name.endsWith("order-tracking")||name.includes("chat-api"))return {};
-  if(name==="@tanstack/react-query")return {useQuery:()=>queries.shift(),useQueryClient:()=>({}),useMutation:()=>({isPending:false,mutate:()=>{}})};
+  if(name.endsWith("use-chat-events"))return {useChatEvents:()=>false,CHAT_LIVE_POLL:{pending:5000,idle:30000}};
+  if(name==="@tanstack/react-query")return {useQuery:()=>queries.shift(),useQueryClient:()=>({getQueryState:()=>undefined}),useMutation:()=>({isPending:false,mutate:()=>{}})};
   if(name==="@/design-system"||name==="@/design-system/dialog")return new Proxy({},{get:()=>({children})=>React.createElement("div",null,children)});
   if(name==="next/image")return {default:()=>null};
   return require(name);
