@@ -168,7 +168,7 @@ func TestCustomerNoticesOutbox(t *testing.T) {
 	sendBotOrder(t, api, s, tableOrder)
 	for _, sent := range []struct{ order, fulfillment, conversation string }{{counterOrder, "counter", "cus-counter"}, {tableOrder, "table", "cus-table"}} {
 		// Concierge reclama en lote: se libera el reclamo para revisar cada pedido por separado.
-		if _, err := pool.Exec(ctx, `UPDATE customer_notices SET claimed_until=NULL WHERE order_id=$1 AND status='pending'`, sent.order); err != nil {
+		if _, err := pool.Exec(ctx, `UPDATE customer_notices SET claimed_until=NULL,next_attempt_at=now()-interval '1 second' WHERE order_id=$1 AND status='pending'`, sent.order); err != nil {
 			t.Fatal(err)
 		}
 		got := claim(sent.order)
@@ -221,7 +221,7 @@ func TestCustomerNoticesOutbox(t *testing.T) {
 		t.Fatalf("claimed notice delivered twice: %+v", again)
 	}
 	// Si Concierge no confirma, el reclamo vence y vuelve a entregarse.
-	if _, err := pool.Exec(ctx, `UPDATE customer_notices SET claimed_until=now()-interval '1 second' WHERE id=$1`, notice.ID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE customer_notices SET claimed_until=now()-interval '1 second',next_attempt_at=now()-interval '1 second' WHERE id=$1`, notice.ID); err != nil {
 		t.Fatal(err)
 	}
 	if again := claim(counterOrder); len(again) != 1 || again[0].ID != notice.ID {

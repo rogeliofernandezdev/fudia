@@ -6,7 +6,9 @@ import (
 	audit "github.com/foods-platform/foods-backend/internal/modules/audit/application"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
+	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strings"
 	"time"
 )
@@ -48,13 +50,14 @@ type ExpenseMethods interface {
 	Operational(context.Context, string, string) ([]domain.PaymentMethodView, error)
 }
 type Expenses struct {
+	work    unitofwork.Manager
 	repo    ExpenseRepository
 	methods ExpenseMethods
 	audit   audit.Repository
 }
 
-func NewExpenses(repo ExpenseRepository, methods ExpenseMethods, audit audit.Repository) *Expenses {
-	return &Expenses{repo, methods, audit}
+func NewExpenses(repo ExpenseRepository, work unitofwork.Manager, methods ExpenseMethods, audit audit.Repository) *Expenses {
+	return &Expenses{repo: repo, work: work, methods: methods, audit: audit}
 }
 func (a *Expenses) List(ctx context.Context, s requestscope.Scope, f ExpenseFilter) (ExpensePage, error) {
 	var out ExpensePage
@@ -120,6 +123,15 @@ func (a *Expenses) Create(ctx context.Context, s requestscope.Scope, in domain.E
 	if _, err := time.Parse("2006-01-02", in.BusinessDate); err != nil {
 		return result, methodFailure(apperror.Invalid, "invalid_expense", "La fecha del gasto no es válida.")
 	}
+	tx, err := idempotency.Begin[domain.ExpenseView](ctx, a.work, s, "billing.expense.create", in)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
+	ctx = tx.Context()
 	if method, err := a.methods.Find(ctx, s.OrganizationID, in.PaymentMethod, "expenses"); errors.Is(err, ErrNotFound) {
 		return result, methodFailure(apperror.Invalid, "invalid_payment_method", "Selecciona un medio de pago activo para gastos.")
 	} else if err != nil {
@@ -130,7 +142,7 @@ func (a *Expenses) Create(ctx context.Context, s requestscope.Scope, in domain.E
 		return result, methodFailure(apperror.Invalid, "cash_expense_requires_shift", "Los gastos en efectivo se registran desde el turno de caja.")
 	}
 	var categoryActive bool
-	err := func() error {
+	err = func() error {
 		v, e := a.repo.CategoryActive(ctx, s.OrganizationID, in.CategoryID)
 		categoryActive = v
 		return e
@@ -149,10 +161,15 @@ func (a *Expenses) Create(ctx context.Context, s requestscope.Scope, in domain.E
 	if err != nil {
 		return result, methodFailure(apperror.Unavailable, "expenses_unavailable", "No pudimos registrar el gasto.")
 	}
-	_ = a.audit.Record(ctx, s, "created", "expense", id)
 	item, err := a.repo.Get(ctx, s, id)
 	if err != nil {
 		return result, methodFailure(apperror.Unavailable, "expenses_unavailable", "El gasto se registró, pero no pudimos cargar su detalle.")
+	}
+	if err = a.audit.Record(ctx, s, "created", "expense", id); err != nil {
+		return result, err
+	}
+	if err = tx.CommitResult(ctx, item); err != nil {
+		return result, err
 	}
 	return item, nil
 

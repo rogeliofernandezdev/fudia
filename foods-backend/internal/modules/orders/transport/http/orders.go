@@ -5,6 +5,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/application"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"net/http"
 )
@@ -73,6 +74,7 @@ func (h *Handler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.SetStatus(r.Context(), scopeFor(r), r.PathValue("id"), in)
 	respond(w, 200, out, err)
 }
+
 // SendOrder es «Enviar comanda»: pasa a Cocina lo guardado sin enviar.
 func (h *Handler) SendOrder(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.SendUnsent(r.Context(), scopeFor(r), r.PathValue("id"))
@@ -84,7 +86,7 @@ func (h *Handler) AppendOrderItems(w http.ResponseWriter, r *http.Request) {
 		shared.Fail(w, 400, "invalid_order", "Agrega productos y un identificador de envío válido.")
 		return
 	}
-	out, err := h.service.AppendItems(r.Context(), scopeFor(r), r.PathValue("id"), in)
+	out, err := h.service.AppendItems(idempotency.WithFallback(r.Context(), in.RequestKey), scopeFor(r), r.PathValue("id"), in)
 	respond(w, 200, out, err)
 }
 

@@ -8,6 +8,7 @@ import (
 	einvoicing "github.com/foods-platform/foods-backend/internal/modules/einvoicing/contracts"
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
@@ -110,6 +111,10 @@ type PaymentRepository interface {
 }
 
 func (a *Payments) Create(ctx context.Context, s scope, in domain.PaymentInput) (domain.PaymentView, error) {
+	return a.create(ctx, s, in, nil)
+}
+
+func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, confirm func(context.Context, string) error) (domain.PaymentView, error) {
 	var result domain.PaymentView
 	in.DepositPaymentID = strings.TrimSpace(in.DepositPaymentID)
 	// Con una garantía que cubre todo el saldo, el cobro puede ser de cero.
@@ -123,11 +128,17 @@ func (a *Payments) Create(ctx context.Context, s scope, in domain.PaymentInput) 
 		return result, paymentFailure(apperror.Invalid, "invalid_payment", "La referencia no puede superar 120 caracteres.")
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	if confirm != nil {
+		ctx = idempotency.WithKey(ctx, "")
+	}
+	tx, err := idempotency.Begin[domain.PaymentView](ctx, a.work, s, "billing.payments.create", in)
 	if err != nil {
-		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos iniciar el cobro.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	methodDef, err := a.methods.Find(tx.Context(), s.OrganizationID, in.Method, "sales")
 	if errors.Is(err, ErrNotFound) {
@@ -222,14 +233,19 @@ func (a *Payments) Create(ctx context.Context, s scope, in domain.PaymentInput) 
 	if err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos verificar el detalle del cobro.")
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if confirm != nil {
+		if err := confirm(tx.Context(), id); err != nil {
+			return result, err
+		}
+	}
+	item.FiscalDocument = fiscal
+	if err := tx.CommitResult(ctx, item); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos confirmar el cobro.")
 	}
 	if closed {
 		_ = a.audit.Record(ctx, s, "order.completed", "order", in.OrderID)
 	}
 	a.dispatchFiscal(fiscal)
-	item.FiscalDocument = fiscal
 	return item, nil
 
 }
@@ -243,11 +259,14 @@ func (a *Payments) Refund(ctx context.Context, s scope, id string, in domain.Ref
 		return paymentFailure(apperror.Invalid, "invalid_refund", "Indica el motivo de la devolución.")
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[struct{}](ctx, a.work, s, "billing.payments.refund:"+id, in)
 	if err != nil {
-		return paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos iniciar la devolución.")
+		return err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return nil
+	}
 
 	shiftID, err := a.repo.CurrentShift(tx.Context(), s)
 	if errors.Is(err, ErrNotFound) {
@@ -303,7 +322,7 @@ func (a *Payments) Refund(ctx context.Context, s scope, id string, in domain.Ref
 			return paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos reflejar la devolución en caja.")
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, struct{}{}); err != nil {
 		return paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos confirmar la devolución.")
 	}
 	return nil
@@ -328,11 +347,14 @@ func (a *Payments) CreateBatch(ctx context.Context, s scope, in domain.PaymentBa
 		}
 		totalBatch += p.Amount
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[map[string]any](ctx, a.work, s, "billing.payments.batch", in)
 	if err != nil {
-		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos iniciar el cobro.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	methodDefs := map[string]domain.PaymentMethodView{}
 	for _, p := range in.Payments {
@@ -422,20 +444,21 @@ func (a *Payments) CreateBatch(ctx context.Context, s scope, in domain.PaymentBa
 	if err != nil {
 		return result, err
 	}
-	if err = tx.Commit(ctx); err != nil {
+	result = map[string]any{
+		"fiscalDocument":  fiscal,
+		"paymentIds":      ids,
+		"paidNow":         strconv.FormatFloat(totalBatch, 'f', 2, 64),
+		"remainingAmount": strconv.FormatFloat(math.Max(0, remaining-totalBatch), 'f', 2, 64),
+		"paymentStatus":   domain.PaymentStatus(orderTotal, paid+totalBatch),
+	}
+	if err = tx.CommitResult(ctx, result); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos confirmar el cobro.")
 	}
 	if closed {
 		_ = a.audit.Record(ctx, s, "order.completed", "order", in.OrderID)
 	}
 	a.dispatchFiscal(fiscal)
-	return map[string]any{
-		"fiscalDocument":  fiscal,
-		"paymentIds":      ids,
-		"paidNow":         strconv.FormatFloat(totalBatch, 'f', 2, 64),
-		"remainingAmount": strconv.FormatFloat(math.Max(0, remaining-totalBatch), 'f', 2, 64),
-		"paymentStatus":   domain.PaymentStatus(orderTotal, paid+totalBatch),
-	}, nil
+	return result, nil
 
 }
 func (a *Payments) List(ctx context.Context, s scope, f POSFilter) (POSPage, error) {

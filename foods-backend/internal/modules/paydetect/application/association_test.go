@@ -35,9 +35,10 @@ type associationRegisterer struct {
 	inputs []billingcontracts.PayRegisterInput
 }
 
-func (r *associationRegisterer) PayRegister(_ context.Context, _ scope, in billingcontracts.PayRegisterInput) (billingcontracts.PayRegisterResult, error) {
+func (r *associationRegisterer) PayRegister(ctx context.Context, _ scope, in billingcontracts.PayRegisterInput) (billingcontracts.PayRegisterResult, error) {
 	r.inputs = append(r.inputs, in)
-	return billingcontracts.PayRegisterResult{PaymentID: "payment"}, nil
+	out := billingcontracts.PayRegisterResult{PaymentID: "payment"}
+	return out, in.Confirm(ctx, out)
 }
 
 func TestAssociationKeepsDetectedProviderAndBankReference(t *testing.T) {

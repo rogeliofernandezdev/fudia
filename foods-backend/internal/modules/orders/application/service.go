@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strings"
 )
@@ -128,11 +129,14 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 	if len(in.Items) == 0 || len(in.Items) > 200 || len(strings.TrimSpace(in.RequestKey)) < 1 || len(in.RequestKey) > 160 {
 		return result, orderFailure(apperror.Invalid, "invalid_order", "Agrega productos y un identificador de envío válido.")
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.append:"+id, in)
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos agregar productos.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	o, err := a.lockService(tx.Context(), s, id)
 	if err != nil {
 		return result, err
@@ -149,10 +153,14 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar el envío.")
 	}
 	if exists {
-		if err = tx.Commit(ctx); err != nil {
+		result, err = a.Get(tx.Context(), s, o.ID)
+		if err != nil {
+			return result, err
+		}
+		if err = tx.CommitResult(ctx, result); err != nil {
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos consultar el envío.")
 		}
-		return a.Get(ctx, s, o.ID)
+		return result, nil
 	}
 	if o.BillClosedAt != "" {
 		return result, orderFailure(apperror.Conflict, "order_bill_closed", "La cuenta está por cobrar. No se pueden agregar productos después de cerrarla.")
@@ -200,7 +208,10 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 		err = a.repo.SyncServiceStatus(tx.Context(), s, o.ID)
 	}
 	if err == nil {
-		err = tx.Commit(ctx)
+		result, err = a.Get(tx.Context(), s, o.ID)
+		if err == nil {
+			err = tx.CommitResult(ctx, result)
+		}
 	}
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos confirmar los productos adicionales.")

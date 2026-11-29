@@ -13,11 +13,13 @@ import (
 	"time"
 
 	deliveryapp "github.com/foods-platform/foods-backend/internal/modules/delivery/application"
+	"github.com/foods-platform/foods-backend/internal/modules/einvoicing/application"
 	paydetectapp "github.com/foods-platform/foods-backend/internal/modules/paydetect/application"
 	paydetectpg "github.com/foods-platform/foods-backend/internal/modules/paydetect/infrastructure/postgres"
 	"github.com/foods-platform/foods-backend/internal/platform/config"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 )
 
@@ -63,8 +65,12 @@ func main() {
 	go sweepReservations(ctx, logger, reservations)
 	go sweepPayPairing(ctx, logger, paydetectapp.NewMaintenance(paydetectpg.New(db)))
 	go watchPoolSaturation(ctx, logger, db)
-	mux.HandleFunc("GET /health", health)
-	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, mux)))
+	go purgeRateLimits(ctx, logger, database.NewRateLimits(db))
+	registerHealth(mux, ctx, db)
+	metrics := observability.NewHTTPMetrics()
+	registerOperations(mux, db, metrics)
+	go sweepFiscalDocuments(ctx, logger, maintenance.documents)
+	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, mux), metrics))
 	logger.Info("api_started", "address", server.Addr, "version", version)
 	go func() {
 		<-ctx.Done()
@@ -95,6 +101,7 @@ type deliveryMaintenance struct {
 	dispatcher *deliveryapp.Dispatcher
 	operators  *deliveryapp.Operators
 	lastPurge  time.Time
+	documents  *application.Documents
 }
 
 func (m *deliveryMaintenance) Sweep(ctx context.Context) error {
@@ -200,7 +207,11 @@ func requestDeadline(timeout time.Duration, next http.Handler) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
-		next.ServeHTTP(w, r.WithContext(ctx))
+		scoped := r.WithContext(ctx)
+		next.ServeHTTP(w, scoped)
+		// ServeMux writes the matched template on its request; preserve it for
+		// the outer logger without ever recording the concrete capability URL.
+		r.Pattern = scoped.Pattern
 	})
 }
 
@@ -216,7 +227,7 @@ func envOrDefault(key, fallback string) string {
 	return fallback
 }
 
-func requestLogger(logger *slog.Logger, next http.Handler) http.Handler {
+func requestLogger(logger *slog.Logger, next http.Handler, metrics ...*observability.HTTPMetrics) http.Handler {
 	slowAfter := 500 * time.Millisecond
 	if raw := os.Getenv("SLOW_REQUEST_MS"); raw != "" {
 		if ms, err := strconv.Atoi(raw); err == nil && ms > 0 {
@@ -227,16 +238,24 @@ func requestLogger(logger *slog.Logger, next http.Handler) http.Handler {
 		started := time.Now()
 		requestID := httpapi.NewCorrelationID()
 		w.Header().Set("X-Request-ID", requestID)
+		r = r.WithContext(observability.With(r.Context(), observability.Metadata{CorrelationID: requestID, Method: r.Method, Path: "http"}))
 		rw := &statusRecorder{ResponseWriter: w, status: 200}
 		next.ServeHTTP(rw, r)
 		duration := time.Since(started)
+		if len(metrics) > 0 && r.URL.Path != "/internal/operations/metrics" {
+			metrics[0].Observe(r.Method, safeRequestPath(r), rw.status, duration)
+		}
 		attrs := []any{
 			"request_id", requestID,
 			"correlation_id", requestID,
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", safeRequestPath(r),
 			"status", rw.status,
 			"duration_ms", duration.Milliseconds(),
+		}
+		meta := observability.From(r.Context())
+		if meta.OrganizationID != "" {
+			attrs = append(attrs, "organization_id", meta.OrganizationID, "location_id", meta.LocationID)
 		}
 		if r.URL.Path == realtime.Path {
 			logger.Info("http_stream", attrs...)
@@ -252,14 +271,83 @@ func requestLogger(logger *slog.Logger, next http.Handler) http.Handler {
 
 type statusRecorder struct {
 	http.ResponseWriter
-	status int
+	status      int
+	wroteHeader bool
 }
 
 func (r *statusRecorder) WriteHeader(status int) {
+	if status >= 100 && status < 200 {
+		r.ResponseWriter.WriteHeader(status)
+		return
+	}
+	if r.wroteHeader {
+		return
+	}
+	r.wroteHeader = true
 	r.status = status
 	r.ResponseWriter.WriteHeader(status)
+}
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if !r.wroteHeader {
+		r.WriteHeader(http.StatusOK)
+	}
+	return r.ResponseWriter.Write(p)
 }
 
 // Unwrap deja que http.ResponseController llegue al writer real (Flush y plazos
 // de escritura del canal en vivo).
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+func safeRequestPath(r *http.Request) string {
+	if r.Pattern != "" {
+		return r.Pattern
+	}
+	switch r.URL.Path {
+	case "/health", "/health/live", "/health/ready":
+		return r.URL.Path
+	}
+	return "unmatched"
+}
+
+type fiscalSweeper interface {
+	Sweep(context.Context, int) (int, error)
+}
+
+func sweepFiscalDocuments(ctx context.Context, logger *slog.Logger, documents fiscalSweeper) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		batchCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+		count, err := documents.Sweep(batchCtx, 20)
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			logger.Warn("fiscal_sweep_failed", observability.ErrorAttrs(err)...)
+		}
+		if count > 0 {
+			logger.Info("fiscal_sweep_processed", "count", count)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func purgeRateLimits(ctx context.Context, logger *slog.Logger, limits interface{ Purge(context.Context) error }) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			purgeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err := limits.Purge(purgeCtx)
+			cancel()
+			if err != nil && ctx.Err() == nil {
+				logger.Warn("rate_limit_purge_failed", observability.ErrorAttrs(err)...)
+			}
+		}
+	}
+}

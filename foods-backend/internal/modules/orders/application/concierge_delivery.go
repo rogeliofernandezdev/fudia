@@ -7,6 +7,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
 	"regexp"
@@ -24,7 +25,18 @@ type ConciergeOrderState = contracts.ConciergeOrderState
 // expresión en cada pedido de Concierge.
 var orderIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
-func (a *Orders) ConciergeDeliveryReplay(ctx context.Context, s scope, requestID string) (domain.Order, bool, error) {
+func (a *Orders) ConciergeDeliveryReplay(ctx context.Context, s scope, requestID string, fingerprint ...string) (domain.Order, bool, error) {
+	if len(fingerprint) > 0 {
+		tx, err := a.work.Begin(ctx, unitofwork.Options{})
+		if err != nil {
+			return domain.Order{}, false, err
+		}
+		err = idempotency.CheckPayload(ctx, tx, s, "concierge.delivery", requestID, fingerprint[0])
+		_ = tx.Rollback(ctx)
+		if err != nil {
+			return domain.Order{}, false, err
+		}
+	}
 	id, err := a.repo.ConciergeDeliveryRequestOrder(ctx, s, strings.TrimSpace(requestID))
 	if errors.Is(err, ErrNotFound) {
 		return domain.Order{}, false, nil
@@ -93,6 +105,16 @@ func (a *Orders) submitWithoutTable(ctx context.Context, s scope, in ConciergeDe
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos iniciar el pedido.")
 	}
 	defer tx.Rollback(ctx)
+	fingerprint := in.RequestFingerprint
+	if fingerprint == "" {
+		fingerprint, err = idempotency.Digest(in)
+		if err != nil {
+			return result, err
+		}
+	}
+	if err = idempotency.CheckPayload(ctx, tx, s, "concierge.delivery", in.RequestID, fingerprint); err != nil {
+		return result, err
+	}
 
 	if err = a.repo.LockConciergeDeliveryRequest(tx.Context(), s, in.RequestID); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar la idempotencia del pedido.")

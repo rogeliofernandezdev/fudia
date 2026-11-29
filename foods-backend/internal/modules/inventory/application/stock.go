@@ -8,6 +8,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/domain"
 	menucontracts "github.com/foods-platform/foods-backend/internal/modules/menu/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
@@ -298,11 +299,14 @@ func (a *Stock) CreateEntry(ctx context.Context, s scope, in domain.InventoryEnt
 		return result, stockFailure(apperror.Invalid, "invalid_inventory_entry", invalid)
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[map[string]any](ctx, a.work, s, "inventory.entry", in)
 	if err != nil {
-		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar la entrada.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	var productID *string
 	var itemSKU, itemName, inventoryItemID, inventoryUnit string
@@ -439,23 +443,11 @@ func (a *Stock) CreateEntry(ctx context.Context, s scope, in domain.InventoryEnt
 		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el movimiento de Kárdex.")
 	}
 
-	if err = tx.Commit(ctx); err != nil {
-		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar la entrada.")
-	}
-
-	if createdProduct && productID != nil {
-		_ = a.audit.Record(ctx, s, "product.created_from_inventory", "product", *productID)
-	}
-	if createdInventoryItem && productID == nil {
-		_ = a.audit.Record(ctx, s, "inventory.ingredient_created", "inventory_item", inventoryItemID)
-	}
-	_ = a.audit.Record(ctx, s, "inventory.entry_created", "inventory_item", inventoryItemID)
-
 	kind := "ingredient"
 	if productID != nil {
 		kind = "product"
 	}
-	return map[string]any{
+	result = map[string]any{
 		"id":                   entryID,
 		"inventoryItemId":      inventoryItemID,
 		"productId":            productID,
@@ -471,7 +463,20 @@ func (a *Stock) CreateEntry(ctx context.Context, s scope, in domain.InventoryEnt
 		"balance":              balanceAfter,
 		"createdProduct":       createdProduct,
 		"createdInventoryItem": createdInventoryItem,
-	}, nil
+	}
+	if err = tx.CommitResult(ctx, result); err != nil {
+		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar la entrada.")
+	}
+
+	if createdProduct && productID != nil {
+		_ = a.audit.Record(ctx, s, "product.created_from_inventory", "product", *productID)
+	}
+	if createdInventoryItem && productID == nil {
+		_ = a.audit.Record(ctx, s, "inventory.ingredient_created", "inventory_item", inventoryItemID)
+	}
+	_ = a.audit.Record(ctx, s, "inventory.entry_created", "inventory_item", inventoryItemID)
+
+	return result, nil
 
 }
 func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.InventoryAdjustmentInput) (map[string]any, error) {
@@ -482,11 +487,14 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 		return result, stockFailure(apperror.Invalid, "invalid_inventory_adjustment", invalid)
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[map[string]any](ctx, a.work, s, "inventory.adjustment", in)
 	if err != nil {
-		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el ajuste.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	var productID *string
 	var itemName, unit string
@@ -556,12 +564,7 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el movimiento de Kárdex.")
 	}
 
-	if err = tx.Commit(ctx); err != nil {
-		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el ajuste.")
-	}
-
-	_ = a.audit.Record(ctx, s, "inventory.adjusted", "inventory_item", in.InventoryItemID)
-	return map[string]any{
+	result = map[string]any{
 		"id":              adjustmentID,
 		"inventoryItemId": in.InventoryItemID,
 		"name":            itemName,
@@ -576,7 +579,13 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 		"observation":     in.Observation,
 		"createdAt":       createdAt,
 		"createdByName":   s.Name,
-	}, nil
+	}
+	if err = tx.CommitResult(ctx, result); err != nil {
+		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el ajuste.")
+	}
+
+	_ = a.audit.Record(ctx, s, "inventory.adjusted", "inventory_item", in.InventoryItemID)
+	return result, nil
 
 }
 

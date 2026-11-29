@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"math"
 	"strconv"
 	"strings"
@@ -153,13 +154,18 @@ func (a *Concierge) SubmitDelivery(ctx context.Context, token string, in Deliver
 	if in.Fulfillment != "delivery" && in.Fulfillment != "pickup" {
 		return result, conciergeFailure(apperror.Invalid, "invalid_fulfillment", "Indica si el pedido es para delivery o recojo en el local.")
 	}
+	fingerprint, err := idempotency.Digest(in)
+	if err != nil {
+		return result, err
+	}
 	// Un reintento devuelve el pedido creado aunque las tarifas hayan cambiado.
-	if existing, found, replayErr := a.orders.ConciergeDeliveryReplay(ctx, qr.Scope, in.RequestID); replayErr != nil {
+	if existing, found, replayErr := a.orders.ConciergeDeliveryReplay(ctx, qr.Scope, in.RequestID, fingerprint); replayErr != nil {
 		return result, replayErr
 	} else if found {
 		return ordercontracts.TableSubmission{Order: existing}, nil
 	}
 	order := ordercontracts.ConciergeDeliveryInput{
+		RequestFingerprint: fingerprint,
 		OrderID:            in.OrderID,
 		ExpectedOrderTotal: in.ExpectedOrderTotal,
 		Channel:            "recojo",

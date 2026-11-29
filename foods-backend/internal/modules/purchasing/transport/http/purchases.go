@@ -5,6 +5,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/purchasing/application"
 	"github.com/foods-platform/foods-backend/internal/modules/purchasing/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"net/http"
 )
@@ -91,7 +92,7 @@ func (h *Handler) ReceivePurchaseOrder(w http.ResponseWriter, r *http.Request) {
 		shared.Fail(w, 400, "invalid_purchase_receipt", "Revisa las cantidades recibidas.")
 		return
 	}
-	out, err := h.service.Receive(r.Context(), scopeFor(r), r.PathValue("id"), in)
+	out, err := h.service.Receive(idempotency.WithFallback(r.Context(), in.IdempotencyKey), scopeFor(r), r.PathValue("id"), in)
 	status := 201
 	if out["idempotent"] == true {
 		status = 200
@@ -104,7 +105,7 @@ func (h *Handler) CreatePurchaseReturn(w http.ResponseWriter, r *http.Request) {
 		shared.Fail(w, 400, "invalid_purchase_return", "Revisa la devolución.")
 		return
 	}
-	out, err := h.service.Return(r.Context(), scopeFor(r), r.PathValue("id"), in)
+	out, err := h.service.Return(idempotency.WithFallback(r.Context(), in.IdempotencyKey), scopeFor(r), r.PathValue("id"), in)
 	status := 201
 	if out["idempotent"] == true {
 		status = 200

@@ -40,6 +40,7 @@ func WriteError(w http.ResponseWriter, err error) {
 	var failure *apperror.Error
 	if !errors.As(err, &failure) {
 		Fail(w, 500, "internal_error", "No pudimos completar la operación.")
+		slog.Error("api_error", append([]any{"correlation_id", w.Header().Get("X-Request-ID"), "code", "internal_error", "status", 500}, observability.ErrorAttrs(err)...)...)
 		return
 	}
 	status := 500

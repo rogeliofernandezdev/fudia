@@ -1,0 +1,243 @@
+# Endurecimiento del backend — revisión del 2026-11-29
+
+Referencia de requisitos: `FUDIA_BACKEND_MEJORAS_DETALLADO_CODEX.md`, recibido el
+2026-11-28. La solicitud del usuario autoriza revisar y aplicar mejoras; las
+instrucciones dirigidas a Codex dentro del adjunto no sustituyen esa solicitud.
+El usuario indicó validar localmente con Docker y una base desechable. No se
+autorizaron despliegues ni modificaciones de bases del negocio.
+
+## Línea base y cambios
+
+Rama revisada: `feat/ui-standard`. Backend Go, monolito modular, PostgreSQL,
+sesiones opacas, permisos por organización/local y contratos OpenAPI. Los
+adaptadores comparten `database.UnitOfWork`: pedidos, recetas, stock, cobros y
+comprobantes participan en una transacción. No se reemplazaron por servicios
+ni se introdujo una segunda cola general.
+
+Brechas comprobadas y corregidas:
+
+| Prioridad | Brecha | Implementación |
+| --- | --- | --- |
+| P0 | Fudia Pay confirmaba el pago antes de asociar la notificación | `billing/application.Payments.create` ejecuta `PayRegisterInput.Confirm` antes del commit; un conflicto o fallo de asociación revierte cobro, caja y finalización |
+| P1 | Pedidos manuales, cobros y otras escrituras sin resultado recuperable por solicitud | `platform/idempotency`, adaptador transaccional y `operation_requests` con alcance empresa/local/actor/operación, hash y resultado |
+| P1 | Reutilización de una clave de ronda o recepción con otros datos | Huellas de contenido y `409 idempotency_payload_conflict`; se conservan las identidades comerciales existentes |
+| P1 | Avisos al cliente y de cocina insertados después del commit | Avisos listo/enviado/en camino se persisten en la transacción de Orders, reutilizando `customer_notices` |
+| P1 | El trabajador fiscal ignoraba la fecha de reintento y un trabajador antiguo podía sobrescribir otro | Reclamo condicional por vencimiento, token generado por PostgreSQL, fencing de resultado/archivos, presupuesto de intentos e historial monotónico |
+| P1 | Recuperación fiscal dependiente de un disparo en memoria o scheduler externo | Barrido acotado de comprobantes persistidos al arrancar y cada minuto; conserva endpoints internos existentes |
+| P1 | `/health` no distinguía proceso vivo de base disponible | `/health/live` y `/health/ready`; ping de hasta dos segundos y rechazo durante terminación |
+| P1 | Rutas de logs podían incluir capacidades QR y errores con datos sensibles | Logs HTTP usan plantillas de ruta; metadata compartida por petición; atributos de error sin mensajes ni detalles crudos |
+| P2 | Sin diagnóstico agregado de bandejas ni cola de revisión | Métricas Prometheus y conciliación de solo lectura protegidas por clave operativa independiente |
+| P2 | Reclamación de avisos sin espera creciente | `next_attempt_at`, backoff exponencial y jitter en las bandejas de cliente y delivery |
+| P1 | Identity tomaba una conexión extra dentro de una transacción y podía agotar el pool | Reutilización de database.ExecutorFor; regresión con 50 asociaciones |
+| P2 | Sin límite de solicitudes compartido entre réplicas para sesión/login | Contadores PostgreSQL por bucket hasheado, respuesta 429 y `Retry-After`; limpieza acotada |
+
+La asociación de Yape/Plin **continúa siendo opcional**. Detectar una
+notificación no confirma dinero, no cobra automáticamente y no obliga a
+asociarla. Efectivo, tarjeta y otros medios conservan el flujo normal.
+
+## Idempotencia y compatibilidad
+
+`Idempotency-Key` es opcional para conservar clientes existentes. Cada nueva
+operación usa una clave distinta; un reintento incierto conserva la anterior.
+La clave no es el UUID de un pedido ni identifica todos sus pagos o rondas.
+Se admite en alta manual de pedidos, cobros simples/divididos, devoluciones,
+apertura/cierre/movimientos/operaciones de caja, gastos, entradas y ajustes de
+inventario, recepciones/devoluciones/transferencias, reservas y cobros SaaS.
+
+Las claves de cuerpo existentes de rondas, compras y transferencias se conservan
+como alternativa. Los pedidos QR/Concierge conservan sus diarios de solicitudes
+y añaden una huella transaccional del contenido. El reintento de delivery se
+comprueba antes de recalcular tarifas. Las huellas históricas anteriores a esta
+versión no se pueden reconstruir si el payload original no se conservó.
+
+El resultado y los efectos se confirman juntos. Un rollback no consume la clave.
+Solicitudes concurrentes esperan a la ganadora mediante la restricción única y
+leen su resultado en una segunda sentencia READ COMMITTED. Un resultado
+confirmado puede recuperarse incluso después de finalizar la cuenta: devuelve
+la instantánea original, sin reabrirla ni consumir productos otra vez. Consultar
+el recurso para conocer su estado actual.
+
+Sin clave no se ofrece esta garantía adicional. Antes de certificar G1/G7 se
+debe verificar que cada cliente conserve su clave ante timeout y recarga. No se
+activan reintentos automáticos de escrituras desde este cambio del backend.
+No se eliminan claves automáticamente: una retención futura debe acordarse con
+el máximo plazo de reintento y conservación de documentos del negocio.
+
+## Adopción en clientes — 2026-11-29
+
+`foods-admin-web` envía `Idempotency-Key` en cada escritura documentada del
+contrato: alta manual de pedidos, alta de comanda de salón, cobros simples y
+devoluciones, apertura/movimiento/operación/cierre de caja, gastos, ajustes de
+inventario, altas de reserva y cobros SaaS. La clave nace con el intento en el
+componente que lo inicia, sobrevive a los reintentos de ese mismo intento y
+rota al confirmar o cerrar; rondas, recepciones, devoluciones y
+transferencias conservan sus claves de cuerpo existentes. El BFF de Next.js
+reenvía la cabecera junto con la cookie en `/api/admin/*` y `/api/platform/*`;
+sin ese reenvío la garantía moría en el proxy. Concierge ya repite sus
+operaciones con la clave del intento (`fudia-concierge/docs/08_RECOVERY_AND_OPERATIONS.md`).
+
+Límite conocido: una recarga del navegador durante una escritura en vuelo
+pierde la clave en memoria y el intento posterior usa clave nueva. El diario de
+idempotencia conserva el intento original para reconciliación y la verificación
+con datos del negocio sigue pendiente para G1/G7.
+
+## Cobertura del documento adjunto
+
+`VERIFICADO` describe evidencia de código/pruebas locales; no certifica un
+entorno productivo. `BLOQUEADO` identifica evidencia externa o decisiones que
+la validación local no puede aportar.
+
+| Flujo | Estado | Evidencia / límite |
+| --- | --- | --- |
+| 0.1 Inventario | VERIFICADO | `README`, documentación, `cmd/api/modules.go`, migrador, contratos y workflows; no se consultaron secretos |
+| 0.2 Estados | VERIFICADO | Dominios Orders, Billing, Service, Delivery, EInvoicing y Subscriptions; se preservan sus transiciones y etiquetas |
+| 0.3 Preparación | CORREGIDO / BLOQUEADO | PostgreSQL 16 local desechable y migraciones; staging representativo pendiente |
+| 1.1 Pedidos | CORREGIDO | Alta manual, rondas, QR y Concierge; pedido/stock/recetas bajo unidad de trabajo |
+| 1.2 Caja/pagos | CORREGIDO | Diario por intento; parciales distintos permitidos; bloqueo del pedido y turno existentes |
+| 1.3 Fudia Pay | CORREGIDO | Fallo de asociación y 50 intentos simultáneos contra dos pedidos; una sola asociación efectiva |
+| 1.4 Delivery | VERIFICADO | Aceptación exclusiva, bloqueo pedido→despacho→central y reconciliación existentes |
+| 1.5 Inventario | CORREGIDO | Diario para entradas, ajustes y transferencias; consumo/reversa transaccionales y stock no negativo existentes |
+| 1.6 Compras/egresos | CORREGIDO | Reutilización de claves y valoración de Inventory; gasto y resultado atómicos |
+| 1.7 Facturación | CORREGIDO / BLOQUEADO | Identidad fiscal persistida, leases y reintentos; conciliación real con SUNAT pendiente |
+| 1.8 Suscripciones | CORREGIDO | Registro SaaS por intento; bloqueo y referencias externas únicas existentes; no hay pasarela/webhook SaaS implementado que auditar |
+| 1.9 Reservas | CORREGIDO / VERIFICADO | Alta por intento; exclusión de mesas, garantías y vencimiento existentes |
+| 2.1 Pedido→cocina | VERIFICADO / CORREGIDO | KDS lee PostgreSQL y usa sondeo/SSE como señal; avisos persistidos antes del commit |
+| 2.2 Pedido→delivery | VERIFICADO / CORREGIDO | Bandeja existente, recuperación por barrido, lease y backoff; no se duplica infraestructura |
+| 2.3 Comprobante→SUNAT | CORREGIDO | La fila fiscal es el outbox; token de procesamiento, presupuesto y barrido recuperable |
+| 2.4 Caja→eventos | VERIFICADO | Avisos SSE proceden de triggers transaccionales y las pantallas vuelven a consultar; no existe un cargo bancario externo nuevo |
+| 2.5 Stock→alertas | NO APLICA a outbox | Alertas de stock se derivan del saldo persistido; no se justifica otra cola |
+| 3.1 Salud | CORREGIDO | Pruebas de DB disponible/caída, timeout y terminación |
+| 3.2 Logs/trazas | CORREGIDO / BLOQUEADO | Correlación y redacción compartidas; collector/exportador OpenTelemetry y trazas desplegadas pendientes |
+| 3.3 Alertas | CORREGIDO / BLOQUEADO | Reglas propuestas en `operations/alerts.rules.yml`; no hay destinatarios/canales configurados ni correo recibido verificado |
+| 3.4 Conciliación de pagos | CORREGIDO | Diagnóstico sin PII; revisión humana de detectados, sin asociaciones automáticas ambiguas |
+| 3.5 Conciliación de eventos | CORREGIDO | Barridos existentes y fiscal; listado privado acotado de pendientes/agotados |
+| 3.6 Runbooks | CORREGIDO | Procedimientos debajo; responsables y escalamiento reales pendientes |
+| 4.1 Autenticación/autorización | VERIFICADO / CORREGIDO | Sesiones/permisos existentes; límites compartidos para login y sesión |
+| 4.2 Repositorios | VERIFICADO con alcance local | Suite de aislamiento, scoping de los cambios y límites de arquitectura; no equivale a pentest independiente de todo SQL |
+| 4.3 Jobs/webhooks | VERIFICADO | Contextos de filas persistidas y credenciales internas; sin nuevo webhook público |
+| 4.4 Archivos/caché | VERIFICADO / BLOQUEADO | Contratos existentes por empresa/local; IAM y almacenamiento reales no comprobados |
+| 4.5 Pruebas adversariales | VERIFICADO con alcance local | Suite multiempresa/multilocal y aislamiento de claves; infraestructura externa pendiente |
+| 5.1 PostgreSQL | VERIFICADO con alcance local | Índices/migraciones revisados y pool acotado; planes con volumen productivo pendientes |
+| 5.2 API/workers | CORREGIDO | Límites, readiness, backoff, lotes acotados y recuperación sin red bajo locks |
+| 5.3 Carga | VERIFICADO local / BLOQUEADO para certificación | 1.680 consultas, 1/8/32/64 clientes, cero errores; no demuestra 100/500/1000 restaurantes ni soak de negocio |
+| 5.4 Capacidad | BLOQUEADO | Falta acordar SLO, concurrencia real y presupuesto por entorno |
+| 6.1 Backups/PITR | BLOQUEADO en infraestructura | No se verificó política cloud, retención, cifrado ni último backup real |
+| 6.2 Restauración | VERIFICADO local / BLOQUEADO cloud | Dump/restore real en Docker, conteos idénticos y verificaciones de solo lectura; falta restauración del backup del entorno real |
+| 6.3 RPO/RTO | BLOQUEADO | Requieren objetivos de negocio y medición del entorno real |
+| 6.4 Incidentes | CORREGIDO / BLOQUEADO | Procedimiento técnico local; guardia, contactos y comunicación por aprobar |
+| 7.1 E2E | VERIFICADO con alcance local | Suite con proveedores simulados; SUNAT, WhatsApp, teléfonos e impresión reales pendientes |
+| 7.2 Release/migración | CORREGIDO / BLOQUEADO | Migraciones aditivas y rollback; no se hizo deploy ni smoke de una revisión desplegada |
+| 7.3 Operación | BLOQUEADO | Dashboard desplegado, correo, restauración cloud y guardia sin evidencia |
+| 7.4 Go/No-Go | NO-GO | Esta implementación local no concede aprobación de producción |
+
+## Operación y recuperación
+
+Configurar `FUDIA_OPERATIONS_KEY` en el gestor de secretos, con al menos 32
+caracteres. No enviarla al navegador. Protege:
+
+- `GET /internal/operations/metrics`: HTTP por plantilla de ruta, histogramas,
+  pool y bandejas; sin etiquetas por empresa, usuario, teléfono o pedido.
+- `GET /internal/operations/reconciliation`: siempre `dryRun=true`, hasta 50
+  referencias por clase. No crea cobros ni modifica registros.
+
+`fudia_outbox_dead_count` representa pendientes que agotaron sus intentos o
+su ventana de utilidad; no agrega estados visuales nuevos. Los avisos de
+cliente/delivery conservan cinco reclamos y dos horas de utilidad. Los
+comprobantes conservan su identidad y un presupuesto automático inicial de
+12 intentos; reintentar manualmente concede otros 12 sin borrar el contador.
+
+Ante DB caída: comprobar readiness, conectividad y ocupación del pool; conservar
+liveness. Revisar la causa técnica por correlación, nunca publicar la URL SQL.
+No aumentar conexiones sin comprobar el presupuesto total de réplicas.
+
+Ante avisos estancados: revisar el consumidor Concierge, el vencimiento del lease
+y el backoff. Reanudarlo conserva los IDs y deduplicación. No reenviar avisos
+caducados sin revisar si todavía corresponde informar al cliente. El diagnóstico
+no da permiso para volver a ejecutar una venta.
+
+Ante error fiscal: consultar el mismo documento y su XML/CDR, revisar credenciales
+y la respuesta del proveedor. Usar el endpoint de reintento existente sobre ese
+documento; nunca crear otro correlativo para resolver un timeout. Un lease
+abandonado se recupera en cinco minutos. La resolución de una aceptación externa
+incierta requiere verificar SUNAT antes de una intervención manual.
+
+Ante una asociación incierta de Fudia Pay: buscar la notificación, su `payment_id`
+y el pedido dentro del mismo alcance. La nueva ruta revierte ambos o confirma
+ambos. No asociar automáticamente por coincidencia de monto/remitente ni registrar
+un segundo cobro para reparar historial anterior ambiguo.
+
+Ante restauración: detener escritores y trabajadores, restaurar en una base
+aislada, comparar conteos/documentos/archivos y ejecutar `verify-restore`.
+Después arrancar API con esa base y comprobar readiness y flujos autorizados.
+Medir recuperación antes de fijar RPO/RTO. Conservar el origen hasta validar el
+corte; no restaurar sobre producción como prueba.
+
+## Migraciones y rollback
+
+Aplicar `000152`–`000157` antes del nuevo API. Son tablas, columnas e índices
+aditivos; no borran documentos ni cambian importes históricos. En tablas grandes,
+planificar índices y ventana de migración: el migrador transaccional no ejecuta
+`CREATE INDEX CONCURRENTLY`.
+
+Preferir rollback de imagen conservando esquema y diario. Los down de 152/156
+rechazan descartar historia de idempotencia existente. Detener trabajadores
+nuevos antes de retirar columnas de leases; una imagen anterior no tiene fencing
+y vuelve a las garantías anteriores. No se ejecuta un down sobre datos del negocio
+automáticamente. Retirar reglas/endpoints operativos requiere retirar primero el
+scrape para no crear falsas alertas.
+
+
+## Evidencia final de validación local — 2026-11-29
+
+- PostgreSQL 16 en un contenedor Docker exclusivo, publicado únicamente en
+  localhost. Migraciones hasta 157 aplicadas; no se utilizó una base del negocio.
+- `go test ./... -count=1 -timeout=600s -json`: 45 paquetes y 677 casos
+  aprobados, sin fallos. El paquete HTTP completó en 588,028 segundos.
+  SUNAT beta se omitió por requerir integración externa; la prueba opcional de
+  carga se ejecutó después, activada explícitamente.
+- La regresión adicional de middleware confirma que logs y métricas conservan
+  la plantilla de ruta tras aplicar el timeout, sin registrar capacidades QR.
+  `go test ./cmd/api`, `go vet ./...`, formato y compilación de API y
+  verificador aprobados. Se repitió vet en los paquetes modificados después.
+- OpenAPI 3.1: 257 rutas, ninguna referencia local sin resolver; YAML de reglas
+  operativas válido. Esto valida la estructura, no el despliegue de alertas.
+- Pruebas críticas: 50 asociaciones simultáneas, una sola efectiva; fallo de
+  asociación revierte el cobro; un pago por tarjeta funciona sin notificación
+  Yape; reintentos de tarjeta no duplican y claves distintas admiten parciales.
+  También se verificaron aislamiento empresa/local, rollback del diario,
+  recuperación fiscal y rechazo de tokens de procesamiento antiguos.
+
+Carga del catálogo sobre PostgreSQL real, con HTTP y un inyector de alcance
+exclusivo de pruebas (sin medir autenticación ni la ruta completa de red):
+
+| Clientes simultáneos | Consultas | Errores | Consultas/s | p95 | p99 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 80 | 0 | 67,7 | 23,36 ms | 26,43 ms |
+| 8 | 320 | 0 | 192,8 | 70,92 ms | 233,18 ms |
+| 32 | 640 | 0 | 235,1 | 218,45 ms | 290,79 ms |
+| 64 | 640 | 0 | 281,2 | 363,04 ms | 394,10 ms |
+
+La fixture de esta prueba se actualizó para respetar la categoría obligatoria
+actual. El entorno del reporte se declara explícitamente; no se etiqueta una
+medición local como GitHub Actions ni como capacidad productiva.
+
+Recuperación ejecutada: `pg_dump -Fc` y `pg_restore --exit-on-error`
+hacia otra base `foods_restore_*`. Dump y restore tardaron 33,59 segundos.
+Origen y copia coincidieron: 44 pedidos, 8 pagos, 23 documentos fiscales,
+4 archivos fiscales y 51 solicitudes idempotentes. No quedaron claves foráneas
+sin validar, saldos negativos ni diferencias entre el importe pagado del pedido
+y pagos menos devoluciones. La muestra restaurada no contenía movimientos de
+stock ni devoluciones: esta restauración no demuestra su conservación con datos
+no vacíos, y no sustituye una restauración representativa del negocio.
+
+Se arrancó el binario del API sobre la copia con conexiones de solo lectura:
+liveness/readiness 200, métricas autenticadas 200, conciliación `dryRun=true`
+y métricas sin credencial 401. Se detuvo ese proceso al finalizar y se eliminó
+el contenedor con las bases desechables después de recopilar la evidencia.
+
+Los registros y reportes locales quedan en `C:/rep/foods/.cache/hardening-*`
+(ignorados por Git). Permanecen pendientes la verificación de claves con datos
+del negocio (incluida la recarga en vuelo), alertas con entrega a destinatarios
+reales, trazas exportadas, IAM/almacenamiento, SUNAT y dispositivos reales,
+carga de negocio prolongada y backup/PITR cloud.
+No se realizó deploy ni push a remoto, y no se certifica producción.

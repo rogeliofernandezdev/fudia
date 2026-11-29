@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strings"
 )
@@ -162,11 +163,14 @@ func (a *Cash) Open(ctx context.Context, s scope, in domain.OpenShiftInput) (dom
 		return result, paymentFailure(apperror.Invalid, "invalid_cash_shift", "La observación no puede superar 240 caracteres.")
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.CashShiftView](ctx, a.work, s, "billing.cash.open", in)
 	if err != nil {
-		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos iniciar el turno de caja.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	var registerName string
 	_ = registerName
@@ -192,14 +196,14 @@ func (a *Cash) Open(ctx context.Context, s scope, in domain.OpenShiftInput) (dom
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos asignarte al turno.")
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos confirmar la apertura del turno.")
-	}
-
-	shift, err := a.shift(ctx, s, id)
+	shift, err := a.shift(tx.Context(), s, id)
 	if err != nil {
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "El turno se inició, pero no pudimos cargar su detalle.")
 	}
+	if err := tx.CommitResult(ctx, shift); err != nil {
+		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos confirmar la apertura del turno.")
+	}
+
 	return shift, nil
 
 }
@@ -246,11 +250,14 @@ func (a *Cash) Movement(ctx context.Context, s scope, id string, in domain.CashM
 		}
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.CashMovementView](ctx, a.work, s, "billing.cash.movement:"+id, in)
 	if err != nil {
-		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos iniciar el movimiento de caja.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	shiftID := id
 	var status string
@@ -297,12 +304,13 @@ func (a *Cash) Movement(ctx context.Context, s scope, id string, in domain.CashM
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos registrar el movimiento de caja.")
 	}
 
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, item); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos confirmar el movimiento de caja.")
 	}
 	return item, nil
 
 }
+
 // ExpenseCategories: categorías activas para registrar un gasto desde el turno.
 // Sin el módulo `costos` la lista es vacía y el egreso conserva su motivo libre.
 func (a *Cash) ExpenseCategories(ctx context.Context, s scope) ([]domain.ExpenseCategoryView, error) {
@@ -342,11 +350,14 @@ func (a *Cash) Close(ctx context.Context, s scope, id string, in domain.CloseShi
 		return result, paymentFailure(apperror.Invalid, "invalid_cash_close", "Ingresa el efectivo contado o detalla las denominaciones.")
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.CashShiftView](ctx, a.work, s, "billing.cash.close:"+id, in)
 	if err != nil {
-		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos iniciar el cierre de caja.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	shiftID := id
 	var status string
@@ -417,7 +428,7 @@ func (a *Cash) Close(ctx context.Context, s scope, id string, in domain.CloseShi
 	if _, err = a.repo.AuditClosedShift(tx.Context(), s, shiftID); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos registrar la trazabilidad del cierre.")
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, report.Shift); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos confirmar el cierre de caja.")
 	}
 	return report.Shift, nil
@@ -523,11 +534,14 @@ func (a *Cash) Operation(ctx context.Context, s scope, id string, in domain.Cash
 		return result, paymentFailure(apperror.Invalid, "invalid_cash_operation", "Completa el motivo y los datos de la operación.")
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[domain.CashOperationView](ctx, a.work, s, "billing.cash.operation:"+id, in)
 	if err != nil {
-		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos iniciar la operación de caja.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 
 	sourceShiftID := id
 	if err := a.repo.RequireShiftAssignment(tx.Context(), s, sourceShiftID); errors.Is(err, ErrNotFound) {
@@ -583,7 +597,7 @@ func (a *Cash) Operation(ctx context.Context, s scope, id string, in domain.Cash
 		}
 	}
 
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, operation); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos confirmar la operación.")
 	}
 	return operation, nil

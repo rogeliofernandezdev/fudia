@@ -58,43 +58,52 @@ func (a *Orders) dispatchChanged(ctx context.Context, s scope, orderID string) {
 }
 
 // noticeOnTheWay avisa al cliente de WhatsApp que su delivery salió del local.
-func (a *Orders) noticeOnTheWay(ctx context.Context, s scope, o domain.Order) {
+func (a *Orders) noticeOnTheWay(ctx context.Context, s scope, o domain.Order) error {
 	if a.notices == nil || o.Channel != "delivery" {
-		return
+		return nil
 	}
 	conversationID, err := a.repo.ConciergeConversation(ctx, s, o.ID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	if err != nil {
-		return
+		return err
 	}
 	if customer, ok := noticecontracts.OrderOnTheWayForCustomer(o.ID, o.Channel, o.CustomerPhone, conversationID); ok {
-		_ = a.notices.PublishCustomer(ctx, s, customer)
+		return a.notices.PublishCustomer(ctx, s, customer)
 	}
+	return nil
 }
 
-// noticeReady publica, después del commit y con mejor esfuerzo, que una comanda está lista.
-func (a *Orders) noticeReady(ctx context.Context, s scope, orderID, ticketID, station string) {
-	a.dispatchChanged(ctx, s, orderID)
+// noticeReady persists staff and customer notices in the caller's transaction.
+// Customer delivery uses the existing durable customer_notices outbox.
+func (a *Orders) noticeReady(ctx context.Context, s scope, orderID, ticketID, station string) error {
 	if a.notices == nil {
-		return
+		return nil
 	}
 	o, err := a.repo.Record(ctx, s, orderID)
 	if err != nil {
-		return
+		return err
 	}
-	_ = a.notices.Publish(ctx, s, noticecontracts.OrderReady(ticketID, station, o.ID, o.TableID, o.TableName, o.Code, o.CustomerName))
-	// Con todo el pedido listo, el cliente de WhatsApp que pidió en mostrador o
-	// para recoger recibe un aviso; Concierge lo envía desde la bandeja de salida.
+	if err = a.notices.Publish(ctx, s, noticecontracts.OrderReady(ticketID, station, o.ID, o.TableID, o.TableName, o.Code, o.CustomerName)); err != nil {
+		return err
+	}
 	if o.Status != "listo" {
-		return
+		return nil
 	}
 	conversationID, err := a.repo.ConciergeConversation(ctx, s, o.ID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	if err != nil {
-		return
+		return err
 	}
 	if customer, ok := noticecontracts.OrderReadyForCustomer(o.ID, o.Channel, o.CustomerPhone, conversationID); ok {
-		_ = a.notices.PublishCustomer(ctx, s, customer)
+		return a.notices.PublishCustomer(ctx, s, customer)
 	}
+	return nil
 }
+
 func orderFailure(kind apperror.Kind, code, message string) error {
 	return apperror.New(kind, code, message)
 }

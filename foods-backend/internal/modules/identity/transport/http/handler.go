@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"github.com/foods-platform/foods-backend/internal/modules/identity/application"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"net/http"
 	"strings"
@@ -12,15 +14,24 @@ import (
 type Handler struct {
 	service      *application.Service
 	secureCookie bool
+	limits       shared.RateLimiter
 }
 
 func New(service *application.Service, secureCookie bool) *Handler {
-	return &Handler{service, secureCookie}
+	return &Handler{service: service, secureCookie: secureCookie}
 }
+func (h *Handler) WithRateLimiter(limiter shared.RateLimiter) *Handler { h.limits = limiter; return h }
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Email, Password string }
-	if json.NewDecoder(r.Body).Decode(&in) != nil {
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&in) != nil {
 		shared.Fail(w, 400, "invalid_request", "Revisa los datos enviados.")
+		return
+	}
+	if len(in.Email) > 254 || len(in.Password) > 1024 {
+		shared.Fail(w, 400, "invalid_request", "Revisa los datos enviados.")
+		return
+	}
+	if !shared.AllowRequest(w, r, h.limits, "auth.login:"+strings.ToLower(strings.TrimSpace(in.Email)), 10) {
 		return
 	}
 	out, err := h.service.Login(r.Context(), in.Email, in.Password)
@@ -60,7 +71,28 @@ func (h *Handler) Auth(next http.Handler) http.Handler {
 			shared.WriteError(w, err)
 			return
 		}
+		limit := 600
+		surface := "read"
+		if r.Method != "GET" && r.Method != "HEAD" {
+			limit = 120
+			surface = "write"
+		}
+		if r.URL.Path == "/v1/admin/events" {
+			limit = 10
+			surface = "events"
+		}
+		if !shared.AllowRequest(w, r, h.limits, "session:"+s.OrganizationID+":"+s.UserID+":"+surface, limit) {
+			return
+		}
+		observability.SetScope(r.Context(), s.OrganizationID, s.LocationID)
 		ctx := application.WithAccess(requestscope.With(r.Context(), s), s, access)
+		if values, supplied := r.Header["Idempotency-Key"]; supplied {
+			if len(values) != 1 || !idempotency.ValidKey(values[0]) {
+				shared.Fail(w, 400, "invalid_idempotency_key", "Usa una clave de operación de 1 a 160 caracteres ASCII sin espacios.")
+				return
+			}
+			ctx = idempotency.WithKey(ctx, values[0])
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

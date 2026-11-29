@@ -44,7 +44,7 @@ type Orders interface {
 	SubmitTable(context.Context, scope, string, string, ordercontracts.QROrderInput) (ordercontracts.TableSubmission, error)
 	SubmitCounter(ctx context.Context, s scope, counterTableID, token string, in ordercontracts.QROrderInput) (ordercontracts.TableSubmission, error)
 	TableBill(context.Context, scope, string) (ordercontracts.Order, error)
-	ConciergeDeliveryReplay(ctx context.Context, s scope, requestID string) (ordercontracts.Order, bool, error)
+	ConciergeDeliveryReplay(ctx context.Context, s scope, requestID string, fingerprint ...string) (ordercontracts.Order, bool, error)
 	SubmitConciergeDelivery(ctx context.Context, s scope, in ordercontracts.ConciergeDeliveryInput) (ordercontracts.TableSubmission, error)
 	ConciergeOrder(ctx context.Context, s scope, conversationID, orderID string) (ordercontracts.ConciergeOrderState, error)
 	StaleTableAccount(ctx context.Context, s scope, tableID string) (ordercontracts.StaleTableAccount, error)

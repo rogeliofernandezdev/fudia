@@ -511,24 +511,25 @@ func (a *Notifications) Associate(ctx context.Context, s scope, id, orderID, met
 	if notification.OperationNumber != "" {
 		reference += " · Operación " + notification.OperationNumber
 	}
-	registered, err := a.registerer.PayRegister(ctx, s, billingcontracts.PayRegisterInput{
+	_, err = a.registerer.PayRegister(ctx, s, billingcontracts.PayRegisterInput{
 		OrderID:   order.ID,
 		Method:    notification.Provider,
 		Amount:    amount,
 		Reference: reference,
+		Confirm: func(txCtx context.Context, registered billingcontracts.PayRegisterResult) error {
+			var linkErr error
+			notification, linkErr = a.repo.LinkNotification(txCtx, s, id, order.ID, registered.PaymentID, userID, now)
+			if errors.Is(linkErr, ErrNotificationNotFound) || errors.Is(linkErr, ErrNotificationConflict) {
+				return linkErr
+			}
+			if linkErr != nil {
+				return payFailure(apperror.Unavailable, "pay_notifications_unavailable", "No pudimos asociar el pago.", linkErr)
+			}
+			return nil
+		},
 	})
 	if err != nil {
 		return domain.Notification{}, err
-	}
-	notification, err = a.repo.LinkNotification(ctx, s, id, order.ID, registered.PaymentID, userID, now)
-	if errors.Is(err, ErrNotificationNotFound) {
-		return domain.Notification{}, ErrNotificationNotFound
-	}
-	if errors.Is(err, ErrNotificationConflict) {
-		return domain.Notification{}, ErrNotificationConflict
-	}
-	if err != nil {
-		return domain.Notification{}, payFailure(apperror.Unavailable, "pay_notifications_unavailable", "No pudimos asociar el pago.", err)
 	}
 	return notification, nil
 }

@@ -38,7 +38,7 @@ func TestWriteErrorLogsServerCauseWithResponseCorrelation(t *testing.T) {
 	if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
 		t.Fatalf("expected one structured log: %q err=%v", logs.String(), err)
 	}
-	if entry["msg"] != "api_error" || entry["correlation_id"] != "request-1" || entry["code"] != "tables_not_saved" || entry["sql_state"] != "42883" || entry["database_message"] != cause.Message {
+	if entry["msg"] != "api_error" || entry["correlation_id"] != "request-1" || entry["code"] != "tables_not_saved" || entry["sql_state"] != "42883" {
 		t.Fatalf("unexpected log: %v", entry)
 	}
 }

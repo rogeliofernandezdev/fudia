@@ -6,6 +6,7 @@ import (
 	inventorycontracts "github.com/foods-platform/foods-backend/internal/modules/inventory/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/purchasing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
 	"strings"
@@ -31,11 +32,15 @@ func (a *Purchasing) Return(ctx context.Context, s scope, id string, in domain.P
 		seen[in.Items[i].PurchaseReceiptItemID] = true
 	}
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[map[string]any](ctx, a.work, s, "purchasing.return:"+id, in)
 	if err != nil {
-		return result, purchaseFailure(apperror.Unavailable, "purchase_return_unavailable", "No pudimos iniciar la devolución.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		tx.Result["idempotent"] = true
+		return tx.Result, nil
+	}
 	var receiptID, orderID, supplierID, number string
 	err = func() error {
 		var err error
@@ -56,7 +61,11 @@ func (a *Purchasing) Return(ctx context.Context, s scope, id string, in domain.P
 			return err
 		}()
 		if err == nil {
-			return map[string]any{"id": existingID, "code": existingCode, "kind": existingKind, "purchaseOrderId": orderID, "number": number, "idempotent": true}, nil
+			result = map[string]any{"id": existingID, "code": existingCode, "kind": existingKind, "purchaseOrderId": orderID, "number": number, "idempotent": true}
+			if err = tx.CommitResult(ctx, result); err != nil {
+				return nil, err
+			}
+			return result, nil
 		}
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return result, purchaseFailure(apperror.Unavailable, "purchase_return_unavailable", "No pudimos validar la devolución previa.")
@@ -130,11 +139,12 @@ func (a *Purchasing) Return(ctx context.Context, s scope, id string, in domain.P
 			return result, purchaseFailure(apperror.Unavailable, "purchase_return_unavailable", "No pudimos actualizar la orden.")
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	result = map[string]any{"id": returnID, "code": code, "kind": in.Kind, "purchaseOrderId": orderID, "number": number}
+	if err = tx.CommitResult(ctx, result); err != nil {
 		return result, purchaseFailure(apperror.Unavailable, "purchase_return_unavailable", "No pudimos confirmar la devolución.")
 	}
 	_ = a.audit.Record(ctx, s, "purchase.return_created", "purchase_order", orderID)
-	return map[string]any{"id": returnID, "code": code, "kind": in.Kind, "purchaseOrderId": orderID, "number": number}, nil
+	return result, nil
 
 }
 func (a *Purchasing) Approve(ctx context.Context, s scope, id string) error {

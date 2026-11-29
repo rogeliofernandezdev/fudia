@@ -246,7 +246,12 @@ func TestTableAccountPreparationAppendPaymentAndAutomaticRelease(t *testing.T) {
 	if o.CompletedAt == "" || o.Status != "entregado" {
 		t.Fatal("closed, paid, delivered must release automatically")
 	}
-	call(s, "POST", id, "", appendBody, api.appendOrderItems, 409)
+	// A confirmed request is replayable after completion; it cannot add consumption.
+	call(s, "POST", id, "", appendBody, api.appendOrderItems, 200)
+	call(s, "POST", id, "", strings.Replace(appendBody, "additional-1", "new-after-completion", 1), api.appendOrderItems, 409)
+	if latest := read(id); latest.CompletedAt == "" || latest.Total != o.Total {
+		t.Fatal("replay modified a completed account")
+	}
 	var events int
 	if err = pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE organization_id=$1 AND entity_id=$2 AND action='order.completed'`, s.OrganizationID, id).Scan(&events); err != nil || events != 1 {
 		t.Fatalf("automatic finalization audit: %d %v", events, err)

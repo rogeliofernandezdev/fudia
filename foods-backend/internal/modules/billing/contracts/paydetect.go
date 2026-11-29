@@ -16,6 +16,9 @@ type PayRegisterInput struct {
 	Method    string
 	Amount    float64
 	Reference string
+	// Confirm links the detected notification using the payment transaction.
+	// An error rolls back the charge, cash movement and order completion.
+	Confirm func(context.Context, PayRegisterResult) error
 }
 
 type PayRegisterResult struct {

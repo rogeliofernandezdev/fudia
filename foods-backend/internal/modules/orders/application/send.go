@@ -72,17 +72,20 @@ func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Ord
 	if err = a.paymentSummary(tx.Context(), s, &o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
 	}
+
+	if a.notices != nil {
+		for _, recipient := range recipients {
+			if notice, ok := noticecontracts.OrderSentForCustomer(id, recipient.Phone, recipient.ConversationID, recipient.Key); ok {
+				if err = a.notices.PublishCustomer(tx.Context(), s, notice); err != nil {
+					return result, err
+				}
+			}
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar la comanda.")
 	}
 	_ = a.audit.Record(ctx, s, "order.sent", "order", id)
-	if a.notices != nil {
-		for _, recipient := range recipients {
-			if notice, ok := noticecontracts.OrderSentForCustomer(id, recipient.Phone, recipient.ConversationID, recipient.Key); ok {
-				_ = a.notices.PublishCustomer(ctx, s, notice)
-			}
-		}
-	}
 	a.dispatchChanged(ctx, s, id)
 	return o, nil
 }

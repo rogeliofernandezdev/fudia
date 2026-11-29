@@ -241,6 +241,7 @@ paths:
         "200": { description: Reservas paginadas, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize, defaultToleranceMinutes, defaultDepositAmount], properties: { items: { type: array, items: { $ref: "#/components/schemas/Reservation" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, defaultToleranceMinutes: { type: integer, minimum: 0, maximum: 240 }, defaultDepositAmount: { type: string, pattern: "^[0-9]{1,10}([.][0-9]{1,2})?$", description: "Garantía del local para una reserva nueva; 0.00 = sin costo" } } } } } }
         "400": { description: invalid_reservation_status }
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createReservation
       summary: Registra una reserva
       description: "Requiere reservations.manage. Sin toleranceMinutes toma la tolerancia del local. Una reserva pendiente o confirmada que no se sienta antes de startsAt + toleranceMinutes pasa sola a no_show (expired=true) y avisa a caja en la campana (reservation_no_show). Sin customerId, prerregistra en Clientes a quien reserva por su teléfono (7 dígitos o más): reutiliza el cliente si el número ya existe en la empresa, con o sin código de país, o lo crea con el nombre y teléfono escritos; sin teléfono la reserva queda sin cliente."
@@ -878,6 +879,7 @@ paths:
   /v1/platform/organizations/{id}/subscription/payments:
     parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: recordPlatformOrganizationSubscriptionPayment
       summary: Registra un pago de suscripción de una empresa; un pago confirmado la reactiva y avanza el periodo
       security: [{ sessionCookie: [] }]
@@ -948,6 +950,7 @@ paths:
       responses: { "200": { description: Suscripción actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/OrganizationSubscription" } } } }, "409": { description: Límites o condiciones pendientes } }
   /v1/platform/subscription/payments:
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: recordSubscriptionPayment
       summary: Registra un cobro SaaS independiente del proveedor de pagos
       security: [{ sessionCookie: [] }]
@@ -1549,6 +1552,7 @@ paths:
         "409": { description: Código de unidad ya registrado }
   /v1/admin/inventory/entries:
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createInventoryEntry
       summary: Registra una entrada; puede crear un producto vendible o un insumo en la misma transacción
       security: [{ sessionCookie: [] }]
@@ -1612,6 +1616,7 @@ paths:
         "409": { description: "inventory_item_name_taken: otro producto o insumo de la empresa ya usa el nombre; no distingue mayúsculas ni espacios repetidos.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /v1/admin/inventory/adjustments:
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createInventoryAdjustment
       summary: Registra un ajuste manual de entrada o salida sin permitir stock negativo
       security: [{ sessionCookie: [] }]
@@ -1801,6 +1806,7 @@ paths:
   /v1/admin/purchase-orders/{id}/receive:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: receivePurchaseOrder
       summary: Registra una recepción parcial o final y mueve solo las cantidades realmente recibidas
       security: [{ sessionCookie: [] }]
@@ -1828,6 +1834,7 @@ paths:
   /v1/admin/purchase-receipts/{id}/returns:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createPurchaseReturn
       summary: Corrige una recepción o registra una devolución al proveedor; requiere purchases.manage
       description: "Cada salida se valoriza al costo de la recepción y recalcula el costo promedio. receipt_correction reabre lo pendiente de la orden; supplier_return mantiene la orden recibida."
@@ -1867,6 +1874,7 @@ paths:
         "200": { description: Gastos paginados del local, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize, paymentMethodOptions, cashPaymentMethods], properties: { items: { type: array, items: { $ref: "#/components/schemas/Expense" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, paymentMethodOptions: { type: array, items: { $ref: "#/components/schemas/Option" } }, cashPaymentMethods: { type: array, items: { type: string }, description: "Medios que mueven efectivo. Un gasto con ellos se registra desde el turno de caja (POST /v1/admin/cash-shifts/{id}/movements con categoryId), no con createExpense." } } } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createExpense
       summary: Registra un gasto operativo en el local activo
       security: [{ sessionCookie: [] }]
@@ -1980,6 +1988,7 @@ paths:
         "200": { description: Turnos paginados, content: { application/json: { schema: { $ref: "#/components/schemas/CashShiftList" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: openCashShift
       summary: Inicia un turno sobre una caja registrada del local activo
       security: [{ sessionCookie: [] }]
@@ -2017,6 +2026,7 @@ paths:
   /v1/admin/cash-shifts/{id}/movements:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createCashMovement
       summary: Registra un ingreso o egreso manual en un turno abierto
       description: "Con el módulo `costos`, un egreso exige `categoryId` y se registra como gasto (sourceType `expense`): un solo registro visible en el turno y en Gastos. Sin el módulo, el egreso conserva su motivo libre."
@@ -2040,6 +2050,7 @@ paths:
   /v1/admin/cash-shifts/{id}/close:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: closeCashShift
       summary: Cierra el turno con arqueo, saldo esperado y diferencia
       description: Requiere cash.manage y ser el usuario que abrió el turno. Otro cajero o administrador recibe 403 cash_shift_owner_required. La identidad se valida bajo bloqueo antes de guardar conteos o modificar el turno.
@@ -2112,6 +2123,7 @@ paths:
   /v1/admin/cash-shifts/{id}/operations:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createCashOperation
       summary: Registra retiro, depósito o transferencia de efectivo entre turnos
       security: [{ sessionCookie: [] }]
@@ -2200,6 +2212,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /v1/admin/payments:
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createPayment
       summary: Registra un cobro contra un pedido usando el turno asignado del usuario
       description: "Un colaborador sin cash.manage solo cobra atenciones de Salón cuyo waiterId coincide con su identidad; un UUID ajeno devuelve 403 cash_collection_order_forbidden sin registrar pagos. Salón exige cuenta cerrada para cobro y todos los productos entregados; si hay productos pendientes devuelve 409 products_not_delivered, incluso con un cierre histórico. El último cobro libera automáticamente la mesa en la misma transacción; un pago parcial mantiene Por cobrar y Mesa Ocupada."
@@ -2381,6 +2394,7 @@ paths:
         "401": { description: Credencial revocada o desconocida }
   /v1/operations/payments/batch:
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createPaymentBatch
       summary: Registra un cobro dividido en varios medios de pago
       description: "Requiere cash.manage o asignación temporal activa, y turno abierto. El administrador reservado puede seleccionar shiftId de un turno del local activo; cajeros y colaboradores conservan el turno asignado. Sin cash.manage solo admite las atenciones de Salón vinculadas al mozo autenticado; de lo contrario devuelve 403 cash_collection_order_forbidden antes de registrar cualquier pago. Salón exige cuenta cerrada y todos los productos entregados; pendientes devuelven 409 products_not_delivered. Todos los pagos se registran atómicamente; al completar el saldo se finaliza la atención y libera la mesa en la misma transacción."
@@ -2439,6 +2453,7 @@ paths:
   /v1/admin/payments/{id}/refund:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: refundPayment
       summary: Registra una devolución parcial o total del pago original
       security: [{ sessionCookie: [] }]
@@ -2538,6 +2553,7 @@ paths:
         "200": { description: Pedidos paginados con conteos y moneda del local, content: { application/json: { schema: { $ref: "#/components/schemas/OperationalOrderList" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createOperationalOrder
       description: "Usar recojo para Recojo en local, tanto presencial como por encargo. El alias histórico mostrador se acepta por compatibilidad y se guarda como recojo, sin inferir ni cambiar el origen del pedido."
       summary: Crea un pedido desde la operación
@@ -2654,6 +2670,7 @@ paths:
       parameters: [{ in: query, name: q, schema: { type: string } }, { in: query, name: channel, schema: { type: string, enum: [salon, mostrador, recojo, delivery, whatsapp] } }, { in: query, name: status, schema: { type: string, enum: [abiertos, nuevo, confirmado, preparando, listo, en_camino, entregado, cancelado] } }]
       responses: { "200": { description: Pedidos paginados con conteos por canal }, "403": { $ref: "#/components/responses/Forbidden" } }
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createOrder
       description: "Usar recojo para Recojo en local. mostrador es un alias de compatibilidad: se persiste como recojo. No se cambia el origen del pedido."
       security: [{ sessionCookie: [] }]
@@ -2714,6 +2731,7 @@ paths:
   /v1/admin/orders/{id}/items:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: appendOrderItems
       summary: Agregar consumo a una cuenta de mesa
       description: "orders.manage y mozo asignado. Solo cuenta Abierta y líneas nuevas sin reenviar consumo anterior. requestKey evita duplicación en reintentos. Cuenta cerrada devuelve 409 order_bill_closed, incluso con pago parcial; pagada o finalizada tampoco admite más consumo."
@@ -3033,9 +3051,99 @@ paths:
   /v1/admin/users/{id}/status:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     patch: { operationId: updateUserStatus, security: [{ sessionCookie: [] }], responses: { "204": { description: Estado actualizado }, "409": { description: Conflicto por auto-desactivación o último administrador; plan_limit_reached si reactivar supera el máximo de usuarios activos, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }, "503": { description: No se pudo validar el usuario o la capacidad de la suscripción } } }
+  /health/live:
+    get:
+      summary: Liveness sin dependencias externas
+      responses:
+        "200": { description: Proceso vivo }
+  /health/ready:
+    get:
+      summary: Readiness con ping PostgreSQL limitado a dos segundos
+      responses:
+        "200": { description: Base disponible y proceso aceptando tráfico }
+        "503": { description: Base no disponible o proceso terminando }
+  /internal/operations/metrics:
+    get:
+      summary: Métricas HTTP, pool y bandejas; sin etiquetas por empresa ni PII
+      security: [{ operationsKey: [] }]
+      responses:
+        "200": { description: Prometheus, content: { text/plain: { schema: { type: string } } } }
+        "401": { description: Credencial operativa ausente o inválida }
+        "503": { description: No se pudo medir PostgreSQL }
+  /internal/operations/reconciliation:
+    get:
+      summary: Diagnóstico de solo lectura para revisión operativa
+      description: "Siempre dryRun=true. Hasta 50 referencias por clase, sin asociar pagos ni modificar documentos."
+      security: [{ operationsKey: [] }]
+      responses:
+        "200":
+          description: Referencias técnicas sin datos personales
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dryRun, items, limitPerKind]
+                properties:
+                  dryRun: { type: boolean, const: true }
+                  limitPerKind: { type: integer, const: 50 }
+                  items:
+                    type: array
+                    maxItems: 250
+                    items:
+                      type: object
+                      required: [kind, id, organizationId, locationId]
+                      properties:
+                        kind: { type: string }
+                        id: { type: string, format: uuid }
+                        organizationId: { type: string, format: uuid }
+                        locationId: { type: string, format: uuid }
+        "401": { description: Credencial operativa ausente o inválida }
+        "503": { description: Diagnóstico no disponible }
+
+  /v1/admin/inventory/transfers:
+    get:
+      summary: Transferencias del local
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Transferencias paginadas }
+    post:
+      summary: Transferir existencias a otro local autorizado
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toLocationId, items]
+              properties:
+                toLocationId: { type: string, format: uuid }
+                idempotencyKey: { type: string, maxLength: 120 }
+                notes: { type: string, maxLength: 500 }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [inventoryItemId, quantity]
+                    properties:
+                      inventoryItemId: { type: string, format: uuid }
+                      quantity: { type: number, exclusiveMinimum: 0 }
+      responses:
+        "201": { description: Transferencia confirmada }
+        "200": { description: Solicitud ya confirmada }
+        "409": { description: Conflicto de payload o existencias insuficientes }
+        "403": { $ref: "#/components/responses/Forbidden" }
 components:
-  securitySchemes: { sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
+  securitySchemes: { operationsKey: { type: apiKey, in: header, name: X-Fudia-Operations-Key, description: "Credencial operativa privada de al menos 32 caracteres." }, sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
   parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: false
+      description: "Clave estable por intento; alcance empresa/local/actor/operación. Mismos datos recuperan el resultado confirmado. Otros datos con la misma clave devuelven 409 idempotency_payload_conflict. Sin clave se conserva compatibilidad. Cada pago parcial o ronda nueva usa otra clave."
+      schema: { type: string, minLength: 1, maxLength: 160, pattern: "^[!-~]+$" }
     EntityId: { in: path, name: id, required: true, schema: { type: string, format: uuid } }
   responses:
     BadRequest: { description: Solicitud inválida, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

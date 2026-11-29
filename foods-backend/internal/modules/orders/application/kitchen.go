@@ -118,10 +118,6 @@ func (a *Orders) syncStation(ctx context.Context, s scope, orderID, id string) e
 // personal. Es el mismo efecto para «Marcar listo» y para el último plato listo.
 func (a *Orders) stationChanged(ctx context.Context, s scope, orderID, id, destination, status string) {
 	_ = a.audit.Record(ctx, s, "preparation."+status, "order", orderID)
-	if status == "listo" {
-		a.noticeReady(ctx, s, orderID, id, destination)
-		return
-	}
 	// Delivery Fudia ofrece el pedido a las centrales cuando cocina inicia la preparación.
 	a.dispatchChanged(ctx, s, orderID)
 }
@@ -162,6 +158,9 @@ func (a *Orders) tryStationTicket(ctx context.Context, s scope, rawID, status st
 	_, err = a.repo.UpdateStationItems(tx.Context(), s, orderID, id, destination, status)
 	if err == nil {
 		err = a.syncStation(tx.Context(), s, orderID, id)
+	}
+	if err == nil && current != status && status == "listo" {
+		err = a.noticeReady(tx.Context(), s, orderID, id, destination)
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -224,6 +223,9 @@ func (a *Orders) UpdateKitchenItem(ctx context.Context, s scope, rawID, itemID s
 	if err == nil {
 		err = a.syncStation(tx.Context(), s, orderID, id)
 	}
+	if err == nil && after != before && after == "listo" {
+		err = a.noticeReady(tx.Context(), s, orderID, id, destination)
+	}
 	if err == nil {
 		err = tx.Commit(ctx)
 	}
@@ -270,13 +272,18 @@ func (a *Orders) UpdateKitchen(ctx context.Context, s scope, id string, in Order
 		if err = a.syncKitchenStatus(tx.Context(), s, roundOrderID); err != nil {
 			return orderFailure(apperror.Unavailable, "kitchen_unavailable", "No pudimos actualizar el estado general de la comanda.")
 		}
+		if in.Status == "listo" {
+			if err = a.noticeReady(tx.Context(), s, roundOrderID, id, "kitchen"); err != nil {
+				return err
+			}
+		}
 		if err = tx.Commit(ctx); err != nil {
 			return orderFailure(apperror.Unavailable, "kitchen_unavailable", "No pudimos confirmar el cambio de la ronda.")
 		}
 		action := "kitchen.round.started"
 		if in.Status == "listo" {
 			action = "kitchen.round.ready"
-			a.noticeReady(ctx, s, roundOrderID, id, "kitchen")
+			a.dispatchChanged(ctx, s, roundOrderID)
 		} else {
 			a.dispatchChanged(ctx, s, roundOrderID)
 		}
@@ -309,13 +316,18 @@ func (a *Orders) UpdateKitchen(ctx context.Context, s scope, id string, in Order
 	if err != nil || tag == 0 {
 		return orderFailure(apperror.Unavailable, "kitchen_unavailable", "No pudimos actualizar la comanda.")
 	}
+	if in.Status == "listo" {
+		if err = a.noticeReady(tx.Context(), s, id, id, "kitchen"); err != nil {
+			return err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return orderFailure(apperror.Unavailable, "kitchen_unavailable", "No pudimos actualizar la comanda.")
 	}
 	action := "kitchen.started"
 	if in.Status == "listo" {
 		action = "kitchen.ready"
-		a.noticeReady(ctx, s, id, id, "kitchen")
+		a.dispatchChanged(ctx, s, id)
 	} else {
 		a.dispatchChanged(ctx, s, id)
 	}

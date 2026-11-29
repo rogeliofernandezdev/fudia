@@ -54,3 +54,16 @@ conexiones a la base de datos. `internal/platform` contiene mecanismos compartid
 El paquete anterior `internal/legacy` fue retirado. Las responsabilidades, la unidad
 transaccional y las verificaciones están en
 [docs/10_BACKEND_REFACTOR.md](docs/10_BACKEND_REFACTOR.md).
+
+## Endurecimiento operativo
+
+Idempotencia transaccional, recuperación de avisos/comprobantes, salud, métricas
+y límites: [docs/17_PRODUCTION_HARDENING.md](docs/17_PRODUCTION_HARDENING.md).
+
+/health/live comprueba proceso y /health/ready comprueba PostgreSQL (2 s).
+La clave privada FUDIA_OPERATIONS_KEY habilita métricas y conciliación de solo
+lectura. Aplicar migraciones antes del API; no publicar esa clave en clientes.
+
+Una restauración local aislada puede verificarse con go run ./cmd/verify-restore,
+configurando RESTORE_DATABASE_URL hacia localhost y una base foods_restore_*.
+El comando no carga .env ni escribe datos.

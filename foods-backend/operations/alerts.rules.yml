@@ -1,0 +1,34 @@
+# Proposed initial thresholds. Configure recipients and validate delivery in staging.
+groups:
+  - name: fudia-backend
+    rules:
+      - alert: FudiaAPIErrors
+        expr: sum(rate(fudia_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(fudia_http_requests_total[5m])), 0.01) > 0.05
+        for: 5m
+        labels: { severity: P1 }
+        annotations: { summary: "Errores sostenidos en el API" }
+      - alert: FudiaOutboxStalled
+        expr: fudia_outbox_oldest_age_seconds > 300
+        for: 5m
+        labels: { severity: P1 }
+        annotations: { summary: "Bandeja de salida estancada" }
+      - alert: FudiaOutboxExhausted
+        expr: fudia_outbox_dead_count > 0
+        for: 1m
+        labels: { severity: P1 }
+        annotations: { summary: "Eventos requieren revisión y recuperación" }
+      - alert: FudiaPoolSaturated
+        expr: fudia_db_pool_acquired / fudia_db_pool_max > 0.9
+        for: 5m
+        labels: { severity: P2 }
+        annotations: { summary: "Pool PostgreSQL cerca de su límite" }
+      - alert: FudiaAPILatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(fudia_http_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: P2 }
+        annotations: { summary: "Latencia p95 elevada" }
+      - alert: FudiaDetectedPaymentsAwaitingReview
+        expr: fudia_pay_unassociated_count > 5
+        for: 15m
+        labels: { severity: P2 }
+        annotations: { summary: "Pagos detectados esperan revisión opcional en caja" }

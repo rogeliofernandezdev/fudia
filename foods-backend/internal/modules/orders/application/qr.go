@@ -6,6 +6,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strconv"
 	"strings"
@@ -35,6 +36,9 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos iniciar el pedido.")
 	}
 	defer tx.Rollback(ctx)
+	if err = idempotency.CheckPayload(ctx, tx, s, "concierge.table:"+tableID, in.RequestID, in); err != nil {
+		return result, err
+	}
 
 	var lockedTableID string
 	_ = lockedTableID

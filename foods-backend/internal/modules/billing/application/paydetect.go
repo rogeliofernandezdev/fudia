@@ -5,6 +5,7 @@ import (
 
 	billingcontracts "github.com/foods-platform/foods-backend/internal/modules/billing/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
+	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 )
 
 // PayRegister conecta Fudia Pay con el flujo de cobros existente: el pago
@@ -14,11 +15,16 @@ import (
 var _ billingcontracts.PayRegisterer = (*Payments)(nil)
 
 func (a *Payments) PayRegister(ctx context.Context, s scope, in billingcontracts.PayRegisterInput) (billingcontracts.PayRegisterResult, error) {
-	view, err := a.Create(ctx, s, domain.PaymentInput{
+	if in.Confirm == nil {
+		return billingcontracts.PayRegisterResult{}, paymentFailure(apperror.Unavailable, "paydetect_unavailable", "No pudimos asociar el pago.")
+	}
+	view, err := a.create(ctx, s, domain.PaymentInput{
 		OrderID:   in.OrderID,
 		Method:    in.Method,
 		Amount:    in.Amount,
 		Reference: in.Reference,
+	}, func(txCtx context.Context, id string) error {
+		return in.Confirm(txCtx, billingcontracts.PayRegisterResult{PaymentID: id})
 	})
 	if err != nil {
 		return billingcontracts.PayRegisterResult{}, err

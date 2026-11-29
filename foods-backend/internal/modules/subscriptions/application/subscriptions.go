@@ -5,9 +5,10 @@ import (
 	"errors"
 	audit "github.com/foods-platform/foods-backend/internal/modules/audit/application"
 	orgcontracts "github.com/foods-platform/foods-backend/internal/modules/organizations/contracts"
-	"github.com/foods-platform/foods-backend/internal/modules/subscriptions/domain"
 	subscriptioncontracts "github.com/foods-platform/foods-backend/internal/modules/subscriptions/contracts"
+	"github.com/foods-platform/foods-backend/internal/modules/subscriptions/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math/big"
@@ -359,11 +360,14 @@ func (a *Subscriptions) RecordPayment(ctx context.Context, s scope, requestID st
 	if !amountOK || amount.Sign() < 0 || (in.Status != "pending" && in.Status != "paid" && in.Status != "failed" && in.Status != "refunded") || in.Provider == "" {
 		return result, subscriptionFailure(apperror.Invalid, "invalid_payment", "Monto, estado y proveedor son obligatorios.")
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[map[string]string](ctx, a.work, s, "subscription.payment:"+organizationID, in)
 	if err != nil {
-		return result, subscriptionFailure(apperror.Unavailable, "payment_unavailable", "No pudimos registrar el pago.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	var subscriptionID, billingCycle, currency string
 	var moduleKeys []string
 	var currentPeriodEnd *time.Time
@@ -416,7 +420,7 @@ func (a *Subscriptions) RecordPayment(ctx context.Context, s scope, requestID st
 			err = a.SyncModules(tx.Context(), organizationID, moduleKeys)
 		}
 	}
-	if err != nil || tx.Commit(ctx) != nil {
+	if err != nil || tx.CommitResult(ctx, map[string]string{"id": id}) != nil {
 		return result, subscriptionFailure(apperror.Unavailable, "payment_unavailable", "No pudimos confirmar el pago.")
 	}
 	_ = a.audit.Record(ctx, s, "subscription.payment_recorded", "subscription_payment", id)

@@ -81,8 +81,7 @@ func (a *Orders) MarkDeliveryOnTheWayInTransaction(ctx context.Context, s scope,
 	if err != nil {
 		return err
 	}
-	a.noticeOnTheWay(ctx, s, o)
-	return nil
+	return a.noticeOnTheWay(ctx, s, o)
 }
 
 // RequestDeliveryContactInTransaction pide al cliente de Concierge, por su chat,

@@ -12,9 +12,9 @@ import (
 type Notice = domain.Input
 type CustomerNotice = domain.CustomerInput
 
-// Publisher registra un aviso para el personal del local del alcance. Es de
-// mejor esfuerzo: quien publica lo hace después de confirmar su transacción y
-// un fallo no revierte la operación de negocio.
+// Publisher persists notices for the verified local scope. When called with
+// the business transaction context, publication commits or rolls back with it.
+// PublishCustomer writes the durable outbox consumed by Concierge.
 type Publisher interface {
 	Publish(context.Context, requestscope.Scope, Notice) error
 	// PublishCustomer deja un aviso para el cliente de WhatsApp en la bandeja

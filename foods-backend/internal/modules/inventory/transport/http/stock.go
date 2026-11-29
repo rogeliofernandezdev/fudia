@@ -5,6 +5,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/application"
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"net/http"
 )
@@ -118,7 +119,7 @@ func (h *Stock) CreateInventoryTransfer(w http.ResponseWriter, r *http.Request) 
 		shared.Fail(w, 400, "invalid_transfer", "Revisa la transferencia.")
 		return
 	}
-	out, err := h.service.Transfer(r.Context(), stockScope(r), in)
+	out, err := h.service.Transfer(idempotency.WithFallback(r.Context(), in.IdempotencyKey), stockScope(r), in)
 	status := 201
 	if out["idempotent"] == true {
 		status = 200

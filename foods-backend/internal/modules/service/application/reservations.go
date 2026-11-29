@@ -8,6 +8,7 @@ import (
 	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/service/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strings"
 	"time"
@@ -147,8 +148,17 @@ func (a *Reservations) Create(ctx context.Context, s scope, in domain.Reservatio
 		return result, serviceFailure(apperror.Invalid, "invalid_reservation", "Completa cliente, fecha, hora y personas; la tolerancia va de 0 a 240 minutos y la garantía admite hasta dos decimales.")
 	}
 	in.StartsAt = startsAt.UTC().Format(time.RFC3339)
+
+	tx, err := idempotency.Begin[domain.ReservationView](ctx, a.work, s, "service.reservation.create", in)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	if in.ToleranceMinutes == nil || in.DepositAmount == nil {
-		defaults, err := a.repo.Defaults(ctx, s)
+		defaults, err := a.repo.Defaults(tx.Context(), s)
 		if err != nil {
 			return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos registrar la reserva.")
 		}
@@ -159,11 +169,6 @@ func (a *Reservations) Create(ctx context.Context, s scope, in domain.Reservatio
 			in.DepositAmount = &defaults.DepositAmount
 		}
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
-	if err != nil {
-		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos registrar la reserva.")
-	}
-	defer tx.Rollback(ctx)
 	if err := a.validateReferences(tx.Context(), s, in, ""); err != nil {
 		return result, err
 	}
@@ -174,7 +179,7 @@ func (a *Reservations) Create(ctx context.Context, s scope, in domain.Reservatio
 	if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos registrar la reserva.")
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := tx.CommitResult(ctx, item); err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos registrar la reserva.")
 	}
 	_ = a.audit.Record(ctx, s, "reservation.created", "reservation", item.ID)

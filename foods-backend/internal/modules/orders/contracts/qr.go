@@ -33,6 +33,7 @@ func NormalizeChannel(channel string) string { return domain.NormalizeChannel(ch
 // Concierge calcula DeliveryFee y DistanceKm con las tarifas del local antes
 // de enviarlo; Orders no recibe precios de productos desde el cliente.
 type ConciergeDeliveryInput struct {
+	RequestFingerprint string                  `json:"-"`
 	OrderID            string                  `json:"orderId,omitempty"`
 	ExpectedOrderTotal string                  `json:"expectedOrderTotal,omitempty"`
 	Channel            string                  `json:"channel"`

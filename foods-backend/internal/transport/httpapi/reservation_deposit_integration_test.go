@@ -44,7 +44,7 @@ func TestReservationDepositChargeApplyRefundAndRetain(t *testing.T) {
 		var id string
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO reservations(organization_id,location_id,customer_name,starts_at,guests,status,tolerance_minutes,deposit_amount)
-			VALUES($1,$2,$3,now()+interval '10 minutes',2,'confirmed',15,$4) RETURNING id`, s.OrganizationID, s.LocationID, name, deposit).Scan(&id); err != nil {
+			VALUES($1,$2,$3,((now() AT TIME ZONE 'America/Lima')::date+time '12:00') AT TIME ZONE 'America/Lima',2,'confirmed',15,$4) RETURNING id`, s.OrganizationID, s.LocationID, name, deposit).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return id

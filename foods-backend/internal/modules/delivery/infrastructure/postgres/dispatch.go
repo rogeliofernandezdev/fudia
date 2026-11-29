@@ -364,7 +364,7 @@ func (r *Repository) ClaimMessages(ctx context.Context, limit int) ([]domain.Par
 		  JOIN delivery_partners p ON p.id=f.partner_id
           JOIN locations l ON l.id=f.location_id AND l.organization_id=f.organization_id
           JOIN orders o ON o.id=d.order_id AND o.organization_id=d.organization_id
-		  WHERE m.status='pending' AND m.attempts<5 AND m.created_at>now()-interval '2 hours'
+		  WHERE m.status='pending' AND m.next_attempt_at<=now() AND m.attempts<5 AND m.created_at>now()-interval '2 hours'
 		    AND (m.claimed_until IS NULL OR m.claimed_until<now())
 		    AND CASE m.kind
 		      WHEN 'offer' THEN f.status='pending' AND f.round=d.round AND d.status='searching' AND p.active AND `+partnerLocationEligibilitySQL+` AND o.paid_amount=0 AND o.completed_at IS NULL AND o.status IN ('confirmado','preparando','listo')
@@ -374,7 +374,7 @@ func (r *Repository) ClaimMessages(ctx context.Context, limit int) ([]domain.Par
 		  LIMIT $1
 		  FOR UPDATE OF m SKIP LOCKED
 		), claimed AS (
-		  UPDATE delivery_partner_messages m SET claimed_until=now()+interval '60 seconds',attempts=m.attempts+1
+		  UPDATE delivery_partner_messages m SET claimed_until=now()+interval '60 seconds',attempts=m.attempts+1,next_attempt_at=now()+make_interval(secs=>LEAST(1800,60*power(2,m.attempts)*(0.8+random()*0.4)))
 		  FROM picked WHERE m.id=picked.id
 		  RETURNING m.*
 		)

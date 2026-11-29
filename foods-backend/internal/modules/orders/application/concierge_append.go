@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"math"
 	"strconv"
 
@@ -20,6 +21,17 @@ func (a *Orders) appendConciergeDelivery(ctx context.Context, s scope, in Concie
 		return result, err
 	}
 	defer tx.Rollback(ctx)
+	fingerprint := in.RequestFingerprint
+	if fingerprint == "" {
+		fingerprint, err = idempotency.Digest(in)
+		if err != nil {
+			return result, err
+		}
+	}
+	if err = idempotency.CheckPayload(ctx, tx, s, "concierge.delivery", in.RequestID, fingerprint); err != nil {
+		return result, err
+	}
+
 	if err = a.repo.LockConciergeDeliveryRequest(tx.Context(), s, in.RequestID); err != nil {
 		return result, err
 	}

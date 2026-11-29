@@ -19,7 +19,6 @@ func ErrorAttrs(err error) []any {
 			"constraint", pgErr.ConstraintName,
 			"table", pgErr.TableName,
 			"column", pgErr.ColumnName,
-			"database_message", pgErr.Message,
 		}
 	}
 	if err == nil {
@@ -27,6 +26,5 @@ func ErrorAttrs(err error) []any {
 	}
 	return []any{
 		"error_type", fmt.Sprintf("%T", err),
-		"error", err.Error(),
 	}
 }

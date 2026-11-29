@@ -12,6 +12,7 @@ import (
 type scope = requestscope.Scope
 
 var (
+	ErrLeaseLost        = errors.New("fiscal document lease lost")
 	ErrNotFound         = errors.New("einvoicing record not found")
 	ErrSeriesMissing    = errors.New("einvoicing series not configured")
 	ErrOrderHasDocument = errors.New("order already has an active fiscal document")
@@ -46,6 +47,7 @@ type NewDocument struct {
 
 // ClaimedDocument is a document taken by the worker (status SENDING).
 type ClaimedDocument struct {
+	ProcessingToken string
 	Document        ports.Document
 	OrganizationID  string
 	FiscalProfileID string
@@ -122,8 +124,8 @@ type Repository interface {
 	NextNumber(ctx context.Context, s scope, documentType string) (string, int, error)
 	InsertDocument(ctx context.Context, s scope, in NewDocument) (string, error)
 	ClaimDocument(ctx context.Context, id string) (ClaimedDocument, bool, error)
-	CompleteDocument(ctx context.Context, id string, result ports.Result) error
-	FailDocument(ctx context.Context, id, message string, retryMinutes int) error
+	CompleteDocument(ctx context.Context, id, token string, result ports.Result) error
+	FailDocument(ctx context.Context, id, token, message string, retryMinutes int) error
 	DueDocuments(ctx context.Context, limit int) ([]string, error)
 	Documents(ctx context.Context, s scope, f DocumentFilter) ([]DocumentRow, int, error)
 	// OrderDocument is the latest document of an order at the session location.
@@ -131,7 +133,7 @@ type Repository interface {
 	Document(ctx context.Context, s scope, id string) (DocumentRow, domain.Breakdown, error)
 	RetryDocument(ctx context.Context, s scope, id string) (int64, error)
 
-	SaveFiles(ctx context.Context, organizationID, documentID, digest string, files []ports.File) error
+	SaveFiles(ctx context.Context, organizationID, documentID, token, digest string, files []ports.File) error
 	File(ctx context.Context, s scope, documentID, kind string) (ports.File, error)
 	// DocumentCredentials is the worker read: no session scope, only the
 	// document's own tenant and profile.

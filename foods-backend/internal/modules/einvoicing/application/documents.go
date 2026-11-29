@@ -228,31 +228,31 @@ func (a *Documents) Process(ctx context.Context, id string) error {
 	retry := domain.RetryDelayMinutes(claimed.Attempts)
 	provider, found := a.registry.Provider(claimed.Provider)
 	if !found {
-		return a.repo.FailDocument(ctx, id, "Proveedor de facturación no configurado.", retry)
+		return a.repo.FailDocument(ctx, id, claimed.ProcessingToken, "Proveedor de facturación no configurado.", retry)
 	}
 	credentials, problem, err := a.documentCredentials(ctx, claimed, provider)
 	if err != nil {
 		return err
 	}
 	if problem != "" {
-		return a.repo.FailDocument(ctx, id, problem, retry)
+		return a.repo.FailDocument(ctx, id, claimed.ProcessingToken, problem, retry)
 	}
 	doc.Credentials = credentials
 	result, err := provider.Issue(ctx, *doc)
 	// The signed XML and its hash are kept even when the send fails: the
 	// printed representation only needs the signature, not the answer.
 	if len(result.Files) > 0 || result.DigestValue != "" {
-		if saveErr := a.repo.SaveFiles(ctx, claimed.OrganizationID, id, result.DigestValue, result.Files); saveErr != nil {
-			return a.repo.FailDocument(ctx, id, "No se pudo guardar el XML o la constancia de SUNAT.", retry)
+		if saveErr := a.repo.SaveFiles(ctx, claimed.OrganizationID, id, claimed.ProcessingToken, result.DigestValue, result.Files); saveErr != nil {
+			return saveErr
 		}
 	}
 	if err != nil {
-		return a.repo.FailDocument(ctx, id, err.Error(), retry)
+		return a.repo.FailDocument(ctx, id, claimed.ProcessingToken, "No se pudo confirmar la respuesta del proveedor. Reintenta el mismo comprobante.", retry)
 	}
 	if result.Status != domain.StatusAccepted && result.Status != domain.StatusObserved {
 		result.Status = domain.StatusRejected
 	}
-	return a.repo.CompleteDocument(ctx, id, result)
+	return a.repo.CompleteDocument(ctx, id, claimed.ProcessingToken, result)
 }
 
 // documentCredentials decrypts the profile's credentials only for this send.
@@ -290,16 +290,26 @@ func (a *Documents) File(ctx context.Context, s scope, id, kind string) (ports.F
 
 // Sweep processes due documents; Cloud Scheduler calls it as a safety net.
 func (a *Documents) Sweep(ctx context.Context, limit int) (int, error) {
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
 	ids, err := a.repo.DueDocuments(ctx, limit)
 	if err != nil {
 		return 0, err
 	}
+	processed := 0
+	var failures []error
 	for _, id := range ids {
-		if err := a.Process(ctx, id); err != nil {
-			return 0, err
+		if ctx.Err() != nil {
+			failures = append(failures, ctx.Err())
+			break
 		}
+		if err := a.Process(ctx, id); err != nil {
+			failures = append(failures, err)
+		}
+		processed++
 	}
-	return len(ids), nil
+	return processed, errors.Join(failures...)
 }
 
 type DocumentSummary struct {

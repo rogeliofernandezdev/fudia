@@ -149,13 +149,13 @@ func (r *Repository) ClaimDocument(ctx context.Context, id string) (application.
 	var organizationID, locationID, profileID string
 	err := r.db(ctx).QueryRow(ctx, `
 		WITH claimed AS (
-		  UPDATE fiscal_documents SET status='SENDING',attempts=attempts+1,updated_at=now()
-		  WHERE id=$1 AND (status IN ('PENDING','ERROR') OR (status='SENDING' AND updated_at<now()-interval '5 minutes'))
+		  UPDATE fiscal_documents SET status='SENDING',attempts=attempts+1,processing_token=gen_random_uuid(),locked_until=now()+interval '5 minutes',updated_at=now()
+		  WHERE id=$1 AND attempts<max_attempts AND ((status IN ('PENDING','ERROR') AND next_attempt_at<=now()) OR (status='SENDING' AND COALESCE(locked_until,updated_at+interval '5 minutes')<now()))
 		  RETURNING *
 		)
-		SELECT d.organization_id::text,d.location_id::text,d.fiscal_profile_id::text,`+documentColumns+`
+		SELECT d.organization_id::text,d.location_id::text,d.fiscal_profile_id::text,d.processing_token::text,`+documentColumns+`
 		FROM claimed d JOIN orders o ON o.id=d.order_id AND o.organization_id=d.organization_id`, id).
-		Scan(append([]any{&organizationID, &locationID, &profileID}, documentTargets(&row)...)...)
+		Scan(append([]any{&organizationID, &locationID, &profileID, &out.ProcessingToken}, documentTargets(&row)...)...)
 	if err != nil {
 		if errors.Is(classify(err), application.ErrNotFound) {
 			return out, false, nil
@@ -222,24 +222,39 @@ func (r *Repository) breakdown(ctx context.Context, organizationID, id string, r
 	return out, rows.Err()
 }
 
-func (r *Repository) CompleteDocument(ctx context.Context, id string, result ports.Result) error {
-	_, err := r.db(ctx).Exec(ctx, `
+func (r *Repository) CompleteDocument(ctx context.Context, id, token string, result ports.Result) error {
+	tag, err := r.db(ctx).Exec(ctx, `
 		UPDATE fiscal_documents SET status=$2,provider_reference=NULLIF($3,''),provider_code=NULLIF($4,''),provider_message=NULLIF($5,''),
 		  pdf_url=NULLIF($6,''),xml_url=NULLIF($7,''),cdr_url=NULLIF($8,''),
-		  accepted_at=CASE WHEN $2 IN ('ACCEPTED','OBSERVED') THEN now() END,updated_at=now()
-		WHERE id=$1 AND status='SENDING'`, id, result.Status, result.Reference, result.Code, result.Message, result.PDFURL, result.XMLURL, result.CDRURL)
+		  accepted_at=CASE WHEN $2 IN ('ACCEPTED','OBSERVED') THEN now() END,updated_at=now(),processing_token=NULL,locked_until=NULL
+		WHERE id=$1 AND status='SENDING' AND processing_token=$9::uuid`, id, result.Status, result.Reference, result.Code, result.Message, result.PDFURL, result.XMLURL, result.CDRURL, token)
+	if err == nil && tag.RowsAffected() != 1 {
+		return application.ErrLeaseLost
+	}
 	return err
 }
-func (r *Repository) FailDocument(ctx context.Context, id, message string, retryMinutes int) error {
-	_, err := r.db(ctx).Exec(ctx, `
-		UPDATE fiscal_documents SET status='ERROR',provider_message=$2,next_attempt_at=now()+make_interval(mins=>$3),updated_at=now()
-		WHERE id=$1 AND status='SENDING'`, id, message, retryMinutes)
+func (r *Repository) FailDocument(ctx context.Context, id, token, message string, retryMinutes int) error {
+	tag, err := r.db(ctx).Exec(ctx, `
+		UPDATE fiscal_documents SET status='ERROR',provider_message=$2,next_attempt_at=now()+make_interval(secs=>LEAST(3600,$3*60*(0.8+random()*0.4))),updated_at=now(),processing_token=NULL,locked_until=NULL
+		WHERE id=$1 AND status='SENDING' AND processing_token=$4::uuid`, id, message, retryMinutes, token)
+	if err == nil && tag.RowsAffected() != 1 {
+		return application.ErrLeaseLost
+	}
 	return err
 }
 func (r *Repository) DueDocuments(ctx context.Context, limit int) ([]string, error) {
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	if _, err := r.db(ctx).Exec(ctx, `UPDATE fiscal_documents SET status='ERROR',processing_token=NULL,locked_until=NULL,
+ provider_message='Se agotaron los intentos automáticos. Revisa y reintenta el mismo comprobante.',updated_at=now()
+ WHERE status='SENDING' AND attempts>=max_attempts AND COALESCE(locked_until,updated_at+interval '5 minutes')<now()`); err != nil {
+		return nil, err
+	}
+
 	rows, err := r.db(ctx).Query(ctx, `
 		SELECT id::text FROM fiscal_documents
-		WHERE (status IN ('PENDING','ERROR') AND next_attempt_at<=now()) OR (status='SENDING' AND updated_at<now()-interval '5 minutes')
+		WHERE attempts<max_attempts AND ((status IN ('PENDING','ERROR') AND next_attempt_at<=now()) OR (status='SENDING' AND COALESCE(locked_until,updated_at+interval '5 minutes')<now()))
 		ORDER BY next_attempt_at LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
@@ -318,7 +333,7 @@ func (r *Repository) OrderDocument(ctx context.Context, s scope, orderID string)
 
 func (r *Repository) RetryDocument(ctx context.Context, s scope, id string) (int64, error) {
 	tag, err := r.db(ctx).Exec(ctx, `
-		UPDATE fiscal_documents SET status='PENDING',next_attempt_at=now(),updated_at=now()
+		UPDATE fiscal_documents SET status='PENDING',max_attempts=attempts+12,processing_token=NULL,locked_until=NULL,next_attempt_at=now(),updated_at=now()
 		WHERE id=$1 AND organization_id=$2 AND location_id=NULLIF($3,'')::uuid AND status='ERROR'`, id, s.OrganizationID, s.LocationID)
 	if err != nil {
 		if errors.Is(classify(err), application.ErrNotFound) {
@@ -436,19 +451,29 @@ func (r *Repository) SaveLocationSettings(ctx context.Context, s scope, location
 	return nil
 }
 
-func (r *Repository) SaveFiles(ctx context.Context, organizationID, documentID, digest string, files []ports.File) error {
-	if _, err := r.db(ctx).Exec(ctx, `UPDATE fiscal_documents SET digest_value=NULLIF($3,''),updated_at=now() WHERE id=$1 AND organization_id=$2`, documentID, organizationID, digest); err != nil {
+func (r *Repository) SaveFiles(ctx context.Context, organizationID, documentID, token, digest string, files []ports.File) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
 		return err
 	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE fiscal_documents SET digest_value=NULLIF($3,''),updated_at=now()
+ WHERE id=$1 AND organization_id=$2 AND status='SENDING' AND processing_token=$4::uuid`, documentID, organizationID, digest, token)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return application.ErrLeaseLost
+	}
 	for _, f := range files {
-		if _, err := r.db(ctx).Exec(ctx, `
-			INSERT INTO fiscal_document_files(document_id,organization_id,kind,file_name,content_type,content) VALUES($1,$2,$3,$4,$5,$6)
-			ON CONFLICT (document_id,kind) DO UPDATE SET file_name=excluded.file_name,content_type=excluded.content_type,content=excluded.content,created_at=now()`,
+		if _, err = tx.Exec(ctx, `INSERT INTO fiscal_document_files(document_id,organization_id,kind,file_name,content_type,content)
+   VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(document_id,kind) DO UPDATE
+   SET file_name=excluded.file_name,content_type=excluded.content_type,content=excluded.content,created_at=now()`,
 			documentID, organizationID, f.Kind, f.Name, f.ContentType, f.Content); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 func (r *Repository) File(ctx context.Context, s scope, documentID, kind string) (ports.File, error) {

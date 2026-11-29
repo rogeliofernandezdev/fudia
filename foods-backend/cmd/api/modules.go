@@ -180,17 +180,17 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 		Floor:                  servicehttp.NewFloor(serviceapp.NewFloor(servicepg.NewFloor(db), work, audit)),
 		Reservations:           servicehttp.NewReservations(reservations),
 		Reporting:              reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo)),
-		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), methods, audit)),
+		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
 		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments)),
-		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true"),
+		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)),
 		Customers:              customerhttp.New(customers),
 		InventoryStock:         inventoryhttp.NewStock(stock),
 		Purchasing:             purchasehttp.New(purchaseapp.New(purchasepg.New(db), work, audit, inventoryapp.NewPurchaseLedger(inventoryRepo))),
 		Orders:                 orderhttp.New(orders),
 		Notices:                noticehttp.New(notices),
 		InventoryUnits:         inventoryhttp.NewUnits(inventoryapp.NewUnits(inventorypg.NewUnits(db))),
-	}), &deliveryMaintenance{dispatcher: dispatcher, operators: operators}, reservationMaintenance{reservations, payments}
+	}), &deliveryMaintenance{dispatcher: dispatcher, operators: operators, documents: fiscalDocuments}, reservationMaintenance{reservations, payments}
 }
 
 // configurePayPush prepara el push de Fudia Pay (FCM_PROJECT_ID: proyecto de

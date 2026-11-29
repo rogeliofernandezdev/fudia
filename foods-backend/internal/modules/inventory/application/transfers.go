@@ -5,7 +5,7 @@ import (
 	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
-	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"math"
 	"sort"
 	"strings"
@@ -30,11 +30,15 @@ func (a *Stock) Transfer(ctx context.Context, s scope, in domain.TransferInput) 
 	}
 	sort.Slice(in.Items, func(i, j int) bool { return in.Items[i].InventoryItemID < in.Items[j].InventoryItemID })
 
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	tx, err := idempotency.Begin[map[string]any](ctx, a.work, s, "inventory.transfer", in)
 	if err != nil {
-		return result, stockFailure(apperror.Unavailable, "transfer_unavailable", "No pudimos iniciar la transferencia.")
+		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if tx.Replay {
+		tx.Result["idempotent"] = true
+		return tx.Result, nil
+	}
 	var destinationID, destination string
 	if err = func() error {
 		var err error
@@ -59,7 +63,11 @@ func (a *Stock) Transfer(ctx context.Context, s scope, in domain.TransferInput) 
 			return err
 		}()
 		if err == nil {
-			return map[string]any{"id": existingID, "code": existingCode, "toLocationId": existingTo, "idempotent": true}, nil
+			result = map[string]any{"id": existingID, "code": existingCode, "toLocationId": existingTo, "idempotent": true}
+			if err = tx.CommitResult(ctx, result); err != nil {
+				return nil, err
+			}
+			return result, nil
 		}
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return result, stockFailure(apperror.Unavailable, "transfer_unavailable", "No pudimos validar la transferencia previa.")
@@ -129,11 +137,12 @@ func (a *Stock) Transfer(ctx context.Context, s scope, in domain.TransferInput) 
 			return result, stockFailure(apperror.Unavailable, "transfer_unavailable", "No pudimos registrar el Kárdex de destino.")
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	result = map[string]any{"id": transferID, "code": code, "toLocationId": in.ToLocationID, "toLocationName": destination}
+	if err = tx.CommitResult(ctx, result); err != nil {
 		return result, stockFailure(apperror.Unavailable, "transfer_unavailable", "No pudimos confirmar la transferencia.")
 	}
 	_ = a.audit.Record(ctx, s, "inventory.transfer_created", "inventory_transfer", transferID)
-	return map[string]any{"id": transferID, "code": code, "toLocationId": in.ToLocationID, "toLocationName": destination}, nil
+	return result, nil
 
 }
 

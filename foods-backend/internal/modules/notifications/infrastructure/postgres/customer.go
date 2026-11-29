@@ -28,13 +28,13 @@ func (r *Notices) ClaimCustomer(ctx context.Context, limit int) ([]domain.Custom
 		WITH picked AS (
 		  SELECT n.id FROM customer_notices n
 		  JOIN orders o ON o.id=n.order_id AND o.organization_id=n.organization_id
-		  WHERE n.status='pending' AND n.attempts<5 AND n.created_at>now()-interval '2 hours'
+		  WHERE n.status='pending' AND n.next_attempt_at<=now() AND n.attempts<5 AND n.created_at>now()-interval '2 hours'
 		    AND (n.claimed_until IS NULL OR n.claimed_until<now()) AND o.status<>'cancelado'
 		  ORDER BY n.created_at,n.id
 		  LIMIT $1
 		  FOR UPDATE OF n SKIP LOCKED
 		), claimed AS (
-		  UPDATE customer_notices n SET claimed_until=now()+interval '60 seconds',attempts=n.attempts+1
+		  UPDATE customer_notices n SET claimed_until=now()+interval '60 seconds',attempts=n.attempts+1,next_attempt_at=now()+make_interval(secs=>LEAST(1800,60*power(2,n.attempts)*(0.8+random()*0.4)))
 		  FROM picked WHERE n.id=picked.id
 		  RETURNING n.*
 		)

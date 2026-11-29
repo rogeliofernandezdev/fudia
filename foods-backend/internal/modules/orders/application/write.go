@@ -6,6 +6,7 @@ import (
 	deliverycontracts "github.com/foods-platform/foods-backend/internal/modules/delivery/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"strconv"
 	"strings"
@@ -30,14 +31,17 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	if code, message := domain.TableRequirement(in.Channel, in.TableID, ""); code != "" {
 		return result, orderFailure(apperror.Invalid, code, message)
 	}
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.create", in)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	if pointErr := a.resolveDeliveryPoint(ctx, s, &in); pointErr != nil {
 		return result, pointErr
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
-	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar el pedido.")
-	}
-	defer tx.Rollback(ctx)
 
 	var customerID, tableID *string
 	if in.CustomerID != "" {
@@ -110,7 +114,10 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos leer el pedido.")
 		}
 	}
-	if err = tx.Commit(ctx); err != nil {
+	if err = a.paymentSummary(tx.Context(), s, &o); err != nil {
+		return result, err
+	}
+	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar el pedido.")
 	}
 	_ = a.audit.Record(ctx, s, "created", "order", o.ID)
@@ -118,7 +125,6 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 		_ = a.audit.Record(ctx, s, "kitchen.submitted", "order", o.ID)
 		a.dispatchChanged(ctx, s, o.ID)
 	}
-	_ = a.paymentSummary(ctx, s, &o)
 	return o, nil
 
 }
@@ -429,6 +435,11 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 	if err = a.paymentSummary(tx.Context(), s, &o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
 	}
+	if in.Status == "en_camino" {
+		if err = a.noticeOnTheWay(tx.Context(), s, o); err != nil {
+			return result, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
 	}
@@ -440,9 +451,6 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 		}
 	}
 	_ = a.audit.Record(ctx, s, action, "order", id)
-	if in.Status == "en_camino" {
-		a.noticeOnTheWay(ctx, s, o)
-	}
 	a.dispatchChanged(ctx, s, id)
 	return o, nil
 
