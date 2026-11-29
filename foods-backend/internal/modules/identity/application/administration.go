@@ -6,9 +6,11 @@ import (
 	"errors"
 	audit "github.com/foods-platform/foods-backend/internal/modules/audit/application"
 	"github.com/foods-platform/foods-backend/internal/modules/identity/domain"
+	mailing "github.com/foods-platform/foods-backend/internal/modules/mailing/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
+	"log/slog"
 	"strings"
 )
 
@@ -73,6 +75,9 @@ type Administration struct {
 	organizations OrganizationAccess
 	audit         audit.Repository
 	collector     CashCollector
+	// mailer envía la bienvenida de registro; es de mejor esfuerzo y nunca
+	// bloquea la operación que la origina.
+	mailer mailing.Sender
 }
 
 type CashCollector interface {
@@ -81,6 +86,10 @@ type CashCollector interface {
 
 func (a *Administration) WithCashCollection(collector CashCollector) *Administration {
 	a.collector = collector
+	return a
+}
+func (a *Administration) WithMailing(mailer mailing.Sender) *Administration {
+	a.mailer = mailer
 	return a
 }
 
@@ -295,7 +304,26 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 		action = "user.updated"
 	}
 	_ = a.audit.Record(ctx, s, action, "user", saved)
+	if id == "" {
+		a.notifySignup(ctx, s, in)
+	}
 	return saved, nil
+}
+
+// notifySignup sends the registration welcome after the user is committed.
+// Best effort, like the audit trail: a mail problem never fails the signup.
+func (a *Administration) notifySignup(ctx context.Context, s requestscope.Scope, in domain.UserInput) {
+	if a.mailer == nil {
+		return
+	}
+	destination, err := a.repo.ContextDestination(ctx, s.OrganizationID, s.LocationID)
+	if err != nil {
+		slog.WarnContext(ctx, "signup_mail_destination_unavailable", "error", err.Error())
+		return
+	}
+	if err = a.mailer.SendSignup(ctx, mailing.SignupWelcome{Name: in.FullName, Email: in.Email, Organization: destination.OrganizationName}); err != nil {
+		slog.WarnContext(ctx, "signup_mail_failed", "error", err.Error())
+	}
 }
 func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope, id string, active bool) error {
 	if id == s.UserID {

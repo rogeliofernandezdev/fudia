@@ -2,6 +2,7 @@ export {PlatformCompaniesPage} from "./presentation/platform-companies-page";
 export {PlatformCompanyDetailPage} from "./presentation/platform-company-detail-page";
 export {PlatformOnboardingPage} from "./presentation/platform-onboarding-page";
 export {PlatformGlobalSettingsPage} from "./presentation/platform-global-settings-page";
+export {PlatformMailingPage} from "./presentation/platform-mailing-page";
 export {PlatformTaxesPage} from "./presentation/platform-taxes-page";
 export {DeliveryPartnersAdmin} from "./presentation/delivery-partners-admin";
 export {PlatformPlansPage} from "./presentation/platform-plans-page";

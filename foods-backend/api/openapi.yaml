@@ -837,6 +837,45 @@ paths:
         "200": { description: Catálogos de plataforma, content: { application/json: { schema: { $ref: "#/components/schemas/PlatformOnboardingCatalogs" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { description: Catálogos temporalmente no disponibles, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /v1/platform/mailing/settings:
+    get:
+      operationId: listMailingSettings
+      summary: Tipos de correo con su switch y el estado efectivo del transporte (solo administrador de plataforma)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Catálogo con switches, content: { application/json: { schema: { $ref: "#/components/schemas/MailingSettings" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: Configuración temporalmente no disponible, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /v1/platform/mailing/settings/{type}:
+    patch:
+      operationId: setMailingSettingActive
+      summary: Activa o desactiva un tipo de correo; el kill-switch de entorno puede anularlo (solo administrador de plataforma)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string, enum: [signup, password_recovery, ops_alert] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [active], properties: { active: { type: boolean } } }
+      responses:
+        "200": { description: Catálogo actualizado, content: { application/json: { schema: { $ref: "#/components/schemas/MailingSettings" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: El tipo de correo no existe, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /v1/platform/mailing/messages:
+    get:
+      operationId: listMailingMessages
+      summary: Bandeja de correos enviados para verificar la entrega (solo administrador de plataforma)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, delivered, dead] } }
+        - { name: q, in: query, schema: { type: string }, description: Busca por destinatario o asunto }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: Correos paginados, content: { application/json: { schema: { $ref: "#/components/schemas/MailingMessagesPage" } } } }
+        "400": { description: Filtro de estado inválido, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/platform/organizations:
     get:
       operationId: listPlatformOrganizations
@@ -3150,6 +3189,42 @@ components:
     Unauthorized: { description: Sesión inválida, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Forbidden: { description: "Permiso insuficiente. code=forbidden; message nombra la acción que falta con su etiqueta del editor de roles y dónde agregarla.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   schemas:
+    MailingSetting:
+      type: object
+      required: [type, label, description, active]
+      properties:
+        type: { type: string, enum: [signup, password_recovery, ops_alert] }
+        label: { type: string }
+        description: { type: string }
+        active: { type: boolean }
+    MailingSettings:
+      type: object
+      required: [enabled, transport, items]
+      properties:
+        enabled: { type: boolean, description: "Estado efectivo: kill-switch de entorno AND transporte configurado." }
+        transport: { type: string, description: Descripción del transporte activo o del motivo de inactividad }
+        items: { type: array, items: { $ref: "#/components/schemas/MailingSetting" } }
+    MailingMessage:
+      type: object
+      required: [id, type, recipient, subject, status, attempts, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [signup, password_recovery, ops_alert] }
+        recipient: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [pending, delivered, dead] }
+        attempts: { type: integer }
+        lastError: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        deliveredAt: { type: [string, "null"], format: date-time }
+    MailingMessagesPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/MailingMessage" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
     GeographicArea:
       type: object
       required: [code, parentCode, name, label]

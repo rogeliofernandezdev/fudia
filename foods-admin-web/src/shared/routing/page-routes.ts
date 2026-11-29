@@ -48,6 +48,7 @@ export const pageRoutes={
   platformPlans:"/platform/plans",
   platformSubscription:"/platform/subscription",
   platformGlobalSettings:"/platform/global-settings",
+  platformMailing:"/platform/mailing",
   platformTaxes:"/platform/taxes",
   login:"/login",
 } as const;

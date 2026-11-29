@@ -117,6 +117,10 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/platform/whatsapp-channels/{id}/history", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Platform.WhatsAppHistory))))
 	m.Handle("GET /v1/integrations/concierge/whatsapp/routes", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Platform.WhatsAppRoutes)))
 	m.Handle("POST /v1/integrations/concierge/whatsapp/legacy-route", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Platform.RegisterLegacyRoute)))
+	// Correo de la plataforma: tipos catálogo con switch y bandeja de envíos.
+	m.Handle("GET /v1/platform/mailing/settings", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Mailing.Settings))))
+	m.Handle("PATCH /v1/platform/mailing/settings/{type}", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Mailing.SetActive))))
+	m.Handle("GET /v1/platform/mailing/messages", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Mailing.Messages))))
 	m.Handle("POST /v1/integrations/concierge/restaurants/search", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Concierge.Restaurants)))
 	m.Handle("POST /v1/integrations/concierge/restaurants/context", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Concierge.RestaurantContext)))
 	m.Handle("GET /v1/platform/organizations", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.listPlatformOrganizations))))

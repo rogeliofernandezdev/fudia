@@ -203,6 +203,11 @@ export type ConciergeUsagePage={settings:ConciergeUsageSettings;summary:{warning
 export type ConciergeTierTokens={tier:ConciergeTier;inputTokens:number;outputTokens:number};
 export type ConciergeUsageMonth={month:string;conversations:number;rejectedConversations:number;inputTokens:number;outputTokens:number};
 
+export type MailingSetting={type:string;label:string;description:string;active:boolean};
+export type MailingSettings={enabled:boolean;transport:string;items:MailingSetting[]};
+export type MailingMessage={id:string;type:string;recipient:string;subject:string;status:"pending"|"delivered"|"dead";attempts:number;lastError:string|null;createdAt:string;deliveredAt:string|null};
+export type MailingMessagesPage={items:MailingMessage[];total:number;page:number;pageSize:number};
+
 export type ConciergeUsageDetail=ConciergeUsageSummary&{
  planMaxConversations:number|null;
  settings:ConciergeUsageSettings;

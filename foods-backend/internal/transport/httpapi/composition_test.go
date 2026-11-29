@@ -29,6 +29,9 @@ import (
 	inventoryapp "github.com/foods-platform/foods-backend/internal/modules/inventory/application"
 	inventorypg "github.com/foods-platform/foods-backend/internal/modules/inventory/infrastructure/postgres"
 	inventoryhttp "github.com/foods-platform/foods-backend/internal/modules/inventory/transport/http"
+	mailingapp "github.com/foods-platform/foods-backend/internal/modules/mailing/application"
+	mailingpg "github.com/foods-platform/foods-backend/internal/modules/mailing/infrastructure/postgres"
+	mailinghttp "github.com/foods-platform/foods-backend/internal/modules/mailing/transport/http"
 	menuapp "github.com/foods-platform/foods-backend/internal/modules/menu/application"
 	menufiles "github.com/foods-platform/foods-backend/internal/modules/menu/infrastructure/files"
 	menupg "github.com/foods-platform/foods-backend/internal/modules/menu/infrastructure/postgres"
@@ -120,6 +123,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	reservations := serviceapp.NewReservations(servicepg.NewReservations(db), database.NewUnitOfWork(db), auditpg.New(db)).WithNotices(notices).WithDeposits(payments)
 	platform := platformapp.New(platformpg.New(db), database.NewUnitOfWork(db), orgapp.New(orgpg.New(db), database.NewUnitOfWork(db), subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)), subscriptionapp.New(subscriptionpg.New(db), database.NewUnitOfWork(db), auditpg.New(db)), credentials.Credentials{}, platformdiag.Diagnostics{}, platformdiag.Diagnostics{}).WithTips(tips)
 	concierge := conciergeapp.New(conciergepg.New(db), menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), menufiles.Images{Directory: "./uploads/products"}), orders, auditpg.New(db)).WithCustomers(customerapp.New(customerpg.New(db))).WithNotices(notices).WithDirectory(conciergepg.New(db), platform, database.NewUnitOfWork(db)).WithDeliveryTracking(dispatcher)
+	mailingService := mailingapp.NewService(mailingpg.NewSettings(db), mailingpg.NewMessages(db), nil, func() bool { return false }, nil, nil)
 	return &integrationAPI{db: db, fiscal: fiscal, dispatcher: dispatcher, payments: payments, reservations: reservations, API: NewWithHandlers(Handlers{
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliverypg.New(db), database.NewUnitOfWork(db)), dispatcher).
 			WithOperators(deliveryapp.NewOperators(deliverypg.New(db), database.NewUnitOfWork(db), credentials.Credentials{}), false),
@@ -150,6 +154,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 		Purchasing:             purchasehttp.New(purchaseapp.New(purchasepg.New(db), database.NewUnitOfWork(db), auditpg.New(db), inventoryapp.NewPurchaseLedger(inventorypg.NewStock(db)))),
 		Orders:                 orderhttp.New(orders),
 		InventoryUnits:         inventoryhttp.NewUnits(inventoryapp.NewUnits(inventorypg.NewUnits(db))),
+		Mailing:                mailinghttp.New(mailingService),
 	})}
 }
 

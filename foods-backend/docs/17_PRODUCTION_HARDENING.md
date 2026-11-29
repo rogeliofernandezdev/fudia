@@ -115,7 +115,7 @@ la validación local no puede aportar.
 | 2.5 Stock→alertas | NO APLICA a outbox | Alertas de stock se derivan del saldo persistido; no se justifica otra cola |
 | 3.1 Salud | CORREGIDO | Pruebas de DB disponible/caída, timeout y terminación |
 | 3.2 Logs/trazas | CORREGIDO / BLOQUEADO | Correlación y redacción compartidas; collector/exportador OpenTelemetry y trazas desplegadas pendientes |
-| 3.3 Alertas | CORREGIDO / BLOQUEADO | Reglas propuestas en `operations/alerts.rules.yml`; no hay destinatarios/canales configurados ni correo recibido verificado |
+| 3.3 Alertas | CORREGIDO / BLOQUEADO | Emisor de correo implementado (`docs/18_MAILING.md`): tipos con switch, bandeja con reintentos y evaluador de condiciones DB con destinatarios por configuración; correo a destinatarios reales pendiente de credenciales del proveedor |
 | 3.4 Conciliación de pagos | CORREGIDO | Diagnóstico sin PII; revisión humana de detectados, sin asociaciones automáticas ambiguas |
 | 3.5 Conciliación de eventos | CORREGIDO | Barridos existentes y fiscal; listado privado acotado de pendientes/agotados |
 | 3.6 Runbooks | CORREGIDO | Procedimientos debajo; responsables y escalamiento reales pendientes |

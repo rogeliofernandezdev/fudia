@@ -60,6 +60,10 @@ transaccional y las verificaciones están en
 Idempotencia transaccional, recuperación de avisos/comprobantes, salud, métricas
 y límites: [docs/17_PRODUCTION_HARDENING.md](docs/17_PRODUCTION_HARDENING.md).
 
+Correo de la plataforma con tipos, switches y bandeja de reintentos:
+[docs/18_MAILING.md](docs/18_MAILING.md). `MAILING_ENABLED` es el kill-switch;
+Cloud Run exige el transporte HTTP porque bloquea los puertos SMTP.
+
 /health/live comprueba proceso y /health/ready comprueba PostgreSQL (2 s).
 La clave privada FUDIA_OPERATIONS_KEY habilita métricas y conciliación de solo
 lectura. Aplicar migraciones antes del API; no publicar esa clave en clientes.

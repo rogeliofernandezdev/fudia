@@ -1,0 +1,149 @@
+// Package mailing defines the platform email catalog and plain-text templates.
+package domain
+
+import (
+	"strings"
+	"time"
+)
+
+// Cataloged email types. The settings switch and template selection depend on
+// them; password_recovery stays registered while its reset flow lands.
+const (
+	TypeSignup           = "signup"
+	TypePasswordRecovery = "password_recovery"
+	TypeOpsAlert         = "ops_alert"
+)
+
+type CatalogItem struct {
+	Type        string `json:"type"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+// Catalog is the only source of valid types; new types require a migration.
+func Catalog() []CatalogItem {
+	return []CatalogItem{
+		{Type: TypeSignup, Label: "Registro de usuario", Description: "Bienvenida al crear un usuario en una empresa."},
+		{Type: TypePasswordRecovery, Label: "Recuperación de contraseña", Description: "Reservado: se envía cuando exista el flujo de restablecimiento."},
+		{Type: TypeOpsAlert, Label: "Alertas operativas", Description: "Avisa al equipo de plataforma cuando una condición crítica se cumple."},
+	}
+}
+
+func ValidType(value string) bool {
+	for _, item := range Catalog() {
+		if item.Type == value {
+			return true
+		}
+	}
+	return false
+}
+
+func CatalogItemFor(value string) (CatalogItem, bool) {
+	for _, item := range Catalog() {
+		if item.Type == value {
+			return item, true
+		}
+	}
+	return CatalogItem{}, false
+}
+
+// ValidRecipient keeps a conservative email shape; delivery errors are the
+// transport's business, malformed input never reaches it.
+func ValidRecipient(value string) bool {
+	value = strings.TrimSpace(strings.ToLower(value))
+	if len(value) < 3 || len(value) > 254 || strings.ContainsAny(value, " \t\r\n") {
+		return false
+	}
+	at := strings.IndexByte(value, '@')
+	return at > 0 && at < len(value)-1 && !strings.Contains(value[at+1:], "@")
+}
+
+// Content is the rendered plain-text message stored in the outbox.
+type Content struct {
+	Subject string
+	Body    string
+}
+
+// ClaimedMessage is a due message leased to a dispatcher.
+type ClaimedMessage struct {
+	ID, Type, Recipient, Subject, Body string
+	Attempts                           int
+}
+
+const templateFooter = "\n\n— Fudia\nEste correo es operativo; no respondas a esta dirección."
+
+// Render builds subject and body for a cataloged type. Data keys are fixed
+// per type; unknown keys are ignored so future templates stay compatible.
+func Render(kind string, data map[string]string) (Content, error) {
+	get := func(key string) string { return strings.TrimSpace(data[key]) }
+	switch kind {
+	case TypeSignup:
+		name := get("name")
+		if name == "" {
+			name = "el equipo"
+		}
+		organization := get("organization")
+		if organization == "" {
+			organization = "tu empresa"
+		}
+		link := get("appLink")
+		if link == "" {
+			link = "la aplicación de administración de Fudia"
+		} else {
+			link = link + "\n\nSi no puedes abrir el enlace, inicia sesión desde la aplicación de administración de Fudia."
+		}
+		return Content{
+			Subject: "Bienvenido a Fudia · " + organization,
+			Body: "Hola, " + name + ".\n\n" +
+				"Te registraron en Fudia para trabajar en " + organization + ".\n\n" +
+				"Inicia sesión con tu correo y la contraseña que te compartió quien te registró:\n" + link + "\n\n" +
+				"Si no esperabas este correo, avisa a tu administrador o ignóralo." + templateFooter,
+		}, nil
+	case TypePasswordRecovery:
+		name := get("name")
+		if name == "" {
+			name = "Hola"
+		} else {
+			name = "Hola, " + name
+		}
+		link := get("link")
+		if link == "" {
+			link = "Usa el enlace que te compartirá la pantalla de recuperación."
+		}
+		return Content{
+			Subject: "Recupera tu acceso a Fudia",
+			Body: name + ".\n\n" +
+				"Recibimos una solicitud para restablecer tu contraseña. El enlace caduca pronto:\n" + link + "\n\n" +
+				"Si no fuiste tú, ignora este correo: tu contraseña no cambia." + templateFooter,
+		}, nil
+	case TypeOpsAlert:
+		condition := get("condition")
+		if condition == "" {
+			condition = "Condición operativa"
+		}
+		detail := get("detail")
+		if detail == "" {
+			detail = "Revisa el panel de métricas del backend."
+		}
+		at := get("detectedAt")
+		if at == "" {
+			at = time.Now().UTC().Format("2006-01-02 15:04 MST")
+		}
+		return Content{
+			Subject: "Fudia · " + condition,
+			Body: "Se cumplió una condición operativa que exige revisión.\n\n" +
+				"Condición: " + condition + "\n" +
+				"Detalle: " + detail + "\n" +
+				"Detectada: " + at + "\n\n" +
+				"Consulta las métricas del backend (GET /internal/operations/metrics) para confirmar el estado." + templateFooter,
+		}, nil
+	default:
+		return Content{}, ErrUnknownType
+	}
+}
+
+type stringError string
+
+func (e stringError) Error() string { return string(e) }
+
+const ErrUnknownType = stringError("mailing type not cataloged")

@@ -11,6 +11,10 @@ import (
 	deliveryapp "github.com/foods-platform/foods-backend/internal/modules/delivery/application"
 	deliverypg "github.com/foods-platform/foods-backend/internal/modules/delivery/infrastructure/postgres"
 	deliveryhttp "github.com/foods-platform/foods-backend/internal/modules/delivery/transport/http"
+	mailingapp "github.com/foods-platform/foods-backend/internal/modules/mailing/application"
+	mailingpg "github.com/foods-platform/foods-backend/internal/modules/mailing/infrastructure/postgres"
+	mailingsender "github.com/foods-platform/foods-backend/internal/modules/mailing/providers/sender"
+	mailinghttp "github.com/foods-platform/foods-backend/internal/modules/mailing/transport/http"
 	menuapp "github.com/foods-platform/foods-backend/internal/modules/menu/application"
 	menufiles "github.com/foods-platform/foods-backend/internal/modules/menu/infrastructure/files"
 	menugcs "github.com/foods-platform/foods-backend/internal/modules/menu/infrastructure/gcs"
@@ -104,7 +108,7 @@ func (m reservationMaintenance) RetainForfeitedDeposits(ctx context.Context) (in
 	return m.deposits.RetainForfeitedDeposits(ctx)
 }
 
-func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Events, payPush paydetectapp.Pusher) (*httpapi.API, *deliveryMaintenance, reservationMaintenance) {
+func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Events, payPush paydetectapp.Pusher) (*httpapi.API, *deliveryMaintenance, reservationMaintenance, mailingMaintenance) {
 	// Composition is the only layer that knows concrete PostgreSQL adapters.
 	// A single unit of work and shared stateless adapters preserve transactions
 	// across Orders, Inventory, Billing and tenant onboarding.
@@ -159,6 +163,17 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 	concierge := conciergeapp.New(conciergepg.New(db), menu, orders, audit).WithBranding(profiles).WithCustomers(customers).WithNotices(notices)
 	concierge.WithDirectory(conciergepg.New(db), platform, work)
 	concierge.WithDeliveryTracking(dispatcher)
+
+	// Correo de la plataforma: switch por tipo en la base, kill-switch de
+	// entorno (MAILING_ENABLED), bandeja con reintentos y alertas operativas
+	// hacia el personal configurado. Sin transporte todo queda en silencio.
+	mailingSettings := mailingpg.NewSettings(db)
+	mailingMessages := mailingpg.NewMessages(db)
+	mailingTransport := mailingsender.FromEnvironment()
+	mailing := mailingapp.NewService(mailingSettings, mailingMessages, mailingTransport, mailingMaster, mailingAppLink, mailingOpsRecipients)
+	operationalReports := reportapp.NewOperationalReports(reportpg.New(db))
+	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports})
+
 	return httpapi.NewWithHandlers(httpapi.Handlers{
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).
@@ -182,15 +197,16 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 		Reporting:              reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo)),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
-		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments)),
+		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing)),
 		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)),
+		Mailing:                mailinghttp.New(mailing),
 		Customers:              customerhttp.New(customers),
 		InventoryStock:         inventoryhttp.NewStock(stock),
 		Purchasing:             purchasehttp.New(purchaseapp.New(purchasepg.New(db), work, audit, inventoryapp.NewPurchaseLedger(inventoryRepo))),
 		Orders:                 orderhttp.New(orders),
 		Notices:                noticehttp.New(notices),
 		InventoryUnits:         inventoryhttp.NewUnits(inventoryapp.NewUnits(inventorypg.NewUnits(db))),
-	}), &deliveryMaintenance{dispatcher: dispatcher, operators: operators, documents: fiscalDocuments}, reservationMaintenance{reservations, payments}
+	}), &deliveryMaintenance{dispatcher: dispatcher, operators: operators, documents: fiscalDocuments}, reservationMaintenance{reservations, payments}, mailingMaintenance{service: mailing, alerts: mailingAlerts}
 }
 
 // configurePayPush prepara el push de Fudia Pay (FCM_PROJECT_ID: proyecto de
@@ -223,3 +239,4 @@ func configureProductImages(ctx context.Context, db *pgxpool.Pool) (*menuapp.Pro
 	}
 	return menuapp.NewProductImages(menupg.NewImages(db), store), store.Close, nil
 }
+

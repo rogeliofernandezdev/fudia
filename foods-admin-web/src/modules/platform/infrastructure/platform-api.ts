@@ -2,7 +2,7 @@ import {ApiClientError,apiFetch} from "@/shared/api/client";
 import {beginPendingOperation,endPendingOperation,idempotencyHeader} from "@/shared/api/idempotency";
 import {expireBrowserSession} from "@/shared/session/expire-session";
 import type {SpecialTaxRegime,SpecialTaxStatus} from "@/shared/fiscal/special-tax";
-import type {ConciergeLimitOverride,ConciergeUsageDetail,ConciergeUsagePage,ConciergeUsageSettings,ConciergeUsageSettingsInput,Country,Currency,OrganizationSubscription,PlatformModule,PlatformOnboardingContext,PlatformOnboardingDraft,PlatformOrganizationDetail,PlatformOrganizationFilters,PlatformOrganizationPage,PlatformSubscriptionPlan,SubscriptionPlanDraft,PlatformWhatsAppChannel,PlatformWhatsAppChannelDraft,WhatsAppProviderOption,WhatsAppConnection,WhatsAppChannelHistory,DeliveryPartner,DeliveryPartnerDraft,DeliveryOperator,DeliveryOperatorDraft,DeliveryOperatorCredentials,OrganizationDelivery} from "../domain/types";
+import type {ConciergeLimitOverride,ConciergeUsageDetail,ConciergeUsagePage,ConciergeUsageSettings,ConciergeUsageSettingsInput,Country,Currency,MailingMessagesPage,MailingSettings,OrganizationSubscription,PlatformModule,PlatformOnboardingContext,PlatformOnboardingDraft,PlatformOrganizationDetail,PlatformOrganizationFilters,PlatformOrganizationPage,PlatformSubscriptionPlan,SubscriptionPlanDraft,PlatformWhatsAppChannel,PlatformWhatsAppChannelDraft,WhatsAppProviderOption,WhatsAppConnection,WhatsAppChannelHistory,DeliveryPartner,DeliveryPartnerDraft,DeliveryOperator,DeliveryOperatorDraft,DeliveryOperatorCredentials,OrganizationDelivery} from "../domain/types";
 import {optionalLimit} from "../domain/concierge-usage";
 
 async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
@@ -126,6 +126,19 @@ export async function changeOrganizationSubscription(input:{planId:string;billin
 
 export async function recordSubscriptionPayment(input:{amount:string;currency:string;status:"pending"|"paid"|"failed"|"refunded";provider:string;externalReference:string;paidAt:string},organizationId?:string,operationKey=""){
  return platformFetch<{id:string}>(`${subscriptionPath(organizationId)}/payments`,{method:"POST",...(operationKey?{headers:idempotencyHeader(operationKey)}:{}),body:JSON.stringify(input)});
+}
+
+/** Tipos de correo con su switch y el estado efectivo del transporte. */
+export async function listMailingSettings(){
+  return platformFetch<MailingSettings>("mailing/settings");
+}
+export async function setMailingSettingActive(type:string,active:boolean){
+  return platformFetch<MailingSettings>(`mailing/settings/${encodeURIComponent(type)}`,{method:"PATCH",body:JSON.stringify({active})});
+}
+/** Bandeja de correos enviados para verificar la entrega. */
+export async function listMailingMessages(input:{status:string;q:string;page:number;pageSize:number}){
+  const params=new URLSearchParams({q:input.q,status:input.status,page:String(input.page),pageSize:String(input.pageSize)});
+  return platformFetch<MailingMessagesPage>(`mailing/messages?${params.toString()}`);
 }
 
 export async function listPlatformWhatsAppChannels(){return platformFetch<{items:PlatformWhatsAppChannel[];providerOptions:WhatsAppProviderOption[]}>("whatsapp-channels",{cache:"no-store"});}

@@ -129,6 +129,7 @@ type Handlers struct {
 	PaymentMethods         PaymentMethodsHandler
 	IdentityAdministration IdentityAdministrationHandler
 	Identity               IdentityHandler
+	Mailing                MailingHandler
 	Customers              CustomerHandler
 	InventoryUnits         UnitHandler
 }
@@ -301,6 +302,11 @@ type PlatformHandler interface {
 	ListPlatformWhatsAppChannels(http.ResponseWriter, *http.Request)
 	CreatePlatformWhatsAppChannel(http.ResponseWriter, *http.Request)
 	UpdatePlatformWhatsAppChannel(http.ResponseWriter, *http.Request)
+}
+type MailingHandler interface {
+	Settings(http.ResponseWriter, *http.Request)
+	SetActive(http.ResponseWriter, *http.Request)
+	Messages(http.ResponseWriter, *http.Request)
 }
 type ConciergeUsageHandler interface {
 	OpenConciergeConversation(http.ResponseWriter, *http.Request)
