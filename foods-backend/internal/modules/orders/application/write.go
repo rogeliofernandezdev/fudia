@@ -39,7 +39,9 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	if tx.Replay {
 		return tx.Result, nil
 	}
-	if pointErr := a.resolveDeliveryPoint(ctx, s, &in); pointErr != nil {
+	// Con la transacción abierta, toda lectura usa su conexión: el contexto
+	// externo tomaría otra del pool y, con el pool lleno, ambas esperarían.
+	if pointErr := a.resolveDeliveryPoint(tx.Context(), s, &in); pointErr != nil {
 		return result, pointErr
 	}
 

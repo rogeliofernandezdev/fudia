@@ -628,7 +628,7 @@ func (a *Cash) Report(ctx context.Context, s scope, id string) (domain.CashShift
 		return result, paymentFailure(apperror.Unavailable, "cash_report_unavailable", "No pudimos cargar el resumen de caja.")
 	}
 	out.Shift.DetailsVisible = true
-	if out.Shift.Status == "open" && out.Shift.BlindClose && !a.canSeeExpected(ctx, s) {
+	if out.Shift.Status == "open" && out.Shift.BlindClose && !a.canSeeExpected(tx.Context(), s) {
 		return result, paymentFailure(apperror.Forbidden, "cash_report_blind_close", "El detalle de este cierre ciego estará disponible después de cerrar el turno.")
 	}
 	if err = tx.Commit(ctx); err != nil {

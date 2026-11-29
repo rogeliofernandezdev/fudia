@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS delivery_dispatch_offers_one_accepted_idx;

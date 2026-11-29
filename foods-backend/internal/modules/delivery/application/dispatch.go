@@ -195,11 +195,12 @@ func (a *Dispatcher) syncOrder(ctx context.Context, s scope, orderID string) err
 	if err != nil {
 		return err
 	}
-	if err = tx.Commit(ctx); err != nil {
+	// El aviso a caja se guarda en la misma transacción: si el despacho se
+	// revierte, no queda un aviso de algo que no ocurrió.
+	if err = a.publish(tx.Context(), s, notice); err != nil {
 		return err
 	}
-	a.publish(ctx, s, notice)
-	return nil
+	return tx.Commit(ctx)
 }
 
 // settleFee deja el costo de envío donde corresponde dentro de la transacción: con
@@ -232,10 +233,13 @@ func (a *Dispatcher) settleFee(ctx context.Context, s scope, orderID string) err
 	return nil
 }
 
-func (a *Dispatcher) publish(ctx context.Context, s scope, notice *noticecontracts.Notice) {
-	if notice != nil && a.notices != nil {
-		_ = a.notices.Publish(ctx, s, *notice)
+// publish guarda el aviso a caja con el contexto de la transacción del
+// despacho; se confirma o revierte junto con ella.
+func (a *Dispatcher) publish(ctx context.Context, s scope, notice *noticecontracts.Notice) error {
+	if notice == nil || a.notices == nil {
+		return nil
 	}
+	return a.notices.Publish(ctx, s, *notice)
 }
 
 // sync aplica, dentro de la transacción, lo que corresponde al estado actual
@@ -465,10 +469,12 @@ func (a *Dispatcher) Retry(ctx context.Context, s scope, orderID string) (domain
 	if err != nil {
 		return fail(err)
 	}
+	if err = a.publish(tctx, s, notice); err != nil {
+		return fail(err)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return fail(err)
 	}
-	a.publish(ctx, s, notice)
 	return a.Dispatch(ctx, s, orderID)
 }
 
@@ -625,6 +631,11 @@ func (a *Dispatcher) act(ctx context.Context, action, token string, authorized f
 	case domain.ActionFail:
 		result.Outcome, err = a.fail(tctx, s, st)
 	}
+	if errors.Is(err, ErrOfferTaken) {
+		// Otra central ganó la aceptación: se revierte lo hecho en esta transacción.
+		result.Outcome = domain.OutcomeTaken
+		return result, nil
+	}
 	if err != nil {
 		var known *apperror.Error
 		if errors.As(err, &known) {
@@ -659,10 +670,12 @@ func (a *Dispatcher) act(ctx context.Context, action, token string, authorized f
 			return handoffFailure(err)
 		}
 	}
+	if err = a.publish(tctx, s, notice); err != nil {
+		return fail(err)
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return fail(err)
 	}
-	a.publish(ctx, s, notice)
 	return result, nil
 }
 

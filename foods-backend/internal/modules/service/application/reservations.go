@@ -49,6 +49,10 @@ type ReservationRepository interface {
 	ExpireOverdue(context.Context, int) ([]domain.ExpiredReservation, error)
 }
 
+// errReservationTaken: la base rechazó el horario (reservations_table_no_overlap)
+// porque otra reserva de la mesa se confirmó entre la validación y el guardado.
+var errReservationTaken = serviceFailure(apperror.Conflict, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
+
 // ReservationDefaults son los valores del local que toma una reserva nueva.
 type ReservationDefaults struct {
 	ToleranceMinutes int
@@ -119,7 +123,10 @@ func (a *Reservations) validateReferences(ctx context.Context, s scope, in domai
 			return serviceFailure(apperror.Invalid, "reservation_unavailable", "No pudimos validar la disponibilidad de la mesa.")
 		}
 		if conflict {
-			return serviceFailure(apperror.Invalid, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
+			// 409 en ambos caminos: la validación de la aplicación y la
+			// restricción reservations_table_no_overlap describen el mismo
+			// conflicto con el estado actual de la mesa.
+			return serviceFailure(apperror.Conflict, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
 		}
 	}
 	return nil
@@ -176,6 +183,9 @@ func (a *Reservations) Create(ctx context.Context, s scope, in domain.Reservatio
 		return result, err
 	}
 	item, err := a.repo.Create(tx.Context(), s, in, startsAt)
+	if errors.Is(err, ErrConflict) {
+		return result, errReservationTaken
+	}
 	if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos registrar la reserva.")
 	}
@@ -221,6 +231,9 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 		return result, err
 	}
 	item, err := a.repo.Update(tx.Context(), s, id, in, startsAt)
+	if errors.Is(err, ErrConflict) {
+		return result, errReservationTaken
+	}
 	if errors.Is(err, ErrNotFound) {
 		return result, serviceFailure(apperror.NotFound, "reservation_not_found", "La reserva no existe.")
 	}
@@ -322,16 +335,34 @@ func (a *Reservations) SetStatus(ctx context.Context, s scope, id, status, depos
 const ExpireBatch = 200
 
 // ExpireOverdue cancela como «No asistió» las reservas cuya tolerancia venció y
-// avisa a caja en la campana. El aviso es de mejor esfuerzo: la reserva ya quedó
-// vencida aunque falle la publicación.
+// avisa a caja en la campana. Vencimiento y avisos se confirman juntos: si un
+// aviso no se puede guardar, el lote se revierte y el siguiente barrido lo
+// reintenta, sin reservas vencidas sin aviso ni avisos de reservas que siguen
+// abiertas. La auditoría se registra después del commit.
 func (a *Reservations) ExpireOverdue(ctx context.Context) (int, error) {
-	expired, err := a.repo.ExpireOverdue(ctx, ExpireBatch)
+	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	expired, err := a.repo.ExpireOverdue(tx.Context(), ExpireBatch)
+	if err != nil {
+		return 0, err
+	}
+	if a.notices != nil {
+		for _, item := range expired {
+			s := scope{OrganizationID: item.OrganizationID, LocationID: item.LocationID}
+			if err = a.notices.Publish(tx.Context(), s, noticecontracts.ReservationNoShow(item.ID, item.CustomerName, item.Guests, item.LocalTime, item.TableName, item.Deposit)); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return 0, err
+	}
 	for _, item := range expired {
 		s := scope{OrganizationID: item.OrganizationID, LocationID: item.LocationID}
 		_ = a.audit.Record(ctx, s, "reservation.no_show_expired", "reservation", item.ID)
-		if a.notices != nil {
-			_ = a.notices.Publish(ctx, s, noticecontracts.ReservationNoShow(item.ID, item.CustomerName, item.Guests, item.LocalTime, item.TableName, item.Deposit))
-		}
 	}
-	return len(expired), err
+	return len(expired), nil
 }

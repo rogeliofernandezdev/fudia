@@ -400,11 +400,11 @@ func TestReservationsPersistCapacityAndSchedule(t *testing.T) {
 	overlapReq = overlapReq.WithContext(context.WithValue(overlapReq.Context(), scopeKey{}, s))
 	overlapRec := httptest.NewRecorder()
 	api.createReservation(overlapRec, overlapReq)
-	if overlapRec.Code != 400 || !strings.Contains(overlapRec.Body.String(), "reservation_conflict") {
+	if overlapRec.Code != 409 || !strings.Contains(overlapRec.Body.String(), "reservation_conflict") {
 		t.Fatalf("overlapping reservation must conflict: %d %s", overlapRec.Code, overlapRec.Body.String())
 	}
 	conflict := create(2)
-	if conflict.Code != 400 || !strings.Contains(conflict.Body.String(), "reservation_conflict") {
+	if conflict.Code != 409 || !strings.Contains(conflict.Body.String(), "reservation_conflict") {
 		t.Fatalf("same table/time must conflict: %d %s", conflict.Code, conflict.Body.String())
 	}
 

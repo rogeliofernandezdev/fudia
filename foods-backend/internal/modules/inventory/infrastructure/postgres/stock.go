@@ -136,14 +136,22 @@ func (r *Stock) LockBalance(ctx context.Context, s scope, inventoryItemID string
 	`, s.OrganizationID, s.LocationID, inventoryItemID).Scan(&out.ProductID, &out.Name, &out.Unit, &out.Quantity, &out.AverageUnitCost)
 	return out, stockError(err)
 }
+// movementSourceLineSQL traduce la línea del evento: domain.TransactionSourceLine
+// se identifica con la transacción que aplica el evento (pg_current_xact_id).
+const movementSourceLineSQL = `CASE WHEN $15::text='` + domain.TransactionSourceLine + `' THEN 'tx:'||pg_current_xact_id()::text ELSE $15::text END`
+
 const insertMovementSQL = `
 		INSERT INTO stock_movements(
 		  organization_id,location_id,product_id,inventory_item_id,movement_type,
 		  quantity_delta,balance_after,source_type,source_id,note,created_by,
-		  unit_cost,value_delta,balance_value_after
+		  unit_cost,value_delta,balance_value_after,source_line
 		)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,` + movementSourceLineSQL + `)
 	`
+
+// movementSourceEventConflict infiere stock_movements_source_event_idx (000170).
+const movementSourceEventConflict = `ON CONFLICT (organization_id,source_type,source_id,source_line,inventory_item_id,movement_type)
+		  WHERE source_line<>'' OR source_type NOT IN ('order','purchase_receipt','purchase_return')`
 
 func movementUser(s scope) *string {
 	if strings.TrimSpace(s.UserID) == "" {
@@ -153,9 +161,24 @@ func movementUser(s scope) *string {
 	return &v
 }
 
+// SaveMovement guarda un movimiento cuyo saldo ya se actualizó. Un evento de
+// origen repetido viola stock_movements_source_event_idx y revierte la
+// transacción entera, incluido ese saldo; los productores que pueden recibir
+// la misma línea dos veces consultan antes MovementRecorded.
 func (r *Stock) SaveMovement(ctx context.Context, s scope, m application.Movement) error {
-	_, err := r.db(ctx).Exec(ctx, insertMovementSQL, s.OrganizationID, s.LocationID, m.ProductID, m.ItemID, m.Type, m.Delta, m.Balance, m.SourceType, m.SourceID, m.Note, movementUser(s), m.UnitCost, m.ValueDelta, m.BalanceValue)
+	_, err := r.db(ctx).Exec(ctx, insertMovementSQL, s.OrganizationID, s.LocationID, m.ProductID, m.ItemID, m.Type, m.Delta, m.Balance, m.SourceType, m.SourceID, m.Note, movementUser(s), m.UnitCost, m.ValueDelta, m.BalanceValue, m.SourceLine)
 	return err
+}
+
+// MovementRecorded indica si el evento de origen ya tiene su movimiento.
+func (r *Stock) MovementRecorded(ctx context.Context, s scope, m application.Movement) (bool, error) {
+	var recorded bool
+	err := r.db(ctx).QueryRow(ctx, `
+		SELECT EXISTS(SELECT 1 FROM stock_movements
+		  WHERE organization_id=$1 AND source_type=$2 AND source_id=$3::uuid AND source_line=$4
+		    AND inventory_item_id=$5::uuid AND movement_type=$6)`,
+		s.OrganizationID, m.SourceType, m.SourceID, m.SourceLine, m.ItemID, m.Type).Scan(&recorded)
+	return recorded, err
 }
 func (r *Stock) RetailCategoryAllowed(ctx context.Context, s scope, organizationID string, in domain.InventoryEntryInput) (bool, error) {
 	var categoryAllowed bool

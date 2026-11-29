@@ -20,6 +20,9 @@ var (
 	ErrNotFound             = errors.New("delivery record not found")
 	ErrDuplicatePhone       = errors.New("delivery partner phone already registered")
 	ErrOrderMismatch        = errors.New("delivery partner order does not match the registered partners")
+	// ErrOfferTaken: la aceptación perdió contra otra central (el despacho ya no
+	// buscaba central o la oferta ya no estaba pendiente). La transacción se revierte.
+	ErrOfferTaken = errors.New("delivery offer already taken")
 	uuidPattern             = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	errPartnerNotFound      = failure(apperror.NotFound, "delivery_partner_not_found", "La central no existe.")
 	errLocationNotFound     = failure(apperror.NotFound, "location_not_found", "El local no existe.")

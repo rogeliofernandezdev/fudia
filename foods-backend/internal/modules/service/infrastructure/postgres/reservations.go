@@ -179,7 +179,7 @@ func (r *Reservations) Seat(ctx context.Context, s scope, id, tableID string) (b
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
-	return seated, err
+	return seated, serviceError(err)
 }
 
 func (r *Reservations) LockSeatingTable(ctx context.Context, s scope, id, tableID string) (string, error) {

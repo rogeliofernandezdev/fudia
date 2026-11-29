@@ -64,7 +64,7 @@ func (r *Orders) AccountPaid(ctx context.Context, s scope, o domain.Order) (bool
 	return paid, orderError(err)
 }
 func (r *Orders) IdentifyRound(ctx context.Context, s scope, roundID string, in application.AppendInput) (int64, error) {
-	tag, err := r.db(ctx).Exec(ctx, `UPDATE order_kitchen_rounds SET request_key=$2 WHERE id=$1`, roundID, in.RequestKey)
+	tag, err := r.db(ctx).Exec(ctx, `UPDATE order_kitchen_rounds SET request_key=$2 WHERE id=$1 AND organization_id=$3 AND location_id=$4`, roundID, in.RequestKey, s.OrganizationID, s.LocationID)
 	return tag.RowsAffected(), orderError(err)
 }
 func (r *Orders) ReopenForAppend(ctx context.Context, s scope, o domain.Order) (int64, error) {

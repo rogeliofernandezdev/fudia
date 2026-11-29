@@ -45,6 +45,16 @@ Delivery llama los puertos transaccionales de Orders mediante composición; no
 se abren transacciones anidadas. Volver a delivery propio restaura el envío en la
 misma transacción. La recogida valida y actualiza pedido y despacho juntos.
 
+Desde la migración 000168 (2026-11-29) la aceptación también está protegida en
+la base: `Accept` pasa el despacho a `accepted` solo si sigue en `searching` y
+la oferta está `pending` en la vuelta vigente, y comprueba las filas afectadas;
+si perdió contra otra central devuelve `taken` y revierte su transacción. El
+índice único parcial `delivery_dispatch_offers_one_accepted_idx` admite una sola
+oferta aceptada por despacho (liberar la deja `withdrawn`). El motorizado vive
+en columnas del despacho, así que ya tiene una sola asignación vigente. El aviso
+`delivery_unassigned` a caja se guarda en la misma transacción que el despacho
+(barrido, reintento y acciones de la central): un rollback no deja aviso.
+
 Los botones aceptados exigen la vuelta y central vigentes. Un botón de otra
 vuelta o de una asignación retirada devuelve `taken`, incluso si esa oferta
 había sido aceptada. El doble toque de la asignación vigente sigue siendo

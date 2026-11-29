@@ -257,6 +257,20 @@ pedidos registrados por el personal no avisan al cliente.
   (`preferred_channel='phone'`). Comparte el candado consultivo de Concierge
   (`concierge_customer|empresa|dígitos`) para no duplicar el número entre
   reservas y pedidos. Sin teléfono no crea cliente.
+- Migración 000169 (2026-11-29): la restricción `reservations_table_no_overlap`
+  (`EXCLUDE USING gist`, extensión `btree_gist`) impide en la base dos reservas
+  activas (`pending`, `confirmed`, `seated`) de la misma mesa con horarios
+  cruzados. Repite `Overlaps`: intervalo semiabierto `[inicio, inicio +
+  duración)`, sin tolerancia; horarios contiguos y reservas canceladas, sin
+  asistencia o atendidas no bloquean. El rango se arma en UTC sin zona porque
+  `timestamptz + interval` no es inmutable. La aplicación conserva su bloqueo de
+  mesa y su validación; tanto la validación de la aplicación como la carrera
+  detectada por la base responden 409 `reservation_conflict` en alta y
+  edición, y «En mesa» 409 `table_unavailable`. La migración rechaza aplicarse si ya existen pares
+  cruzados y no los modifica. Límite conocido: «En mesa» ignora una reserva
+  pendiente cuya tolerancia venció; hasta que el barrido (cada minuto) la pase a
+  «No asistió», la restricción todavía la cuenta y sentar a otra reserva en ese
+  mismo horario responde 409.
 
 ## Reservas: hora y tolerancia de llegada (migración 000149, 2026-11-26)
 
@@ -788,6 +802,33 @@ por su cuenta.
 `stock_balances` se modifica dentro de la misma transacción que registra el
 `stock_movements` correspondiente. El saldo tiene una restricción de base de
 datos que impide valores negativos.
+
+### Identidad del evento de Kárdex (migración 000170, 2026-11-29)
+
+`stock_movements.source_line` y el índice único parcial
+`stock_movements_source_event_idx` (`organization_id, source_type, source_id,
+source_line, inventory_item_id, movement_type`) aseguran que un mismo evento de
+origen deje un solo movimiento:
+
+| Origen | `source_line` | Secuencias legítimas |
+| --- | --- | --- |
+| `inventory_entry`, `inventory_adjustment` | vacío: una línea por documento | cada entrada o ajuste es otro documento |
+| `inventory_transfer` | vacío: un artículo una vez por transferencia | salida y entrada difieren en el tipo |
+| `purchase_receipt` | línea de la orden de compra | recepciones parciales son otros documentos |
+| `purchase_return` | línea de la recepción devuelta | devoluciones parciales son otros documentos |
+| `order` | `tx:<pg_current_xact_id()>` | alta, cada ronda, edición y cancelación son transacciones distintas bajo el bloqueo del pedido |
+
+Repetir el evento es una repetición idempotente: el consumo de pedidos inserta
+el movimiento con `ON CONFLICT DO NOTHING` y actualiza el saldo en la misma
+sentencia solo si lo insertó; `PurchaseLedger` consulta `MovementRecorded` con
+el saldo bloqueado y no vuelve a sumar ni restar. Entradas, ajustes y
+transferencias crean su documento en la misma transacción: un conflicto ahí
+solo puede ser un error de programación y revierte todo. El reintento de una
+petición sigue cubierto por la idempotencia de cada operación; la identidad de
+Kárdex es el respaldo de la base. Los movimientos históricos de pedidos,
+recepciones y devoluciones no guardaron su línea: quedan con `source_line=''` y
+fuera del índice (no se reescribe la tabla). La migración rechaza aplicarse si
+las entradas, ajustes o transferencias históricas ya tienen repetidos.
 
 ## Alérgenos
 

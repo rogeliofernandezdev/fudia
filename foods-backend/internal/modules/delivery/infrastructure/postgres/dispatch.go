@@ -155,25 +155,47 @@ func (r *Repository) RespondOffer(ctx context.Context, s scope, offerID, status 
 }
 
 // Accept registra la aceptación, retira las demás ofertas pendientes y deja la
-// central como responsable del reparto.
+// central como responsable del reparto. Cada paso es condicional: el despacho
+// solo pasa a `accepted` si sigue buscando central en la vuelta de la oferta, y
+// la oferta solo si sigue pendiente. Si otra aceptación ganó (aunque el bloqueo
+// de la aplicación se saltara), devuelve application.ErrOfferTaken sin abortar
+// la transacción; quien llama la revierte. El índice único
+// delivery_dispatch_offers_one_accepted_idx es el último respaldo.
 func (r *Repository) Accept(ctx context.Context, s scope, dispatchID, offerID string) error {
-	if err := r.RespondOffer(ctx, s, offerID, domain.OfferAccepted); err != nil {
-		return err
-	}
-	if _, err := r.db(ctx).Exec(ctx, `
-		UPDATE delivery_dispatch_offers SET status='withdrawn'
-		WHERE dispatch_id=$1 AND organization_id=$2 AND status='pending' AND id<>$3`, dispatchID, s.OrganizationID, offerID); err != nil {
-		return err
-	}
+	// El despacho es el punto de serialización: un UPDATE concurrente espera la
+	// fila y vuelve a evaluar status='searching' sobre la versión confirmada.
 	// El envío pasa a la central: se recuerda en el despacho (si ya se había
 	// cedido en una vuelta anterior, se conserva el monto recordado).
-	_, err := r.db(ctx).Exec(ctx, `
+	tag, err := r.db(ctx).Exec(ctx, `
 		UPDATE delivery_dispatches d
 		SET status='accepted',accepted_partner_id=f.partner_id,accepted_at=now(),updated_at=now(),
 		    partner_fee=CASE WHEN d.fee_released THEN d.partner_fee ELSE o.delivery_fee END
 		FROM delivery_dispatch_offers f, orders o
-		WHERE d.id=$1 AND d.organization_id=$2 AND f.id=$3 AND f.dispatch_id=d.id
+		WHERE d.id=$1 AND d.organization_id=$2 AND d.status='searching'
+		  AND f.id=$3 AND f.dispatch_id=d.id AND f.organization_id=d.organization_id
+		  AND f.status='pending' AND f.round=d.round
 		  AND o.id=d.order_id AND o.organization_id=d.organization_id`, dispatchID, s.OrganizationID, offerID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return application.ErrOfferTaken
+	}
+	tag, err = r.db(ctx).Exec(ctx, `
+		UPDATE delivery_dispatch_offers SET status='accepted',responded_at=now()
+		WHERE id=$1 AND organization_id=$2 AND dispatch_id=$3 AND status='pending'`, offerID, s.OrganizationID, dispatchID)
+	if uniqueViolation(err) {
+		return application.ErrOfferTaken
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return application.ErrOfferTaken
+	}
+	_, err = r.db(ctx).Exec(ctx, `
+		UPDATE delivery_dispatch_offers SET status='withdrawn'
+		WHERE dispatch_id=$1 AND organization_id=$2 AND status='pending' AND id<>$3`, dispatchID, s.OrganizationID, offerID)
 	return err
 }
 
