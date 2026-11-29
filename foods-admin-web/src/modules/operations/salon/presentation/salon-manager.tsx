@@ -12,6 +12,7 @@ import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,Sear
 import {ComandaView} from "../../orders/presentation/comanda-view";
 import type {Draft,Order} from "../domain/types";
 import {newOperationKey} from "@/shared/api/idempotency";
+import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {createSalonOrder,getSalonFloor,getSalonOrder,sendSalonOrder,updateSalonOrder,updateSalonOrderStatus} from "../infrastructure/salon-api";
 import {useFeedback} from "@/providers/feedback-provider";
 import {useSession} from "@/providers/session-context";
@@ -81,6 +82,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const[additionKey,setAdditionKey]=useState<string|null>(null);
   // Clave del intento de alta de comanda: nace al abrir la mesa y sobrevive a los reintentos del mismo intento.
   const[createKey,setCreateKey]=useState<string|null>(null);
+  const[editKey,setEditKey]=useState<string|null>(null);
+  const intents=useIntentKeys();
   const[clock,setClock]=useState(()=>Date.now());
   // Advance timers locally even if a background request is delayed; no page reload.
   useEffect(()=>{
@@ -108,8 +111,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const invalidate=useCallback(()=>Promise.all(["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]}))),[qc]);
 
   const advance=useMutation({
-    mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendSalonOrder(v.id):updateSalonOrderStatus(v.id,v.status),
-    onSuccess:(order)=>{const refresh=invalidate();if(order.status!=="entregado")notify({tone:"success",title:"Pedido actualizado",message:"El estado fue actualizado correctamente."});return refresh},
+    mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendSalonOrder(v.id,intents.keyFor(`send:${v.id}`)):updateSalonOrderStatus(v.id,v.status,intents.keyFor(`status:${v.id}:${v.status}`)),
+    onSuccess:(order,v)=>{intents.settle(v.status==="confirmado"?`send:${v.id}`:`status:${v.id}:${v.status}`);const refresh=invalidate();if(order.status!=="entregado")notify({tone:"success",title:"Pedido actualizado",message:"El estado fue actualizado correctamente."});return refresh},
     onError:e=>notify({tone:"danger",title:"No se pudo actualizar el pedido",message:e.message}),
   });
   const create=useMutation({
@@ -130,11 +133,12 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     },
   });
   const update=useMutation({
-    mutationFn:({id,v}:{id:string;v:Draft})=>additionKey?addOrderConsumption(id,v,additionKey):updateSalonOrder(id,v),
+    mutationFn:({id,v}:{id:string;v:Draft})=>additionKey?addOrderConsumption(id,v,additionKey):updateSalonOrder(id,v,editKey??newOperationKey()),
     onSuccess:o=>{
       setDraft(null);
       setEditingOrderId(null);
       setAdditionKey(null);
+      setEditKey(null);
       setDetailId(null);
       invalidate();
       void qc.invalidateQueries({queryKey:["salon-floor"]});
@@ -150,8 +154,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     },
   });
   const cancel=useMutation({
-    mutationFn:(o:Order)=>updateSalonOrderStatus(o.id,"cancelado"),
-    onSuccess:()=>{setCancelTarget(null);invalidate();setDetailId(null);notify({tone:"success",title:"Pedido cancelado",message:"La mesa quedó libre."})},
+    mutationFn:(o:Order)=>updateSalonOrderStatus(o.id,"cancelado",intents.keyFor(`status:${o.id}:cancelado`)),
+    onSuccess:(_,o)=>{intents.settle(`status:${o.id}:cancelado`);setCancelTarget(null);invalidate();setDetailId(null);notify({tone:"success",title:"Pedido cancelado",message:"La mesa quedó libre."})},
     onError:e=>notify({tone:"danger",title:"No se pudo cancelar el pedido",message:e.message}),
   });
 
@@ -167,13 +171,14 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const occupiedCount=tables.filter(t=>t.order||t.reservation?.status==="seated").length;
   const freeCount=tables.filter(t=>!t.order&&!t.reservation).length;
   const openTotal=tables.reduce((sum,t)=>sum+Number(t.order?.total??0),0);
-  const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null);setCreateKey(null)};
+  const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null);setCreateKey(null);setEditKey(null)};
   const openNewDraft=(tableId:string)=>{const table=tables.find(t=>t.id===tableId);if(table?.reservation&&table.reservation.status!=="seated")return;setEditingOrderId(null);setAdditionKey(null);setCreateKey(newOperationKey());setDraft({...emptyDraft(tableId),customerName:table?.reservation?.customerName??""})};
   const addProducts=(o:Order)=>{setAdditionKey(crypto.randomUUID());setEditingOrderId(o.id);setDraft({...emptyDraft(o.tableId),customerName:o.customerName});setDetailId(null)};
   const editOrder=(o:Order)=>{
     if(!canManage||!canManageOrderService(o,user?.id))return;
     if(!isEditableOrder(o))return;
     setEditingOrderId(o.id);
+    setEditKey(newOperationKey());
     setDraft(draftFromOrder(o));
     setDetailId(null);
   };

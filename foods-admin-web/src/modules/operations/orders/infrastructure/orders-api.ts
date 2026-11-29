@@ -36,13 +36,14 @@ export function getOrder(id:string){
 }
 
 /** «Enviar comanda»: pasa a Cocina lo guardado sin enviar y deja a quien lo envía como responsable. */
-export function sendOrder(id:string){
-  return apiFetch<Order>(`orders/${id}/send`,{method:"POST"});
+export function sendOrder(id:string,operationKey:string){
+  return apiFetch<Order>(`orders/${id}/send`,{method:"POST",headers:idempotencyHeader(operationKey)});
 }
 
-export function updateOrderStatus(id:string,status:string){
+export function updateOrderStatus(id:string,status:string,operationKey:string){
   return apiFetch<Order>(`orders/${id}/status`,{
     method:"PATCH",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({status}),
   });
 }

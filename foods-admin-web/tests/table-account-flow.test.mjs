@@ -18,6 +18,7 @@ const controls=compile("presentation/order-service-controls.tsx",name=>{
  if(name==="@/providers")return{useSession:()=>({user:{id:userId},can:()=>manage}),useFeedback:()=>({notify:v=>feedback.push(v)})};
  if(name==="@tanstack/react-query")return{useQueryClient:()=>({setQueryData:()=>{},invalidateQueries:q=>invalidations.push(q.queryKey)}),useMutation:config=>{mutations.push(config);return{isPending:false,mutate:v=>mutations.push(v)}}};
  if(name.endsWith("service-api"))return{closeOrderAccount:id=>({id})};
+ if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
  if(name.endsWith(".css"))return{};
  return require(name);
 });
@@ -58,12 +59,12 @@ test("la cuenta muestra agregar y cerrar, nunca reabrir ni liberar manualmente",
  userId="other";assert.equal(controls.OrderAccountActions({order}),null);userId="waiter";
 });
 test("transiciones operativas invalidan las vistas sin modal exitoso; errores explícitos",()=>{
- const config=mutations.find(m=>m.onSuccess);config.onSuccess({id:"order"});assert.equal(feedback.length,0);
+ const config=mutations.find(m=>m.onSuccess);config.onSuccess({id:"order"},{orderId:"order"});assert.equal(feedback.length,0);
  for(const key of ["orders","salon-floor","pos-orders","kitchen-tickets","dashboard","sales"])assert.ok(invalidations.some(q=>q[0]===key));
  config.onError(new Error("No disponible"));assert.equal(feedback.at(-1).tone,"danger");assert.equal(feedback.at(-1).message,"No disponible");
 });
 test("agregar envía únicamente productos nuevos y la clave de reintento",()=>{
- const calls=[];const api=compile("infrastructure/service-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(url,options)=>calls.push({url,options})}:require(name));
+ const calls=[];const api=compile("infrastructure/service-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(url,options)=>calls.push({url,options})}:name==="@/shared/api/idempotency"?{idempotencyHeader:key=>({"Idempotency-Key":key})}:require(name));
  api.addOrderConsumption("order",{lines:[{productId:"product",qty:2,note:"Sin hielo",selections:[],unitPrice:999,lineKey:"local"},{productId:"lomo",qty:1,note:"",selections:[],modifiers:[{groupId:"g",groupName:"Término",optionId:"o",name:"A punto",surcharge:0}],unitPrice:32,lineKey:"lomo-1"}]},"request-key");
  assert.equal(calls[0].url,"orders/order/items");assert.equal(calls[0].options.method,"POST");assert.deepEqual(JSON.parse(calls[0].options.body),{requestKey:"request-key",items:[{productId:"product",qty:2,note:"Sin hielo",selections:[],modifiers:[]},{productId:"lomo",qty:1,note:"",selections:[],modifiers:[{groupId:"g",optionId:"o"}]}]});
 });

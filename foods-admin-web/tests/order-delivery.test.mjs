@@ -40,9 +40,9 @@ test("cocina prepara y delivery despacha",()=>{
  assert.equal(nextOrderAction({...ready,status:"nuevo"}).label,"Enviar comanda");
  assert.equal(nextOrderAction({...ready,status:"confirmado",serviceItems:[{status:"confirmado"},{status:"nuevo"}]}).label,"Enviar comanda");
  assert.equal(nextOrderAction({...ready,status:"confirmado",serviceItems:[{status:"confirmado"}]}),null);
- assert.match(read("modules/operations/orders/presentation/orders-manager.tsx"),/v\.status==="confirmado"\?sendOrder\(v\.id\)/,"Pedidos envía con POST /send");
- assert.match(read("modules/operations/salon/presentation/salon-manager.tsx"),/v\.status==="confirmado"\?sendSalonOrder\(v\.id\)/,"Salón envía con POST /send");
- assert.match(read("modules/operations/orders/infrastructure/orders-api.ts"),/orders\/\$\{id\}\/send`,\{method:"POST"\}/);
+ assert.match(read("modules/operations/orders/presentation/orders-manager.tsx"),/v\.status==="confirmado"\?sendOrder\(v\.id,intents\.keyFor\(`send:\$\{v\.id\}`\)\)/,"Pedidos envía con POST /send");
+ assert.match(read("modules/operations/salon/presentation/salon-manager.tsx"),/v\.status==="confirmado"\?sendSalonOrder\(v\.id,intents\.keyFor\(`send:\$\{v\.id\}`\)\)/,"Salón envía con POST /send");
+ assert.match(read("modules/operations/orders/infrastructure/orders-api.ts"),/orders\/\$\{id\}\/send`,\{method:"POST",headers:idempotencyHeader\(operationKey\)\}/);
  assert.equal(nextOrderAction({...ready,channel:"delivery",status:"en_camino",remainingAmount:"0"}).status,"entregado");
 });
 test("fuera del salón primero se cobra y luego se entrega",()=>{

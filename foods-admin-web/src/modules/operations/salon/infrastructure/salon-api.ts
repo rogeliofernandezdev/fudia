@@ -18,9 +18,9 @@ function linesPayload(draft:Draft){
 export function getSalonFloor(){return apiFetch<{items:FloorTable[]}>("orders/floor")}
 export function getSalonOrder(id:string){return apiFetch<Order>(`orders/${id}`)}
 /** «Enviar comanda» de la mesa: pasa a Cocina lo guardado sin enviar (también las rondas del bot). */
-export function sendSalonOrder(id:string){return apiFetch<Order>(`orders/${id}/send`,{method:"POST"})}
-export function updateSalonOrderStatus(id:string,status:string){
- return apiFetch<Order>(`orders/${id}/status`,{method:"PATCH",body:JSON.stringify({status})});
+export function sendSalonOrder(id:string,operationKey:string){return apiFetch<Order>(`orders/${id}/send`,{method:"POST",headers:idempotencyHeader(operationKey)})}
+export function updateSalonOrderStatus(id:string,status:string,operationKey:string){
+ return apiFetch<Order>(`orders/${id}/status`,{method:"PATCH",headers:idempotencyHeader(operationKey),body:JSON.stringify({status})});
 }
 export function createSalonOrder(draft:Draft,sendToKitchen:boolean,operationKey:string){
  return apiFetch<Order>("orders",{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify({
@@ -29,8 +29,8 @@ export function createSalonOrder(draft:Draft,sendToKitchen:boolean,operationKey:
   sendToKitchen,
  })});
 }
-export function updateSalonOrder(id:string,draft:Draft){
- return apiFetch<Order>(`orders/${id}`,{method:"PATCH",body:JSON.stringify({
+export function updateSalonOrder(id:string,draft:Draft,operationKey:string){
+ return apiFetch<Order>(`orders/${id}`,{method:"PATCH",headers:idempotencyHeader(operationKey),body:JSON.stringify({
   customerName:draft.customerName,customerPhone:draft.customerPhone,address:draft.address,reference:draft.reference,
   notes:draft.notes,deliveryFee:Number(draft.deliveryFee)||0,items:linesPayload(draft),
  })});

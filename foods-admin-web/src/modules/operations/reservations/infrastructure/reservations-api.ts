@@ -20,10 +20,9 @@ function payload(draft:ReservationDraft){
     notes:draft.notes.trim(),
   };
 }
-/** La clave de intento aplica solo al alta: editar una reserva existente no crea efectos nuevos. */
-export function saveReservation(draft:ReservationDraft,operationKey=""){
-  const creating=!draft.id;
-  return apiFetch<Reservation>(draft.id?`reservations/${draft.id}`:"reservations",{method:creating?"POST":"PATCH",...(creating&&operationKey?{headers:idempotencyHeader(operationKey)}:{}),body:JSON.stringify(payload(draft))});
+/** La clave de intento cubre el alta y la edición: un reintento incierto de la edición recupera el resultado confirmado. */
+export function saveReservation(draft:ReservationDraft,operationKey:string){
+  return apiFetch<Reservation>(draft.id?`reservations/${draft.id}`:"reservations",{method:draft.id?"PATCH":"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify(payload(draft))});
 }
 /** Cancelar con la garantía cobrada exige decidir si se devuelve o se retiene. */
 /** `tableId` es la mesa donde se ubica al cliente al pasar a «En mesa»; `deposit`, qué hacer con la garantía al cancelar. */
@@ -32,10 +31,10 @@ export function setReservationStatus(id:string,status:ReservationStatus,options:
 }
 export type DepositChargeDraft={method:string;reference:string;shiftId?:string};
 /** Cobra la garantía en el turno de caja: entra al turno con su medio de pago. */
-export function chargeReservationDeposit(id:string,draft:DepositChargeDraft){
-  return apiFetch<{paymentId:string;amount:string;methodName:string}>(`reservations/${id}/deposit`,{method:"POST",body:JSON.stringify({method:draft.method,reference:draft.reference.trim(),...(draft.shiftId?{shiftId:draft.shiftId}:{})})});
+export function chargeReservationDeposit(id:string,draft:DepositChargeDraft,operationKey:string){
+  return apiFetch<{paymentId:string;amount:string;methodName:string}>(`reservations/${id}/deposit`,{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify({method:draft.method,reference:draft.reference.trim(),...(draft.shiftId?{shiftId:draft.shiftId}:{})})});
 }
 /** Devuelve la garantía cobrada desde el turno de caja del usuario. */
-export function refundReservationDeposit(id:string){
-  return apiFetch<void>(`reservations/${id}/deposit/refund`,{method:"POST"});
+export function refundReservationDeposit(id:string,operationKey:string){
+  return apiFetch<void>(`reservations/${id}/deposit/refund`,{method:"POST",headers:idempotencyHeader(operationKey)});
 }
