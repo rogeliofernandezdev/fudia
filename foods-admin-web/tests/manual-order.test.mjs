@@ -45,7 +45,7 @@ test("pedido manual: payload no envía empresa, local, mesa ni precios controlad
 });
 test("pedido manual: integración usa el endpoint existente con POST y respuesta real",async()=>{
  let sent;
- const api=compile("orders/infrastructure/orders-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options)=>{sent={path,options};return{id:"server-uuid",status:"confirmado"}}}:name==="../domain/manual-order-schema"?schema:require(name));
+ const api=compile("orders/infrastructure/orders-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options)=>{sent={path,options};return{id:"server-uuid",status:"confirmado"}}}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:name==="../domain/manual-order-schema"?schema:require(name));
  const result=await api.createManualOrder({...fields,lines:[line]});assert.equal(result.id,"server-uuid");assert.equal(sent.path,"orders");assert.equal(sent.options.method,"POST");assert.equal(JSON.parse(sent.options.body).sendToKitchen,true);
 });
 function nodes(tree,result=[]){if(Array.isArray(tree)){tree.forEach(node=>nodes(node,result));return result}if(tree&&typeof tree==="object"){result.push(tree);nodes(tree.props?.children,result)}return result}

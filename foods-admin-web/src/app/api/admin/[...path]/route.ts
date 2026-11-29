@@ -8,6 +8,9 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
  request.nextUrl.searchParams.forEach((value,key)=>target.searchParams.append(key,value));
  const headers=new Headers({Accept:"application/json"});
  const cookie=request.headers.get("cookie");if(cookie)headers.set("cookie",cookie);
+ // Clave de intento de escritura: el API la valida y la usa para recuperar el
+ // resultado confirmado de un reintento; sin reenviarla, la garantía se pierde.
+ const idempotencyKey=request.headers.get("Idempotency-Key");if(idempotencyKey)headers.set("Idempotency-Key",idempotencyKey);
  const hasBody=!['GET','HEAD'].includes(request.method);
  if(hasBody)headers.set("Content-Type","application/json");
  try{

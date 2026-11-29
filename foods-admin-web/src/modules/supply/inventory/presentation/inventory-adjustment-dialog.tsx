@@ -6,6 +6,7 @@ import {Button,FormField,Icon,Input,MoneyInput,Select,Tabs,Textarea,ModalBody,Mo
 import {useSession} from "@/providers/session-context";
 import {useCurrency} from "@/providers/use-money";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {inventoryAdjustmentResolver} from "../domain/inventory-adjustment-schema";
 import {InventoryItemLookup} from "./inventory-item-lookup";
 import type {InventoryAdjustmentDraft,InventoryAdjustmentReason,InventoryAdjustmentType,InventoryProductOption} from "../domain/types";
@@ -34,10 +35,12 @@ const defaults:InventoryAdjustmentDraft={
   unitCost:"",
 };
 
-export function InventoryAdjustmentDialog({busy,close,save}:{busy:boolean;close:()=>void;save:(draft:InventoryAdjustmentDraft)=>void}){
+export function InventoryAdjustmentDialog({busy,close,save}:{busy:boolean;close:()=>void;save:(draft:InventoryAdjustmentDraft,operationKey:string)=>void}){
   const{location}=useSession();
   const currency=useCurrency();
   const[selected,setSelected]=useState<InventoryProductOption|null>(null);
+  // Clave del intento de ajuste: un reintento tras timeout recupera el movimiento ya aplicado.
+  const[operationKey]=useState(()=>newOperationKey());
   const{
     control,register,handleSubmit,setValue,setError,
     formState:{errors,isSubmitted},
@@ -78,7 +81,7 @@ export function InventoryAdjustmentDialog({busy,close,save}:{busy:boolean;close:
       setError("unitCost",{type:"manual",message:"Ingresa el costo unitario: el artículo todavía no tiene costo promedio."});
       return;
     }
-    save(draft);
+    save(draft,operationKey);
   }
 
   return <div className="modal-backdrop modal-overlay-in" role="presentation">

@@ -1,4 +1,5 @@
 import {apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import type {POSCollectionAccess,Payment,PaymentDraft,PaymentMethodOption,POSOrderDetail,POSOrdersResponse,RefundDraft} from "../domain/types";
 
 export type POSCollectionShift={id:string;cashRegisterName:string;openedByName:string};
@@ -26,9 +27,10 @@ export function listSalesPaymentMethods(){
   return apiFetch<{items:PaymentMethodOption[]}>("payment-methods/operational?usage=sales");
 }
 
-export function createPayment(orderId:string,draft:PaymentDraft){
+export function createPayment(orderId:string,draft:PaymentDraft,operationKey:string){
   return apiFetch<Payment>("payments",{
     method:"POST",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({
       orderId,
       ...(draft.shiftId?{shiftId:draft.shiftId}:{}),
@@ -42,9 +44,10 @@ export function createPayment(orderId:string,draft:PaymentDraft){
   });
 }
 
-export function refundPayment(paymentId:string,draft:RefundDraft){
+export function refundPayment(paymentId:string,draft:RefundDraft,operationKey:string){
   return apiFetch<void>(`payments/${paymentId}/refund`,{
     method:"POST",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({
       amount:Number(draft.amount),
       reason:draft.reason.trim(),

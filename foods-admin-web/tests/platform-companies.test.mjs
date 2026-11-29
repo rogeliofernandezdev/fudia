@@ -35,7 +35,7 @@ test("empresas: cada empresa abre su propio formulario sin cambiar la sesión",(
  assert.match(api,/organizations\/\$\{encodeURIComponent\(organizationId\)\}\/subscription/);
  const workspace=read("src/modules/platform/presentation/platform-subscription-page.tsx");
  assert.match(workspace,/changeOrganizationSubscription\(draft,organizationId\)/);
- assert.match(workspace,/\},organizationId\)/);
+ assert.match(workspace,/\},organizationId,key\)/);
  assert.match(read("src/app/(admin)/settings/companies/[id]/page.tsx"),/<PlatformCompanyDetailPage organizationId=\{id\}\/>/);
 });
 

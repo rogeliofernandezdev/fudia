@@ -8,6 +8,10 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
   const headers=new Headers({Accept:"application/json"});
   const cookie=request.headers.get("cookie");
   if(cookie)headers.set("cookie",cookie);
+  // Clave de intento de escritura (p. ej. registro de pago SaaS): el API la
+  // valida y recupera el resultado confirmado ante un reintento.
+  const idempotencyKey=request.headers.get("Idempotency-Key");
+  if(idempotencyKey)headers.set("Idempotency-Key",idempotencyKey);
   const hasBody=!["GET","HEAD"].includes(request.method);
   if(hasBody)headers.set("Content-Type","application/json");
   try{

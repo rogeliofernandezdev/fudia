@@ -1,4 +1,5 @@
 import {apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import type {CashExpenseCategory,CashMovement,CashMovementDraft,CashOperation,CashOperationDraft,CashRegister,CashRegisterDraft,CashShift,CashShiftList,CashShiftReport,CashShiftUser,CashUserOption,CloseCashShiftDraft,OpenCashShiftDraft} from "../domain/types";
 
 export function getCurrentCashShift(){
@@ -46,16 +47,18 @@ export function getCashShiftReport(id:string){
   return apiFetch<CashShiftReport>(`cash-shifts/${id}/report`);
 }
 
-export function openCashShift(cashRegisterId:string,draft:OpenCashShiftDraft){
+export function openCashShift(cashRegisterId:string,draft:OpenCashShiftDraft,operationKey:string){
   return apiFetch<CashShift>("cash-shifts",{
     method:"POST",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({cashRegisterId,openingAmount:Number(draft.openingAmount),note:draft.note.trim()}),
   });
 }
 
-export function createCashMovement(shiftId:string,draft:CashMovementDraft){
+export function createCashMovement(shiftId:string,draft:CashMovementDraft,operationKey:string){
   return apiFetch<CashMovement>(`cash-shifts/${shiftId}/movements`,{
     method:"POST",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({
       movementType:draft.movementType,
       amount:Number(draft.amount),
@@ -90,9 +93,10 @@ export function unassignCashShiftUser(shiftId:string,userId:string){
   return apiFetch<void>(`cash-shifts/${shiftId}/users/${userId}`,{method:"DELETE"});
 }
 
-export function createCashOperation(shiftId:string,draft:CashOperationDraft){
+export function createCashOperation(shiftId:string,draft:CashOperationDraft,operationKey:string){
   return apiFetch<CashOperation>(`cash-shifts/${shiftId}/operations`,{
     method:"POST",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({
       operationType:draft.operationType,
       targetShiftId:draft.targetShiftId,
@@ -103,9 +107,10 @@ export function createCashOperation(shiftId:string,draft:CashOperationDraft){
   });
 }
 
-export function closeCashShift(shiftId:string,draft:CloseCashShiftDraft){
+export function closeCashShift(shiftId:string,draft:CloseCashShiftDraft,operationKey:string){
   return apiFetch<CashShift>(`cash-shifts/${shiftId}/close`,{
     method:"POST",
+    headers:idempotencyHeader(operationKey),
     body:JSON.stringify({
       tipPayout:draft.tipPayout?{...draft.tipPayout,amount:Number(draft.tipPayout.amount),note:""}:undefined,
       countedAmount:draft.counts.some(line=>Number(line.quantity)>0)?undefined:Number(draft.countedAmount),

@@ -49,7 +49,7 @@ export function SalesPage(){
   const cashAccess=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:getPOSCollectionAccess,enabled:canRefund&&Boolean(detailId),meta:{live:["cash"],poll:30000}});
   const refundShift=cashAccess.data?.canChooseShift?cashAccess.data.assignedShift:cashAccess.data?.shift;
   const refund=useMutation({
-    mutationFn:({paymentId,draft}:{paymentId:string;draft:RefundDraft})=>refundPayment(paymentId,draft),
+    mutationFn:({paymentId,draft,key}:{paymentId:string;draft:RefundDraft;key:string})=>refundPayment(paymentId,draft,key),
     onSuccess:()=>{
       setRefundTarget(null);
       for(const key of ["sales","sale-detail","pos-orders","pos-order","orders","order","cash-registers","cash-shift","pos-cash-access","dashboard"])void qc.invalidateQueries({queryKey:[key]});
@@ -74,7 +74,7 @@ export function SalesPage(){
       const document=deliveredDocument(detail.data?.fiscalDocument);setDetailId(null);
       if(document)setFiscal({documentId:document.id,orderId:detailId});else setTicket({orderId:detailId,notice:ticketNoticeFor(detail.data?.fiscalDocument)});
     }}/>}
-    {refundTarget&&refundShift&&canRefund&&<RefundDialog payment={refundTarget} busy={refund.isPending} formatMoney={money} close={()=>{if(!refund.isPending)setRefundTarget(null)}} save={draft=>refund.mutate({paymentId:refundTarget.id,draft})}/>}
+    {refundTarget&&refundShift&&canRefund&&<RefundDialog payment={refundTarget} busy={refund.isPending} formatMoney={money} close={()=>{if(!refund.isPending)setRefundTarget(null)}} save={(draft,key)=>refund.mutate({paymentId:refundTarget.id,draft,key})}/>}
     {ticket&&<PaymentTicketDialog orderId={ticket.orderId} notice={ticket.notice} close={()=>setTicket(null)}/>}
     {fiscal&&<FiscalPrintDialog documentId={fiscal.documentId} close={()=>setFiscal(null)} onShowTicket={()=>{setFiscal(null);setTicket({orderId:fiscal.orderId});}}/>}
   </>;

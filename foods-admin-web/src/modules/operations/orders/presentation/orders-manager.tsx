@@ -7,6 +7,7 @@ import {useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,DataTable,EmptyState,ErrorState,Icon,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,Tabs,TabsBar} from "@/design-system";
 import type {Order} from "../domain/types";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {createManualOrder,getOrder,listOrders,quoteDelivery,sendOrder,updateOrderStatus} from "../infrastructure/orders-api";
 import type {ManualOrderDraft} from "../domain/manual-order-schema";
 const ManualOrderDialog=dynamic(()=>import("./manual-order-dialog").then(module=>module.ManualOrderDialog),{ssr:false});
@@ -31,11 +32,13 @@ export function OrdersManager({initialOrderId}:{initialOrderId?:string}={}){
  const[detailId,setDetailId]=useState<string|null>(null);const[cancelTarget,setCancelTarget]=useState<Order|null>(null);
  useOrderDeepLink(initialOrderId,setDetailId);
  const[creating,setCreating]=useState(false);
+ // Clave del intento de alta: nace al abrir el formulario y sobrevive a los reintentos del mismo intento.
+ const[createKey,setCreateKey]=useState("");
  const[adding,setAdding]=useState<{order:Order;draft:Draft;requestKey:string}|null>(null);
  const list=useQuery({queryKey:["orders",debouncedQ,channel,status,page,size],queryFn:context=>listOrders({q:debouncedQ,channel,status,page,pageSize:size},context?.signal),placeholderData:keepPreviousData,meta:{live:["orders","kitchen","payments","delivery"],poll:10_000}});
  const detail=useQuery({queryKey:["order",detailId],queryFn:()=>getOrder(detailId!),enabled:Boolean(detailId),meta:{live:["orders","kitchen","payments","delivery"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000}});
  const invalidate=()=>Promise.all(["orders","order","salon-floor","pos-orders","pos-order","dashboard","kitchen-tickets","order-catalog","order-combo","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]})));
- const create=useMutation({mutationFn:(draft:ManualOrderDraft)=>createManualOrder(draft),onSuccess:order=>{setCreating(false);setChannel(order.channel);setStatus("");setQ("");setPage(1);invalidate();notify({tone:"success",title:"Pedido registrado",message:"El pedido fue enviado a Cocina. Puedes seguir su avance en Pedidos y registrar el cobro en Cobros."})},onError:error=>{void qc.invalidateQueries({queryKey:["order-catalog"]});void qc.invalidateQueries({queryKey:["order-combo"]});notify({tone:"danger",title:"No se pudo registrar el pedido",message:error.message})}});
+ const create=useMutation({mutationFn:({draft,key}:{draft:ManualOrderDraft;key:string})=>createManualOrder(draft,key),onSuccess:order=>{setCreating(false);setCreateKey("");setChannel(order.channel);setStatus("");setQ("");setPage(1);invalidate();notify({tone:"success",title:"Pedido registrado",message:"El pedido fue enviado a Cocina. Puedes seguir su avance en Pedidos y registrar el cobro en Cobros."})},onError:error=>{void qc.invalidateQueries({queryKey:["order-catalog"]});void qc.invalidateQueries({queryKey:["order-combo"]});notify({tone:"danger",title:"No se pudo registrar el pedido",message:error.message})}});
  const advance=useMutation({mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendOrder(v.id):updateOrderStatus(v.id,v.status),onSuccess:order=>{const refresh=invalidate();if(order.channel!=="salon"||order.status!=="entregado")notify({tone:"success",title:"Pedido actualizado",message:"El estado del pedido fue actualizado."});return refresh},onError:e=>notify({tone:"danger",title:"No se pudo actualizar el pedido",message:e.message})});
  const cancel=useMutation({mutationFn:(o:Order)=>updateOrderStatus(o.id,"cancelado"),onSuccess:()=>{setCancelTarget(null);invalidate();notify({tone:"success",title:"Pedido cancelado",message:"El pedido quedó marcado como cancelado."})},onError:e=>notify({tone:"danger",title:"No se pudo cancelar el pedido",message:e.message})});
  const append=useMutation({mutationFn:(draft:Draft)=>addOrderConsumption(adding!.order.id,draft,adding!.requestKey),onSuccess:order=>{setAdding(null);setDetailId(order.id);invalidate()},onError:error=>notify({tone:"danger",title:"No se pudieron agregar los productos",message:error.message})});
@@ -51,7 +54,7 @@ export function OrdersManager({initialOrderId}:{initialOrderId?:string}={}){
  const loading=detail.isLoading;
  const closeDetail=()=>setDetailId(null);
  return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." />
- <TabsBar sticky action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>setCreating(true)}>Nuevo pedido</Button>:undefined}>
+ <TabsBar sticky action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}>
   {list.isPending?<div className="orders-tabs-skeleton" role="status" aria-label="Cargando canales">{Array.from({length:4},(_,index)=><Skeleton key={index} width="var(--size-112)" height="calc(var(--control-height) - var(--size-8))" radius="var(--radius-control)"/>)}</div>
   :<Tabs items={tabs} value={channel} onChange={pickChannel} label="Filtrar pedidos por canal"/>}
  </TabsBar>
@@ -85,7 +88,7 @@ export function OrdersManager({initialOrderId}:{initialOrderId?:string}={}){
    </DataTable>}
   <Pagination page={page} size={size} total={list.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>
  </section>
- {creating&&canManage&&<ManualOrderDialog channels={list.data?.manualChannelOptions??channelOptions} currencySymbol={settings.currencySymbol} quoteDelivery={quoteDelivery} busy={create.isPending} onClose={()=>{if(!create.isPending)setCreating(false)}} onSave={async draft=>{try{await create.mutateAsync(draft)}catch{/* Feedback conserva el error y el formulario permanece abierto. */}}}/>}
+ {creating&&canManage&&<ManualOrderDialog channels={list.data?.manualChannelOptions??channelOptions} currencySymbol={settings.currencySymbol} quoteDelivery={quoteDelivery} busy={create.isPending} onClose={()=>{if(!create.isPending)setCreating(false)}} onSave={async draft=>{try{await create.mutateAsync({draft,key:createKey})}catch{/* Feedback conserva el error y el formulario permanece abierto. */}}}/>}
  {adding&&<ComandaView mode="append" initial={adding.draft} allTables={[{id:adding.order.tableId,name:adding.order.tableName,zone:"",seats:0,order:null}]} busy={append.isPending} close={()=>setAdding(null)} save={draft=>append.mutateAsync(draft).then(()=>{}).catch(()=>{})} notify={notify}/>}
  {detailId&&<div className="modal-backdrop modal-overlay-in">
   <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>

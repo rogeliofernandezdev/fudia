@@ -11,6 +11,7 @@ function render(tables){
  const exports={},changes=[];
  vm.runInNewContext(code,{exports,Date,Intl,require:name=>{
   if(name.endsWith(".css"))return{};
+  if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="react")return{useState:initial=>[typeof initial==="function"?initial():initial,value=>changes.push(value)],useEffect:()=>{},useCallback:fn=>fn};
   if(name==="react/jsx-runtime")return require(name);
   if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:()=>Promise.resolve()}),useQuery:options=>options.queryKey[0]==="salon-floor"?{data:{items:tables},isLoading:false,isError:false}:{},useMutation:()=>({})};

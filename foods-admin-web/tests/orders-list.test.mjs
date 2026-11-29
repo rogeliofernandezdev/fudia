@@ -16,6 +16,7 @@ function mount({response=data,pending=false,error=false,placeholder=false,canMan
  const state=[],queries=[],mutations=[],requests=[],invalidations=[];let index=0;
  const {OrdersManager}=compile("modules/operations/orders/presentation/orders-manager.tsx",name=>{
   if(name==="react")return{useState:initial=>{const slot=index++;if(!(slot in state))state[slot]=initial;return[state[slot],value=>{state[slot]=typeof value==="function"?value(state[slot]):value}]}};
+  if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="next/dynamic")return{default:()=>"ManualOrderDialog"};
   if(name==="@tanstack/react-query")return{keepPreviousData:value=>value,useQueryClient:()=>({invalidateQueries:query=>invalidations.push(query)}),useMutation:options=>{mutations.push(options);return{}},useQuery:options=>{queries.push(options);return options.queryKey[0]==="orders"?{data:response,isPending:pending,isError:error,error:{message:"Sin conexión"},isPlaceholderData:placeholder,isFetching:placeholder,refetch:()=>{}}:{}}};
   if(name==="@/providers/session-context")return{useSession:()=>({can:()=>canManage,location:{country:"PE",timezone:"America/Lima"}})};
@@ -76,7 +77,7 @@ test("Pedidos conserva skeleton, error y vacío sin inventar contadores",()=>{
 });
 
 test("Pedidos omite filtros vacíos de la URL y transmite el estado operativo seleccionado",()=>{
- const calls=[];const api=compile("modules/operations/orders/infrastructure/orders-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(...args)=>calls.push(args)}:name==="../domain/manual-order-schema"?{}:require(name));
+ const calls=[];const api=compile("modules/operations/orders/infrastructure/orders-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(...args)=>calls.push(args)}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:name==="../domain/manual-order-schema"?{}:require(name));
  const query={q:"",channel:"",status:"",page:1,pageSize:10};api.listOrders(query);let params=new URL(calls[0][0],"https://example.test/").searchParams;assert.equal(params.has("status"),false);assert.equal(params.has("channel"),false);
  const signal={};api.listOrders({...query,channel:"delivery",status:"listo"},signal);params=new URL(calls[1][0],"https://example.test/").searchParams;assert.equal(params.get("status"),"listo");assert.equal(params.get("channel"),"delivery");assert.equal(calls[1][1].signal,signal);
 });

@@ -195,6 +195,7 @@ test("el formulario de pago tiene Cobrar y envía solo al confirmar",()=>{
    if(name==="@/design-system")return primitives;
    if(name==="@/design-system/dialog")return{Dialog:"Dialog"};
    if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:String};
+   if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
    if(name==="react-hook-form")return{useForm:options=>{defaults=options.defaultValues;return{register:()=>({}),handleSubmit:save=>()=>save(defaults),formState:{errors:{}}}},useWatch:({name})=>({method:"cash",amount:"30.00"})[name]??""};
    if(name==="react")return{...require(name),useState:value=>[typeof value==="function"?value():value,()=>{}]};
    if(name==="@/modules/einvoicing")return{CheckoutFiscalSection:"CheckoutFiscalSection",blankFiscalDraft:()=>({documentType:"none",customerDocumentType:"",customerDocumentNumber:"",customerName:"",customerAddress:""}),fiscalRequest:()=>undefined,validateFiscalDraft:()=>({})};
@@ -338,6 +339,7 @@ test("el cobro usa el catálogo de medios de pago y la nota de caja sigue a Impa
    if(name==="@/design-system")return primitives;
    if(name==="@/design-system/dialog")return{Dialog:"Dialog"};
    if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:String};
+   if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
    if(name==="react-hook-form")return{useForm:options=>{defaults=options.defaultValues;return{register:()=>({}),handleSubmit:save=>()=>save(defaults),formState:{errors:{}}}},useWatch:()=>watched};
    if(name==="react")return{...require(name),useState:value=>[typeof value==="function"?value():value,()=>{}]};
    if(name==="@/modules/einvoicing")return{CheckoutFiscalSection:"CheckoutFiscalSection",blankFiscalDraft:()=>({documentType:"none",customerDocumentType:"",customerDocumentNumber:"",customerName:"",customerAddress:""}),fiscalRequest:()=>undefined,validateFiscalDraft:()=>({})};
@@ -424,6 +426,7 @@ test("cobro en dos paneles: el visor muestra falta o vuelto y el pago parcial qu
    if(name==="@/design-system")return primitives;
    if(name==="@/design-system/dialog")return{Dialog:"Dialog"};
    if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:String};
+   if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
    if(name==="react-hook-form")return{useForm:()=>({register:()=>({}),setValue:()=>{},handleSubmit:()=>()=>{},formState:{errors:{}}}),useWatch:({name})=>({method:"cash",amount:"30.00",receivedAmount:received})[name]??""};
    if(name==="react")return{...require(name),useState:value=>[typeof value==="function"?value():value,()=>{}]};
    if(name==="@/modules/einvoicing")return{CheckoutFiscalSection:"CheckoutFiscalSection",blankFiscalDraft:()=>({}),fiscalRequest:()=>undefined,validateFiscalDraft:()=>({})};

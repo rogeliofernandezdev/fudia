@@ -12,6 +12,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,EmptyState,ErrorState,Icon,IconName,IconTile,PageHeader,Pagination,RowActionButton,SearchField,Select,Status,ModalHeader,ModalFooter,ModalWorkspace,ModalItemList,ModalItemNote,ModalItemComponents,DetailContact,DetailTimeline,Skeleton,Tabs} from "@/design-system";
 import {useCurrency,useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {pageRoutes} from "@/shared/routing/page-routes";
 import type {POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrderDetail,POSOrderSummary} from "../domain/types";
@@ -97,7 +98,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
 
   const pay=useMutation({
     retry:false,
-    mutationFn:({orderId,draft}:{orderId:string;draft:Parameters<typeof createPayment>[1]})=>createPayment(orderId,draft),
+    mutationFn:({orderId,draft,key}:{orderId:string;draft:Parameters<typeof createPayment>[1];key:string})=>createPayment(orderId,draft,key),
     onSuccess:(item,variables)=>{
       setPaymentOrderId(null);
       setSelectedCash(null);
@@ -111,7 +112,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
   });
 
   const refund=useMutation({
-    mutationFn:({paymentId,draft}:{paymentId:string;draft:Parameters<typeof refundPayment>[1]})=>refundPayment(paymentId,draft),
+    mutationFn:({paymentId,draft,key}:{paymentId:string;draft:Parameters<typeof refundPayment>[1];key:string})=>refundPayment(paymentId,draft,key),
     onSuccess:()=>{
       setRefundTarget(null);
       refresh();
@@ -221,9 +222,9 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       close={()=>{if(!pay.isPending){setPaymentOrderId(null);setSelectedCash(null)}}}
       retryOrder={()=>void paymentOrder.refetch()}
       retryShift={()=>void current.refetch()}
-      save={draft=>{if(canCollectSelected&&shift&&!pay.isPending)pay.mutate({orderId:paymentOrderId,draft:canChooseShift?{...draft,shiftId:shift.id}:draft})}}
+      save={(draft,key)=>{if(canCollectSelected&&shift&&!pay.isPending)pay.mutate({orderId:paymentOrderId,draft:canChooseShift?{...draft,shiftId:shift.id}:draft,key})}}
     />}
-    {refundTarget&&refundShift&&canManage&&<RefundDialog payment={refundTarget} busy={refund.isPending} formatMoney={money} close={()=>setRefundTarget(null)} save={draft=>refund.mutate({paymentId:refundTarget.id,draft})}/>}
+    {refundTarget&&refundShift&&canManage&&<RefundDialog payment={refundTarget} busy={refund.isPending} formatMoney={money} close={()=>setRefundTarget(null)} save={(draft,key)=>refund.mutate({paymentId:refundTarget.id,draft,key})}/>}
     {detailId&&<POSDetailDialog
       loading={detail.isLoading}
       error={detail.error?.message}
@@ -248,9 +249,12 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
   </div>;
 }
 
-function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,shiftOptions=[],selectedShiftId="",selectShift,methodsLoading,methodsError,methods,retryMethods,canCollect,busy,formatMoney,close,retryOrder,retryShift,save}:{loading:boolean;error?:string;data?:POSOrderDetail;shiftLoading:boolean;shiftError?:string;shiftName:string|null;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;methodsLoading:boolean;methodsError?:string;methods?:PaymentMethodOption[];retryMethods:()=>void;canCollect:boolean;busy:boolean;formatMoney:(value:number)=>string;close:()=>void;retryOrder:()=>void;retryShift:()=>void;save:(draft:PaymentDraft)=>void}){
+function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,shiftOptions=[],selectedShiftId="",selectShift,methodsLoading,methodsError,methods,retryMethods,canCollect,busy,formatMoney,close,retryOrder,retryShift,save}:{loading:boolean;error?:string;data?:POSOrderDetail;shiftLoading:boolean;shiftError?:string;shiftName:string|null;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;methodsLoading:boolean;methodsError?:string;methods?:PaymentMethodOption[];retryMethods:()=>void;canCollect:boolean;busy:boolean;formatMoney:(value:number)=>string;close:()=>void;retryOrder:()=>void;retryShift:()=>void;save:(draft:PaymentDraft,operationKey:string)=>void}){
   const fiscal=useCheckoutOptions();
   const currency=useCurrency();
+  // Clave del intento de cobro: estable mientras el formulario está abierto, de modo
+  // que un reintento tras timeout recupera el cobro confirmado en lugar de duplicarlo.
+  const[operationKey]=useState(()=>newOperationKey());
   const{location}=useSession();
   const formatTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   let state:{title:string;text:string;icon?:IconName;retry?:()=>void;cash?:boolean}|undefined;
@@ -266,7 +270,7 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
     else if(!canChargeAccount(data.order))state=data.order.channel==="salon"?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
     else if(!shiftName&&!shiftOptions.length)state={title:"Necesitas un turno de caja",text:"Abre un turno o únete a una caja para registrar el cobro.",icon:"register",cash:true};
     else if(!methods?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
-    else form=<PaymentForm methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={save} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
+    else form=<PaymentForm methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
   }
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className={"crud-modal pos-payment-modal modal-panel-in"+(state?"":" pos-checkout-modal")} role="dialog" aria-modal="true" aria-labelledby="pos-payment-entry-title" aria-busy={busy||(!state&&!form)}>
 

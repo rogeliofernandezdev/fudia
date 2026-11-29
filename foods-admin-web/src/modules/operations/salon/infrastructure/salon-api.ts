@@ -1,4 +1,5 @@
 import {apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import type {Draft,FloorTable,Order} from "../domain/types";
 
 function linesPayload(draft:Draft){
@@ -21,8 +22,8 @@ export function sendSalonOrder(id:string){return apiFetch<Order>(`orders/${id}/s
 export function updateSalonOrderStatus(id:string,status:string){
  return apiFetch<Order>(`orders/${id}/status`,{method:"PATCH",body:JSON.stringify({status})});
 }
-export function createSalonOrder(draft:Draft,sendToKitchen:boolean){
- return apiFetch<Order>("orders",{method:"POST",body:JSON.stringify({
+export function createSalonOrder(draft:Draft,sendToKitchen:boolean,operationKey:string){
+ return apiFetch<Order>("orders",{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify({
   channel:draft.channel,customerName:draft.customerName,customerPhone:draft.customerPhone,address:draft.address,
   reference:draft.reference,tableId:draft.tableId,notes:draft.notes,deliveryFee:Number(draft.deliveryFee)||0,items:linesPayload(draft),
   sendToKitchen,

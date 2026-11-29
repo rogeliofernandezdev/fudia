@@ -33,6 +33,7 @@ test("cerrar exige botón explícito, bloquea doble envío y espera el API",asyn
  const schema=compile("modules/operations/cash/domain/cash-schema.ts");const rhf=require("react-hook-form");let form,saveCount=0,done;
  const dialog=compile("modules/operations/cash/presentation/cash-dialogs.tsx",name=>{
   if(name==="react")return{useState:value=>[value,()=>{}],useRef:value=>({current:value})};
+  if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="react-hook-form")return{useForm:options=>{form=rhf.createFormControl(options);return {...form,formState:{errors:{}}}},useWatch:options=>form.control._getWatch(options.name)};
   if(name.endsWith("/tips"))return{TipClosingSection:"TipClosingSection"};
   if(name.endsWith("cash-schema"))return schema;
@@ -49,7 +50,7 @@ test("cerrar exige botón explícito, bloquea doble envío y espera el API",asyn
  const button=all.find(item=>item.type==="Button"&&item.props.icon==="lock");assert.equal(button.props.type,"button");assert.equal(button.props.children,"Cerrar turno");button.props.onClick();button.props.onClick();await new Promise(resolve=>setImmediate(resolve));assert.equal(saveCount,1);button.props.onClick();assert.equal(saveCount,1);done();await new Promise(resolve=>setImmediate(resolve));
 });
 test("API del informe y consulta quedan aisladas por empresa, local y turno",()=>{
- const calls=[];const api=compile("modules/operations/cash/infrastructure/cash-api.ts",name=>name==="@/shared/api/client"?{apiFetch:path=>calls.push(path)}:require(name));api.getCashShiftReport("shift-2");assert.equal(calls[0],"cash-shifts/shift-2/report");
+ const calls=[];const api=compile("modules/operations/cash/infrastructure/cash-api.ts",name=>name==="@/shared/api/client"?{apiFetch:path=>calls.push(path)}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:require(name));api.getCashShiftReport("shift-2");assert.equal(calls[0],"cash-shifts/shift-2/report");
  let options;const hook=compile("modules/operations/cash/application/use-cash-report.ts",name=>name==="@/providers"?{useSession:()=>({organization:{id:"company"},location:{id:"local"}})}:name==="@tanstack/react-query"?{useQuery:value=>{options=value;return value;}}:name.endsWith("cash-api")?api:require(name));hook.useCashReport("shift-2",false);assert.deepEqual(Array.from(options.queryKey),["cash-report","company","local","shift-2"]);assert.equal(options.enabled,false);assert.equal(options.refetchOnWindowFocus,false);
 });
 test("éxito abre la vista previa solo después de cerrar el aviso global",()=>{

@@ -11,6 +11,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
 import {ComandaView} from "../../orders/presentation/comanda-view";
 import type {Draft,Order} from "../domain/types";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {createSalonOrder,getSalonFloor,getSalonOrder,sendSalonOrder,updateSalonOrder,updateSalonOrderStatus} from "../infrastructure/salon-api";
 import {useFeedback} from "@/providers/feedback-provider";
 import {useSession} from "@/providers/session-context";
@@ -78,6 +79,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const[cancelTarget,setCancelTarget]=useState<Order|null>(null);
   const[zone,setZone]=useState("");
   const[additionKey,setAdditionKey]=useState<string|null>(null);
+  // Clave del intento de alta de comanda: nace al abrir la mesa y sobrevive a los reintentos del mismo intento.
+  const[createKey,setCreateKey]=useState<string|null>(null);
   const[clock,setClock]=useState(()=>Date.now());
   // Advance timers locally even if a background request is delayed; no page reload.
   useEffect(()=>{
@@ -110,9 +113,9 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     onError:e=>notify({tone:"danger",title:"No se pudo actualizar el pedido",message:e.message}),
   });
   const create=useMutation({
-    mutationFn:({draft,sendToKitchen}:{draft:Draft;sendToKitchen:boolean})=>createSalonOrder(draft,sendToKitchen),
+    mutationFn:({draft,sendToKitchen,key}:{draft:Draft;sendToKitchen:boolean;key:string})=>createSalonOrder(draft,sendToKitchen,key),
     onSuccess:(o,variables)=>{
-      setDraft(null);setEditingOrderId(null);setDetailId(null);invalidate();
+      setDraft(null);setEditingOrderId(null);setDetailId(null);setCreateKey(null);invalidate();
       notify({
         tone:"success",
         title:variables.sendToKitchen?"Comanda enviada":"Comanda guardada",
@@ -164,8 +167,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const occupiedCount=tables.filter(t=>t.order||t.reservation?.status==="seated").length;
   const freeCount=tables.filter(t=>!t.order&&!t.reservation).length;
   const openTotal=tables.reduce((sum,t)=>sum+Number(t.order?.total??0),0);
-  const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null)};
-  const openNewDraft=(tableId:string)=>{const table=tables.find(t=>t.id===tableId);if(table?.reservation&&table.reservation.status!=="seated")return;setEditingOrderId(null);setAdditionKey(null);setDraft({...emptyDraft(tableId),customerName:table?.reservation?.customerName??""})};
+  const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null);setCreateKey(null)};
+  const openNewDraft=(tableId:string)=>{const table=tables.find(t=>t.id===tableId);if(table?.reservation&&table.reservation.status!=="seated")return;setEditingOrderId(null);setAdditionKey(null);setCreateKey(newOperationKey());setDraft({...emptyDraft(tableId),customerName:table?.reservation?.customerName??""})};
   const addProducts=(o:Order)=>{setAdditionKey(crypto.randomUUID());setEditingOrderId(o.id);setDraft({...emptyDraft(o.tableId),customerName:o.customerName});setDetailId(null)};
   const editOrder=(o:Order)=>{
     if(!canManage||!canManageOrderService(o,user?.id))return;
@@ -286,7 +289,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
           allTables={tables}
           busy={editingOrderId?update.isPending:create.isPending}
           close={closeDraft}
-          save={async(v,sendToKitchen)=>{try{if(editingOrderId)await update.mutateAsync({id:editingOrderId,v});else await create.mutateAsync({draft:v,sendToKitchen})}catch{/* El error mantiene la comanda abierta para corregir o reintentar. */}}}
+          save={async(v,sendToKitchen)=>{try{if(editingOrderId)await update.mutateAsync({id:editingOrderId,v});else await create.mutateAsync({draft:v,sendToKitchen,key:createKey??newOperationKey()})}catch{/* El error mantiene la comanda abierta para corregir o reintentar. */}}}
           notify={notify}
         />
       )}

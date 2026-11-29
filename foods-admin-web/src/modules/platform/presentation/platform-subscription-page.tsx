@@ -1,7 +1,7 @@
 "use client";
 import {DataTable} from "@/design-system/data-table";
 import "./platform-subscription.css";
-import {useMemo} from "react";
+import {useMemo,useState} from "react";
 import {useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,EmptyState,ErrorState,FormField,Input,PageHeader,Pagination,Select,Status,ChoiceGroup,IconTile} from "@/design-system";
@@ -9,6 +9,7 @@ import {useClientPagination} from "@/shared/hooks/use-client-pagination";
 import {Icon} from "@/design-system/icons";
 import {useFeedback,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {changeOrganizationSubscription,getCurrentOrganizationSubscription,listSubscriptionPlans,recordSubscriptionPayment} from "../infrastructure/platform-api";
 import type {OrganizationSubscription,SubscriptionPlan} from "../domain/types";
 import {subscriptionChangeSchema,subscriptionPaymentSchema} from "../domain/plan-schema";
@@ -39,6 +40,8 @@ export function SubscriptionWorkspace({current,plans,country,timeZone,organizati
  const subscriptionKey=organizationId?["organization-subscription",organizationId]:["organization-subscription"];
  const change=useForm<SubscriptionDraft>({defaultValues:{planId:current.plan.id,billingCycle:current.billingCycle,status:current.status,autoRenew:current.autoRenew,termsAccepted:false},resolver:zodResolver<SubscriptionDraft>(subscriptionChangeSchema),mode:"onSubmit",reValidateMode:"onChange"});
  const paymentForm=useForm<PaymentDraft>({defaultValues:{amount:current.priceAmount,currency:current.currency,status:"paid",provider:"manual",externalReference:"",paidAt:""},resolver:zodResolver<PaymentDraft>(subscriptionPaymentSchema),mode:"onSubmit",reValidateMode:"onChange"});
+ // Clave del intento de registro: sobrevive a los reintentos; rota solo tras confirmar.
+ const[paymentKey,setPaymentKey]=useState(()=>newOperationKey());
  const[planId,billingCycle]=useWatch({control:change.control,name:["planId","billingCycle"]});
  const paymentStatusValue=useWatch({control:paymentForm.control,name:"status"});
 
@@ -61,9 +64,10 @@ export function SubscriptionWorkspace({current,plans,country,timeZone,organizati
   onError:e=>notify({tone:"danger",title:"No se pudo actualizar",message:e.message}),
  });
  const pay=useMutation({
-  mutationFn:(payment:PaymentDraft)=>recordSubscriptionPayment({...payment,paidAt:payment.paidAt?new Date(payment.paidAt).toISOString():""},organizationId),
-  onSuccess:(_,payment)=>{
+  mutationFn:({payment,key}:{payment:PaymentDraft;key:string})=>recordSubscriptionPayment({...payment,paidAt:payment.paidAt?new Date(payment.paidAt).toISOString():""},organizationId,key),
+  onSuccess:(_,{payment})=>{
    paymentForm.reset({amount:payment.amount,currency:payment.currency,status:"paid",provider:"manual",externalReference:"",paidAt:""});
+   setPaymentKey(newOperationKey());
    void client.invalidateQueries({queryKey:subscriptionKey});
    void client.invalidateQueries({queryKey:["platform-organizations"]});
    notify({tone:"success",title:"Pago registrado",message:"El movimiento quedó asociado a la suscripción."});
@@ -91,7 +95,7 @@ export function SubscriptionWorkspace({current,plans,country,timeZone,organizati
 
    <section className="panel subscription-editor">
     <header><div className="subscription-editor-title"><IconTile name="cash" tone="brand"/><h2>Registrar pago</h2></div></header>
-    <form onSubmit={paymentForm.handleSubmit(values=>pay.mutate(values))} noValidate>
+    <form onSubmit={paymentForm.handleSubmit(values=>pay.mutate({payment:values,key:paymentKey}))} noValidate>
      <div className="form-grid">
       <FormField label="Monto" error={paymentForm.formState.errors.amount?.message}><Input type="number" inputMode="decimal" min="0" step="0.01" {...paymentForm.register("amount")}/></FormField>
       <FormField label="Moneda"><Input readOnly tabIndex={-1} {...paymentForm.register("currency")}/></FormField>

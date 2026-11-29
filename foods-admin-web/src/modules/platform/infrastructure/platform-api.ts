@@ -1,4 +1,5 @@
 import {ApiClientError,apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import {expireBrowserSession} from "@/shared/session/expire-session";
 import type {SpecialTaxRegime,SpecialTaxStatus} from "@/shared/fiscal/special-tax";
 import type {ConciergeLimitOverride,ConciergeUsageDetail,ConciergeUsagePage,ConciergeUsageSettings,ConciergeUsageSettingsInput,Country,Currency,OrganizationSubscription,PlatformModule,PlatformOnboardingContext,PlatformOnboardingDraft,PlatformOrganizationDetail,PlatformOrganizationFilters,PlatformOrganizationPage,PlatformSubscriptionPlan,SubscriptionPlanDraft,PlatformWhatsAppChannel,PlatformWhatsAppChannelDraft,WhatsAppProviderOption,WhatsAppConnection,WhatsAppChannelHistory,DeliveryPartner,DeliveryPartnerDraft,DeliveryOperator,DeliveryOperatorDraft,DeliveryOperatorCredentials,OrganizationDelivery} from "../domain/types";
@@ -115,8 +116,8 @@ export async function changeOrganizationSubscription(input:{planId:string;billin
  return platformFetch<OrganizationSubscription>(subscriptionPath(organizationId),{method:"PATCH",body:JSON.stringify(input)});
 }
 
-export async function recordSubscriptionPayment(input:{amount:string;currency:string;status:"pending"|"paid"|"failed"|"refunded";provider:string;externalReference:string;paidAt:string},organizationId?:string){
- return platformFetch<{id:string}>(`${subscriptionPath(organizationId)}/payments`,{method:"POST",body:JSON.stringify(input)});
+export async function recordSubscriptionPayment(input:{amount:string;currency:string;status:"pending"|"paid"|"failed"|"refunded";provider:string;externalReference:string;paidAt:string},organizationId?:string,operationKey=""){
+ return platformFetch<{id:string}>(`${subscriptionPath(organizationId)}/payments`,{method:"POST",...(operationKey?{headers:idempotencyHeader(operationKey)}:{}),body:JSON.stringify(input)});
 }
 
 export async function listPlatformWhatsAppChannels(){return platformFetch<{items:PlatformWhatsAppChannel[];providerOptions:WhatsAppProviderOption[]}>("whatsapp-channels",{cache:"no-store"});}

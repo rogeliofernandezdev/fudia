@@ -1,4 +1,5 @@
 import {apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import {reservationStart} from "../domain/reservation-schema";
 import type {Reservation,ReservationDepositDecision,ReservationDraft,ReservationList,ReservationStatus} from "../domain/types";
 
@@ -19,8 +20,10 @@ function payload(draft:ReservationDraft){
     notes:draft.notes.trim(),
   };
 }
-export function saveReservation(draft:ReservationDraft){
-  return apiFetch<Reservation>(draft.id?`reservations/${draft.id}`:"reservations",{method:draft.id?"PATCH":"POST",body:JSON.stringify(payload(draft))});
+/** La clave de intento aplica solo al alta: editar una reserva existente no crea efectos nuevos. */
+export function saveReservation(draft:ReservationDraft,operationKey=""){
+  const creating=!draft.id;
+  return apiFetch<Reservation>(draft.id?`reservations/${draft.id}`:"reservations",{method:creating?"POST":"PATCH",...(creating&&operationKey?{headers:idempotencyHeader(operationKey)}:{}),body:JSON.stringify(payload(draft))});
 }
 /** Cancelar con la garantía cobrada exige decidir si se devuelve o se retiene. */
 /** `tableId` es la mesa donde se ubica al cliente al pasar a «En mesa»; `deposit`, qué hacer con la garantía al cancelar. */

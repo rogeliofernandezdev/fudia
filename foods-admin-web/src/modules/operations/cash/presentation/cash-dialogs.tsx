@@ -10,6 +10,7 @@ import {Button,EmptyState,ErrorState,FormField,FormSection,Icon,Input,Select,Ske
 import {useQuery} from "@tanstack/react-query";
 import {listCashExpenseCategories} from "../infrastructure/cash-api";
 import {cashExpenseResolver,cashMovementResolver,cashRegisterResolver,closeCashShiftResolver,openCashShiftResolver} from "../domain/cash-schema";
+import {newOperationKey} from "@/shared/api/idempotency";
 import type {CashMovementDraft,CashMovementType,CashRegister,CashRegisterDraft,CashShift,CashShiftReport,CloseCashShiftDraft,OpenCashShiftDraft} from "../domain/types";
 
 // El reparto de propinas usa react-select: se descarga al cerrar un turno con propinas,
@@ -48,7 +49,9 @@ export function CashRegisterDialog({initial,busy,close,save}:{initial?:CashRegis
   </Dialog></div>;
 }
 
-export function OpenCashShiftDialog({cashRegister,busy,close,save}:{cashRegister:CashRegister;busy:boolean;close:()=>void;save:(draft:OpenCashShiftDraft)=>void}){
+export function OpenCashShiftDialog({cashRegister,busy,close,save}:{cashRegister:CashRegister;busy:boolean;close:()=>void;save:(draft:OpenCashShiftDraft,operationKey:string)=>void}){
+  // Clave del intento de apertura: un reintento tras timeout recupera el turno ya iniciado.
+  const[operationKey]=useState(()=>newOperationKey());
   const{register,handleSubmit,formState:{errors}}=useForm<OpenCashShiftDraft>({
     defaultValues:{openingAmount:"0",note:""},
     resolver:openCashShiftResolver,
@@ -58,7 +61,7 @@ export function OpenCashShiftDialog({cashRegister,busy,close,save}:{cashRegister
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal cash-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="cash-open-title" aria-busy={busy}>
 
     <ModalHeader title={<>{"Iniciar turno"} · {cashRegister.name}</>} titleId="cash-open-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
-    <form onSubmit={handleSubmit(save)} noValidate inert={busy}>
+    <form onSubmit={handleSubmit(draft=>save(draft,operationKey))} noValidate inert={busy}>
       <div className="cash-dialog-body">
         <p className="cash-dialog-intro">Estás iniciando un turno en <b>{cashRegister.name}</b>. Registra el efectivo inicial que quedará como base del arqueo.</p>
         <FormSection icon="cash" tone="brand" title="Fondo del turno" bare>
@@ -75,10 +78,14 @@ export function OpenCashShiftDialog({cashRegister,busy,close,save}:{cashRegister
   </Dialog></div>;
 }
 
-export function CashMovementDialog({type,asExpense=false,busy,close,save}:{type:CashMovementType;asExpense?:boolean;busy:boolean;close:()=>void;save:(draft:CashMovementDraft)=>void}){
+export function CashMovementDialog({type,asExpense=false,busy,close,save}:{type:CashMovementType;asExpense?:boolean;busy:boolean;close:()=>void;save:(draft:CashMovementDraft,operationKey:string)=>void}){
+  // La clave vive en el wrapper: estable para ambos formularios mientras el
+  // intento está abierto, de modo que un reintento recupera el movimiento confirmado.
+  const[operationKey]=useState(()=>newOperationKey());
+  const saveWithKey=(draft:CashMovementDraft)=>save(draft,operationKey);
   return type==="expense"&&asExpense
-    ?<CashExpenseDialog busy={busy} close={close} save={save}/>
-    :<CashManualMovementDialog type={type} busy={busy} close={close} save={save}/>;
+    ?<CashExpenseDialog busy={busy} close={close} save={saveWithKey}/>
+    :<CashManualMovementDialog type={type} busy={busy} close={close} save={saveWithKey}/>;
 }
 
 function CashManualMovementDialog({type,busy,close,save}:{type:CashMovementType;busy:boolean;close:()=>void;save:(draft:CashMovementDraft)=>void}){
@@ -113,12 +120,14 @@ function CashManualMovementDialog({type,busy,close,save}:{type:CashMovementType;
   </Dialog></div>;
 }
 
-export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,formatMoney,close,save}:{shift:CashShift;report?:CashShiftReport;tipWorkspace?:TipWorkspace;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft)=>void|Promise<void>}){
+export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,formatMoney,close,save}:{shift:CashShift;report?:CashShiftReport;tipWorkspace?:TipWorkspace;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft,operationKey:string)=>void|Promise<void>}){
   const blind=shift.blindClose&&!shift.expectedVisible;
   const expected=Number(shift.expectedAmount||0);
   const denominations=denominationsForCurrency(currency);
   const[byDenomination,setByDenomination]=useState(false);
   const sending=useRef(false);
+  // Clave del intento de cierre: reintenta sin duplicar el arqueo si la respuesta se pierde.
+  const[operationKey]=useState(()=>newOperationKey());
   const{control,register,handleSubmit,setValue,setError,formState:{errors}}=useForm<CloseCashShiftDraft>({
     defaultValues:{
       countedAmount:shift.expectedVisible&&Number.isFinite(expected)?expected.toFixed(2):"",
@@ -179,7 +188,7 @@ export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,fo
         </FormField>
         <p className="cash-close-warning"><Icon name="alert" size={14}/>Al cerrar el turno ya no se podrán registrar nuevos movimientos.</p>
       </div>
-      <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="button" icon="lock" disabled={busy} onClick={()=>{if(busy||sending.current)return;sending.current=true;if(byDenomination)setValue("countedAmount",denominationTotal.toFixed(2));else setValue("counts",denominations.map(value=>({denomination:String(value),quantity:""})));void handleSubmit(async draft=>{try{if(draft.tipPayout&&Number(draft.tipPayout.amount)>Number(tipWorkspace?.available??0)){setError("tipPayout",{type:"validate",message:"El monto supera las propinas pendientes."});return;}await save({...draft,counts:byDenomination?draft.counts:[]});}finally{sending.current=false;}},()=>{sending.current=false;})().catch(()=>{sending.current=false;});}} loading={busy}>{busy?"Cerrando…":"Cerrar turno"}</Button></ModalFooter>
+      <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="button" icon="lock" disabled={busy} onClick={()=>{if(busy||sending.current)return;sending.current=true;if(byDenomination)setValue("countedAmount",denominationTotal.toFixed(2));else setValue("counts",denominations.map(value=>({denomination:String(value),quantity:""})));void handleSubmit(async draft=>{try{if(draft.tipPayout&&Number(draft.tipPayout.amount)>Number(tipWorkspace?.available??0)){setError("tipPayout",{type:"validate",message:"El monto supera las propinas pendientes."});return;}await save({...draft,counts:byDenomination?draft.counts:[]},operationKey);}finally{sending.current=false;}},()=>{sending.current=false;})().catch(()=>{sending.current=false;});}} loading={busy}>{busy?"Cerrando…":"Cerrar turno"}</Button></ModalFooter>
     </form>
   </Dialog></div>;
 }

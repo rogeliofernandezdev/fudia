@@ -5,6 +5,7 @@ import {useForm,useWatch} from "react-hook-form";
 import {Button,FormDisclosure,FormField,FormSection,Icon,IconTile,InlineNotice,Input,MoneyInput,Select,Textarea,ModalHeader,ModalForm,ModalBody,ModalFooter,type IconTileTone} from "@/design-system";
 import {calculateTip,canCollectTip,tipInputValue,type TipPolicy,type TipReceipt} from "../../tips";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {CheckoutFiscalSection,blankFiscalDraft,fiscalRequest,validateFiscalDraft,type CheckoutOptions,type FiscalDraft,type FiscalErrors} from "@/modules/einvoicing";
 import {cashChange,cashSuggestions,paymentResolverFor,refundResolver} from "../domain/pos-schema";
 import type {DepositOption,POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrder,POSOrderSummary,RefundDraft} from "../domain/types";
@@ -170,8 +171,10 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
     </ModalForm>;
 }
 
-export function RefundDialog({payment,busy,formatMoney,close,save}:{payment:Payment;busy:boolean;formatMoney:(value:number)=>string;close:()=>void;save:(draft:RefundDraft)=>void}){
+export function RefundDialog({payment,busy,formatMoney,close,save}:{payment:Payment;busy:boolean;formatMoney:(value:number)=>string;close:()=>void;save:(draft:RefundDraft,operationKey:string)=>void}){
   const max=Number(payment.netAmount);
+  // Clave del intento: un reintento tras timeout recupera la devolución confirmada.
+  const[operationKey]=useState(()=>newOperationKey());
   const{register,handleSubmit,formState:{errors}}=useForm<RefundDraft>({
     defaultValues:{amount:max.toFixed(2),reason:"",note:""},
     resolver:refundResolver,
@@ -181,7 +184,7 @@ export function RefundDialog({payment,busy,formatMoney,close,save}:{payment:Paym
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal pos-payment-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="pos-refund-title" aria-busy={busy}>
 
     <ModalHeader title={<>Devolución · {payment.orderCode}</>} titleId="pos-refund-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
-    <ModalForm onSubmit={handleSubmit(save)} noValidate inert={busy}>
+    <ModalForm onSubmit={handleSubmit(draft=>save(draft,operationKey))} noValidate inert={busy}>
       <ModalBody className="pos-payment-body">
         <div className="pos-refund-source"><span className={"pos-payment-method"+(payment.affectsCash?" cash":"")}><Icon name={paymentMethodIcon(payment.affectsCash)} size={16}/></span><div><small>Pago disponible para devolver</small><strong>{formatMoney(max)}</strong><span>{payment.methodName} · {payment.cashRegisterName}</span></div></div>
         <FormSection icon="undo" tone="peach" title="Datos de la devolución" bare>

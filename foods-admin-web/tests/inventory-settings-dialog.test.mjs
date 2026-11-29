@@ -116,7 +116,7 @@ test("el conflicto de nombre conserva el editor y permite corregir sin perder ni
 
 test("el contrato de edición envía el nombre sin cambiar la identidad del artículo",async()=>{
  const requests=[];
- const api=compile("modules/supply/inventory/infrastructure/inventory-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options)=>requests.push({path,body:JSON.parse(options.body)})}:require(name));
+ const api=compile("modules/supply/inventory/infrastructure/inventory-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options)=>requests.push({path,body:JSON.parse(options.body)})}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:require(name));
  await api.updateInventorySettings({inventoryItemId:"water",name:"  Agua mineral  ",minimumStock:"5",optimalStock:"10"});
  assert.equal(requests[0].path,"inventory/items/water/settings");
  assert.deepEqual(requests[0].body,{name:"Agua mineral",minimumStock:5,optimalStock:10});
@@ -124,7 +124,7 @@ test("el contrato de edición envía el nombre sin cambiar la identidad del art�
 
 test("guardar omite el reorden heredado del contrato HTTP",async()=>{
  const requests=[];
- const api=compile("modules/supply/inventory/infrastructure/inventory-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options)=>{requests.push({path,body:JSON.parse(options.body)})}}:require(name));
+ const api=compile("modules/supply/inventory/infrastructure/inventory-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options)=>{requests.push({path,body:JSON.parse(options.body)})}}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:require(name));
  await api.updateInventorySettings({inventoryItemId:"water",minimumStock:"5",optimalStock:"10"});
  assert.equal(requests[0].path,"inventory/items/water/settings");
  assert.deepEqual(requests[0].body,{minimumStock:5,optimalStock:10});
@@ -285,7 +285,7 @@ test("las unidades se leen en plural cuando la cantidad no es 1",()=>{
 
 test("el contrato envía unidad, estado por local y filtro de estado",async()=>{
  const requests=[];
- const api=compile("modules/supply/inventory/infrastructure/inventory-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options={})=>{requests.push({path,method:options.method,body:options.body?JSON.parse(options.body):undefined})}}:require(name));
+ const api=compile("modules/supply/inventory/infrastructure/inventory-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(path,options={})=>{requests.push({path,method:options.method,body:options.body?JSON.parse(options.body):undefined})}}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:require(name));
  await api.updateInventorySettings({inventoryItemId:"water",name:"Agua",unit:"und",minimumStock:"1",optimalStock:"2"});
  await api.setInventoryItemActive("water",false);
  await api.listInventory({q:"",page:1,pageSize:10});

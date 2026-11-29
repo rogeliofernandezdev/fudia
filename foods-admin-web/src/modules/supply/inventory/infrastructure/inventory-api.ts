@@ -1,4 +1,5 @@
 import {apiFetch} from "@/shared/api/client";
+import {idempotencyHeader} from "@/shared/api/idempotency";
 import type {InventoryAdjustmentDraft,InventoryAdjustmentResult,InventoryItemDetail,InventoryList,InventoryProductOption,InventorySettingsDraft,InventoryStatusFilter,InventoryTransferDraft,InventoryTransferSummary,InventoryUnitChangePreview,InventoryUnitOption,LocationOption,StockMovementsResponse} from "../domain/types";
 
 export function listInventory(input:{q:string;page:number;pageSize:number;status?:InventoryStatusFilter}){
@@ -11,8 +12,8 @@ export function searchInventoryProducts(q=""){
   const params=new URLSearchParams({q:q.trim(),page:"1",pageSize:"20",scope:"location"});
   return apiFetch<{items:InventoryProductOption[];total:number}>(`inventory/products?${params.toString()}`);
 }
-export function createInventoryAdjustment(draft:InventoryAdjustmentDraft){
-  return apiFetch<InventoryAdjustmentResult>("inventory/adjustments",{method:"POST",body:JSON.stringify({
+export function createInventoryAdjustment(draft:InventoryAdjustmentDraft,operationKey:string){
+  return apiFetch<InventoryAdjustmentResult>("inventory/adjustments",{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify({
     inventoryItemId:draft.inventoryItemId,movementType:draft.movementType,reason:draft.reason,quantity:Number(draft.quantity),observation:draft.observation.trim(),
     ...(draft.movementType==="entry"&&draft.unitCost.trim()!==""?{unitCost:Number(draft.unitCost)}:{}),
   })});

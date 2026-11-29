@@ -8,6 +8,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,Input,Pagination,RowActionButton,SearchField,Select,Status,TableSkeleton,Textarea,ModalHeader,ModalFooter,FormSection,ChoiceGroup,type IconName,DetailHero,DetailContact,DetailFacts} from "@/design-system";
 import {useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import type {Expense,ExpenseCategory,ExpenseDraft,ExpensePaymentMethod,ExpenseTab} from "../domain/expense";
 import {expenseResolver} from "../domain/expense-schema";
@@ -35,7 +36,7 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
  const expenseList=useQuery({queryKey:["expenses",debouncedQ,categoryId,status,from,to,page,size],queryFn:()=>listExpenses({q:debouncedQ,categoryId,status,from,to,page,pageSize:size}),enabled:tab==="expenses"});
  const categories=useQuery({queryKey:["expense-categories","lookup"],queryFn:()=>listExpenseCategories({page:1,pageSize:100}),staleTime:30000});
  const categoryList=useQuery({queryKey:["expense-categories",debouncedQ,status,page,size],queryFn:()=>listExpenseCategories({q:debouncedQ,status,page,pageSize:size}),enabled:tab==="categories"});
- const create=useMutation({mutationFn:createExpense,onSuccess:item=>{setDraft(null);void qc.invalidateQueries({queryKey:["expenses"]});notify({tone:"success",title:"Gasto registrado",message:item.description+" quedó registrado por "+money(item.amount)+"."})},onError:error=>notify({tone:"danger",title:"No se pudo registrar el gasto",message:error.message})});
+ const create=useMutation({mutationFn:({draft,key}:{draft:ExpenseDraft;key:string})=>createExpense(draft,key),onSuccess:item=>{setDraft(null);void qc.invalidateQueries({queryKey:["expenses"]});notify({tone:"success",title:"Gasto registrado",message:item.description+" quedó registrado por "+money(item.amount)+"."})},onError:error=>notify({tone:"danger",title:"No se pudo registrar el gasto",message:error.message})});
  const voidMutation=useMutation({mutationFn:(input:{id:string;reason:string})=>voidExpense(input.id,input.reason),onSuccess:item=>{setVoidTarget(null);setDetail(item);void qc.invalidateQueries({queryKey:["expenses"]});notify({tone:"success",title:"Gasto anulado",message:"El registro se conserva con el motivo de anulación."})},onError:error=>notify({tone:"danger",title:"No se pudo anular el gasto",message:error.message})});
  const saveCategory=useMutation({mutationFn:saveExpenseCategory,onSuccess:()=>{setCategoryDraft(null);void qc.invalidateQueries({queryKey:["expense-categories"]});notify({tone:"success",title:"Categoría guardada",message:"El catálogo de gastos quedó actualizado."})},onError:error=>notify({tone:"danger",title:"No se pudo guardar la categoría",message:error.message})});
  const categoryStatus=useMutation({mutationFn:(category:ExpenseCategory)=>setExpenseCategoryActive(category.id,!category.active),onSuccess:()=>{setCategoryTarget(null);void qc.invalidateQueries({queryKey:["expense-categories"]});notify({tone:"success",title:"Estado actualizado",message:"La categoría conserva su historial."})},onError:error=>notify({tone:"danger",title:"No se pudo actualizar la categoría",message:error.message})});
@@ -69,7 +70,7 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
     {!categoryList.isLoading&&!categoryList.isError&&<Pagination page={page} size={size} total={categoryList.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>}
    </>}
   </section>
-  {draft&&<ExpenseEditor draft={draft} categories={activeCategories} paymentOptions={formPaymentOptions} cashFromShift={cashMethods.length>0} busy={create.isPending} currencySymbol={settings.currencySymbol} close={()=>setDraft(null)} save={value=>create.mutate(value)}/>}
+  {draft&&<ExpenseEditor draft={draft} categories={activeCategories} paymentOptions={formPaymentOptions} cashFromShift={cashMethods.length>0} busy={create.isPending} currencySymbol={settings.currencySymbol} close={()=>setDraft(null)} save={(value,key)=>create.mutate({draft:value,key})}/>}
   {detail&&<ExpenseDetail expense={detail} paymentLabelText={paymentLabel(detail.paymentMethod,paymentOptions)} currency={money(detail.amount)} country={location?.country} timezone={location?.timezone} canVoid={canVoid} close={()=>setDetail(null)} requestVoid={()=>{setDetail(null);setVoidTarget(detail)}}/>}
   {voidTarget&&<VoidDialog expense={voidTarget} busy={voidMutation.isPending} close={()=>setVoidTarget(null)} confirm={reason=>voidMutation.mutate({id:voidTarget.id,reason})}/>}
   {categoryDraft&&<CategoryEditor category={categoryDraft} busy={saveCategory.isPending} close={()=>setCategoryDraft(null)} save={value=>saveCategory.mutate(value)}/>}
@@ -83,9 +84,10 @@ function paymentIcon(option:{value:string;label:string}):IconName{
  return /efectivo|cash/.test(text)?"cash":/tarjeta|card|pos/.test(text)?"payment":/transfer|banc|dep[oó]sito/.test(text)?"transfer":/yape|plin|billetera|wallet|digital/.test(text)?"phoneApp":"wallet";
 }
 
-function ExpenseEditor({draft,categories,paymentOptions,cashFromShift,busy,currencySymbol,close,save}:{draft:ExpenseDraft;categories:ExpenseCategory[];paymentOptions:Array<{value:string;label:string}>;cashFromShift:boolean;busy:boolean;currencySymbol:string;close:()=>void;save:(draft:ExpenseDraft)=>void}){
+function ExpenseEditor({draft,categories,paymentOptions,cashFromShift,busy,currencySymbol,close,save}:{draft:ExpenseDraft;categories:ExpenseCategory[];paymentOptions:Array<{value:string;label:string}>;cashFromShift:boolean;busy:boolean;currencySymbol:string;close:()=>void;save:(draft:ExpenseDraft,operationKey:string)=>void}){
+ const[operationKey]=useState(()=>newOperationKey());
  const{register,handleSubmit,formState:{errors}}=useForm<ExpenseDraft>({defaultValues:draft,resolver:expenseResolver});
- return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal expense-editor modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="expense-editor-title" aria-busy={busy}><ModalHeader title="Nuevo gasto" titleId="expense-editor-title" onClose={close} busy={busy} closeLabel="Cerrar"/><form onSubmit={handleSubmit(save)} noValidate><div className="form-sections">
+ return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal expense-editor modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="expense-editor-title" aria-busy={busy}><ModalHeader title="Nuevo gasto" titleId="expense-editor-title" onClose={close} busy={busy} closeLabel="Cerrar"/><form onSubmit={handleSubmit(draftValue=>save(draftValue,operationKey))} noValidate><div className="form-sections">
   <FormSection icon="receipt" title="Datos del gasto">
    <FormField label="Categoría" error={errors.categoryId?.message}><Select autoFocus {...register("categoryId")}><option value="">Selecciona una categoría</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</Select></FormField>
    <FormField label="Fecha" error={errors.businessDate?.message}><Input type="date" {...register("businessDate")}/></FormField>

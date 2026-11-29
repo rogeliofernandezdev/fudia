@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import {useForm,useWatch} from "react-hook-form";
 import {Button,EmptyState,ErrorState,FormField,Icon,Input,Select,Skeleton,Textarea,ModalHeader,ModalFooter} from "@/design-system";
 import {cashOperationResolver} from "../domain/cash-schema";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {availableCashCollaborators} from "../domain/collaborators";
 import {useSession} from "@/providers";
 import type {CashOperationDraft,CashRegister,CashShift,CashShiftUser,CashUserOption} from "../domain/types";
@@ -39,8 +40,10 @@ export function CashTeamDialog({shift,users,options,loading,error,retrying,retry
   </Dialog></div>;
 }
 
-export function CashOperationDialog({shift,registers,busy,close,save}:{shift:CashShift;registers:CashRegister[];busy:boolean;close:()=>void;save:(draft:CashOperationDraft)=>void}){
+export function CashOperationDialog({shift,registers,busy,close,save}:{shift:CashShift;registers:CashRegister[];busy:boolean;close:()=>void;save:(draft:CashOperationDraft,operationKey:string)=>void}){
   const targets=registers.filter(item=>item.openShift&&item.openShift.id!==shift.id);
+  // Clave del intento: reintenta sin duplicar el depósito, retiro o transferencia.
+  const[operationKey]=useState(()=>newOperationKey());
   const{control,register,handleSubmit,formState:{errors}}=useForm<CashOperationDraft>({
     defaultValues:{operationType:"cash_pull",targetShiftId:"",amount:"",reason:"",note:""},
     resolver:cashOperationResolver,
@@ -52,7 +55,7 @@ export function CashOperationDialog({shift,registers,busy,close,save}:{shift:Cas
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal cash-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="cash-operation-title" aria-busy={busy}>
 
     <ModalHeader title={<>{"Operación de caja"} · {shift.cashRegisterName}</>} titleId="cash-operation-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
-    <form onSubmit={handleSubmit(save)} noValidate inert={busy}>
+    <form onSubmit={handleSubmit(draft=>save(draft,operationKey))} noValidate inert={busy}>
       <div className="cash-dialog-body">
         <FormField label="Operación">
           <Select {...register("operationType")}>

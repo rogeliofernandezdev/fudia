@@ -134,7 +134,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   });
 
   const startShift=useMutation({
-    mutationFn:({cashRegisterId,draft}:{cashRegisterId:string;draft:Parameters<typeof openCashShift>[1]})=>openCashShift(cashRegisterId,draft),
+    mutationFn:({cashRegisterId,draft,key}:{cashRegisterId:string;draft:Parameters<typeof openCashShift>[1];key:string})=>openCashShift(cashRegisterId,draft,key),
     onSuccess:shift=>{
       setShiftTarget(null);
       refreshCash();
@@ -144,7 +144,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   });
 
   const movement=useMutation({
-    mutationFn:({shiftId,draft}:{shiftId:string;draft:Parameters<typeof createCashMovement>[1]})=>createCashMovement(shiftId,draft),
+    mutationFn:({shiftId,draft,key}:{shiftId:string;draft:Parameters<typeof createCashMovement>[1];key:string})=>createCashMovement(shiftId,draft,key),
     onSuccess:(_,variables)=>{
       setMovementTarget(null);
       refreshCash();
@@ -181,7 +181,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   });
 
   const cashOperation=useMutation({
-    mutationFn:({shiftId,draft}:{shiftId:string;draft:Parameters<typeof createCashOperation>[1]})=>createCashOperation(shiftId,draft),
+    mutationFn:({shiftId,draft,key}:{shiftId:string;draft:Parameters<typeof createCashOperation>[1];key:string})=>createCashOperation(shiftId,draft,key),
     onSuccess:(_,variables)=>{
       setOperationTarget(null);
       refreshCash();
@@ -193,7 +193,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
 
   const closeShiftMutation=useMutation({
     retry:false,
-    mutationFn:({shiftId,draft}:{shiftId:string;draft:Parameters<typeof closeCashShift>[1]})=>closeCashShift(shiftId,draft),
+    mutationFn:({shiftId,draft,key}:{shiftId:string;draft:Parameters<typeof closeCashShift>[1];key:string})=>closeCashShift(shiftId,draft,key),
     onSuccess:shift=>{
       setCloseTarget(null);
       refreshCash();
@@ -325,9 +325,9 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
     </section></>}
 
     {registerDialog&&canManageRegisters&&<CashRegisterDialog initial={registerEditTarget} busy={saveRegister.isPending} close={()=>{setRegisterDialog(false);setRegisterEditTarget(null)}} save={draft=>{if(canManageRegisters)saveRegister.mutate({target:registerEditTarget,draft})}}/>}
-    {shiftTarget&&<OpenCashShiftDialog cashRegister={shiftTarget} busy={startShift.isPending} close={()=>setShiftTarget(null)} save={draft=>startShift.mutate({cashRegisterId:shiftTarget.id,draft})}/>}
-    {movementTarget&&<CashMovementDialog type={movementTarget.type} asExpense={cashExpenses} busy={movement.isPending} close={()=>setMovementTarget(null)} save={draft=>movement.mutate({shiftId:movementTarget.shift.id,draft})}/>}
-    {closeTarget&&canCloseCashShift(closeTarget,user?.id,canManage)&&<CashClosingDialog shift={closeTarget} busy={closeShiftMutation.isPending} currency={settings.currency} formatMoney={money} close={()=>setCloseTarget(null)} save={async draft=>{if(!canCloseCashShift(closeTarget,user?.id,canManage))return;try{await closeShiftMutation.mutateAsync({shiftId:closeTarget.id,draft});}catch{/* onError reports the API response. */}}}/>}
+    {shiftTarget&&<OpenCashShiftDialog cashRegister={shiftTarget} busy={startShift.isPending} close={()=>setShiftTarget(null)} save={(draft,key)=>startShift.mutate({cashRegisterId:shiftTarget.id,draft,key})}/>}
+    {movementTarget&&<CashMovementDialog type={movementTarget.type} asExpense={cashExpenses} busy={movement.isPending} close={()=>setMovementTarget(null)} save={(draft,key)=>movement.mutate({shiftId:movementTarget.shift.id,draft,key})}/>}
+    {closeTarget&&canCloseCashShift(closeTarget,user?.id,canManage)&&<CashClosingDialog shift={closeTarget} busy={closeShiftMutation.isPending} currency={settings.currency} formatMoney={money} close={()=>setCloseTarget(null)} save={async(draft,key)=>{if(!canCloseCashShift(closeTarget,user?.id,canManage))return;try{await closeShiftMutation.mutateAsync({shiftId:closeTarget.id,draft,key});}catch{/* onError reports the API response. */}}}/>}
     {reportId&&<CashReportDialog shiftId={reportId} close={()=>setReportId(null)}/>}
     {teamTarget&&<CashTeamDialog
       shift={teamTarget}
@@ -347,7 +347,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
       registers={registerItems}
       busy={cashOperation.isPending}
       close={()=>setOperationTarget(null)}
-      save={draft=>cashOperation.mutate({shiftId:operationTarget.id,draft})}
+      save={(draft,key)=>cashOperation.mutate({shiftId:operationTarget.id,draft,key})}
     />}
     {detailId&&(detail.isLoading
       ?<RemoteModalSkeleton className="cash-detail-modal" label="Cargando turno de caja" rows={6} title="Detalle del turno" close={()=>setDetailId(null)}/>

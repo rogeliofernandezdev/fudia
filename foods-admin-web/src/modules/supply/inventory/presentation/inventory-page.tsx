@@ -11,7 +11,7 @@ import {useSession} from "@/providers/session-context";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {createInventoryAdjustment,createInventoryTransfer,getInventoryItem,listInventory,listInventoryUnitOptions,listTransferLocations,setInventoryItemActive,updateInventorySettings} from "../infrastructure/inventory-api";
-import type {InventoryItem,InventoryStatusFilter} from "../domain/types";
+import type {InventoryAdjustmentDraft,InventoryItem,InventoryStatusFilter} from "../domain/types";
 
 const InventoryAdjustmentDialog=dynamic(()=>import("./inventory-adjustment-dialog").then(module=>module.InventoryAdjustmentDialog),{ssr:false});
 const InventorySettingsDialog=dynamic(()=>import("./inventory-settings-dialog").then(module=>module.InventorySettingsDialog),{ssr:false});
@@ -65,7 +65,7 @@ export function InventoryPage(){
  });
 
  const save=useMutation({
-  mutationFn:createInventoryAdjustment,
+  mutationFn:({draft,key}:{draft:InventoryAdjustmentDraft;key:string})=>createInventoryAdjustment(draft,key),
   onSuccess:result=>{
    setAdjustmentOpen(false);
    void client.invalidateQueries({queryKey:["inventory"]});
@@ -133,7 +133,7 @@ export function InventoryPage(){
    :<InventoryTransferDialog locations={locations.data?.items??[]} currentLocationId={location?.id??""} busy={transferSave.isPending} close={()=>setTransferOpen(false)} save={draft=>transferSave.mutate(draft)}/>
   )}
 
-  {adjustmentOpen&&<InventoryAdjustmentDialog busy={save.isPending} close={()=>setAdjustmentOpen(false)} save={draft=>save.mutate(draft)}/>}
+  {adjustmentOpen&&<InventoryAdjustmentDialog busy={save.isPending} close={()=>setAdjustmentOpen(false)} save={(draft,key)=>save.mutate({draft,key})}/>}
 
   <ConfirmDialog
    open={Boolean(statusTarget)}

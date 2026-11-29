@@ -8,6 +8,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Input,MoneyInput,PageHeader,Pagination,RowActionButton,Select,Status,TableSkeleton,Tabs,Textarea,ModalHeader,ModalFooter,ModalForm,ModalBody} from "@/design-system";
 import {useCurrency,useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {listTables} from "../../tables/infrastructure/tables-api";
 import {parseReservationDate,reservationResolver} from "../domain/reservation-schema";
 import type {Reservation,ReservationDepositDecision,ReservationDraft,ReservationStatus} from "../domain/types";
@@ -59,7 +60,7 @@ export function ReservationsPage(){
   const money=useMoney();
   const list=useQuery({queryKey:["reservations",q,status,page,size],queryFn:()=>listReservations({q,status,page,pageSize:size}),meta:{live:["reservations"],poll:30000}});
   const tables=useQuery({queryKey:["reservation-tables"],queryFn:()=>listTables({q:"",status:"active",page:1,pageSize:100})});
-  const save=useMutation({mutationFn:saveReservation,onSuccess:()=>{setDraft(null);void qc.invalidateQueries({queryKey:["reservations"]});notify({tone:"success",title:"Reserva guardada",message:"La reserva quedó disponible para el equipo del local."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
+  const save=useMutation({mutationFn:({draft,key}:{draft:ReservationDraft;key:string})=>saveReservation(draft,key),onSuccess:()=>{setDraft(null);void qc.invalidateQueries({queryKey:["reservations"]});notify({tone:"success",title:"Reserva guardada",message:"La reserva quedó disponible para el equipo del local."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
   const refreshCash=()=>{for(const key of ["reservations","salon-floor","cash-shift","cash-registers","pos-order","sales","dashboard"])void qc.invalidateQueries({queryKey:[key]})};
   const change=useMutation({mutationFn:({id,status,deposit,tableId}:{id:string;status:ReservationStatus;deposit?:ReservationDepositDecision;tableId?:string})=>setReservationStatus(id,status,{deposit,tableId}),onSuccess:(_,variables)=>{setStatusTarget(null);setSeatTarget(null);refreshCash();notify({tone:"success",title:"Reserva actualizada",message:variables.deposit==="refund"?"La garantía se devolvió desde tu turno de caja.":variables.deposit==="retain"?"La garantía quedó en el local con su comprobante.":"El estado se guardó correctamente."})},onError:e=>notify({tone:"danger",title:"No se pudo actualizar",message:e.message})});
   const charge=useMutation({mutationFn:({id,draft}:{id:string;draft:Parameters<typeof chargeReservationDeposit>[1]})=>chargeReservationDeposit(id,draft),onSuccess:receipt=>{setChargeTarget(null);refreshCash();notify({tone:"success",title:"Garantía cobrada",message:`Se registró ${money(Number(receipt.amount))} con ${receipt.methodName} en tu turno de caja.`})},onError:e=>notify({tone:"danger",title:"No se pudo cobrar la garantía",message:e.message})});
@@ -84,7 +85,7 @@ export function ReservationsPage(){
       </>}</div></td></tr>})}</tbody></DataTable>}
       {!list.isLoading&&!list.isError&&<Pagination page={page} size={size} total={list.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>}
     </section>
-    {draft&&<ReservationDialog value={draft} tables={tables.data?.items??[]} tablesLoading={tables.isLoading} tablesError={tables.isError?tables.error.message:""} busy={save.isPending} close={()=>setDraft(null)} save={v=>save.mutate(v)}/>}
+    {draft&&<ReservationDialog value={draft} tables={tables.data?.items??[]} tablesLoading={tables.isLoading} tablesError={tables.isError?tables.error.message:""} busy={save.isPending} close={()=>setDraft(null)} save={(v,key)=>save.mutate({draft:v,key})}/>}
     <ConfirmDialog open={Boolean(statusTarget)} title={depositHeld?"Cancelar reserva":"Actualizar reserva"} description={statusTarget?(depositHeld?`${statusTarget.item.customerName} pagó una garantía de ${money(Number(statusTarget.item.depositAmount))} con ${statusTarget.item.depositMethodName}.`:`Cambiar ${statusTarget.item.customerName} a “${statusMeta[statusTarget.status].label}”.`):""} confirmLabel="Confirmar" pending={change.isPending} onCancel={()=>setStatusTarget(null)} onConfirm={()=>statusTarget&&change.mutate({id:statusTarget.item.id,status:statusTarget.status,...(depositHeld?{deposit:depositDecision}:{})})}>
       {depositHeld&&<div className="reservation-cancel-deposit">
         <Tabs label="Qué hacer con la garantía" value={depositDecision} onChange={setDepositDecision} items={[{value:"refund",label:"Devolver",icon:"undo"},{value:"retain",label:"Retener",icon:"wallet"}]}/>
@@ -102,7 +103,9 @@ export function ReservationsPage(){
   </>;
 }
 
-function ReservationDialog({value:initial,tables,tablesLoading,tablesError,busy,close,save}:{value:ReservationDraft;tables:Array<{id:string;name:string;seats:number;active:boolean}>;tablesLoading:boolean;tablesError:string;busy:boolean;close:()=>void;save:(v:ReservationDraft)=>void}){
+function ReservationDialog({value:initial,tables,tablesLoading,tablesError,busy,close,save}:{value:ReservationDraft;tables:Array<{id:string;name:string;seats:number;active:boolean}>;tablesLoading:boolean;tablesError:string;busy:boolean;close:()=>void;save:(v:ReservationDraft,operationKey:string)=>void}){
+  // Clave del intento de alta; editar una reserva existente no la necesita y el API la omite.
+  const[operationKey]=useState(()=>newOperationKey());
   const{
     control,register,handleSubmit,
     formState:{errors},
@@ -121,7 +124,7 @@ function ReservationDialog({value:initial,tables,tablesLoading,tablesError,busy,
   return <div className="modal-backdrop modal-overlay-in" role="presentation">
     <Dialog onResponseClose={close} className="crud-modal reservation-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="reservation-title" aria-busy={busy}>
       <ModalHeader title={initial.id?"Editar reserva":"Nueva reserva"} titleId="reservation-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
-      <ModalForm onSubmit={handleSubmit(save)} noValidate>
+      <ModalForm onSubmit={handleSubmit(v=>save(v,operationKey))} noValidate>
         {/* Opción B aprobada 2026-11-27: sin títulos de sección, grupos por cercanía con línea fina y filas de a dos. */}
         <ModalBody><div className="form-sections-flow">
           <section className="form-section"><div className="form-section-grid">

@@ -9,7 +9,7 @@ import type {CashShift,CloseCashShiftDraft} from "../domain/types";
 import {CloseCashShiftDialog} from "./cash-dialogs";
 import "./cash-report.css";
 
-export function CashClosingDialog({shift,busy,currency,formatMoney,close,save}:{shift:CashShift;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft)=>Promise<void>}){
+export function CashClosingDialog({shift,busy,currency,formatMoney,close,save}:{shift:CashShift;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft,operationKey:string)=>Promise<void>}){
  const{organization,location,user}=useSession();
  const tips=useQuery({queryKey:["cash-tips",organization?.id,location?.id,user?.id,shift.id],queryFn:()=>getTipWorkspace(shift.id),retry:false});
  const blind=shift.blindClose&&!shift.expectedVisible;

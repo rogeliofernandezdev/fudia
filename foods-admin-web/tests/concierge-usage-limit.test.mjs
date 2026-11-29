@@ -34,6 +34,7 @@ function platformApi(){
  const api=compile(`${platform}infrastructure/platform-api.ts`,name=>{
   if(name==="@/shared/api/client")return {ApiClientError:class extends Error{},apiFetch:async()=>({})};
   if(name==="@/shared/session/expire-session")return {expireBrowserSession(){}};
+  if(name==="@/shared/api/idempotency")return {newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="../domain/concierge-usage")return domain;
   return require(name);
  },{

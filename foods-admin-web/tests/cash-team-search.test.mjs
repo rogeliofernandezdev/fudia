@@ -53,6 +53,7 @@ function dialog(props={}){
  const calls=[],removed=[];
  const {CashTeamDialog}=compile("modules/operations/cash/presentation/cash-advanced-dialogs.tsx",name=>{
   if(name==="react")return{useState:()=>["first-id",()=>{}],useMemo:fn=>fn()};
+  if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="next/dynamic")return{default:()=>"CashCollaboratorSearch"};
   if(name==="@/design-system")return new Proxy({},{get:(_,key)=>String(key)});
   if(name==="@/design-system/dialog")return{Dialog:"Dialog"};

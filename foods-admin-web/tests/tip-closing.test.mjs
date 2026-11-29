@@ -46,7 +46,7 @@ test("se valida destinatario e importe solo cuando se registra una entrega",()=>
 
 test("cierre y entrega se envían en una sola petición; sin casilla no hay entrega",()=>{
  const calls=[];
- const {closeCashShift}=compile("modules/operations/cash/infrastructure/cash-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(path,init)=>calls.push({path,body:JSON.parse(init.body)})}:require(name));
+ const {closeCashShift}=compile("modules/operations/cash/infrastructure/cash-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(path,init)=>calls.push({path,body:JSON.parse(init.body)})}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:require(name));
  const base={countedAmount:"150",counts:[],note:""};
  closeCashShift("shift",base);assert.equal("tipPayout" in calls[0].body,false);
  closeCashShift("shift",{...base,tipPayout:{recipientId:"waiter",amount:"5",method:"transfer",requestKey:"closing-delivery"}});

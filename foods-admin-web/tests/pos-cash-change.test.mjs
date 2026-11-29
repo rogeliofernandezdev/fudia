@@ -42,7 +42,7 @@ test("el porcentaje de la propina sale de la configuración, no de lo escrito",(
 
 test("el cobro envía solo el tipo de propina porcentual y el monto libre",async()=>{
  const api={};let sent;
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/modules/operations/pos/infrastructure/pos-api.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:api,require:()=>({apiFetch:async(path,options)=>{sent=JSON.parse(options.body)}})});
+ vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/modules/operations/pos/infrastructure/pos-api.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:api,require:name=>name==="@/shared/api/idempotency"?{idempotencyHeader:key=>({"Idempotency-Key":key})}:({apiFetch:async(path,options)=>{sent=JSON.parse(options.body)}})});
  await api.createPayment("order",{method:"card",amount:"10",reference:"",tipEnabled:true,tipKind:"percentage",tipValue:"50"});
  assert.deepEqual(sent.tip,{kind:"percentage"});
  await api.createPayment("order",{method:"card",amount:"10",reference:"",tipEnabled:true,tipKind:"fixed",tipValue:"3"});
@@ -92,7 +92,7 @@ test("medios sin impacto en caja no requieren efectivo ni aplican el vuelto",()=
 
 test("el pago envía el monto cobrado y excluye efectivo recibido y vuelto del API",async()=>{
  const api={};let sent;
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/modules/operations/pos/infrastructure/pos-api.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:api,require:()=>({apiFetch:async(path,options)=>{sent={path,body:JSON.parse(options.body)}}})});
+ vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/modules/operations/pos/infrastructure/pos-api.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:api,require:name=>name==="@/shared/api/idempotency"?{idempotencyHeader:key=>({"Idempotency-Key":key})}:({apiFetch:async(path,options)=>{sent={path,body:JSON.parse(options.body)}}})});
  await api.createPayment("order",{method:"bills",amount:"10",receivedAmount:"20",reference:""});
  assert.equal(sent.path,"payments");
  assert.deepEqual(sent.body,{orderId:"order",method:"bills",amount:10,reference:""});
