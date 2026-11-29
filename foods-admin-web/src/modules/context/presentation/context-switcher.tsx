@@ -7,7 +7,7 @@ import {useSession} from "@/providers/session-context";
 import {useFeedback} from "@/providers/feedback-provider";
 import {listOrganizations,listOrgLocations,listAvailableLocations,switchContext} from "../infrastructure/context-api";
 import {loadSessionContext} from "@/shared/session/session-api";
-import {broadcastSessionChange,expectContextChange} from "@/shared/session/session-events";
+import {broadcastSessionChange,expectContextChange,takeContextReload} from "@/shared/session/session-events";
 import {firstAccessibleRoute} from "@/shell/navigation";
 import {ContextSwitcherPanel} from "./context-switcher-panel";
 
@@ -59,6 +59,14 @@ export function ContextSwitcher(){
     },
     onError:(e:Error)=>notify({tone:"danger",title:"No se pudo cambiar",message:e.message})
   });
+
+  // Otra pestaña cambió el local y esta se recargó: se explica una vez por qué.
+  const locationName=location?.name;
+  const organizationName=organization?.name;
+  useEffect(()=>{
+    if(!locationName||!takeContextReload())return;
+    notify({tone:"info",title:"Cambio de local aplicado",message:`Otra pestaña cambió el local. Ahora operas en ${organizationName?`${organizationName} · `:""}${locationName}.`});
+  },[locationName,organizationName,notify]);
 
   useEffect(()=>{
     if(!open)return;

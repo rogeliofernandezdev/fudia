@@ -63,3 +63,11 @@ test("peticiones: la paginación en el navegador queda solo para listas acotadas
     "modules/platform/presentation/platform-subscription-page.tsx",
   ]);
 });
+
+test("Recetas: buscador con nombre accesible y búsqueda vacía distinta de lista vacía (FE-12)",()=>{
+  const page=read("modules/menu/recipes/presentation/recipes-page.tsx");
+  assert.match(page,/<SearchField label="Buscar recetas por plato"/,"el buscador tiene nombre accesible, no solo placeholder");
+  assert.match(page,/!items\.length&&debouncedQ\?\s*<EmptyState icon="search" title="Sin coincidencias"/,"una búsqueda sin resultados no dice que no hay recetas");
+  assert.ok(page.indexOf('title="Sin coincidencias"')<page.indexOf('title="Aún no hay recetas"'));
+  assert.match(page,/onRetry=\{isPermissionError\(recipes\.error\)\?undefined:\(\)=>void recipes\.refetch\(\)\}/,"el error se puede reintentar salvo si falta un permiso");
+});

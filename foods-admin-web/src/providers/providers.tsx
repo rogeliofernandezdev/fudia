@@ -1,7 +1,7 @@
 "use client";
 import {MutationCache,QueryCache,QueryClient,QueryClientProvider} from "@tanstack/react-query";import {useEffect,useState} from "react";
 import {FeedbackProvider} from "./feedback-provider";
-import {expectContextChange,listenForSessionChange} from "@/shared/session/session-events";
+import {expectContextChange,listenForSessionChange,rememberContextReload} from "@/shared/session/session-events";
 import {TooltipLayer} from "@/design-system/tooltip-layer";
 import {NumberInputBehavior} from "@/design-system/number-input-behavior";
 import {PayCollectionProvider} from "@/modules/payment-devices";
@@ -39,6 +39,7 @@ export function Providers({children}:{children:React.ReactNode}){
     if(event==="context-changed"){
       // Otra pestaña cambió de local: se recarga aquí con el contexto nuevo.
       expectContextChange();
+      rememberContextReload();
       window.location.reload();
       return;
     }

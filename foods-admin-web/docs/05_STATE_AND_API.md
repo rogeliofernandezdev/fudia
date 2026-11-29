@@ -235,6 +235,25 @@ búsqueda espera 300 ms (`useDebouncedValue`) en vez de pedir por cada tecla. La
 paginación en el navegador queda solo para listas acotadas: entregas fallidas de
 90 días y los historiales de Plataforma.
 
+### Estados y accesibilidad de lo modificado (FE-12, 2026-11-29)
+
+Revisadas las pantallas que cambiaron con FE-01 a FE-11 (carga, vacío, error,
+teclado, foco y mensajes recuperables), sin reabrir las historias excluidas:
+
+- Recetas: el buscador usa `SearchField` con nombre accesible («Buscar recetas
+  por plato») en lugar de un campo solo con placeholder, y una búsqueda sin
+  resultados muestra «Sin coincidencias» en vez de «Aún no hay recetas» con el
+  botón de crear. El error se puede reintentar salvo si falta un permiso.
+- Cambio de local en otra pestaña: antes de recargar se guarda el motivo en
+  `sessionStorage` y, ya con el contexto nuevo, aparece una sola vez «Cambio de
+  local aplicado · Otra pestaña cambió el local. Ahora operas en …». Sin
+  almacenamiento solo se omite el aviso.
+- Tarifas de envío: el aviso de cambio ajeno usa `InlineNotice` (`role=status`,
+  se anuncia al aparecer) con una acción de teclado; el borrador no se pierde.
+- Cocina, campana, POS y chat no cambiaron su interfaz: sus estados de carga,
+  error y vacío siguen los de siempre, y una mutación fallida no aparenta éxito
+  (cocina revierte el plato; avanzar la comanda espera al servidor).
+
 ## Actualizaciones en vivo
 
 `LiveUpdates` (montado en el layout de administración) abre

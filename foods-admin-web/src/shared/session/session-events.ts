@@ -38,4 +38,21 @@ export function listenForSessionChange(handler:(event:SessionEvent)=>void):()=>v
  * correcta: el contexto nuevo que detecte no debe provocar otra recarga.
  */
 export function expectContextChange():void{contextChangeExpected=true}
+
+const reloadKey="fudia-context-reloaded";
+
+/**
+ * La pestaña se recarga porque otra cambió el local: tras recargar se explica el
+ * motivo una vez, en lugar de una recarga sin aviso. Sin almacenamiento no pasa nada.
+ */
+export function rememberContextReload():void{
+  try{sessionStorage.setItem(reloadKey,"1")}catch{/* Sin almacenamiento solo se omite el aviso. */}
+}
+export function takeContextReload():boolean{
+  try{
+    const reloaded=sessionStorage.getItem(reloadKey)==="1";
+    if(reloaded)sessionStorage.removeItem(reloadKey);
+    return reloaded;
+  }catch{return false}
+}
 export function isContextChangeExpected():boolean{return contextChangeExpected}

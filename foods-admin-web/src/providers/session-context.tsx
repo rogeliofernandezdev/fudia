@@ -3,7 +3,7 @@ import {createContext,useContext,useEffect,useMemo,useRef} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {loadSessionContext} from "@/shared/session/session-api";
 import {expireBrowserSession} from "@/shared/session/expire-session";
-import {expectContextChange,isContextChangeExpected} from "@/shared/session/session-events";
+import {expectContextChange,isContextChangeExpected,rememberContextReload} from "@/shared/session/session-events";
 
 export type SessionUser={id:string;name:string;platformAdmin:boolean};
 export type SessionContext={user:SessionUser|null;organization:{id:string;name:string}|null;location:{id:string;name:string;country:string;timezone:string}|null;modules:Record<string,boolean>|null;menuAccess:string[];permissions:string[];setupRequired:boolean;cashCollection:boolean;canAccess:(access:string)=>boolean;can:(permission:string)=>boolean;isLoading:boolean;isError:boolean;isUnauthorized:boolean};
@@ -32,6 +32,7 @@ export function SessionProvider({children}:{children:React.ReactNode}){
     scopeRef.current=scope;
     if(!previous||previous===scope||isContextChangeExpected())return;
     expectContextChange();
+    rememberContextReload();
     client.clear();
     window.location.reload();
   },[client,scope]);

@@ -88,3 +88,22 @@ test("sesión: el cambio de local avisa a las demás pestañas y el contexto det
   assert.match(session,/previous===scope\|\|isContextChangeExpected\(\)/,"un contexto distinto al anterior recarga una sola vez");
   assert.match(session,/client\.clear\(\);\s*window\.location\.reload\(\)/);
 });
+
+test("sesión: tras recargar por un cambio de local en otra pestaña se explica el motivo una vez (FE-12)",()=>{
+  const store=new Map();
+  const sessionStorage={getItem:key=>store.has(key)?store.get(key):null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};
+  const events=compile("src/shared/session/session-events.ts",{},{sessionStorage,globalThis:{}});
+  assert.equal(events.takeContextReload(),false,"una carga normal no avisa");
+  events.rememberContextReload();
+  assert.equal(events.takeContextReload(),true);
+  assert.equal(events.takeContextReload(),false,"el aviso sale una sola vez");
+  const blocked=compile("src/shared/session/session-events.ts",{},{sessionStorage:{getItem(){throw new Error("blocked")},setItem(){throw new Error("blocked")},removeItem(){}},globalThis:{}});
+  blocked.rememberContextReload();
+  assert.equal(blocked.takeContextReload(),false,"sin almacenamiento solo se omite el aviso");
+  for(const file of ["src/providers/providers.tsx","src/providers/session-context.tsx"]){
+    assert.match(read(file),/rememberContextReload\(\);[\s\S]{0,40}window\.location\.reload\(\)/,`${file} recuerda el motivo antes de recargar`);
+  }
+  const switcher=read("src/modules/context/presentation/context-switcher.tsx");
+  assert.match(switcher,/if\(!locationName\|\|!takeContextReload\(\)\)return;/);
+  assert.match(switcher,/notify\(\{tone:"info",title:"Cambio de local aplicado",message:`Otra pestaña cambió el local\. Ahora operas en/);
+});
