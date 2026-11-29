@@ -123,7 +123,10 @@ func (a *Reservations) validateReferences(ctx context.Context, s scope, in domai
 			return serviceFailure(apperror.Invalid, "reservation_unavailable", "No pudimos validar la disponibilidad de la mesa.")
 		}
 		if conflict {
-			return serviceFailure(apperror.Invalid, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
+			// 409 en ambos caminos: la validación de la aplicación y la
+			// restricción reservations_table_no_overlap describen el mismo
+			// conflicto con el estado actual de la mesa.
+			return serviceFailure(apperror.Conflict, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
 		}
 	}
 	return nil

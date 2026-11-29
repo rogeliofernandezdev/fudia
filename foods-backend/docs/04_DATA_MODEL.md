@@ -264,9 +264,9 @@ pedidos registrados por el personal no avisan al cliente.
   duración)`, sin tolerancia; horarios contiguos y reservas canceladas, sin
   asistencia o atendidas no bloquean. El rango se arma en UTC sin zona porque
   `timestamptz + interval` no es inmutable. La aplicación conserva su bloqueo de
-  mesa y su validación (400 `reservation_conflict`); si la base detecta la
-  carrera, alta y edición responden 409 `reservation_conflict` y «En mesa» 409
-  `table_unavailable`. La migración rechaza aplicarse si ya existen pares
+  mesa y su validación; tanto la validación de la aplicación como la carrera
+  detectada por la base responden 409 `reservation_conflict` en alta y
+  edición, y «En mesa» 409 `table_unavailable`. La migración rechaza aplicarse si ya existen pares
   cruzados y no los modifica. Límite conocido: «En mesa» ignora una reserva
   pendiente cuya tolerancia venció; hasta que el barrido (cada minuto) la pase a
   «No asistió», la restricción todavía la cuenta y sentar a otra reserva en ese

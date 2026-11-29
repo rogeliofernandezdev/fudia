@@ -324,7 +324,7 @@ func TestReservationOverlapExclusionHasOneWinner(t *testing.T) {
 		t.Fatalf("one reservation and one conflict expected: created=%d conflicts=%d", created, conflicts)
 	}
 	// Por HTTP: dos altas simultáneas que se cruzan dejan una sola reserva; la
-	// otra recibe reservation_conflict (400 por la validación o 409 por la base).
+	// otra recibe 409 reservation_conflict (por la validación o por la base).
 	httpStart := base.Add(6 * time.Hour)
 	bodies := make(chan *httptest.ResponseRecorder, 2)
 	var wg sync.WaitGroup
@@ -345,7 +345,7 @@ func TestReservationOverlapExclusionHasOneWinner(t *testing.T) {
 		switch {
 		case rec.Code == 201:
 			ok++
-		case (rec.Code == 400 || rec.Code == 409) && strings.Contains(rec.Body.String(), "reservation_conflict"):
+		case rec.Code == 409 && strings.Contains(rec.Body.String(), "reservation_conflict"):
 			rejected++
 		default:
 			t.Fatalf("unexpected reservation response: %d %s", rec.Code, rec.Body.String())

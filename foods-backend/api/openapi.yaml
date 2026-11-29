@@ -249,8 +249,8 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReservationInput" } } } }
       responses:
         "201": { description: Reserva registrada, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
-        "400": { description: "invalid_reservation, invalid_customer, invalid_table, table_capacity o reservation_conflict" }
-        "409": { description: "reservation_conflict: otra reserva de la mesa se confirmó en ese horario entre la validación y el guardado (restricción reservations_table_no_overlap)" }
+        "400": { description: "invalid_reservation, invalid_customer, invalid_table o table_capacity" }
+        "409": { description: "reservation_conflict: la mesa ya tiene una reserva en ese horario (validación de la aplicación o restricción reservations_table_no_overlap)" }
   /v1/admin/reservations/{id}:
     patch:
       operationId: updateReservation
@@ -261,9 +261,9 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReservationInput" } } } }
       responses:
         "200": { description: Reserva actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
-        "400": { description: "invalid_reservation, invalid_customer, invalid_table, table_capacity o reservation_conflict" }
+        "400": { description: "invalid_reservation, invalid_customer, invalid_table o table_capacity" }
         "404": { description: reservation_not_found }
-        "409": { description: "reservation_not_editable, o reservation_conflict si otra reserva de la mesa se confirmó en ese horario entre la validación y el guardado" }
+        "409": { description: "reservation_not_editable, o reservation_conflict si la mesa ya tiene una reserva en ese horario (validación de la aplicación o restricción reservations_table_no_overlap)" }
   /v1/admin/reservations/{id}/status:
     patch:
       operationId: updateReservationStatus
