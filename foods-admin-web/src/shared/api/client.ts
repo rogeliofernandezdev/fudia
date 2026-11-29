@@ -1,6 +1,6 @@
 "use client";
 import {expireBrowserSession} from "@/shared/session/expire-session";
-import {beginPendingOperation,endPendingOperation} from "@/shared/api/idempotency";
+import {beginPendingOperation,settlePendingOperation} from "@/shared/api/idempotency";
 
 export class ApiClientError extends Error {
   constructor(
@@ -36,20 +36,22 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 export async function authenticatedFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const method = init?.method ?? "GET";
   const headers: Record<string, string> = {"Content-Type": "application/json", ...(init?.headers as Record<string, string> | undefined)};
-  const requestBody = typeof init?.body === "string" ? init.body : undefined;
-  // Diario de intento pendiente: si la clave de escritura ya se envió y no
-  // llegó respuesta de éxito, un reintento (incluso tras recargar el navegador)
-  // reutiliza la clave guardada en vez de crear una operación duplicada.
-  let attemptSlot: string | null = null;
-  if (requestBody && headers["Idempotency-Key"] && method !== "GET" && method !== "HEAD") {
-    attemptSlot = `${method} ${path}`;
-    headers["Idempotency-Key"] = beginPendingOperation(attemptSlot, requestBody, headers["Idempotency-Key"]);
+  // Diario de intento pendiente: si la clave de escritura ya se envió y el
+  // resultado fue incierto, un reintento del mismo intento (incluso tras
+  // recargar el navegador) reutiliza la clave guardada en vez de crear una
+  // operación duplicada. Las escrituras sin cuerpo (enviar a cocina, aprobar,
+  // reintentar) se identifican solo por método y ruta con el id del recurso.
+  const journaled = Boolean(headers["Idempotency-Key"]) && method !== "GET" && method !== "HEAD" && (init?.body === undefined || init?.body === null || typeof init.body === "string");
+  const attemptScope = `${method} ${path}`;
+  if (journaled) {
+    headers["Idempotency-Key"] = beginPendingOperation(attemptScope, typeof init?.body === "string" ? init.body : "", headers["Idempotency-Key"]);
   }
+  // Un error de red, timeout o abort lanza aquí y conserva la entrada del diario.
   const response = await fetch(path, {
     ...init,
     headers,
   });
-  if (attemptSlot && response.ok) endPendingOperation(attemptSlot);
+  if (journaled) settlePendingOperation(attemptScope, headers["Idempotency-Key"], response.status);
   if(response.status===401)expireBrowserSession();
   if (response.status === 204) return undefined as T;
   const raw = await response.text();

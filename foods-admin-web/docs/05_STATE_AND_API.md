@@ -855,3 +855,26 @@ Tocarlo hace lo mismo que elegirlo en la lista: lo marca como leído y abre su d
 «Marcar como leídos» aplica a todos los visibles del
 usuario. La lista tiene skeleton, error con Reintentar y estado vacío; un aviso
 nuevo se anuncia por `aria-live` sin robar el foco.
+
+## Claves de intento y diario de escrituras pendientes
+
+Cada escritura crítica envía `Idempotency-Key` (`src/shared/api/idempotency.ts`).
+Los diálogos crean la clave al abrirse; las acciones de un clic sobre un
+registro (enviar a cocina, cambiar o cancelar estado, cerrar cuenta, cobrar y
+devolver garantía, anular gasto, aprobar orden de compra, reintentar
+comprobante) la piden a `useIntentKeys` con la acción y el id del registro: nace
+con el primer clic, sobrevive a los reintentos de ese intento y rota al
+confirmarse. La entrega de propinas repite en la cabecera su `requestKey`.
+
+`authenticatedFetch` y `platformFetch` mantienen un diario en `sessionStorage`
+con una entrada por método + ruta (con el id del recurso) + huella del cuerpo:
+intentos independientes, como el envío de otro pedido o el cobro de otra
+cuenta, no se reemplazan. Solo un resultado incierto conserva la entrada (error
+de red, timeout o abort, 5xx o 408); una respuesta definitiva, 2xx o 4xx, la
+libera y el siguiente intento usa clave nueva. Las entradas vencen a los 15
+minutos y se podan al leer. Caso residual aceptado: un segundo cobro parcial
+legítimo idéntico (misma cuenta, monto y medio) dentro de esos 15 minutos tras
+un primer intento incierto reutiliza la clave y recibe repetido el resultado
+del primero; para registrarlo se cambia el monto, o se recarga tras confirmar en
+la cuenta que el primero quedó registrado. Pruebas:
+`tests/idempotency-pending.test.mjs`.

@@ -12,7 +12,7 @@ function compile(file,imports={},globals={}){
  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,Headers,URL,AbortSignal,TypeError,Error,console:{error(){}},...globals,require:name=>imports[name]??require(name)});
  return exports;
 }
-const {ApiClientError}=compile("src/shared/api/client.ts",{"@/shared/session/expire-session":{expireBrowserSession(){}},"@/shared/api/idempotency":{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{}}});
+const {ApiClientError}=compile("src/shared/api/client.ts",{"@/shared/session/expire-session":{expireBrowserSession(){}},"@/shared/api/idempotency":{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{},settlePendingOperation:()=>{}}});
 
 test("el lote envía una sola escritura y conserva la confirmación del API",async()=>{
  const calls=[];
@@ -63,7 +63,7 @@ test("el aviso de error 5xx muestra el código de seguimiento para soporte",()=>
 });
 
 test("el cliente compartido conserva la correlación del error",async()=>{
- const {apiFetch}=compile("src/shared/api/client.ts",{"@/shared/session/expire-session":{expireBrowserSession(){}},"@/shared/api/idempotency":{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{}}},{fetch:async()=>new Response(JSON.stringify({code:"tables_unavailable",message:"No confirmado",correlationId:"backend-request"}),{status:503})});
+ const {apiFetch}=compile("src/shared/api/client.ts",{"@/shared/session/expire-session":{expireBrowserSession(){}},"@/shared/api/idempotency":{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{},settlePendingOperation:()=>{}}},{fetch:async()=>new Response(JSON.stringify({code:"tables_unavailable",message:"No confirmado",correlationId:"backend-request"}),{status:503})});
  await assert.rejects(apiFetch("tables/batch"),error=>error.correlationId==="backend-request");
 });
 

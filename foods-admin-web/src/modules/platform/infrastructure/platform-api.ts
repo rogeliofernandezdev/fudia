@@ -1,5 +1,5 @@
 import {ApiClientError,apiFetch} from "@/shared/api/client";
-import {beginPendingOperation,endPendingOperation,idempotencyHeader} from "@/shared/api/idempotency";
+import {beginPendingOperation,idempotencyHeader,settlePendingOperation} from "@/shared/api/idempotency";
 import {expireBrowserSession} from "@/shared/session/expire-session";
 import type {SpecialTaxRegime,SpecialTaxStatus} from "@/shared/fiscal/special-tax";
 import type {ConciergeLimitOverride,ConciergeUsageDetail,ConciergeUsagePage,ConciergeUsageSettings,ConciergeUsageSettingsInput,Country,Currency,MailingMessagesPage,MailingSettings,OrganizationSubscription,PlatformModule,PlatformOnboardingContext,PlatformOnboardingDraft,PlatformOrganizationDetail,PlatformOrganizationFilters,PlatformOrganizationPage,PlatformSubscriptionPlan,SubscriptionPlanDraft,PlatformWhatsAppChannel,PlatformWhatsAppChannelDraft,WhatsAppProviderOption,WhatsAppConnection,WhatsAppChannelHistory,DeliveryPartner,DeliveryPartnerDraft,DeliveryOperator,DeliveryOperatorDraft,DeliveryOperatorCredentials,OrganizationDelivery} from "../domain/types";
@@ -9,15 +9,13 @@ async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
  const target=`/api/platform/${path}`;
  const method=init?.method??"GET";
  const headers:Record<string,string>={"Content-Type":"application/json",...(init?.headers as Record<string,string>|undefined)};
- const requestBody=typeof init?.body==="string"?init.body:undefined;
- // Diario de intento pendiente: reintenta sin duplicar aunque el navegador se recargue.
- let attemptSlot:string|null=null;
- if(requestBody&&headers["Idempotency-Key"]&&method!=="GET"&&method!=="HEAD"){
-  attemptSlot=`platform ${method} ${target}`;
-  headers["Idempotency-Key"]=beginPendingOperation(attemptSlot,requestBody,headers["Idempotency-Key"]);
- }
+ // Diario de intento pendiente: reintenta sin duplicar aunque el navegador se recargue;
+ // una respuesta definitiva (2xx/4xx) libera la entrada y un resultado incierto la conserva.
+ const journaled=Boolean(headers["Idempotency-Key"])&&method!=="GET"&&method!=="HEAD"&&(init?.body===undefined||init?.body===null||typeof init.body==="string");
+ const attemptScope=`platform ${method} ${target}`;
+ if(journaled)headers["Idempotency-Key"]=beginPendingOperation(attemptScope,typeof init?.body==="string"?init.body:"",headers["Idempotency-Key"]);
  const response=await fetch(target,{...init,headers});
- if(attemptSlot&&response.ok)endPendingOperation(attemptSlot);
+ if(journaled)settlePendingOperation(attemptScope,headers["Idempotency-Key"],response.status);
  if(response.status===401)expireBrowserSession();
  if(response.status===204)return undefined as T;
  const raw=await response.text();
