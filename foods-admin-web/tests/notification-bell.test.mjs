@@ -80,8 +80,8 @@ test("avisos: tono por tipo, jerarquía sin leer y aviso emergente",()=>{
  assert.equal(rules.noticeTone("stale_account"),"peach");
  assert.equal(rules.noticeHref(routes.pos,{kind:"stale_account",orderId:"o-9"}),"/pos?orderId=o-9","caja cobra la cuenta anterior directamente");
  assert.equal(rules.noticeTone("table_order"),"primary");
- const items=[{id:"n3",read:false},{id:"n2",read:true},{id:"n1",read:false}];
- assert.deepEqual([...rules.freshNotices(items,new Set(["n1"]))].map(item=>item.id),["n3"],"solo los nuevos sin leer emergen");
+ const items=[{id:"n3",read:false,createdAt:"2026-11-29T12:03:00Z"},{id:"n2",read:true,createdAt:"2026-11-29T12:02:00Z"},{id:"n1",read:false,createdAt:"2026-11-29T12:01:00Z"}];
+ assert.deepEqual([...rules.freshNotices(items,rules.rememberNotices([{id:"n1",createdAt:"2026-11-29T12:01:00Z"}]))].map(item=>item.id),["n3"],"solo los nuevos sin leer emergen");
  const bell=read("src/modules/notifications/presentation/notification-bell.tsx");
  assert.match(bell,/tone=\{item\.read\?"neutral":noticeTone\(item\.kind\)\}/,"leído neutro, sin leer con su tono");
  assert.match(bell,/createPortal\(<section key=\{toast\.notice\.id\} className="notification-toast"/,"el aviso emergente sale de la barra superior");
@@ -199,4 +199,32 @@ test("avisos: un solo sonido general, la alerta de delivery suena doble y los pa
  assert.match(bell,/useStoredFlag\(`fudia-notice-sound-muted:/,"cada usuario puede silenciarlo");
  assert.match(bell,/className="notification-sound" aria-pressed=\{!muted\}/);
  assert.match(bell,/if\(tone&&sound\.current\.soundLeader&&!sound\.current\.muted\)/);
+});
+
+test("avisos: un aviso viejo que vuelve a la ventana de 30 no suena ni emerge otra vez (FE-08)",()=>{
+ const at=minute=>`2026-11-29T12:${String(minute).padStart(2,"0")}:00Z`;
+ const notice=(id,minute,read=false)=>({id,read,createdAt:at(minute)});
+ // Primera carga: la ventana trae del minuto 10 al 39; el aviso «old» (minuto 5) quedó fuera.
+ const first=Array.from({length:30},(_,i)=>notice(`n${10+i}`,10+i));
+ let memory=rules.rememberNotices(first,null);
+ // Se resuelve un pedido reciente: sale «n39» y entra «old», que nunca se vio.
+ const reentered=[...first.slice(0,29),notice("old",5)];
+ assert.deepEqual(rules.freshNotices(reentered,memory),[],"lo que vuelve a la ventana no es nuevo");
+ memory=rules.rememberNotices(reentered,memory);
+ // Un aviso realmente nuevo sí emerge, aunque la ventana se mueva.
+ const arrived=[notice("n40",40),...reentered.slice(0,29)];
+ assert.deepEqual(rules.freshNotices(arrived,memory).map(item=>item.id),["n40"]);
+ memory=rules.rememberNotices(arrived,memory);
+ // Tras una desconexión, la relectura anuncia una sola vez lo que llegó y nunca lo repite.
+ const back=[notice("n42",42),notice("n41",41),...arrived.slice(0,28)];
+ assert.deepEqual(rules.freshNotices(back,memory).map(item=>item.id),["n42","n41"]);
+ memory=rules.rememberNotices(back,memory);
+ assert.deepEqual(rules.freshNotices(back,memory),[],"la misma respuesta otra vez no repite el aviso");
+ // Un aviso ya leído en otra pestaña no emerge; la ventana vacía conserva el piso anterior.
+ assert.deepEqual(rules.freshNotices([notice("n43",43,true)],memory),[]);
+ const empty=rules.rememberNotices([],memory);
+ assert.equal(empty.since,memory.since);
+ const bell=read("src/modules/notifications/presentation/notification-bell.tsx");
+ assert.match(bell,/seen\.current=rememberNotices\(items,seen\.current\)/,"la memoria se acumula en la sesión");
+ assert.match(read("src/modules/notifications/application/use-notices.ts"),/queryKey=\["staff-notices",organization\?\.id,location\?\.id,user\?\.id\]/,"cada local y usuario tiene su campana");
 });

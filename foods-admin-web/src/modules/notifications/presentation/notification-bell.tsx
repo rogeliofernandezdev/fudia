@@ -8,7 +8,7 @@ import {PayNotificationOpener,PayProviderTag,usePayLeader} from "@/modules/payme
 import {useSession} from "@/providers/session-context";
 import {useStoredFlag} from "@/shared/hooks/use-stored-flag";
 import {useNotices} from "../application/use-notices";
-import {freshNotices,noticeAge,noticeHref,noticePaymentId,noticePaymentSummary,noticeTargets,noticeTone,unreadLabel} from "../domain/notice-rules";
+import {freshNotices,noticeAge,rememberNotices,noticeHref,noticePaymentId,noticePaymentSummary,noticeTargets,noticeTone,unreadLabel,type NoticeMemory} from "../domain/notice-rules";
 import {noticeSoundFor} from "../domain/notice-sound";
 import type {NoticeKind,StaffNotice} from "../domain/types";
 import {useNoticeSound} from "./use-notice-sound";
@@ -49,7 +49,7 @@ export function NotificationBell({canOpen=()=>true}:{canOpen?:(href:string)=>boo
  const toastPaused=toastHovered||pageHidden;
  const ref=useRef<HTMLDivElement>(null);
  const triggerRef=useRef<HTMLButtonElement>(null);
- const seen=useRef<Set<string>|null>(null);
+ const seen=useRef<NoticeMemory|null>(null);
  const openRef=useRef(open);
  const panelId=useId();
  const unread=feed.data?.unread??0;
@@ -73,7 +73,7 @@ export function NotificationBell({canOpen=()=>true}:{canOpen?:(href:string)=>boo
     }
    }
   }
-  seen.current=new Set(items.map(item=>item.id));
+  seen.current=rememberNotices(items,seen.current);
  },[feed.data]);
  useEffect(()=>{
   const sync=()=>setPageHidden(document.hidden);

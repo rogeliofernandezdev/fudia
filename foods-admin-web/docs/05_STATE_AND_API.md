@@ -236,6 +236,16 @@ declararon.
   guardándose, el tablero no relee por aviso ni por respaldo (sus temas pasan a
   `[]` y `poll` a `false`): una lectura previa a la confirmación devolvería el
   estado anterior y el plato parpadearía. El último plato confirmado relee.
+- Campana y avisos (revisión FE-08, 2026-11-29): el feed escucha `notices`
+  (15 s de respaldo) con clave por empresa, local y usuario, y el contador sale
+  siempre de la respuesta del servidor, también tras reconectar. El aviso no trae
+  datos: la identidad lógica es el `id` del aviso. Como el feed trae como máximo 30
+  pendientes y quita los resueltos, la campana recuerda los `id` vistos en la
+  sesión y la fecha del más antiguo de la última respuesta (`rememberNotices`): un
+  aviso viejo que vuelve a la ventana no suena ni emerge otra vez. El sonido suena
+  en una sola pestaña por usuario y local y respeta el silencio guardado; los pagos
+  conservan su aviso propio y la campana no los repite. El panel no usa Web Push
+  (solo la app Fudia Pay recibe push).
 - El contexto de sesión escucha `access` (`poll` 30 s como respaldo): conceder o
   revocar un rol actualiza menú y botones sin esperar la consulta periódica.
 

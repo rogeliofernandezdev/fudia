@@ -70,9 +70,32 @@ export function noticeTone(kind:StaffNotice["kind"]):NoticeTone{
  return kind==="order_ready"?"purple":kind==="bill_requested"||kind==="stale_account"||kind==="delivery_unassigned"||kind==="delivery_pickup_delayed"||kind==="pay_detected"?"peach":kind==="assistance_requested"?"sky":"primary";
 }
 
-/** Avisos que llegaron después de la última lectura del feed y siguen sin leer, del más reciente al más antiguo. */
-export function freshNotices(items:readonly StaffNotice[],seen:ReadonlySet<string>){
- return items.filter(item=>!item.read&&!seen.has(item.id));
+/**
+ * Lo que la campana ya conoce: los avisos vistos en esta sesión y el aviso más
+ * antiguo de la última respuesta. El feed trae como máximo 30 pendientes y quita
+ * los resueltos, así que un aviso viejo puede volver a entrar en la ventana: no es
+ * nuevo y no debe sonar ni emerger otra vez.
+ */
+export type NoticeMemory={ids:ReadonlySet<string>;since:number};
+
+/** Avisos recordados como máximo; basta con cubrir las 24 h del feed. */
+const NOTICE_MEMORY_LIMIT=500;
+
+const createdTime=(item:Pick<StaffNotice,"createdAt">)=>{const time=new Date(item.createdAt).getTime();return Number.isFinite(time)?time:Number.NEGATIVE_INFINITY};
+
+export function rememberNotices(items:readonly Pick<StaffNotice,"id"|"createdAt">[],previous?:NoticeMemory|null):NoticeMemory{
+ const ids=[...(previous?.ids??[]),...items.map(item=>item.id)];
+ const since=items.length?Math.min(...items.map(createdTime)):previous?.since??Number.NEGATIVE_INFINITY;
+ return {ids:new Set(ids.slice(-NOTICE_MEMORY_LIMIT)),since};
+}
+
+/**
+ * Avisos que llegaron después de la última lectura del feed y siguen sin leer,
+ * del más reciente al más antiguo. Un aviso ya visto, o anterior al más antiguo de
+ * la respuesta previa (volvió a la ventana al resolverse otro), no es nuevo.
+ */
+export function freshNotices(items:readonly StaffNotice[],memory:NoticeMemory){
+ return items.filter(item=>!item.read&&!memory.ids.has(item.id)&&createdTime(item)>=memory.since);
 }
 
 /** Antigüedad corta y legible: «Ahora», «Hace 5 min», «Hace 2 h». */
