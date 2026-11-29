@@ -6,6 +6,7 @@ The QR is resolved by Go; an opaque Redis capability binds every later request.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import re
 import time
@@ -15,6 +16,7 @@ from typing import Any, Literal
 import httpx
 import redis.exceptions
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, ValidationError
 
@@ -319,6 +321,58 @@ async def chat_state(request: Request) -> dict[str, Any]:
         "failed": failed,
         "active": active,
     }
+
+
+# Canal en vivo del chat. Un aviso no lleva datos: el navegador vuelve a leer
+# /state con su capacidad. Agrupa los avisos seguidos (respuesta y cierre del
+# turno) y cierra cada pocos minutos: EventSource reconecta y relee el estado.
+EVENTS_COALESCE_SECONDS = 0.2
+EVENTS_HEARTBEAT_SECONDS = 20.0
+EVENTS_MAX_SECONDS = 600.0
+
+
+@router.post("/events", openapi_extra=WEB_REQUEST_DOC)
+async def chat_events(request: Request) -> StreamingResponse:
+    data = await body(request)
+    await context(request, data)
+    providers = manager(request)
+    hub = providers.web_events
+    channel = providers.web.events_channel(data.capability)
+    try:
+        queue = await hub.subscribe(channel)
+    except (TimeoutError, OSError) as exc:
+        raise HTTPException(503, "El chat en vivo no está disponible.") from exc
+
+    async def stream() -> Any:
+        try:
+            yield "retry: 5000\n\nevent: ready\ndata: {}\n\n"
+            deadline = time.monotonic() + EVENTS_MAX_SECONDS
+            while time.monotonic() < deadline:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=EVENTS_HEARTBEAT_SECONDS)
+                except TimeoutError:
+                    if await request.is_disconnected():
+                        return
+                    if not await providers.web.resolve(data.capability):
+                        # La sesión venció: el navegador vuelve a abrir el chat.
+                        yield "event: expired\ndata: {}\n\n"
+                        return
+                    yield ": ping\n\n"
+                    continue
+                if item is None:
+                    return
+                await asyncio.sleep(EVENTS_COALESCE_SECONDS)
+                if not queue.empty() and queue.get_nowait() is None:
+                    return
+                yield "event: change\ndata: {}\n\n"
+        finally:
+            hub.unsubscribe(channel, queue)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 def trackable(session: ConversationSession | None) -> bool:

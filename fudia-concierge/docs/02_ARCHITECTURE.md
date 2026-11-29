@@ -200,6 +200,21 @@ de activar producción. No presupone autoscaling ya configurado.
   junto con `GOOGLE_CLOUD_PROJECT` (Vertex) u `OPENAI_API_KEY` (OpenAI). Publicar Redis solo en red privada y gestionar secretos en
   Secret Manager o equivalente.
 
+### Chat web en vivo
+
+`POST /internal/web-chat/events` (solo el BFF, con `X-Fudia-Concierge-Key` y la
+capacidad del chat) abre un flujo SSE. Cada vez que el transcript recibe una
+entrada (`WebChatStore.append`, dentro del mismo script Lua) y cuando el outbox
+termina un turno del chat web (`WebChatAdapter.settled`), Redis publica un aviso
+sin datos en `fudia:web:{hash}:events`. Cada proceso mantiene una sola conexión
+`PSUBSCRIBE` (`WebChatEvents`) y entrega el aviso solo a los flujos de ese chat;
+la cola de cada flujo guarda un aviso pendiente y agrupa los seguidos (200 ms).
+El navegador vuelve a leer `/state` con sus permisos de siempre, así que no hay
+mensajes duplicados ni orden que reconstruir. El flujo envía un ping cada 20 s,
+avisa `expired` si la capacidad venció y se cierra a los 10 minutos (el navegador
+reconecta y relee). Si se pierde Redis, los flujos se cierran y el chat sigue con
+su consulta periódica.
+
 ### Pruebas de activación externa
 
 No afirmar disponibilidad productiva ni comunicación real de WhatsApp sin

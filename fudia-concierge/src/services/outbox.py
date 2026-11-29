@@ -49,6 +49,9 @@ class DeliveryOutcome(StrEnum):
     DEFERRED = "deferred"
 
 
+TERMINAL_OUTCOMES = frozenset({DeliveryOutcome.SENT, DeliveryOutcome.SUPERSEDED, DeliveryOutcome.FAILED})
+
+
 class ReplyDispatcher:
     def __init__(
         self,
@@ -65,6 +68,31 @@ class ReplyDispatcher:
         self.clock = clock
 
     async def deliver(
+        self,
+        message: InboundMessage,
+        record: ProcessingRecord,
+    ) -> DeliveryOutcome:
+        outcome = await self._deliver(message, record)
+        if outcome in TERMINAL_OUTCOMES and message.provider == "FUDIA_WEB":
+            await self._settled(message)
+        return outcome
+
+    async def _settled(self, message: InboundMessage) -> None:
+        # El chat web muestra «escribiendo» hasta que el mensaje termina; el
+        # aviso le evita esperar a su consulta periódica. Si falla, esa consulta
+        # lo cubre: nunca cambia el resultado del envío.
+        try:
+            sender: object = self.whatsapp
+            resolver = getattr(self.whatsapp, "for_channel", None)
+            if resolver is not None:
+                sender = await resolver(message.sender_phone_id)
+            settled = getattr(sender, "settled", None)
+            if settled is not None:
+                await settled(message.phone)
+        except Exception:
+            logger.debug("web chat settled notice skipped", exc_info=True)
+
+    async def _deliver(
         self,
         message: InboundMessage,
         record: ProcessingRecord,
@@ -135,7 +163,7 @@ class ReplyDispatcher:
             record.resends = 0
             record.last_send_at = 0
             await self.records.put_record(record)
-            return await self.deliver(message, record)
+            return await self._deliver(message, record)
         return await self._transition(record, "sent", DeliveryOutcome.SENT)
 
     async def _context_replaced(

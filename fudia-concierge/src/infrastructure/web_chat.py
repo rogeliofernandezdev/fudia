@@ -6,13 +6,22 @@ written exclusively by ConversationStore's fenced worker commit.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import hashlib
 import json
+import logging
 import secrets
 import time
 from typing import Any
 
 import redis.asyncio as redis
+
+logger = logging.getLogger(__name__)
+
+# Aviso sin datos de que el chat cambió: el navegador vuelve a leer /state.
+EVENTS_SUFFIX = ":events"
+EVENTS_PATTERN = "fudia:web:*" + EVENTS_SUFFIX
 
 
 class WebChatStore:
@@ -21,6 +30,7 @@ class WebChatStore:
     if redis.call('SADD', KEYS[2], ARGV[1]) == 0 then return 0 end
     redis.call('RPUSH', KEYS[3], ARGV[2])
     redis.call('LTRIM', KEYS[3], -200, -1)
+    redis.call('PUBLISH', KEYS[1] .. ARGV[4], '1')
     redis.call('EXPIRE', KEYS[2], ARGV[3])
     redis.call('EXPIRE', KEYS[3], ARGV[3])
     return 1
@@ -83,15 +93,92 @@ class WebChatStore:
             message_id,
             json.dumps(entry),
             self.ttl,
+            EVENTS_SUFFIX,
         )
         if int(result) < 0:
             raise RuntimeError("La sesión del chat venció.")
+
+    def events_channel(self, ref: str) -> str:
+        return self.key(ref) + EVENTS_SUFFIX
+
+    async def publish(self, ref: str) -> None:
+        """Avisa a los navegadores del chat que su estado cambió (sin datos)."""
+        await self.client.publish(self.events_channel(ref), "1")
 
     async def messages(self, ref: str) -> list[dict[str, Any]]:
         return [dict(json.loads(raw)) for raw in await self.client.lrange(self.key(ref) + ":messages", 0, -1)]
 
     async def close(self) -> None:
         await self.client.aclose()
+
+
+class WebChatEvents:
+    """Reparte los avisos de los chats abiertos en este proceso.
+
+    Una sola conexión de Redis escucha el patrón de todos los chats y entrega el
+    aviso solo a las colas suscritas a ese chat. La cola guarda como máximo un
+    aviso pendiente: varios cambios seguidos se leen con una sola consulta. Si
+    se pierde Redis, las colas reciben ``None`` y el navegador reconecta o
+    sigue con su consulta periódica.
+    """
+
+    def __init__(self, client: redis.Redis) -> None:
+        self.client = client
+        self.listeners: dict[str, set[asyncio.Queue[bool | None]]] = {}
+        self.task: asyncio.Task[None] | None = None
+        self.ready = asyncio.Event()
+
+    async def subscribe(self, channel: str) -> asyncio.Queue[bool | None]:
+        if self.task is None or self.task.done():
+            self.ready = asyncio.Event()
+            self.task = asyncio.create_task(self._run())
+        await asyncio.wait_for(self.ready.wait(), timeout=5)
+        queue: asyncio.Queue[bool | None] = asyncio.Queue(maxsize=1)
+        self.listeners.setdefault(channel, set()).add(queue)
+        return queue
+
+    def unsubscribe(self, channel: str, queue: asyncio.Queue[bool | None]) -> None:
+        queues = self.listeners.get(channel)
+        if queues is None:
+            return
+        queues.discard(queue)
+        if not queues:
+            del self.listeners[channel]
+
+    def count(self) -> int:
+        return sum(len(queues) for queues in self.listeners.values())
+
+    async def _run(self) -> None:
+        pubsub = self.client.pubsub()
+        try:
+            await pubsub.psubscribe(EVENTS_PATTERN)
+            self.ready.set()
+            async for message in pubsub.listen():
+                if message.get("type") != "pmessage":
+                    continue
+                for queue in tuple(self.listeners.get(str(message["channel"]), ())):
+                    if queue.empty():
+                        queue.put_nowait(True)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning("web chat events listener stopped", exc_info=True)
+        finally:
+            for queues in self.listeners.values():
+                for queue in queues:
+                    with contextlib.suppress(asyncio.QueueEmpty):
+                        queue.get_nowait()
+                    queue.put_nowait(None)
+            self.listeners.clear()
+            with contextlib.suppress(Exception):
+                await pubsub.aclose()
+
+    async def close(self) -> None:
+        if self.task is not None:
+            self.task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self.task
+            self.task = None
 
 
 class WebChatAdapter:
@@ -107,6 +194,10 @@ class WebChatAdapter:
         if not callback:
             raise RuntimeError("El chat requiere una referencia idempotente.")
         await self.store.append(recipient, callback, "assistant", text, image)
+
+    async def settled(self, recipient: str) -> None:
+        """La respuesta del mensaje terminó: el chat deja de mostrar «escribiendo»."""
+        await self.store.publish(recipient)
 
     async def send_text(self, phone: str, message: str, callback_ref: str = "") -> None:
         await self._append(phone, message, "", callback_ref)

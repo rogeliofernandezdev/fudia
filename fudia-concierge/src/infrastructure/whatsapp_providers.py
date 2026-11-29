@@ -18,7 +18,7 @@ import httpx
 
 from config.settings import Settings
 from src.domain.whatsapp import ChannelRoute
-from src.infrastructure.web_chat import WebChatAdapter, WebChatStore
+from src.infrastructure.web_chat import WebChatAdapter, WebChatEvents, WebChatStore
 from src.infrastructure.whatsapp_adapter import MetaWhatsAppAdapter
 from src.observability import log_event
 from src.services.ports import WhatsAppDeliveryUncertain
@@ -148,6 +148,7 @@ class WhatsAppProviders:
     ) -> None:
         self.cfg, self.backend = cfg, backend
         self.web = WebChatStore(cfg.redis_connection_url, cfg.session_ttl_seconds)
+        self.web_events = WebChatEvents(self.web.client)
         self.gateway = gateway or GatewayClient(
             cfg.whatsapp_gateway_url, cfg.whatsapp_gateway_key.get_secret_value()
         )
@@ -373,4 +374,5 @@ class WhatsAppProviders:
         for _, account in self.accounts.values():
             await account.close()
         await self.gateway.close()
+        await self.web_events.close()
         await self.web.close()
