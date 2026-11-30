@@ -1,7 +1,7 @@
 "use client";
 import {Dialog} from "@/design-system/dialog";
-import {useDeferredValue,useRef,useState} from "react";
-import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {useDeferredValue,useEffect,useRef,useState} from "react";
+import {useInfiniteQuery,useQuery,useQueryClient} from "@tanstack/react-query";
 import {useForm,useWatch} from "react-hook-form";
 import {Button,EmptyState,ErrorState,FormField,Icon,Input,Skeleton,Status,ModalHeader,ModalFooter} from "@/design-system";
 import {useSession} from "@/providers/session-context";
@@ -49,12 +49,27 @@ export function PurchaseItemDialog({
   const searching=view.kind==="search";
   const linkSearch=deferredSearch.length>=2;
 
-  const items=useQuery({
+  // La lista crece por páginas con el scroll; la búsqueda escrita acota el servidor.
+  const items=useInfiniteQuery({
     queryKey:["purchase-item-picker",organization?.id,deferredSearch],
-    queryFn:()=>listPurchaseInventory(deferredSearch),
+    queryFn:({pageParam})=>listPurchaseInventory(deferredSearch,pageParam),
+    initialPageParam:1,
+    getNextPageParam:(last,all)=>all.length*last.pageSize<last.total?all.length+1:undefined,
     enabled:searching,
     staleTime:10000,
   });
+  const existing=items.data?.pages.flatMap(page=>page.items)??[];
+  const resultsRef=useRef<HTMLDivElement>(null);
+  const moreRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const node=moreRef.current;
+    if(!node||typeof IntersectionObserver==="undefined")return;
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)&&items.hasNextPage&&!items.isFetchingNextPage)void items.fetchNextPage();
+    },{root:resultsRef.current,rootMargin:"0px 0px 240px 0px"});
+    observer.observe(node);
+    return()=>observer.disconnect();
+  },[items]);
   // Artículos de la empresa que este local aún no usa: se agregan, no se duplican.
   const assignable=useQuery({
     queryKey:["purchase-assignable-items",organization?.id,location?.id,deferredSearch],
@@ -130,7 +145,6 @@ export function PurchaseItemDialog({
     }
   }
 
-  const existing=items.data?.items??[];
   const linkableItems=linkSearch?linkable.data?.items??[]:[];
   const assignableItems=linkSearch?assignable.data?.items??[]:[];
   const nothingFound=!items.isLoading&&!items.isError&&!existing.length&&(!linkSearch||(!linkable.isLoading&&!linkable.isError&&!linkableItems.length&&!assignable.isLoading&&!assignable.isError&&!assignableItems.length));
@@ -176,12 +190,15 @@ export function PurchaseItemDialog({
               text={deferredSearch?"Créalo ahora y quedará agregado a la orden.":"Crea el primer artículo para abastecimiento."}
               action={<Button type="button" kind="secondary" icon="plus" onClick={startCreate}>Crear artículo nuevo</Button>}
             />:<>
-              {existing.length>0&&<div className="purchase-result-list" aria-label="Artículos de inventario">
+              {existing.length>0&&<div className="purchase-result-list" aria-label="Artículos de inventario" ref={resultsRef}>
                 {existing.map(item=>{const stock=Number(item.quantity??0);return <button type="button" className="purchase-result" key={item.id} onClick={()=>choose(item)}>
                   <span className="purchase-result-copy"><b>{item.name}</b><small>{item.kind==="ingredient"?"Insumo":"Se vende"} · {item.unitName??item.unit}</small></span>
                   {stock>0?<span className="purchase-result-stock">{formatRegionalNumber(stock,location?.country,{maximumFractionDigits:3})} {item.unitName??item.unit}</span>:<Status tone="gray">Agotado</Status>}
                   <Icon name="chevron" size={16}/>
                 </button>})}
+                {items.hasNextPage&&<div className="purchase-result-sentinel" aria-hidden="true" ref={moreRef}/>}
+                {items.isFetchingNextPage&&<Skeleton/>}
+                {items.hasNextPage&&!items.isFetchingNextPage&&<Button type="button" kind="secondary" className="purchase-load-more" onClick={()=>void items.fetchNextPage()}>Cargar más artículos</Button>}
               </div>}
               {linkSearch&&(assignable.isLoading?<div className="purchase-item-results" role="status" aria-busy="true" aria-label="Buscando en otros locales"><Skeleton/></div>
               :assignable.isError?<div className="purchase-validation" role="alert"><Icon name="alert" size={16}/>{assignable.error.message}<Button type="button" kind="secondary" icon="refresh" onClick={()=>void assignable.refetch()}>Reintentar</Button></div>

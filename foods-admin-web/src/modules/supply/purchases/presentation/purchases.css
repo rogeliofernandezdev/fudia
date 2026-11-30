@@ -101,6 +101,9 @@
 .purchase-existing-icon{display:grid;place-items:center;width:var(--size-34);height:var(--size-34);border-radius:var(--radius-tile);background:var(--primary-100);color:var(--primary-700)}
 /* Resultados de «Agregar artículo»: una sola lista con líneas finas, sin tarjeta ni ícono por fila. */
 .purchase-result-list{display:grid;max-height:var(--size-310);overflow-y:auto;overscroll-behavior:contain;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--surface)}
+/* El centinela dispara la página siguiente al entrar en el área de scroll; el botón es el respaldo táctil. */
+.purchase-result-sentinel{height:var(--size-1)}
+.purchase-load-more{display:flex;justify-content:center;min-height:var(--size-48);margin:var(--space-2) auto 0}
 .purchase-result{display:grid;grid-template-columns:minmax(0,1fr) auto var(--size-16);align-items:center;gap:var(--space-3);width:100%;min-height:var(--size-56);padding:var(--space-2-5) var(--space-3-5);border:0;background:transparent;color:var(--ink-400);text-align:left;cursor:pointer;transition:background-color var(--duration-fast) var(--easing-out),color var(--duration-fast) var(--easing-out)}
 .purchase-result+.purchase-result{border-top:var(--stroke-1) solid var(--cloud-100)}
 @media (hover:hover) and (pointer:fine){.purchase-result:hover{background:var(--cloud-50);color:var(--primary-600)}}

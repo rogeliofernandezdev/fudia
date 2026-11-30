@@ -441,7 +441,15 @@ listados del catálogo, disponibilidad, comandas y selectores de abastecimiento.
 ## Agregar artículo en Compras
 
 «Agregar artículo» abre en la búsqueda (`purchase-item-picker`, sobre
-`purchase-inventory-items?q=`). Con dos o más caracteres consulta también
+`purchase-inventory-items?q=&page=&pageSize=`): sin texto muestra la
+primera página y crece con el scroll —un centinela `IntersectionObserver`
+trae la página siguiente, con skeleton mientras llega y el respaldo
+«Cargar más artículos»—, y con texto devuelve las primeras 20
+coincidencias. El editor de órdenes resuelve nombre, unidad y
+presentaciones de cada línea desde el catálogo completo (`purchase-inventory`,
+paginado hasta `total`); ninguna línea queda como «Artículo no disponible»
+por quedar fuera de la primera página, y los artículos elegidos o creados
+durante la sesión se recuerdan mientras el refresco llega. Con dos o más caracteres consulta también
 `purchase-linkable-products?q=` (`purchase-linkable-products`, hasta 20): productos
 activos de la carta que aún usan cupo del día o ningún control, sin combo ni receta
 activa. Elegir uno abre «Controlar con inventario» y envía

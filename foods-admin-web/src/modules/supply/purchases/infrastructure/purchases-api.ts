@@ -10,7 +10,7 @@ export function savePurchaseCombination(input:{unit:string;code:string;name:stri
 export function savePurchasePresentation(id:string,draft:PurchasePresentationDraft){
   return apiFetch<PurchasePresentation>(`purchase-inventory-items/${id}/presentations`,{method:"POST",body:JSON.stringify({...draft,unitsPerPresentation:Number(draft.unitsPerPresentation)})});
 }
-import type {AssignableItem,LinkableProduct,PurchaseInventoryItemDraft,PurchaseInventoryOption,PurchaseItemCategory,PurchaseOrder,PurchaseOrderDraft,PurchaseOrdersResponse,PurchaseReceiptDetail,PurchaseReceiptDraft,PurchaseReceiptResult,PurchaseReturnDraft,PurchaseStatus,Supplier,SupplierDraft,SuppliersResponse} from "../domain/types";
+import type {AssignableItem,LinkableProduct,PurchaseInventoryItemDraft,PurchaseInventoryOption,PurchaseInventoryPage,PurchaseItemCategory,PurchaseOrder,PurchaseOrderDraft,PurchaseOrdersResponse,PurchaseReceiptDetail,PurchaseReceiptDraft,PurchaseReceiptResult,PurchaseReturnDraft,PurchaseStatus,Supplier,SupplierDraft,SuppliersResponse} from "../domain/types";
 
 export function listPurchaseOrders(input:{q:string;status:string;page:number;pageSize:number}){
   const params=new URLSearchParams({q:input.q,status:input.status,page:String(input.page),pageSize:String(input.pageSize)});
@@ -82,9 +82,24 @@ export function setSupplierActive(id:string,active:boolean){
   return apiFetch<void>(`suppliers/${id}/status`,{method:"PATCH",body:JSON.stringify({active})});
 }
 
-export function listPurchaseInventory(q=""){
-  const params=new URLSearchParams({q});
-  return apiFetch<{items:PurchaseInventoryOption[]}>(`purchase-inventory-items?${params.toString()}`);
+export function listPurchaseInventory(q="",page=1,pageSize=20){
+  const params=new URLSearchParams({q,page:String(page),pageSize:String(pageSize)});
+  return apiFetch<PurchaseInventoryPage>(`purchase-inventory-items?${params.toString()}`);
+}
+/** Catálogo completo del local: el editor de órdenes resuelve nombre y presentaciones de todas sus líneas. */
+export async function listPurchaseInventoryAll(){
+  const pageSize=100;
+  const items:PurchaseInventoryOption[]=[];
+  let page=1;
+  let total=0;
+  do{
+    const response=await listPurchaseInventory("",page,pageSize);
+    items.push(...response.items);
+    total=response.total;
+    if(response.items.length===0)break;
+    page++;
+  }while(items.length<total);
+  return {items};
 }
 
 export async function listPurchaseItemCategories(){

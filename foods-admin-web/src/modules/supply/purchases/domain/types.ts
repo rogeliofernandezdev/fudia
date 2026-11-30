@@ -43,6 +43,14 @@ export type PurchaseInventoryOption={
   presentations:PurchasePresentation[];
 };
 
+/** Página del catálogo de compras del local: el selector crece por páginas con el scroll. */
+export type PurchaseInventoryPage={
+  items:PurchaseInventoryOption[];
+  page:number;
+  pageSize:number;
+  total:number;
+};
+
 export type PurchaseItemCategory={
   id:string;
   name:string;

@@ -15,7 +15,7 @@ import {purchaseOrderResolver,supplierResolver} from "../domain/purchase-schema"
 import {purchaseLineTotal,purchaseOrderTotal,requiresWholeQuantity} from "../domain/purchase-totals";
 import {canReviewPurchase,purchaseStatusMeta} from "../domain/purchase-status";
 import type {PurchaseInventoryOption,PurchaseOrder,PurchaseOrderDraft,PurchaseOrderEvent,PurchaseOrderSummary,PurchaseReceiptDetail,PurchaseStatus,PurchaseTab,Supplier,SupplierDraft} from "../domain/types";
-import {approvePurchaseOrder,createPurchaseInventoryItem,createPurchaseReturn,getPurchaseOrder,getPurchaseReceipt,listPurchaseInventory,listPurchaseOrders,listSuppliers,receivePurchaseOrder,savePurchaseOrder,saveSupplier,setPurchaseOrderStatus,setSupplierActive} from "../infrastructure/purchases-api";
+import {approvePurchaseOrder,createPurchaseInventoryItem,createPurchaseReturn,getPurchaseOrder,getPurchaseReceipt,listPurchaseInventoryAll,listPurchaseOrders,listSuppliers,receivePurchaseOrder,savePurchaseOrder,saveSupplier,setPurchaseOrderStatus,setSupplierActive} from "../infrastructure/purchases-api";
 
 const PurchaseItemDialog=dynamic(()=>import("./purchase-item-dialog").then(module=>module.PurchaseItemDialog),{ssr:false});
 const PurchasePresentationDialog=dynamic(()=>import("./purchase-presentation-dialog").then(module=>module.PurchasePresentationDialog),{ssr:false});
@@ -101,7 +101,7 @@ export function PurchasesPage(){
   });
   const inventory=useQuery({
     queryKey:["purchase-inventory"],
-    queryFn:()=>listPurchaseInventory(),
+    queryFn:()=>listPurchaseInventoryAll(),
     enabled:Boolean(orderDraft),
     staleTime:30000,
   });
@@ -477,13 +477,14 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
   const qc=useQueryClient();
   const{notify}=useFeedback();
   const money=useMoney();
-  const[createdItems,setCreatedItems]=useState<PurchaseInventoryOption[]>([]);
+  // Artículos elegidos o creados durante la sesión: completan el catálogo paginado mientras el refresco llega.
+  const[sessionItems,setSessionItems]=useState<PurchaseInventoryOption[]>([]);
   const[presentationTarget,setPresentationTarget]=useState<{item:PurchaseInventoryOption;index:number}|null>(null);
   const[itemTarget,setItemTarget]=useState<number|"new"|null>(null);
   const{control,register,handleSubmit,setValue,setError,formState:{errors,isSubmitted}}=useForm<PurchaseOrderDraft>({defaultValues:initial,resolver:purchaseOrderResolver,mode:"onSubmit",reValidateMode:"onChange"});
   const{fields,append,remove}=useFieldArray({control,name:"items"});
   const lines=useWatch({control,name:"items"})??[];
-  const catalog=[...inventory.map(item=>createdItems.find(updated=>updated.id===item.id)??item),...createdItems.filter(item=>!inventory.some(existing=>existing.id===item.id))];
+  const catalog=[...inventory.map(item=>sessionItems.find(updated=>updated.id===item.id)??item),...sessionItems.filter(item=>!inventory.some(existing=>existing.id===item.id))];
   const total=purchaseOrderTotal(lines);
 
   function submit(draft:PurchaseOrderDraft){
@@ -504,6 +505,7 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
       ??item.presentations.find(option=>option.presentationType==="unit")
       ??item.presentations[0];
     const next={inventoryItemId:item.id,presentationId:presentation?.id??"",quantity:"1",unitCost:""};
+    setSessionItems(current=>current.some(existing=>existing.id===item.id)?current:[...current,item]);
     if(target==="new")append(next);
     else{
       setValue(`items.${target}.inventoryItemId`,item.id,{shouldDirty:true,shouldValidate:isSubmitted});
@@ -516,7 +518,7 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
     retry:false,
     mutationFn:({draft}:{target:number|"new";draft:Parameters<typeof createPurchaseInventoryItem>[0]})=>createPurchaseInventoryItem(draft),
     onSuccess:(item,variables)=>{
-      setCreatedItems(current=>current.some(existing=>existing.id===item.id)?current:[...current,item]);
+      setSessionItems(current=>current.some(existing=>existing.id===item.id)?current:[...current,item]);
       const presentation=item.presentations.find(option=>option.isDefault);
       applyItem(variables.target,item,presentation?.id);
       void qc.invalidateQueries({queryKey:["purchase-inventory"]});
@@ -583,7 +585,7 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
     {presentationTarget&&<PurchasePresentationDialog item={presentationTarget.item} close={()=>setPresentationTarget(null)} save={presentation=>{
       const item=presentationTarget.item;
       const updated={...item,presentations:[...item.presentations.filter(row=>row.id!==presentation.id).map(row=>({...row,isDefault:presentation.isDefault?false:row.isDefault})),presentation]};
-      setCreatedItems(current=>[...current.filter(row=>row.id!==item.id),updated]);
+      setSessionItems(current=>[...current.filter(row=>row.id!==item.id),updated]);
       setValue(`items.${presentationTarget.index}.presentationId`,presentation.id,{shouldDirty:true,shouldValidate:isSubmitted});
       setPresentationTarget(null);
       notify({tone:"success",title:"Presentación guardada",message:"La conversión quedó disponible para próximas compras."});

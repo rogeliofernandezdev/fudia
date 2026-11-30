@@ -34,15 +34,18 @@ test("un nombre duplicado se marca sin perder los datos y permite corregirlo",as
   assert.equal(ui.control.getFieldState("name").error,undefined);
  }
 });
-function mount({save=async()=>{},busy=false,modules={},linkable=[],assignable=[],api={},choose=()=>{}}={}){
- const state=[],refs=[];let cursor=0,refCursor=0,formControl;
+function mount({save=async()=>{},busy=false,modules={},linkable=[],assignable=[],api={},choose=()=>{},picker={pages:[{items:[],pageSize:20,total:0}]},pickerHasNext=false}={}){
+ const state=[],refs=[],queries=[],fetches=[];let cursor=0,refCursor=0,formControl;
  const {PurchaseItemDialog}=compile("modules/supply/purchases/presentation/purchase-item-dialog.tsx",name=>{
-  if(name==="react")return {useState:initial=>{const i=cursor++;if(!(i in state))state[i]=initial;return[state[i],value=>{state[i]=value}]},useRef:initial=>{const i=refCursor++;return refs[i]??(refs[i]={current:initial})},useDeferredValue:value=>value};
+  if(name==="react")return {useState:initial=>{const i=cursor++;if(!(i in state))state[i]=initial;return[state[i],value=>{state[i]=value}]},useRef:initial=>{const i=refCursor++;return refs[i]??(refs[i]={current:initial})},useDeferredValue:value=>value,useEffect:()=>{}};
   if(name==="react-hook-form")return {useForm:options=>{
    formControl??=createFormControl(options);
    return {...formControl,formState:{errors:formControl.control._formState.errors,isSubmitted:formControl.control._formState.isSubmitted,isSubmitting:formControl.control._formState.isSubmitting}};
   },useWatch:({name})=>formControl.getValues(name)};
-  if(name==="@tanstack/react-query")return {useQuery:({queryKey})=>({data:{items:queryKey[0]==="purchase-linkable-products"?linkable:queryKey[0]==="purchase-assignable-items"?assignable:[]},isLoading:false,isError:false}),useQueryClient:()=>({invalidateQueries:()=>{}})};
+  if(name==="@tanstack/react-query")return {
+  useQuery:options=>{queries.push(options);return {data:{items:options.queryKey[0]==="purchase-linkable-products"?linkable:options.queryKey[0]==="purchase-assignable-items"?assignable:[]},isLoading:false,isError:false}},
+  useInfiniteQuery:options=>{queries.push(options);return {data:picker,isLoading:false,isError:false,hasNextPage:pickerHasNext,isFetchingNextPage:false,fetchNextPage:()=>fetches.push("next")}},
+  useQueryClient:()=>({invalidateQueries:()=>{}})};
   if(name==="@/providers/session-context")return {useSession:()=>({location:{country:"PE",name:"Miraflores"},modules})};
   if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","FormField","Icon","Input","Select","Textarea","Dialog","EmptyState","ErrorState","Skeleton","Status","ModalHeader","ModalFooter"].map(key=>[key,key]));
   if(name==="../domain/linkable-product")return {linkableControlLabel:()=>"Usa cupo del día"};
@@ -67,7 +70,7 @@ function mount({save=async()=>{},busy=false,modules={},linkable=[],assignable=[]
   render().nodes.find(node=>node.type==="input"&&node.props.type==="checkbox").props.onChange({target:{checked:mode==="new_product"}});
  };
  const fill=values=>Object.entries(values).forEach(([key,value])=>formControl.setValue(key,value));
- return {render,chooseMode,fill,get control(){return formControl}};
+ return {render,chooseMode,fill,queries,fetches,get control(){return formControl}};
 }
 
 test("Crear y agregar guarda productos e insumos con unidad y presentación seleccionadas",async()=>{
@@ -218,4 +221,26 @@ test("un artículo de otro local se agrega a este local en lugar de duplicarse",
  await row.props.onClick();await tick();
  assert.deepEqual(calls,[["assign","lemon"],["search","Limón"]]);
  assert.equal(chosen.length,1);assert.equal(chosen[0].id,"lemon");
+});
+
+test("el selector pagina con el scroll y la búsqueda escrita consulta por nombre desde la primera página",async()=>{
+ const calls=[];
+ const option={id:"pollo",name:"Pollo entero",kind:"ingredient",unit:"kg",quantity:"0",presentations:[]};
+ const ui=mount({
+  picker:{pages:[{items:[option],pageSize:20,total:27}]},pickerHasNext:true,
+  api:{listPurchaseInventory:async(q,page)=>{calls.push([q,page]);return {items:[option],page,pageSize:20,total:27}}},
+ });
+ const view=ui.render();
+ const more=view.nodes.find(node=>node.type==="Button"&&node.props.children==="Cargar más artículos");
+ assert.ok(more,"con páginas restantes el selector ofrece cargar el resto");
+ more.props.onClick();
+ assert.deepEqual(ui.fetches,["next"]);
+ const first=ui.queries.find(query=>query.queryKey[0]==="purchase-item-picker");
+ await first.queryFn({pageParam:1});
+ assert.deepEqual(calls,[["",1]]);
+ view.nodes.find(node=>node.type==="Input"&&node.props.placeholder==="Escribe el nombre del producto o insumo").props.onChange({target:{value:"Lim"}});
+ ui.render();
+ const typed=ui.queries.filter(query=>query.queryKey[0]==="purchase-item-picker").at(-1);
+ await typed.queryFn({pageParam:1});
+ assert.deepEqual(calls,[["",1],["Lim",1]]);
 });
