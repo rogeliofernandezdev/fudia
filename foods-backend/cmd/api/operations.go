@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	reportapp "github.com/foods-platform/foods-backend/internal/modules/reporting/application"
@@ -20,7 +21,16 @@ func operationsAuth(key func() string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		expected := key()
-		if len(expected) < 32 || subtle.ConstantTimeCompare([]byte(expected), []byte(r.Header.Get("X-Fudia-Operations-Key"))) != 1 {
+		// Prometheus cannot sign requests: the key stays a bearer credential,
+		// sent as X-Fudia-Operations-Key or Authorization: Bearer, and is
+		// compared in constant time.
+		provided := r.Header.Get("X-Fudia-Operations-Key")
+		if provided == "" {
+			if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+				provided = strings.TrimSpace(bearer)
+			}
+		}
+		if len(expected) < 32 || subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) != 1 {
 			httpapi.Fail(w, 401, "unauthenticated", "Credencial operativa inválida.")
 			return
 		}

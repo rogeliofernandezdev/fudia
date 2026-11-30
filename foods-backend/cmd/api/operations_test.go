@@ -8,7 +8,7 @@ import (
 )
 
 func TestOperationsAuthenticationFailsClosed(t *testing.T) {
-	for _, configured := range []string{"", "weak", strings.Repeat("a", 32)} {
+	for _, configured := range []string{"", "weak", strings.Repeat("a", 32), strings.Repeat("b", 32)} {
 		for _, sent := range []string{"", "weak", strings.Repeat("a", 32), strings.Repeat("b", 32)} {
 			called := false
 			w := httptest.NewRecorder()

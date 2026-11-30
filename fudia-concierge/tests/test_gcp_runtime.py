@@ -98,7 +98,8 @@ async def test_preflight_http_is_read_only_and_checks_integration_and_meta(
         if request.url.path == "/health":
             return httpx.Response(200, json={"service": "foods-backend"})
         if "integrations" in request.url.path:
-            assert request.headers["X-Fudia-Concierge-Key"] == "test-key"
+            assert "X-Fudia-Concierge-Key" not in request.headers
+            assert request.headers["X-Fudia-Signature"].startswith("v1=")
             return httpx.Response(404, json={"code": "table_not_found"})
         assert request.headers["Authorization"] == "Bearer test-token"
         assert "access_token" not in request.url.params

@@ -65,3 +65,34 @@ func TestSharedRateLimitIsAtomicAndExpires(t *testing.T) {
 		t.Fatalf("expired window: %v %v", ok, err)
 	}
 }
+
+func TestAddHitsBatchesAndReportsRemainingWindow(t *testing.T) {
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		t.Skip("DATABASE_URL de PostgreSQL efímero no configurado")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	bucket := fmt.Sprintf("rate-batch-test:%d", time.Now().UnixNano())
+	hash := sha256.Sum256([]byte(bucket))
+	defer pool.Exec(context.Background(), `DELETE FROM request_rate_limits WHERE bucket_hash=$1`, hex.EncodeToString(hash[:]))
+	limiter := NewRateLimits(pool)
+	hits, remaining, err := limiter.AddHits(ctx, bucket, 30, 100, time.Minute)
+	if err != nil || hits != 30 || remaining <= 55*time.Second || remaining > time.Minute {
+		t.Fatalf("first batch: %d %v %v", hits, remaining, err)
+	}
+	if hits, _, err = limiter.AddHits(ctx, bucket, 90, 100, time.Minute); err != nil || hits != 101 {
+		t.Fatalf("capped batch: %d %v", hits, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE request_rate_limits SET expires_at=now()-interval '1 second' WHERE bucket_hash=$1`, hex.EncodeToString(hash[:])); err != nil {
+		t.Fatal(err)
+	}
+	if hits, _, err = limiter.AddHits(ctx, bucket, 5, 100, time.Minute); err != nil || hits != 5 {
+		t.Fatalf("expired window restarts: %d %v", hits, err)
+	}
+}

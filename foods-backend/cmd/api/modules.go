@@ -51,6 +51,7 @@ import (
 	subscriptionpg "github.com/foods-platform/foods-backend/internal/modules/subscriptions/infrastructure/postgres"
 	subscriptionhttp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/transport/http"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
+	"github.com/foods-platform/foods-backend/internal/platform/ratelimit"
 	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	httpapi "github.com/foods-platform/foods-backend/internal/transport/httpapi"
@@ -185,7 +186,7 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 		EInvoicing:             einvoicingHandler,
 		Subscriptions:          subscriptionhttp.New(subscriptions),
 		Platform:               platformhttp.New(platform),
-		Concierge:              conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }),
+		Concierge:              conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }).WithReplayStore(database.NewRequestSignatures(db)),
 		ConciergeUsage:         conciergehttp.NewUsage(conciergeapp.NewUsage(conciergepg.NewUsage(db), conciergepg.New(db), work, audit).WithTableGuard(concierge).WithOrigins(conciergepg.NewUsage(db), platform)),
 		MenuCatalog:            menuhttp.NewCatalog(menu),
 		Payments:               billinghttp.NewPayments(payments),
@@ -198,7 +199,7 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
 		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing)),
-		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)),
+		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)).WithSessionRateLimiter(ratelimit.NewAggregating(database.NewRateLimits(db))),
 		Mailing:                mailinghttp.New(mailing),
 		Customers:              customerhttp.New(customers),
 		InventoryStock:         inventoryhttp.NewStock(stock),

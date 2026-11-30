@@ -1,24 +1,38 @@
 package http
 
 import (
-	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/concierge/application"
 	"github.com/foods-platform/foods-backend/internal/modules/concierge/domain"
 	customercontracts "github.com/foods-platform/foods-backend/internal/modules/customers/contracts"
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
+	"github.com/foods-platform/foods-backend/internal/platform/servicesign"
 	"net/http"
-	"strings"
+	"os"
 )
 
 type Handler struct {
 	service *application.Concierge
 	key     func() string
+	replay  servicesign.ReplayStore
 }
 
-func New(service *application.Concierge, key func() string) *Handler { return &Handler{service, key} }
+func New(service *application.Concierge, key func() string) *Handler {
+	return &Handler{service: service, key: key, replay: &servicesign.MemoryReplay{}}
+}
+
+// WithReplayStore shares anti-replay state between replicas (PostgreSQL).
+func (h *Handler) WithReplayStore(store servicesign.ReplayStore) *Handler {
+	h.replay = store
+	return h
+}
+
+// legacyConciergeAuth reports whether the static X-Fudia-Concierge-Key is still
+// accepted (rollout only: FUDIA_CONCIERGE_LEGACY_AUTH=true).
+func legacyConciergeAuth() bool { return os.Getenv("FUDIA_CONCIERGE_LEGACY_AUTH") == "true" }
 func conciergeScope(r *http.Request) requestscope.Scope {
 	s, _ := requestscope.From(r.Context())
 	return s
@@ -36,17 +50,24 @@ func respond(w http.ResponseWriter, status int, out any, err error) {
 }
 func (h *Handler) ServiceAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		expected := strings.TrimSpace(h.key())
-		provided := strings.TrimSpace(r.Header.Get("X-Fudia-Concierge-Key"))
-		if expected == "" {
+		// HMAC-SHA256 over method, request target, timestamp, nonce and body
+		// hash (servicesign); FUDIA_CONCIERGE_API_KEY is the shared secret.
+		verifier := servicesign.Verifier{Secret: h.key, LegacyEnabled: legacyConciergeAuth, LegacyHeader: "X-Fudia-Concierge-Key", Replay: h.replay}
+		err := verifier.Verify(r)
+		switch {
+		case err == nil:
+			next.ServeHTTP(w, r)
+		case errors.Is(err, servicesign.ErrNotConfigured):
 			shared.Fail(w, 503, "concierge_not_configured", "Fudia Concierge no está configurado.")
-			return
-		}
-		if len(expected) != len(provided) || subtle.ConstantTimeCompare([]byte(expected), []byte(provided)) != 1 {
+		case errors.Is(err, servicesign.ErrExpired):
+			shared.Fail(w, 401, "concierge_request_expired", "La solicitud de Concierge está fuera de la ventana de 5 minutos.")
+		case errors.Is(err, servicesign.ErrReplayed):
+			shared.Fail(w, 401, "concierge_request_replayed", "La solicitud de Concierge ya fue utilizada.")
+		case errors.Is(err, servicesign.ErrUnauthorized):
 			shared.Fail(w, 401, "concierge_unauthorized", "Credencial de Concierge inválida.")
-			return
+		default:
+			shared.Fail(w, 503, "concierge_auth_unavailable", "No pudimos validar la solicitud de Concierge.")
 		}
-		next.ServeHTTP(w, r)
 	})
 }
 func (h *Handler) CreateConciergeOrder(w http.ResponseWriter, r *http.Request) {
@@ -145,6 +166,7 @@ func (h *Handler) GetConciergeOrderStatus(w http.ResponseWriter, r *http.Request
 	out, err := h.service.OrderStatus(r.Context(), r.PathValue("token"), r.PathValue("orderId"), r.URL.Query().Get("conversationId"))
 	respond(w, 200, out, err)
 }
+
 // QuoteAdminDelivery recibe el punto del mapa en el cuerpo, nunca en la URL.
 func (h *Handler) QuoteAdminDelivery(w http.ResponseWriter, r *http.Request) {
 	var in domain.DeliveryQuoteInput

@@ -10,6 +10,7 @@ import pytest
 
 from src.domain.models import InboundMessage
 from src.infrastructure.fudia_client import FudiaClient
+from src.infrastructure.request_signing import sign
 from src.infrastructure.state_store import MemoryConversationStore
 from src.services.concierge_service import (
     CONVERSATION_LIMIT_DELIVERY_REPLY,
@@ -208,7 +209,15 @@ async def test_client_opens_conversations_and_reports_usage() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         calls.append((request.url.path, body))
-        assert request.headers["X-Fudia-Concierge-Key"] == "key"
+        assert "X-Fudia-Concierge-Key" not in request.headers
+        assert request.headers["X-Fudia-Signature"] == sign(
+            "key",
+            request.method,
+            request.url.raw_path.decode(),
+            request.headers["X-Fudia-Timestamp"],
+            request.headers["X-Fudia-Nonce"],
+            request.content,
+        )
         if body.get("conversationId") == "full":
             return httpx.Response(
                 409,

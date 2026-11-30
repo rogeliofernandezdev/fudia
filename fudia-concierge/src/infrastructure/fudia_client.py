@@ -26,6 +26,7 @@ from src.domain.models import (
     TableContext,
 )
 from src.domain.whatsapp import ChannelRoute, RestaurantOption, RestaurantPage, VerifiedCustomer
+from src.infrastructure.request_signing import signature_headers
 from src.metrics import BACKEND_DURATION, BACKEND_REQUESTS
 from src.observability import current_trace_id
 from src.services.ports import FudiaError as FudiaError
@@ -103,15 +104,13 @@ class FudiaClient:
             headers["X-Correlation-ID"] = trace_id
         started = time.perf_counter()
         endpoint = _endpoint_label(path)
-        if (
+        # Integration calls are signed (HMAC-SHA256); the key never travels.
+        signed = (
             path.startswith(
                 "/v1/integrations/concierge/"
             )
-            and self.api_key
-        ):
-            headers[
-                "X-Fudia-Concierge-Key"
-            ] = self.api_key
+            and bool(self.api_key)
+        )
 
         safe_retry = (
             retryable
@@ -122,12 +121,24 @@ class FudiaClient:
 
         for attempt in range(attempts):
             try:
-                response = await self._http().request(
+                request = self._http().build_request(
                     method,
                     self.base_url + path,
                     headers=headers,
                     **kwargs,
                 )
+                if signed:
+                    # A fresh timestamp and nonce per attempt: the backend
+                    # accepts each signature only once.
+                    request.headers.update(
+                        signature_headers(
+                            self.api_key,
+                            request.method,
+                            request.url.raw_path.decode("ascii"),
+                            request.content,
+                        )
+                    )
+                response = await self._http().send(request)
             except httpx.TransportError as exc:
                 if attempt + 1 >= attempts:
                     raise FudiaError(

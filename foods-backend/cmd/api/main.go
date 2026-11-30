@@ -72,7 +72,7 @@ func main() {
 	metrics := observability.NewHTTPMetrics()
 	registerOperations(mux, db, metrics)
 	go sweepFiscalDocuments(ctx, logger, maintenance.documents)
-	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, mux), metrics))
+	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, hardenRequests(db, mux)), metrics))
 	logger.Info("api_started", "address", server.Addr, "version", version)
 	go func() {
 		<-ctx.Done()

@@ -385,6 +385,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/admin/organizations/{id}/locations", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.listOrgLocations))))
 	m.Handle("POST /v1/admin/switch-context", a.auth(http.HandlerFunc(a.switchContext)))
 	m.Handle("GET /v1/admin/locations/available", a.auth(http.HandlerFunc(a.listAvailableLocations)))
-	m.Handle("GET /uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("./uploads"))))
+	// Fotos locales (sin GCS): solo archivos; un directorio responde 404, sin listado.
+	m.Handle("GET /uploads/", uploadsHandler("./uploads"))
 	return m
 }
