@@ -1,6 +1,6 @@
 "use client";
 import {useQuery} from "@tanstack/react-query";
-import {ErrorState,Skeleton} from "@/design-system";
+import {ErrorState,FieldLabel,Skeleton} from "@/design-system";
 import {useCurrency,useMoney,useSession} from "@/providers";
 import {convertMeasurementQuantity,type MeasurementUnit} from "@/shared/units/measurement-unit";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
@@ -36,24 +36,37 @@ export function RecipeCostPanel({draft,ingredients,units}:{draft:RecipeDraft;ing
  const ready=Boolean(draft.productId&&selected.length&&selected.length===draft.items.length&&units.length);
  const source=useQuery({queryKey:["recipe-cost-source",organization?.id,location?.id,draft.productId,selected],queryFn:()=>loadRecipeCostSource(draft.productId,selected),enabled:ready,staleTime:30000});
  const amount=(value:number|null)=>value==null?"—":money(value);
- const rate=(value:number|null)=>value==null?"—":formatRegionalNumber(value,location?.country,{maximumFractionDigits:2})+" %";
+ const rate=(value:number,digits=2)=>formatRegionalNumber(value,location?.country,{maximumFractionDigits:digits})+" %";
  const values=source.data&&pricing.data?calculateRecipeReference(draft,source.data,units,pricing.data.foodCostPercent,currency.decimals):null;
+ const target=pricing.data?.foodCostPercent??0;
+ const salePrice=Number(source.data?.price);
+ const costShare=values?.portionCost!=null&&salePrice>0?values.portionCost/salePrice*100:null;
  const error=source.error??pricing.error;
  return <section className="recipe-cost-panel" aria-labelledby="recipe-cost-title">
-  <h3 id="recipe-cost-title" className="modal-section-title">Costo y precio de referencia</h3>
-  {!ready?<p>Selecciona el plato y sus insumos para calcular el costo.</p>
+  <header className="recipe-cost-head">
+   <h3 id="recipe-cost-title" className="modal-section-title">Costo y precio</h3>
+   {ready&&source.data&&<p className="recipe-cost-price">En Carta <strong>{money(source.data.price)}</strong></p>}
+  </header>
+  {!ready?<p className="recipe-cost-note">Selecciona el plato y sus insumos para calcular el costo.</p>
   :error?<ErrorState title="No pudimos consultar los costos" text={error.message} onRetry={isPermissionError(error)?undefined:()=>{void source.refetch();void pricing.refetch()}} retrying={source.isFetching||pricing.isFetching}/>
   :source.isPending||pricing.isPending?<div role="status" aria-label="Consultando costos de los insumos"><Skeleton height="var(--size-64)"/></div>
-  :values?<>{!values.complete&&<p role="status">{values.missing.length?"Costeo incompleto. Falta registrar el costo de "+values.missing.join(", ")+".":"Revisa las porciones, cantidades y unidades de los insumos."}</p>}
+  :values?<>{!values.complete&&<p className="recipe-cost-note" role="status">{values.missing.length?"Falta el costo de "+values.missing.join(", ")+" en Inventario.":"Revisa las porciones, cantidades y unidades de los insumos."}</p>}
+   {costShare!=null&&values.marginPercent!=null&&<RecipeCostBar costShare={costShare} target={target} label={`Costo ${rate(costShare,0)} y margen ${rate(values.marginPercent,0)} del precio en Carta; objetivo ${rate(target)}`} targetLabel={"Objetivo "+rate(target)}/>}
    <dl className="recipe-cost-facts">
-    <div><dt>Insumos por porción</dt><dd>{amount(values.baseCost)}</dd></div>
-    <div><dt>Merma por porción</dt><dd>{amount(values.wasteCost)}</dd></div>
-    <div><dt>Costo por porción</dt><dd>{amount(values.portionCost)}</dd></div>
-    <div><dt>Precio en Carta</dt><dd>{source.data?money(source.data.price):"—"}</dd></div>
-    <div><dt>Margen estimado</dt><dd>{amount(values.margin)}<small>{rate(values.marginPercent)}</small></dd></div>
-    <div><dt>Precio sugerido sin impuestos</dt><dd><strong>{amount(values.suggestedPrice)}</strong><small>Costo objetivo: {rate(pricing.data?.foodCostPercent??null)}</small></dd></div>
+    <div><dt><i className="recipe-cost-swatch" data-part="cost" aria-hidden="true"/>Costo{costShare!=null?" · "+rate(costShare,0):""}</dt><dd>{amount(values.portionCost)}</dd></div>
+    <div><dt><i className="recipe-cost-swatch" data-part="margin" aria-hidden="true"/>Margen{values.marginPercent!=null?" · "+rate(values.marginPercent,0):""}</dt><dd data-negative={values.margin!=null&&values.margin<0||undefined}>{amount(values.margin)}</dd></div>
+    <div className="recipe-cost-suggested"><dt><FieldLabel hint={`Costo por porción con merma entre el costo objetivo de ${rate(target)} (Mi restaurante). No incluye impuestos; el precio final lo defines en Carta.`}>Precio sugerido</FieldLabel></dt><dd>{amount(values.suggestedPrice)}</dd></div>
    </dl>
-   <p>Calculado automáticamente con el costo promedio de Inventario y las mermas de la receta. El costo objetivo se configura para todas las recetas en Mi restaurante. La sugerencia no incluye impuestos; el margen mostrado aún debe cubrir impuestos y gastos operativos. Tú defines el precio final en Carta.</p>
-  </>:<p>No hay información de costos para esta receta.</p>}
+  </>:<p className="recipe-cost-note">No hay información de costos para esta receta.</p>}
  </section>;
+}
+
+function RecipeCostBar({costShare,target,label,targetLabel}:{costShare:number;target:number;label:string;targetLabel:string}){
+ const clamp=(value:number)=>Math.min(100,Math.max(0,value));
+ const marker=clamp(target);
+ const edge=marker<15?"start":marker>85?"end":"center";
+ return <div className="recipe-cost-bar" role="img" aria-label={label}>
+  <div className="recipe-cost-track"><span className="recipe-cost-fill" data-full={costShare>=100||undefined} style={{width:clamp(costShare)+"%"}}/>{target>0&&<span className="recipe-cost-marker" style={{left:marker+"%"}}/>}</div>
+  {target>0&&<span className="recipe-cost-target" data-edge={edge} style={{left:marker+"%"}} aria-hidden="true">{targetLabel}</span>}
+ </div>;
 }

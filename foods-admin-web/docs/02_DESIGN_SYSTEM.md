@@ -1567,6 +1567,25 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   el botón de quitar. El formulario de Recetas no hereda padding ni iconos
   decorativos del footer CRUD genérico: su espaciado pertenece al módulo y cada
   acción muestra un único icono explícito.
+- La sección «Costo y precio» del modal de receta (2026-11-30, opción C
+  aprobada) muestra solo lo que decide el precio. A la izquierda va el título y a la
+  derecha «En Carta S/ X» (etiqueta 12 px / 600 `ink-600`, monto 14 px bold
+  `ink-950`). Los valores de la leyenda usan 14 px también en móvil, porque
+  son datos informativos y no campos. Debajo hay una barra de 12 px `radius-pill` que representa el
+  precio en Carta: el tramo de costo es `navigation-900` y el resto, el
+  margen, es `brand-600`. Una marca vertical de 2 px `ink-950` señala el
+  costo objetivo, con «Objetivo N %» debajo. Esa etiqueta se ancla a la
+  izquierda o a la derecha cuando la marca cae a menos del 15 % de un borde.
+  La leyenda tiene tres datos: «Costo · N %» y «Margen · N %», cada uno con un
+  punto de 8 px del color de su tramo y porcentajes enteros, y «Precio sugerido»
+  en `primary-700` bold. «Precio sugerido» explica la fórmula, el origen del
+  costo objetivo y que no incluye impuestos solo en el `FieldLabel hint`. No
+  se muestran insumos ni merma por porción, porque ya están en las filas, ni
+  textos explicativos. Un margen negativo se muestra en `danger-600`. Sin
+  precio en Carta mayor que 0 no hay barra. Un costeo incompleto muestra una
+  sola línea («Falta el costo de … en Inventario.»). En móvil (≤600 px), Costo y
+  Margen comparten fila y Precio sugerido ocupa la fila completa. La barra
+  anima su ancho con `duration-base` y respeta `prefers-reduced-motion`.
 - El producto solicita el control mediante radios «Sin control» («Se vende sin
   contar unidades») o «Cupo del día» («Platos o bebidas con cantidad limitada,
   sin usar Inventario»). El nombre no habla de porciones porque también sirve
