@@ -29,4 +29,6 @@ src/lib/impeccable/[0-9a-f]*/
 plugins/impeccable-live.client.ts
 app/plugins/impeccable-live.client.ts
 src/plugins/impeccable-live.client.ts
+# Suite E2E local (scripts/e2e-local.mjs): seed, sesión, resultados y reportes.
+tests-e2e/.state/
 # impeccable-live-ignore-end
