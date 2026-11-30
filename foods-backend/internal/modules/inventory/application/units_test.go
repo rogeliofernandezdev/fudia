@@ -29,11 +29,11 @@ func TestUnitCreationValidatesBeforeRepositoryAndPreservesScope(t *testing.T) {
 	r := &memoryUnits{}
 	s := NewUnits(r)
 	scope := requestscope.Scope{OrganizationID: "org", LocationID: "loc", UserID: "user"}
-	if _, err := s.Create(context.Background(), scope, domain.UnitInput{Code: "bad code", Name: "Name"}); err == nil || r.calls != 0 {
+	if _, err := s.Create(context.Background(), scope, domain.NewUnitInput{Name: "   "}); err == nil || r.calls != 0 {
 		t.Fatal("invalid input reached database")
 	}
-	out, err := s.Create(context.Background(), scope, domain.UnitInput{Code: " SACO ", Name: " Saco "})
-	if err != nil || out.Code != "saco" || r.input.Name != "Saco" || r.scope != scope {
+	out, err := s.Create(context.Background(), scope, domain.NewUnitInput{Name: "  Saco   de 25 kg "})
+	if err != nil || out.Code != "saco-de-25-kg" || r.input.Name != "Saco de 25 kg" || r.scope != scope {
 		t.Fatalf("normalization/scope: %#v %v", r, err)
 	}
 }
@@ -42,9 +42,9 @@ func TestUnitRepositoryFailuresRemainStable(t *testing.T) {
 		err  error
 		kind apperror.Kind
 		code string
-	}{{ErrUnitConflict, apperror.Conflict, "inventory_unit_conflict"}, {ErrUnitPresentations, apperror.Unavailable, "inventory_units_unavailable"}, {errors.New("database secret"), apperror.Unavailable, "inventory_units_unavailable"}} {
+	}{{ErrUnitNameTaken, apperror.Conflict, "inventory_unit_name_taken"}, {ErrUnitConflict, apperror.Conflict, "inventory_unit_conflict"}, {ErrUnitPresentations, apperror.Unavailable, "inventory_units_unavailable"}, {errors.New("database secret"), apperror.Unavailable, "inventory_units_unavailable"}} {
 		r := &memoryUnits{err: tc.err}
-		_, err := NewUnits(r).Create(context.Background(), requestscope.Scope{}, domain.UnitInput{Code: "saco", Name: "Saco"})
+		_, err := NewUnits(r).Create(context.Background(), requestscope.Scope{}, domain.NewUnitInput{Name: "Saco"})
 		var e *apperror.Error
 		if !errors.As(err, &e) || e.Kind != tc.kind || e.Code != tc.code {
 			t.Fatalf("wrong mapping: %v", err)

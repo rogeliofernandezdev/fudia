@@ -1571,7 +1571,7 @@ paths:
         "201": { description: Unidad creada, content: { application/json: { schema: { $ref: "#/components/schemas/InventoryUnit" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { description: Sin permiso de gestión }
-        "409": { description: Código de unidad ya registrado }
+        "409": { description: "Ya existe una unidad con ese nombre (inventory_unit_name_taken)" }
   /v1/admin/recipes:
     get:
       operationId: listRecipes
@@ -1641,7 +1641,7 @@ paths:
         "201": { description: Unidad creada, content: { application/json: { schema: { $ref: "#/components/schemas/InventoryUnit" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { description: Sin permiso de gestión }
-        "409": { description: Código de unidad ya registrado }
+        "409": { description: "Ya existe una unidad con ese nombre (inventory_unit_name_taken)" }
   /v1/admin/inventory/entries:
     post:
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
@@ -3918,7 +3918,7 @@ components:
       dependentRequired:
         consumptionUnit: [consumptionQuantity]
         consumptionQuantity: [consumptionUnit]
-    InventoryUnitInput: { type: object, required: [code, name], properties: { code: { type: string, maxLength: 32, pattern: "^[a-z][a-z0-9_-]{0,31}$" }, name: { type: string, minLength: 1, maxLength: 80 } } }
+    InventoryUnitInput: { type: object, required: [name], description: "Solo el nombre. El backend genera el código interno a partir del nombre (sin tildes, en minúsculas, con guiones y sufijo -2, -3… si ya existe); el cliente no lo envía.", properties: { name: { type: string, minLength: 1, maxLength: 80, description: "Único por empresa sin distinguir mayúsculas, tildes ni espacios repetidos." } } }
     Health: { type: object, required: [status, service, version], properties: { status: { type: string, const: ok }, service: { type: string }, version: { type: string } } }
     LoginRequest: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string, minLength: 8 } } }
     SubscriptionPlanInput: { type: object, required: [code, name, currency, monthlyPrice, annualPrice, trialDays, moduleKeys, termsVersion, active], properties: { code: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{1,39}$" }, name: { type: string }, description: { type: string }, currency: { type: string, pattern: "^[A-Z]{3}$" }, monthlyPrice: { type: string }, annualPrice: { type: string }, trialDays: { type: integer, minimum: 0, maximum: 365 }, maxLocations: { type: [integer, "null"], minimum: 1 }, maxUsers: { type: [integer, "null"], minimum: 1 }, moduleKeys: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }, termsVersion: { type: string }, active: { type: boolean } } }

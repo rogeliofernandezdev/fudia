@@ -125,8 +125,11 @@ guardar; la recarga utiliza el aviso nativo del navegador.
 Unidad de inventario se carga desde `purchase-units`, sin opciones locales ni fallback
 inventado. La caché de `inventory-units` incluye empresa. Presenta skeleton,
 error con Reintentar y vacío explícito. Con `purchases.manage`, el botón «Nueva
-unidad» abre un diálogo compartido; Guardar persiste código/nombre, selecciona
-la respuesta confirmada y refresca el catálogo sin perder el borrador del artículo.
+unidad» abre un diálogo compartido que pide solo el Nombre (React Hook Form +
+`inventoryUnitSchema`); el código es interno, lo genera el backend y no se pide
+ni se muestra. Nombre vacío o repetido (`inventory_unit_name_taken`) se marca en
+el propio campo, sin mensaje general. Guardar selecciona la respuesta confirmada
+y refresca el catálogo sin perder el borrador del artículo.
 El diálogo se monta fuera del formulario padre y no guarda con Enter. Paquete o
 Bolsa como unidad base no reemplazan las presentaciones de ingreso y sus factores.
 

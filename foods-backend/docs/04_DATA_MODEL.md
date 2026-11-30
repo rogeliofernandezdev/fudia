@@ -559,6 +559,12 @@ las nuevas; incluye Paquete y Bolsa. Conserva todos los códigos históricos y n
 convierte existencias. La FK `(organization_id,unit)` de `inventory_items` impide
 usar unidades ajenas o inexistentes. Compras e Inventario comparten el catálogo;
 crear una unidad es auditable y no altera unidades de artículos anteriores.
+Al crear una unidad el cliente envía solo el nombre (2026-11-30): el backend
+deriva el código interno del nombre (minúsculas, sin tildes, guiones; `-2`, `-3`…
+si ya existe) y rechaza con `inventory_unit_name_taken` un nombre repetido en la
+empresa sin distinguir mayúsculas, tildes ni espacios. Un bloqueo consultivo por
+empresa serializa las altas. El código sirve de abreviatura (`kg`, `und`) y nunca
+es aleatorio.
 
 `inventory_units.countable` (migración 92) marca las unidades que se cuentan por
 piezas: `und`, `botella`, `lata`, `paquete`, `bolsa` y `caja`. Kilos, gramos,

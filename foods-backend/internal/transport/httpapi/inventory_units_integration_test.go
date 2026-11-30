@@ -42,26 +42,37 @@ func TestInventoryUnitCatalogAndAuthorization(t *testing.T) {
 			t.Fatalf("missing seeded %s", code)
 		}
 	}
-	custom := `{"code":" SACO-25 ","name":"Saco de 25 kg"}`
-	created := call(s, "POST", custom, api.createInventoryUnit)
+	// The client sends only the name; the code is internal and derived from it.
+	created := call(s, "POST", `{"code":"ignored","name":" Saco de 25 kg "}`, api.createInventoryUnit)
 	var unit inventoryUnitView
-	if created.Code != 201 || json.Unmarshal(created.Body.Bytes(), &unit) != nil || unit.Code != "saco-25" || unit.ID == "" {
+	if created.Code != 201 || json.Unmarshal(created.Body.Bytes(), &unit) != nil || unit.Code != "saco-de-25-kg" || unit.Name != "Saco de 25 kg" || unit.ID == "" {
 		t.Fatalf("create: %d %s", created.Code, created.Body.String())
 	}
-	if rec := call(s, "POST", custom, api.createInventoryUnit); rec.Code != 409 {
-		t.Fatalf("duplicate: %d", rec.Code)
+	if rec := call(s, "POST", `{"name":"SACO  de 25 KG"}`, api.createInventoryUnit); rec.Code != 409 || !strings.Contains(rec.Body.String(), "inventory_unit_name_taken") {
+		t.Fatalf("duplicate name: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := call(s, "POST", `{"code":"unit space","name":"Invalid"}`, api.createInventoryUnit); rec.Code != 400 {
+	// A new name whose derived code is already used gets a free code.
+	if _, err := pool.Exec(ctx, `INSERT INTO inventory_units(organization_id,code,name) VALUES($1,'atado','Manojo')`, s.OrganizationID); err != nil {
+		t.Fatal(err)
+	}
+	var suffixed inventoryUnitView
+	if rec := call(s, "POST", `{"name":"Atado"}`, api.createInventoryUnit); rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &suffixed) != nil || suffixed.Code != "atado-2" {
+		t.Fatalf("derived code conflict: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(s, "POST", `{"name":"   "}`, api.createInventoryUnit); rec.Code != 400 {
 		t.Fatalf("invalid: %d", rec.Code)
 	}
-	if rec := call(other, "GET", "", api.listInventoryUnits); strings.Contains(rec.Body.String(), "saco-25") {
+	if rec := call(other, "GET", "", api.listInventoryUnits); strings.Contains(rec.Body.String(), "saco-de-25-kg") {
 		t.Fatal("catalog crossed organization")
 	}
-	rec := call(other, "POST", `{"newIngredient":{"name":"Foreign"},"unit":"saco-25"}`, api.createPurchaseInventoryItem)
+	if rec := call(other, "POST", `{"name":"Saco de 25 kg"}`, api.createInventoryUnit); rec.Code != 201 {
+		t.Fatalf("name is unique per organization: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := call(other, "POST", `{"newIngredient":{"name":"Foreign"},"unit":"atado-2"}`, api.createPurchaseInventoryItem)
 	if rec.Code != 400 || !strings.Contains(rec.Body.String(), "invalid_inventory_unit") {
 		t.Fatalf("foreign unit accepted: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = call(s, "POST", `{"newIngredient":{"name":"Arroz"},"unit":"saco-25"}`, api.createPurchaseInventoryItem)
+	rec = call(s, "POST", `{"newIngredient":{"name":"Arroz"},"unit":"saco-de-25-kg"}`, api.createPurchaseInventoryItem)
 	if rec.Code != 201 {
 		t.Fatalf("custom article: %d %s", rec.Code, rec.Body.String())
 	}
@@ -92,7 +103,7 @@ func TestInventoryUnitCatalogAndAuthorization(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM sessions WHERE token_hash=$1`, hash[:]) })
 	routes := api.Routes()
 	route := func(method, path string, auth bool) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, path, strings.NewReader(`{"code":"fardo","name":"Fardo"}`))
+		req := httptest.NewRequest(method, path, strings.NewReader(`{"name":"Fardo"}`))
 		if auth {
 			req.AddCookie(&http.Cookie{Name: "foods_session", Value: token})
 		}
@@ -200,7 +211,7 @@ func TestInventoryUnitAuditFailureRollsBack(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, `DROP TRIGGER fail_unit_audit_test ON audit_log; DROP FUNCTION fail_unit_audit_test()`)
 	})
-	req := httptest.NewRequest("POST", "/v1/admin/purchase-units", strings.NewReader(`{"code":"rollback-unit","name":"Rollback unit"}`))
+	req := httptest.NewRequest("POST", "/v1/admin/purchase-units", strings.NewReader(`{"name":"Rollback unit"}`))
 	req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
 	rec := httptest.NewRecorder()
 	New(pool).createInventoryUnit(rec, req)

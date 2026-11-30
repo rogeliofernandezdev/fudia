@@ -43,7 +43,35 @@ func (r *UnitRepository) Create(ctx context.Context, s requestscope.Scope, in do
 		return out, err
 	}
 	defer tx.Rollback(ctx)
-	err = tx.QueryRow(ctx, `INSERT INTO inventory_units(organization_id,code,name,sort_order) VALUES($1,$2,$3,1000) RETURNING id,code,name`, s.OrganizationID, in.Code, in.Name).Scan(&out.ID, &out.Code, &out.Name)
+	// Serialize unit creation per organization so two equal names (or two
+	// equal derived codes) cannot pass the checks together.
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('inventory_units:'||$1::uuid::text,0))`, s.OrganizationID); err != nil {
+		return out, err
+	}
+	rows, err := tx.Query(ctx, `SELECT code,name FROM inventory_units WHERE organization_id=$1`, s.OrganizationID)
+	if err != nil {
+		return out, err
+	}
+	codes, nameKey := map[string]bool{}, domain.UnitNameKey(in.Name)
+	nameTaken := false
+	for rows.Next() {
+		var code, name string
+		if err = rows.Scan(&code, &name); err != nil {
+			rows.Close()
+			return out, err
+		}
+		codes[code] = true
+		nameTaken = nameTaken || domain.UnitNameKey(name) == nameKey
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return out, err
+	}
+	if nameTaken {
+		return out, application.ErrUnitNameTaken
+	}
+	code := domain.UniqueUnitCode(in.Code, func(code string) bool { return codes[code] })
+	err = tx.QueryRow(ctx, `INSERT INTO inventory_units(organization_id,code,name,sort_order) VALUES($1,$2,$3,1000) RETURNING id,code,name`, s.OrganizationID, code, in.Name).Scan(&out.ID, &out.Code, &out.Name)
 	if err != nil {
 		var dbErr *pgconn.PgError
 		if errors.As(err, &dbErr) && dbErr.Code == "23505" {

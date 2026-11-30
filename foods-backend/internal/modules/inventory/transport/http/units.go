@@ -28,7 +28,7 @@ func (h *UnitHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in domain.UnitInput
+	var in domain.NewUnitInput
 	if json.NewDecoder(r.Body).Decode(&in) != nil {
 		shared.Fail(w, 400, "invalid_inventory_unit", "Revisa los datos de la unidad.")
 		return

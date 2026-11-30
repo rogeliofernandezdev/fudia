@@ -2,11 +2,12 @@
 import {useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {useForm} from "react-hook-form";
 import {Button,FormField,IconButton,Input,Select,Skeleton,ModalHeader,ModalFooter} from "@/design-system";
 import {Dialog} from "@/design-system/dialog";
 import {useSession} from "@/providers/session-context";
 import {createInventoryUnit,listInventoryUnits} from "../infrastructure/inventory-units-api";
-import type {InventoryUnit,InventoryUnitDraft} from "../domain/inventory-unit";
+import {inventoryUnitResolver,type InventoryUnit,type InventoryUnitDraft} from "../domain/inventory-unit";
 
 export function PurchaseUnitField({value,onChange,error,help,disabled,onBusyChange}:{value:string;onChange:(value:string)=>void;error?:string;help?:string;disabled:boolean;onBusyChange:(busy:boolean)=>void}){
  const{organization,can}=useSession();
@@ -41,24 +42,27 @@ export function PurchaseUnitField({value,onChange,error,help,disabled,onBusyChan
  </>;
 }
 
+/** Alta de unidad: solo el nombre. El código interno lo genera el backend y no se muestra. */
 export function InventoryUnitDialog({close,save}:{close:()=>void;save:(unit:InventoryUnit)=>void}){
- const[draft,setDraft]=useState<InventoryUnitDraft>({code:"",name:""});
- const[validation,setValidation]=useState("");
+ const{register,handleSubmit,setError,formState:{errors}}=useForm<InventoryUnitDraft>({defaultValues:{name:""},resolver:inventoryUnitResolver,mode:"onSubmit",reValidateMode:"onChange"});
  const saving=useRef(false);
- const mutation=useMutation({mutationFn:createInventoryUnit,retry:false,onSuccess:save,onSettled:()=>{saving.current=false}});
+ const mutation=useMutation({mutationFn:createInventoryUnit,retry:false,onSuccess:save,onError:error=>{
+  if(error&&typeof error==="object"&&"code" in error&&error.code==="inventory_unit_name_taken")setError("name",{type:"server",message:"Ya existe una unidad con ese nombre."},{shouldFocus:true});
+ },onSettled:()=>{saving.current=false}});
+ const nameTaken=errors.name?.type==="server";
  function submit(){
-  if(saving.current)return;
-  const code=draft.code.trim().toLowerCase(),name=draft.name.trim();
-  if(!/^[a-z][a-z0-9_-]{0,31}$/.test(code)||!name||[...name].length>80){setValidation("Ingresa un nombre y un código de hasta 32 caracteres, sin espacios.");return}
-  setValidation("");saving.current=true;mutation.mutate({code,name});
+  void handleSubmit(value=>{
+   if(saving.current)return;
+   saving.current=true;mutation.mutate(value);
+  })();
  }
+ // El modal vive en un portal dentro del formulario del insumo: el envío no debe
+ // propagarse a él, y solo Guardar persiste (Enter no guarda).
  return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal supplier-modal modal-panel-in" aria-labelledby="inventory-unit-title" aria-busy={mutation.isPending}>
-
   <ModalHeader title="Nueva unidad" titleId="inventory-unit-title" onClose={close} busy={mutation.isPending} closeLabel="Cerrar"/>
   <form onSubmit={event=>{event.preventDefault();event.stopPropagation()}} noValidate><div className="form-grid">
-   <FormField label="Nombre"><Input data-dialog-initial-focus value={draft.name} maxLength={80} disabled={mutation.isPending} onChange={event=>setDraft({...draft,name:event.target.value})}/></FormField>
-   <FormField label="Código"><Input value={draft.code} maxLength={32} disabled={mutation.isPending} onChange={event=>setDraft({...draft,code:event.target.value})}/></FormField>
-   {(validation||mutation.isError)&&<p className="field-error span-2" role="alert">{validation||mutation.error?.message}</p>}
+   <FormField label="Nombre" className="span-2" error={errors.name?.message}><Input data-dialog-initial-focus maxLength={80} placeholder="Ej. Atado" disabled={mutation.isPending} {...register("name")}/></FormField>
+   {mutation.isError&&!nameTaken&&<p className="field-error span-2" role="alert">{mutation.error?.message}</p>}
   </div>
   <ModalFooter><Button type="button" action="cancel" disabled={mutation.isPending} onClick={close}>Cancelar</Button><Button type="button" disabled={mutation.isPending} onClick={submit} loading={mutation.isPending}>{mutation.isPending?"Guardando…":"Guardar"}</Button></ModalFooter></form>
  </Dialog></div>;

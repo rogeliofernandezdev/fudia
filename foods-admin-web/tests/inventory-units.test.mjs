@@ -12,13 +12,21 @@ function compile(path,resolve,extra={}){
  return exports;
 }
 function nodes(tree,result=[]){if(Array.isArray(tree)){tree.forEach(node=>nodes(node,result));return result}if(tree&&typeof tree==="object"){result.push(tree);nodes(tree.props?.children,result)}return result}
-function mount({items=[{id:"u1",code:"saco-25",name:"Saco de 25 kg"}],loading=false,error=false,manage=true,pending=false,organizationId="org-a"}={}){
+function mount({items=[{id:"u1",code:"saco-25",name:"Saco de 25 kg"}],loading=false,error=false,manage=true,pending=false,organizationId="org-a",serverError=null}={}){
  const state=[],refs=[],queries=[],changes=[],writes=[],mutations=[];let cursor=0,refCursor=0;
+ const form={values:{name:""},errors:{}};
  const query={data:{items},isLoading:loading,isError:error,isFetching:false,error:error?new Error("Servicio no disponible"):null,refetch:()=>writes.push("refetch")};
  const exports=compile("src/modules/supply/purchases/presentation/purchase-unit-field.tsx",name=>{
   if(name==="react")return{useState:initial=>{const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=value}]},useRef:initial=>{const index=refCursor++;return refs[index]??(refs[index]={current:initial})}};
   if(name==="react-dom")return{createPortal:tree=>tree};
-  if(name==="@tanstack/react-query")return{useQuery:options=>{queries.push(options);return query},useQueryClient:()=>({setQueryData:(key,fn)=>writes.push(fn({items})),invalidateQueries:()=>writes.push("invalidate")}),useMutation:options=>({isPending:pending,isError:false,mutate:draft=>{mutations.push(draft);options.onSuccess?.({...draft,id:"new-unit"})}})};
+  if(name==="@tanstack/react-query")return{useQuery:options=>{queries.push(options);return query},useQueryClient:()=>({setQueryData:(key,fn)=>writes.push(fn({items})),invalidateQueries:()=>writes.push("invalidate")}),useMutation:options=>({isPending:pending,isError:Boolean(serverError),error:serverError,mutate:draft=>{mutations.push(draft);if(serverError)options.onError?.(serverError);else options.onSuccess?.({...draft,code:"generated",id:"new-unit"})}})};
+  if(name==="react-hook-form")return{useForm:({resolver})=>({
+   register:field=>({name:field,onChange:event=>{form.values[field]=event.target.value}}),
+   setError:(field,error)=>{form.errors[field]=error},
+   formState:{errors:form.errors},
+   handleSubmit:valid=>event=>{event?.preventDefault?.();const result=resolver(form.values);form.errors=result.errors;if(!Object.keys(result.errors).length)valid(form.values)},
+  })};
+  if(name==="../domain/inventory-unit")return compile("src/modules/supply/purchases/domain/inventory-unit.ts",dep=>dep==="@/shared/forms/zod-resolver"?compile("src/shared/forms/zod-resolver.ts",require):require(dep));
   if(name==="@/providers/session-context")return{useSession:()=>({organization:{id:organizationId},can:()=>manage})};
   if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","FormField","Icon","IconButton","Input","Select","Dialog"].map(key=>[key,key]));
   if(name==="../infrastructure/inventory-units-api")return{listInventoryUnits:()=>{},createInventoryUnit:()=>{}};
@@ -26,7 +34,7 @@ function mount({items=[{id:"u1",code:"saco-25",name:"Saco de 25 kg"}],loading=fa
  },{document:{body:{}}});
  const render=()=>{cursor=0;return nodes(exports.PurchaseUnitField({value:"",onChange:value=>changes.push(value),disabled:false,onBusyChange:value=>writes.push(value)}))};
  const dialog=()=>{cursor=0;refCursor=0;return nodes(exports.InventoryUnitDialog({close:()=>writes.push("close"),save:value=>changes.push(value)}))};
- return{render,dialog,queries,changes,writes,mutations,state};
+ return{render,dialog,queries,changes,writes,mutations,state,form};
 }
 test("unidades: opciones remotas sin lista fija y caché aislada por empresa",()=>{
  const a=mount(),b=mount({organizationId:"org-b"});
@@ -90,26 +98,37 @@ test("unidad y presentación: mismo botón global, contenedor y alineación de c
  assert.equal(grid.match(/gap:([^;]+)/)[1],row.match(/gap:([^;]+)/)[1]);
  assert.equal(/\.purchase-presentations\{[^}]*margin-top/.test(css),false);
 });
-test("unidad nueva: guardado explícito validado, sin cerrar durante envío",()=>{
+test("unidad nueva: solo nombre, error en el campo y sin cerrar durante envío",()=>{
  const ui=mount();let tree=ui.dialog();
- tree.find(node=>node.type==="Button"&&node.props.children==="Guardar").props.onClick();
+ assert.deepEqual(tree.filter(node=>node.type==="FormField").map(node=>node.props.label),["Nombre"],"El código es interno y no se pide");
+ const submit=()=>ui.dialog().find(node=>node.type==="Button"&&node.props.children==="Guardar").props.onClick();
+ submit();
  assert.equal(ui.mutations.length,0);
- tree=ui.dialog();const inputs=tree.filter(node=>node.type==="Input");
- inputs[0].props.onChange({target:{value:"Bolsa grande"}});
- tree=ui.dialog();tree.filter(node=>node.type==="Input")[1].props.onChange({target:{value:" BOLSA-GRANDE "}});
- tree=ui.dialog();tree.find(node=>node.type==="Button"&&node.props.children==="Guardar").props.onClick();
- assert.equal(ui.mutations[0].code,"bolsa-grande");assert.equal(ui.changes[0].name,"Bolsa grande");
- tree.find(node=>node.type==="Button"&&node.props.children==="Guardar").props.onClick();assert.equal(ui.mutations.length,1,"No repetir el POST antes de renderizar el estado ocupado");
+ tree=ui.dialog();
+ assert.equal(tree.find(node=>node.type==="FormField").props.error,"Ingresa el nombre de la unidad.");
+ assert.equal(tree.some(node=>node.props?.role==="alert"),false,"Sin mensaje general: el error va en el campo");
+ tree.find(node=>node.type==="Input").props.onChange({target:{value:"  Bolsa grande "}});
+ submit();
+ assert.deepEqual(ui.mutations,[{name:"  Bolsa grande "}]);assert.equal(ui.changes[0].code,"generated");
+ submit();assert.equal(ui.mutations.length,1,"No repetir el POST antes de renderizar el estado ocupado");
  const pending=mount({pending:true}).dialog();
- assert.ok(pending.filter(node=>node.type==="Button"||node.type==="Input"||node.props["aria-label"]==="Cerrar").every(node=>node.props.disabled));
+ assert.ok(pending.filter(node=>node.type==="Button"||node.type==="Input").every(node=>node.props.disabled));
  let prevented=false,stopped=false;
- tree.find(node=>node.type==="form").props.onSubmit({preventDefault:()=>{prevented=true},stopPropagation:()=>{stopped=true}});
- assert.ok(prevented&&stopped);
+ ui.dialog().find(node=>node.type==="form").props.onSubmit({preventDefault:()=>{prevented=true},stopPropagation:()=>{stopped=true}});
+ assert.ok(prevented&&stopped,"Enter no guarda ni llega al formulario del insumo");assert.equal(ui.mutations.length,1);
+});
+test("unidad nueva: nombre repetido se marca en el campo",()=>{
+ const taken=Object.assign(new Error("Ya existe una unidad con ese nombre."),{code:"inventory_unit_name_taken"});
+ const ui=mount({serverError:taken});ui.dialog().find(node=>node.type==="Input").props.onChange({target:{value:"Atado"}});
+ ui.dialog().find(node=>node.type==="Button"&&node.props.children==="Guardar").props.onClick();
+ const tree=ui.dialog();
+ assert.equal(tree.find(node=>node.type==="FormField").props.error,"Ya existe una unidad con ese nombre.");
+ assert.equal(tree.some(node=>node.props?.role==="alert"),false);
 });
 test("unidades: transporte guarda en el catálogo remoto y no solo en memoria",async()=>{
  const calls=[];
  const api=compile("src/modules/supply/purchases/infrastructure/inventory-units-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(path,options)=>{calls.push({path,options});return Promise.resolve({})}}:require(name));
- await api.listInventoryUnits();await api.createInventoryUnit({code:" BOLSA-GRANDE ",name:" Bolsa grande "});
+ await api.listInventoryUnits();await api.createInventoryUnit({name:" Bolsa   grande "});
  assert.equal(calls[0].path,"purchase-units");assert.equal(calls[1].options.method,"POST");
- assert.deepEqual(JSON.parse(calls[1].options.body),{code:"bolsa-grande",name:"Bolsa grande"});
+ assert.deepEqual(JSON.parse(calls[1].options.body),{name:"Bolsa grande"});
 });
