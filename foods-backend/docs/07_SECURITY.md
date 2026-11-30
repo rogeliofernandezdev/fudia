@@ -181,3 +181,37 @@ motorizado sigue siendo público porque vale para un solo reparto y deja de
 funcionar al entregar, liberar, registrar la entrega fallida o cambiar de
 motorizado. Las sesiones vencidas o revocadas hace más de 30 días se borran
 desde el barrido de la API. Detalle en `15_DELIVERY_GEOGRAPHY.md`.
+
+## Autenticación de servicio Concierge → backend
+
+Las llamadas de Fudia Concierge a `/v1/integrations/concierge/*` ya no envían
+la clave compartida como credencial portadora: firman cada intento con
+HMAC-SHA256 (`platform/servicesign`) sobre el método, el request-target tal
+como se envía (path y query), un timestamp unix, un nonce y el SHA-256 del
+cuerpo. El backend acepta una ventana de ±5 minutos y cada firma una sola vez:
+`service_request_signatures` (migración 000173) guarda solo el hash de la firma
+compartido por todas las réplicas, así que una repetición contra otra réplica
+responde 401 `concierge_request_replayed`. Los reintentos del cliente generan
+nonce y timestamp nuevos. La clave (`FUDIA_CONCIERGE_API_KEY`) sigue siendo el
+secreto compartido, vive en Secret Manager y nunca viaja; la cabecera estática
+`X-Fudia-Concierge-Key` solo se acepta durante el rollout con
+`FUDIA_CONCIERGE_LEGACY_AUTH=true` y comparación en tiempo constante. El
+preflight de Concierge firma su comprobación con un QR inexistente, sin efectos
+de negocio. Prueba de rutas reales y réplicas:
+`concierge_signature_integration_test.go`.
+
+## Límites de borde, cuerpo y archivos servidos
+
+Antes de enrutar, `hardenRequests` aplica a las rutas públicas, de integración
+y de emparejamiento móvil un presupuesto por minuto por IP de cliente y por
+token de capacidad (SHA-256 del token, nunca el token en claro), con 429,
+`Retry-After` y limpieza acotada; la IP de cliente se toma del salto de proxy
+de confianza configurado con `FUDIA_TRUSTED_PROXY_HOPS`, no de cabeceras que el
+cliente controla. Las rutas con sesión se limitan por identidad después de
+autenticar, con pre-agregación por lotes (`platform/ratelimit`) que conserva la
+garantía entre réplicas. Todo cuerpo JSON se limita a 1 MiB (configurable con
+`FUDIA_MAX_BODY_BYTES`) respondiendo 413 antes de decodificar; las rutas de
+subida de foto conservan su propio tope (6 MiB por defecto) en streaming.
+`/uploads` sirve archivos individuales con `X-Content-Type-Options: nosniff`
+y responde 404 a directorios: no existe listado. El scrape operativo acepta
+`X-Fudia-Operations-Key` o `Authorization: Bearer` en tiempo constante.

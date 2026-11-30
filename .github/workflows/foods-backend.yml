@@ -2,7 +2,9 @@ name: foods-backend
 
 on:
   push:
-    branches: [aws-deploy]
+    # Rama real de despliegue AWS: coincide con la condición del job deploy.
+    # AWS conserva su pipeline; GCP coordina feat/ui-standard en foods-gcp.yml.
+    branches: [feat/redesign-nueva-comanda]
     paths:
       - "foods-backend/**"
       - ".github/workflows/foods-backend.yml"
@@ -46,16 +48,18 @@ jobs:
       - run: go test ./...
       - run: go vet ./...
       - run: go build -o /tmp/foods-api ./cmd/api
-      - name: Capacity baseline (PostgreSQL and HTTP handler)
+      - name: Capacity baselines (PostgreSQL and HTTP handler)
         env:
           FUDIA_LOAD_TEST: "1"
-        run: go test ./internal/transport/httpapi -run TestCapacityReadProducts -count=1 -timeout=240s -v
-      - name: Publish capacity report
+        run: go test ./internal/transport/httpapi -run "TestCapacity" -count=1 -timeout=600s -v
+      - name: Publish capacity reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: foods-backend-capacity
-          path: foods-backend/internal/transport/httpapi/capacity-report.json
+          path: |
+            foods-backend/internal/transport/httpapi/capacity-report.json
+            foods-backend/internal/transport/httpapi/capacity-writes-report.json
           if-no-files-found: warn
   deploy:
     needs: verify
@@ -121,7 +125,10 @@ jobs:
               "docker rm -f '${CONTAINER_NAME}-previous' >/dev/null 2>&1 || true",
               "if docker inspect '${CONTAINER_NAME}' >/dev/null 2>&1; then docker stop '${CONTAINER_NAME}' && docker rename '${CONTAINER_NAME}' '${CONTAINER_NAME}-previous'; fi",
               "docker run -d --name '${CONTAINER_NAME}' --restart unless-stopped --network '${DOCKER_NETWORK}' --env-file /home/ubuntu/backend.env -p 8080:8080 '${IMAGE_URI}'",
-              "sleep 5",
+              "ready=\"\"",
+              "for i in \$(seq 1 30); do if ready=\$(curl -fsS -m 3 http://127.0.0.1:8080/health/ready); then break; fi; sleep 2; done",
+              "if ! printf '%s' \"\$ready\" | grep -q '\"status\":\"ok\"'; then echo 'DEPLOY_FAILED: el nuevo contenedor no paso /health/ready' >&2; docker rm -f '${CONTAINER_NAME}' >/dev/null 2>&1 || true; if docker inspect '${CONTAINER_NAME}-previous' >/dev/null 2>&1; then docker rename '${CONTAINER_NAME}-previous' '${CONTAINER_NAME}' && docker start '${CONTAINER_NAME}'; fi; exit 1; fi",
+              "echo \"DEPLOY_READY: \$ready\"",
               "test \"\$(docker inspect -f '{{.State.Running}}' '${CONTAINER_NAME}')\" = true"
             ]
           }

@@ -161,16 +161,41 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
 async function smoke(url, target, version) {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const response = await fetch(`${url}${target === "backend" ? "/health" : "/login"}`, {redirect: "error", signal: AbortSignal.timeout(15000)});
-      if (response.status === 200) {
-        if (target === "frontend") return;
-        const body = await response.json();
-        if (body.status === "ok" && body.service === "foods-backend" && body.version === version) return;
+      if (target === "frontend") {
+        const response = await fetch(`${url}/login`, {redirect: "error", signal: AbortSignal.timeout(15000)});
+        if (response.status === 200) return;
+      } else {
+        // Liveness confirms process and version; readiness confirms the revision
+        // actually reached PostgreSQL (/health/ready pings the database).
+        const live = await fetch(`${url}/health`, {redirect: "error", signal: AbortSignal.timeout(15000)});
+        const body = await live.json();
+        if (live.status === 200 && body.status === "ok" && body.service === "foods-backend" && body.version === version) {
+          const ready = await fetch(`${url}/health/ready`, {redirect: "error", signal: AbortSignal.timeout(15000)});
+          const readyBody = await ready.json();
+          if (ready.status === 200 && readyBody.status === "ok") return;
+        }
       }
     } catch { /* Retry read-only smoke checks; never retry writes or migrations. */ }
     await new Promise(resolve => setTimeout(resolve, 2000));
   }
-  throw new Error("La revisión candidata no pasó la prueba HTTP; no se promueve tráfico en servicios existentes.");
+  throw new Error("La revisión candidata no pasó la prueba HTTP (incluida /health/ready); no se promueve tráfico en servicios existentes.");
+}
+export {smoke};
+
+// verifySecretReferences checks that every referenced numeric version exists and
+// is ENABLED before building or deploying anything. It only reads Secret
+// Manager metadata (roles/secretmanager.viewer): never a payload or value.
+export function verifySecretReferences(config, cloud) {
+  const references = [...config.secrets.values()];
+  if (config.migrationSecret) references.push(config.migrationSecret);
+  for (const reference of references) {
+    const [name, version] = reference.split(":");
+    const metadata = cloud(["secrets", "versions", "describe", version, "--secret", name, "--format=json"], true, true);
+    const state = metadata ? JSON.parse(metadata).state : "";
+    if (state !== "ENABLED") {
+      throw new Error(`El secreto ${name} (versión ${version}) no está disponible (${state || "no encontrado"}). Actualiza la referencia numérica; el despliegue no leyó ningún valor.`);
+    }
+  }
 }
 
 export function buildImage(config, run = command) {
@@ -184,6 +209,8 @@ export function buildImage(config, run = command) {
 export async function deploy(config, env, run = command, check = smoke) {
   const scope = ["--project", config.project, "--region", config.region, "--quiet"];
   const gcloud = (args, capture = false, missing = false) => run("gcloud", [...args, ...scope], capture, missing);
+  // Fail fast on stale secret references before building or touching Cloud Run.
+  verifySecretReferences(config, gcloud);
   const describe = service => gcloud(["run", "services", "describe", service, "--format=json"], true, true);
   // Resolve BFF destination before publishing an image. A missing API blocks frontend deployment.
   if (config.target === "frontend" && !config.apiURL) {

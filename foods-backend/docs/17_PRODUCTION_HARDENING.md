@@ -30,6 +30,12 @@ Brechas comprobadas y corregidas:
 | P2 | Reclamación de avisos sin espera creciente | `next_attempt_at`, backoff exponencial y jitter en las bandejas de cliente y delivery |
 | P1 | Identity tomaba una conexión extra dentro de una transacción y podía agotar el pool | Reutilización de database.ExecutorFor; regresión con 50 asociaciones |
 | P2 | Sin límite de solicitudes compartido entre réplicas para sesión/login | Contadores PostgreSQL por bucket hasheado, respuesta 429 y `Retry-After`; limpieza acotada |
+| P1 | Concierge autenticaba al backend enviando la clave compartida en cada llamada y un capture de red la reutilizaba | Firma HMAC-SHA256 de método, destino, timestamp, nonce y hash del cuerpo (`platform/servicesign`); ventana ±5 min y anti-replay entre réplicas en `service_request_signatures` (migración 000173); la clave estática solo se acepta durante el rollout con `FUDIA_CONCIERGE_LEGACY_AUTH` |
+| P1 | Cuerpos de solicitud sin límite global: un cuerpo gigante agotaba memoria antes de decodificar | `httpapi.LimitBodies` responde 413 antes de enrutar (1 MiB JSON por defecto), re-stream el cuerpo al handler y deja las rutas de subida con su propio tope de 6 MiB |
+| P2 | Rutas públicas, de integración y de emparejamiento móvil sin presupuesto compartido entre réplicas | `httpapi.EdgeLimits` aplica presupuestos por minuto por IP y por token hasheado (SHA-256) antes de enrutar, con `Retry-After` y `FUDIA_TRUSTED_PROXY_HOPS` para el proxy de confianza |
+| P2 | Cada solicitud autenticada escribía el contador de sesión a PostgreSQL | Pre-agregación por lotes en `platform/ratelimit` con garantía entre réplicas documentada; los límites pequeños (≤20) siguen exactos con una escritura por solicitud |
+| P2 | `/uploads/` servía el listado del directorio de fotos | `uploadsHandler` responde 404 a directorios, sirve solo archivos y agrega `X-Content-Type-Options: nosniff` |
+| P2 | El scrape de Prometheus no podía usar la cabecera `X-Fudia-Operations-Key` | `operationsAuth` acepta también `Authorization: Bearer` en comparación de tiempo constante |
 
 La asociación de Yape/Plin **continúa siendo opcional**. Detectar una
 notificación no confirma dinero, no cobra automáticamente y no obliga a
@@ -113,27 +119,27 @@ la validación local no puede aportar.
 | 2.3 Comprobante→SUNAT | CORREGIDO | La fila fiscal es el outbox; token de procesamiento, presupuesto y barrido recuperable |
 | 2.4 Caja→eventos | VERIFICADO | Avisos SSE proceden de triggers transaccionales y las pantallas vuelven a consultar; no existe un cargo bancario externo nuevo |
 | 2.5 Stock→alertas | NO APLICA a outbox | Alertas de stock se derivan del saldo persistido; no se justifica otra cola |
-| 3.1 Salud | CORREGIDO | Pruebas de DB disponible/caída, timeout y terminación |
+| 3.1 Salud | CORREGIDO | Pruebas de DB disponible/caída, timeout y terminación; el despliegue GCP exige `/health/ready` de la candidata y el workflow AWS comprueba `/health/ready` en el host antes de declarar el deploy |
 | 3.2 Logs/trazas | CORREGIDO / BLOQUEADO | Correlación y redacción compartidas; collector/exportador OpenTelemetry y trazas desplegadas pendientes |
 | 3.3 Alertas | CORREGIDO / BLOQUEADO | Emisor de correo implementado (`docs/18_MAILING.md`): tipos con switch, bandeja con reintentos y evaluador de condiciones DB con destinatarios por configuración; correo a destinatarios reales pendiente de credenciales del proveedor |
 | 3.4 Conciliación de pagos | CORREGIDO | Diagnóstico sin PII; revisión humana de detectados, sin asociaciones automáticas ambiguas |
 | 3.5 Conciliación de eventos | CORREGIDO | Barridos existentes y fiscal; listado privado acotado de pendientes/agotados |
 | 3.6 Runbooks | CORREGIDO | Procedimientos debajo; responsables y escalamiento reales pendientes |
-| 4.1 Autenticación/autorización | VERIFICADO / CORREGIDO | Sesiones/permisos existentes; límites compartidos para login y sesión |
+| 4.1 Autenticación/autorización | VERIFICADO / CORREGIDO | Sesiones/permisos existentes; límites compartidos para login y sesión; Concierge firma HMAC-SHA256 con anti-replay entre réplicas |
 | 4.2 Repositorios | VERIFICADO con alcance local | Suite de aislamiento, scoping de los cambios y límites de arquitectura; no equivale a pentest independiente de todo SQL |
 | 4.3 Jobs/webhooks | VERIFICADO | Contextos de filas persistidas y credenciales internas; sin nuevo webhook público |
-| 4.4 Archivos/caché | VERIFICADO / BLOQUEADO | Contratos existentes por empresa/local; IAM y almacenamiento reales no comprobados |
+| 4.4 Archivos/caché | VERIFICADO / BLOQUEADO | Contratos existentes por empresa/local; `/uploads` sin listado de directorios y con `nosniff`; IAM y almacenamiento reales no comprobados |
 | 4.5 Pruebas adversariales | VERIFICADO con alcance local | Suite multiempresa/multilocal y aislamiento de claves; infraestructura externa pendiente |
 | 5.1 PostgreSQL | VERIFICADO con alcance local | Índices/migraciones revisados y pool acotado; planes con volumen productivo pendientes |
-| 5.2 API/workers | CORREGIDO | Límites, readiness, backoff, lotes acotados y recuperación sin red bajo locks |
-| 5.3 Carga | VERIFICADO local / BLOQUEADO para certificación | 1.680 consultas, 1/8/32/64 clientes, cero errores; no demuestra 100/500/1000 restaurantes ni soak de negocio |
+| 5.2 API/workers | CORREGIDO | Límites de cuerpo y de borde, readiness, backoff, lotes acotados y recuperación sin red bajo locks |
+| 5.3 Carga | VERIFICADO local / BLOQUEADO para certificación | 1.680 consultas y 840 escrituras (alta con `Idempotency-Key` + envío a cocina), 1/8/32/64 clientes, cero errores; no demuestra 100/500/1000 restaurantes ni soak de negocio |
 | 5.4 Capacidad | BLOQUEADO | Falta acordar SLO, concurrencia real y presupuesto por entorno |
-| 6.1 Backups/PITR | BLOQUEADO en infraestructura | No se verificó política cloud, retención, cifrado ni último backup real |
+| 6.1 Backups/PITR | CORREGIDO como código / BLOQUEADO en Cloud | Política declarativa por entorno en `foods-infrastructure/gcp/cloudsql-backup.policy.json` + verificación (`cloudsql-backup.mjs`, tests) y runbook `20_BACKUP_AND_RECOVERY.md`; activarla en Cloud SQL y verificar el último backup real siguen siendo del operador |
 | 6.2 Restauración | VERIFICADO local / BLOQUEADO cloud | Dump/restore real en Docker, conteos idénticos y verificaciones de solo lectura; falta restauración del backup del entorno real |
 | 6.3 RPO/RTO | BLOQUEADO | Requieren objetivos de negocio y medición del entorno real |
 | 6.4 Incidentes | CORREGIDO / BLOQUEADO | Procedimiento técnico local; guardia, contactos y comunicación por aprobar |
 | 7.1 E2E | VERIFICADO con alcance local | Suite con proveedores simulados; SUNAT, WhatsApp, teléfonos e impresión reales pendientes |
-| 7.2 Release/migración | CORREGIDO / BLOQUEADO | Migraciones aditivas y rollback; no se hizo deploy ni smoke de una revisión desplegada |
+| 7.2 Release/migración | CORREGIDO / BLOQUEADO | Migraciones aditivas y rollback; el despliegue GCP verifica las referencias de secretos (metadatos, sin valores) y la readiness real antes de promover, y el workflow AWS quedó coherente con su rama de despliegue; no se hizo deploy ni smoke de una revisión desplegada |
 | 7.3 Operación | BLOQUEADO | Dashboard desplegado, correo, restauración cloud y guardia sin evidencia |
 | 7.4 Go/No-Go | NO-GO | Esta implementación local no concede aprobación de producción |
 
@@ -248,4 +254,31 @@ del negocio, alertas con entrega a destinatarios reales, trazas exportadas,
 IAM/almacenamiento, SUNAT y dispositivos reales, carga de negocio prolongada y
 backup/PITR cloud.
 No se realizó deploy ni push a remoto, y no se certifica producción.
-y no se certifica producción.
+
+## Paquete «Plataforma y despliegue» — validación local 2026-11-29
+
+Segunda entrega del endurecimiento: firma HMAC de Concierge con anti-replay
+entre réplicas, límites de borde/cuerpo/sesión, `/uploads` sin listado,
+verificación de secretos y readiness en el despliegue GCP, política declarada
+de backups/PITR, workflow AWS coherente y escenario de capacidad con escrituras.
+
+- PostgreSQL 16 desechable en Docker (localhost:55443), migraciones hasta
+  `000173_service_request_signatures`; suite completa `go test ./... -count=1`,
+  `go vet ./...` y builds de API, migrador y `verify-restore` aprobados. El
+  registro completo queda en `go-test-full.log` (ignorado por Git).
+- `TestConciergeSignedRequestsAndReplay` recorre las rutas reales contra el
+  almacén PostgreSQL: firma aceptada, repetición en otra réplica 401, ventana
+  vencida 401, clave estática rechazada fuera de rollout y la misma firma
+  concurrente aceptada una sola vez.
+- Capacidad con escrituras sobre PostgreSQL real: alta de pedido de mostrador
+  con `Idempotency-Key` + «Enviar comanda» a cocina, etapas 1/8/32/64, cero
+  errores y un pedido confirmado por operación (el reporte se publica como
+  artifact del workflow). Sigue sin ser certificación de producción.
+- `node --test foods-infrastructure/tests/*.test.mjs`: 70 pruebas aprobadas
+  (despliegue GCP verifica referencias de secretos por metadatos y exige
+  `/health/ready`; política de backups/PITR validada; nada toca recursos reales).
+- Concierge: ruff, mypy, pytest y build aprobados; el cliente firma cada
+  intento y nunca envía la clave.
+- Runbook operativo y RPO/RTO declarados en `20_BACKUP_AND_RECOVERY.md`;
+  activar la política en Cloud SQL, restauración del entorno real y
+  aprobaciones siguen fuera del código.

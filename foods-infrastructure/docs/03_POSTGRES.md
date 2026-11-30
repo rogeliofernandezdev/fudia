@@ -6,6 +6,18 @@ público de Cloud SQL: Cloud Run conecta por socket del Auth Proxy administrado,
 con IAM y transporte cifrado, sin VPC ni autorizar rangos públicos de runners.
 Para DBeaver directo solo se autoriza la IP individual del operador con TLS.
 
+El backup automático diario y la recuperación a un punto en el tiempo (PITR)
+están declarados como código por entorno en
+`foods-infrastructure/gcp/cloudsql-backup.policy.json`: ventana de backup en
+hora local de Perú, retención de backups (7 días en dev/staging, 30 en
+producción) y retención de registros de transacción de 7 días. La validación y
+el comando `gcloud sql instances patch` que la aplica viven en
+`gcp/cloudsql-backup.mjs` con pruebas en `tests/cloudsql-backup.test.mjs`.
+Aplicarla en Cloud SQL, verificar el backup real y ensayar la restauración son
+pasos del operador con acceso; el pipeline no los ejecuta. El runbook operativo
+de restauración y los RPO/RTO declarados están en
+`foods-backend/docs/20_BACKUP_AND_RECOVERY.md`.
+
 El backend recibe una única `DATABASE_URL`: `sslmode=require` para TCP directo;
 `sslmode=disable` exclusivamente para el salto local por socket `/cloudsql/`,
 ya que el proxy cifra la conexión remota. Los frontends

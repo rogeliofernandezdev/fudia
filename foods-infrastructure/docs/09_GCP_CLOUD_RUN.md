@@ -117,6 +117,12 @@ staging y producción. Nunca conectar desarrollo a la base productiva.
    Compute Engine, Service Networking y Serverless VPC Access solo para la opción privada.
 3. Repositorio **Docker** de Artifact Registry en la región elegida.
 4. MVP: Cloud SQL PostgreSQL con IP pública, misma región, backups y PITR.
+   La política de backup automático diario y PITR está declarada como código en
+   `foods-infrastructure/gcp/cloudsql-backup.policy.json` (ventana, retención
+   por entorno y registros de transacción) y se verifica con
+   `gcp/cloudsql-backup.mjs` y `foods-infrastructure/tests/cloudsql-backup.test.mjs`.
+   Aplicarla con `gcloud sql instances patch` y probar una restauración real es
+   un paso del operador con acceso; el pipeline no la ejecuta.
    API, Job y processor montan la instancia con `GCP_CLOUD_SQL_INSTANCE` y usan
    `/cloudsql/PROYECTO:REGION:INSTANCIA`. Requieren `roles/cloudsql.client`.
    PostgreSQL 18 es la referencia de los workflows GCP; AWS conserva su CI.
@@ -194,7 +200,7 @@ adicional y prueba de conexión. No usar `sslmode=disable` con una IP TCP remota
 
 | Identidad | Permisos y alcance |
 | --- | --- |
-| GitHub deploy | `roles/run.admin` y `roles/eventarc.admin` en proyecto; `roles/artifactregistry.writer` solo en repositorio; `roles/iam.serviceAccountUser` solo sobre las cinco cuentas de servicios/Job/Eventarc. `roles/vpcaccess.user` + `roles/compute.viewer` solo en opción privada |
+| GitHub deploy | `roles/run.admin` y `roles/eventarc.admin` en proyecto; `roles/artifactregistry.writer` solo en repositorio; `roles/iam.serviceAccountUser` solo sobre las cinco cuentas de servicios/Job/Eventarc; `roles/secretmanager.viewer` en proyecto para verificar que cada referencia numérica existe y está ENABLED antes de desplegar (solo metadatos; el despliegue jamás lee valores de secretos). `roles/vpcaccess.user` + `roles/compute.viewer` solo en opción privada |
 | Backend runtime | `roles/cloudsql.client` en proyecto SQL; `roles/secretmanager.secretAccessor` solo en DATABASE_URL y Concierge si aplica; `roles/storage.objectCreator` + `roles/storage.objectViewer` solo en bucket; signBlob sobre sí misma; `roles/firebasecloudmessaging.admin` en proyecto para el push de Fudia Pay (`FCM_PROJECT_ID`, API `fcm.googleapis.com` habilitada; sin el rol los teléfonos quedan con su alarma de respaldo). Sin Delete/Update |
 | Migration runtime | `roles/cloudsql.client` en proyecto SQL; `roles/secretmanager.secretAccessor` solo en la URL de migración; sin bucket ni tokens de terceros |
 | Frontend runtime | `roles/secretmanager.secretAccessor` solo en MAPBOX_ACCESS_TOKEN si aplica; sin SQL ni bucket |
@@ -380,9 +386,10 @@ sin escrituras. Volver DNS a AWS no reconcilia datos nuevos de Cloud SQL.
    red/conector antes de execute (deploy no admite clear-vpc-connector).
    Sin éxito de migración no despliega el servicio.
 5. API candidata con probe HTTP. En servicios existentes no recibe tráfico
-   normal hasta pasar `/health` con la versión esperada; entonces se promueve
-   esa revisión específica al 100 %. En la primera creación Cloud Run sirve
-   su primera revisión antes de la prueba post-deploy: aún no cambiar DNS.
+   normal hasta pasar `/health` con la versión esperada y `/health/ready`
+   (ping a PostgreSQL); entonces se promueve esa revisión específica al 100 %.
+   En la primera creación Cloud Run sirve su primera revisión antes de la
+   prueba post-deploy: aún no cambiar DNS.
 6. Después del backend, el workflow frontend ejecuta lint, typecheck,
    suite y build; si falla, no despliega. Descubre API o usa override, verifica
    `/login` candidata y promueve. La URL/revisión/digest quedan en job summary.
@@ -422,7 +429,13 @@ permanecen. Para rollback histórico conservar digests y versiones de secrets.
 `node --check foods-infrastructure/gcp/deploy.mjs` y
 `node --test foods-infrastructure/tests/*.test.mjs` comprueban configuración,
 secrets numéricos, nombres/HTTPS, identidades separadas, argumentos de Job/servicio,
-orden migrate → candidata → smoke → promoción y bloqueo tras fallos. Las pruebas
+orden migrate → candidata → smoke → promoción y bloqueo tras fallos. El despliegue
+verifica antes de construir que cada referencia de Secret Manager exista y esté
+ENABLED (solo metadatos, sin leer valores) y exige al backend candidata pasar
+`/health` con la versión esperada y `/health/ready` (ping real a PostgreSQL)
+antes de promover tráfico; una revisión viva que no alcanza la base no se promueve.
+`cloudsql-backup.mjs` valida la política declarada de backups/PITR y traduce el
+comando `gcloud sql instances patch` que aplica el operador. Las pruebas
 usan comandos simulados: no crean recursos ni ejecutan gcloud/Docker.
 `foods-admin-web/tests/uploads-route.test.mjs` prueba bytes/HEAD, errores,
 filtrado de nombres/MIME y ausencia de cookies/proxy abierto.

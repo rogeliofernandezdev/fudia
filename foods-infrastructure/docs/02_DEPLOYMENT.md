@@ -10,7 +10,11 @@ si falla, no se ejecuta una etapa dependiente. El siguiente push recupera las
 etapas pendientes aunque solo cambie otro componente. El SHA se lee de la revisión
 con tráfico y tag `deployed`, no de la última candidata. Cambios compartidos se
 evalúan desde la base propia de cada componente. Se conserva ejecución manual de
-los componentes. AWS no cambia.
+los componentes. AWS no cambia en GCP: conserva sus workflows, variables y
+entorno `dev`; su única corrección (2026-11-29) es de coherencia interna en
+`foods-backend.yml`: el push dispara desde la misma rama que la condición de
+deploy (`feat/redesign-nueva-comanda`) y el paso final exige `/health/ready`
+del contenedor nuevo, con regreso al contenedor anterior si no pasa.
 Concierge no fuerza backend: depende de su versión activa si no tiene pendientes.
 HTTP y worker deben completar el mismo SHA para avanzar su base de despliegue.
 Cambios exclusivos del bot no seleccionan otros componentes al día; documentación,

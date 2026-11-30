@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {buildImage, configuration, deploy, httpsURL, migrationArgs, serviceArgs} from "../gcp/deploy.mjs";
+import {buildImage, configuration, deploy, httpsURL, migrationArgs, serviceArgs, smoke, verifySecretReferences} from "../gcp/deploy.mjs";
 
 const env = {
   GCP_DATABASE_READY: "true",
@@ -105,12 +105,16 @@ test("backend service keeps photos persistent and cookies secure without root or
   assert.ok(!serviceArgs(config, "digest", false).includes("--no-traffic"));
 });
 
-function runner(config, {missingAPI = false, missingService = false, failMigration = false} = {}) {
+function runner(config, {missingAPI = false, missingService = false, failMigration = false, secretState = "ENABLED", missingSecrets = false} = {}) {
   const calls = [];
   let deployed = false;
   const digest = `${config.image.split(":")[0]}@sha256:${"b".repeat(64)}`;
   const run = (binary, args) => {
     calls.push([binary, ...args]);
+    if (binary === "gcloud" && args.slice(0, 3).join(" ") === "secrets versions describe") {
+      if (missingSecrets) return null;
+      return JSON.stringify({state: secretState});
+    }
     if (binary === "docker" && args[0] === "image") return digest;
     if (binary === "docker" && args[0] === "run") return args.at(-1) === "-u" ? "100" : "101";
     if (binary === "gcloud" && args.slice(0, 3).join(" ") === "run jobs execute" && failMigration) throw new Error("migration failed");
@@ -124,6 +128,24 @@ function runner(config, {missingAPI = false, missingService = false, failMigrati
   };
   return {run, calls, digest};
 }
+
+test("stale or missing secret versions block the deployment before any build or push", async () => {
+  for (const options of [{missingSecrets: true}, {secretState: "DISABLED"}]) {
+    const config = configuration("backend", env);
+    const mock = runner(config, options);
+    await assert.rejects(deploy(config, {}, mock.run, async () => {}), /no está disponible/);
+    assert.ok(mock.calls.some(args => args.slice(0, 4).join(" ") === "gcloud secrets versions describe"));
+    assert.ok(!mock.calls.some(args => args[0] === "docker"), "nothing may be built before secret references resolve");
+    assert.ok(!mock.calls.some(args => args[2] === "deploy" && args[1] === "run"));
+  }
+  const config = configuration("backend", env);
+  const mock = runner(config);
+  const scope = ["--project", config.project, "--region", config.region, "--quiet"];
+  verifySecretReferences(config, (args, capture = false, missing = false) => mock.run("gcloud", [...args, ...scope], capture, missing));
+  const described = mock.calls.filter(args => args.slice(0, 4).join(" ") === "gcloud secrets versions describe");
+  assert.equal(described.length, 3); // DATABASE_URL, Concierge key and the migration URL.
+  assert.ok(described.every(args => args.includes("--format=json") && !args.join(" ").includes("--verbosity")));
+});
 
 test("socket migration clears previous job network before executing, then deploys API", async () => {
   const config = configuration("backend", socketEnv);
@@ -165,6 +187,40 @@ test("migration and smoke failures do not promote a revision", async () => {
   const firstSmoke = runner(config, {missingService: true});
   await assert.rejects(deploy(config, {}, firstSmoke.run, async () => {throw new Error("first smoke failed");}));
   assert.ok(!firstSmoke.calls.some(args => args.includes("update-traffic"))); // No completed marker even on first auto-live revision.
+});
+
+test("backend smoke needs liveness with the expected version and a database-backed readiness", async () => {
+  const originalFetch = globalThis.fetch;
+  const backend = (live, ready) => async (url) => {
+    if (String(url).endsWith("/health/ready")) return {status: ready.status, json: async () => ready.body};
+    return {status: live.status, json: async () => live.body};
+  };
+  const version = "a".repeat(8);
+  try {
+    // A revision that answers liveness but never reaches PostgreSQL is not promoted.
+    globalThis.fetch = backend(
+      {status: 200, body: {status: "ok", service: "foods-backend", version}},
+      {status: 503, body: {status: "not_ready", service: "foods-backend", version}},
+    );
+    await assert.rejects(smoke("https://candidate.example.com", "backend", version), /health\/ready/);
+    // The running version must match the deployed commit.
+    globalThis.fetch = backend(
+      {status: 200, body: {status: "ok", service: "foods-backend", version: "00000000"}},
+      {status: 200, body: {status: "ok", service: "foods-backend", version}},
+    );
+    await assert.rejects(smoke("https://candidate.example.com", "backend", version), /candidata/);
+    // Liveness and readiness together pass.
+    globalThis.fetch = backend(
+      {status: 200, body: {status: "ok", service: "foods-backend", version}},
+      {status: 200, body: {status: "ok", service: "foods-backend", version}},
+    );
+    await smoke("https://candidate.example.com", "backend", version);
+    // Frontend keeps its login-only smoke.
+    globalThis.fetch = async () => ({status: 200});
+    await smoke("https://candidate.example.com", "frontend", version);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("frontend discovers backend URL at runtime, injects no DB and supports separate public/private Mapbox tokens", async () => {
