@@ -8,7 +8,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {ConfirmDialog} from "@/design-system/confirm-dialog";
 import {useFeedback} from "@/providers/feedback-provider";
 import {useSession} from "@/providers/session-context";
-import {useSubscriptionCapacity} from "@/modules/identity";
+import {useAccessScope,useSubscriptionCapacity} from "@/modules/identity";
 import {TipSettingsFields,getTipSettings,tipDraftFromPolicy,type TipSettings} from "@/modules/operations/tips";
 import {LocationDeliverySection} from "@/modules/delivery";
 import {ApiClientError} from "@/shared/api/client";
@@ -83,6 +83,9 @@ export function LocationsManager(){
  const capacity=useSubscriptionCapacity("locations");
  const{subscription,reason}=capacity;
  const canManage=can("organizations.manage");
+ // Editar o desactivar exige administrar ese local; mientras carga el alcance rige el permiso de la sesión y el backend valida.
+ const scope=useAccessScope();
+ const canManageLocation=(id:string)=>canManage&&(scope.data?scope.data.locations.some(l=>l.id===id&&l.manageLocation):true);
  const canReadPlan=capacity.canRead;
  const[page,setPage]=useState(1);
  const[size,setSize]=useState(10);
@@ -99,6 +102,7 @@ export function LocationsManager(){
    if(tips){void client.invalidateQueries({queryKey:["tip-settings"]});void client.invalidateQueries({queryKey:["pos-order"]});}
    void client.invalidateQueries({queryKey:["locations"]});
    void client.invalidateQueries({queryKey:["available-locations"]});
+   void client.invalidateQueries({queryKey:["access-scope"]});
    void client.invalidateQueries({queryKey:["fiscal-profiles"]});
    void client.invalidateQueries({queryKey:["organization-subscription"]});
   },
@@ -111,6 +115,7 @@ export function LocationsManager(){
    notify({tone:"success",title:"Local desactivado",message:"El local conserva su historial y ya no admite nuevas operaciones."});
    void client.invalidateQueries({queryKey:["locations"]});
    void client.invalidateQueries({queryKey:["available-locations"]});
+   void client.invalidateQueries({queryKey:["access-scope"]});
    void client.invalidateQueries({queryKey:["organization-subscription"]});
   },
   onError:e=>{setRemove(null);notify({tone:"danger",title:"No se pudo desactivar",message:e.message});},
@@ -120,7 +125,7 @@ export function LocationsManager(){
  function create(){if(!createDisabled)setDraft({...blankLocation,fiscalProfileId:profiles.data?.items.find(x=>x.default)?.id??""});}
  return <><PageHeader title="Locales" description={reason||"Administra sedes y asigna a cada una su jurisdicción fiscal."} action={canManage?<><Button icon="plus" onClick={create} disabled={createDisabled} title={reason||undefined}>Nuevo local</Button>{canReadPlan&&subscription.isError&&<Button kind="secondary" icon="refresh" onClick={()=>subscription.refetch()}>Reintentar</Button>}</>:undefined}/>
   <section className="panel management catalog-panel">
-   {locations.isLoading||canReadPlan&&subscription.isLoading?<TableSkeleton columns={locationColumns} label="Cargando locales"/>:locations.isError?<ErrorState title="No pudimos cargar los locales" text={locations.error.message} onRetry={()=>void locations.refetch()}/>:!list?.items.length?<EmptyState icon="store" title="Aún no hay locales" text="Registra el primer local para iniciar la operación." action={canManage?<Button icon="plus" onClick={create} disabled={createDisabled}>Nuevo local</Button>:undefined}/>:<DataTable label="Locales de la organización" containerClassName="hover-scroll"><thead><tr><th>Local</th><th>Contacto</th><th>País / moneda</th><th>Horario</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{list.items.map((item,i)=><tr className={i%2?"alternate":""} key={item.id}><td><span className={`row-icon r${i%3}`}><Icon name="store"/></span><b>{item.name}</b><small>{item.address||"Sin dirección"}</small></td><td>{item.phone||"—"}<small>{item.openingHours||""}</small></td><td><b>{item.country} / {item.currency}</b></td><td>{item.timezone}</td><td><Status active={item.active}>{item.active?"Activo":"Inactivo"}</Status></td><td>{canManage&&<div className="table-actions"><RowActionButton action="edit" onClick={()=>setDraft({...item})}/>{item.active&&<RowActionButton action="deactivate" stateLabel={`Estado de ${item.name}`} onClick={()=>setRemove(item)}/>}</div>}</td></tr>)}</tbody></DataTable>}
+   {locations.isLoading||canReadPlan&&subscription.isLoading?<TableSkeleton columns={locationColumns} label="Cargando locales"/>:locations.isError?<ErrorState title="No pudimos cargar los locales" text={locations.error.message} onRetry={()=>void locations.refetch()}/>:!list?.items.length?<EmptyState icon="store" title="Aún no hay locales" text="Registra el primer local para iniciar la operación." action={canManage?<Button icon="plus" onClick={create} disabled={createDisabled}>Nuevo local</Button>:undefined}/>:<DataTable label="Locales de la organización" containerClassName="hover-scroll"><thead><tr><th>Local</th><th>Contacto</th><th>País / moneda</th><th>Horario</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{list.items.map((item,i)=><tr className={i%2?"alternate":""} key={item.id}><td><span className={`row-icon r${i%3}`}><Icon name="store"/></span><b>{item.name}</b><small>{item.address||"Sin dirección"}</small></td><td>{item.phone||"—"}<small>{item.openingHours||""}</small></td><td><b>{item.country} / {item.currency}</b></td><td>{item.timezone}</td><td><Status active={item.active}>{item.active?"Activo":"Inactivo"}</Status></td><td>{canManageLocation(item.id)&&<div className="table-actions"><RowActionButton action="edit" onClick={()=>setDraft({...item})}/>{item.active&&<RowActionButton action="deactivate" stateLabel={`Estado de ${item.name}`} onClick={()=>setRemove(item)}/>}</div>}</td></tr>)}</tbody></DataTable>}
    <Pagination page={page} size={size} total={list?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>
   </section>
   {draft&&(profiles.isLoading?<RemoteModalSkeleton className="size-lg" label="Cargando datos del local" title={draft.id?"Editar local":"Nuevo local"} close={()=>setDraft(null)}/>:<LocationDialog value={draft} profiles={profiles.data?.items.filter(x=>x.active)??[]} busy={save.isPending} close={()=>setDraft(null)} save={(value,tips)=>save.mutate({value,tips})}/>)}

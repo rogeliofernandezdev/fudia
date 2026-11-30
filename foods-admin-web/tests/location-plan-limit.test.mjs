@@ -33,7 +33,7 @@ function mount({max=1,usage=1,items=[local],pending=false,error=false,fetching=f
   if(name==="@/modules/delivery")return {LocationDeliverySection:"LocationDeliverySection"};
   if(name==="@/modules/payment-devices")return {PayDevicesPanel:"PayDevicesPanel",useActivePayDeviceCount:()=>undefined};
   if(name==="@/shared/api/client")return {ApiClientError:class extends Error{}};
-  if(name==="@/modules/identity")return capacity;
+  if(name==="@/modules/identity")return {...capacity,useAccessScope:()=>({data:undefined,isLoading:false,isError:false})};
   if(name==="@/providers/session-context")return {useSession:()=>({organization:{id:"panchita"},can:permission=>permission==="organizations.manage"?manage:readPlan})};
   if(name==="@/providers/feedback-provider")return {useFeedback:()=>({notify:()=>{}})};
   if(name.startsWith("@/design-system"))return Object.fromEntries(["Dialog","ConfirmDialog","RemoteModalSkeleton","Icon","LocationMap","Button","EmptyState","ErrorState","FormField","Input","PageHeader","Pagination","RowActionButton","Select","Skeleton","Status","TableSkeleton","Tabs","TabsBar","TimezoneSelect"].map(key=>[key,key]));

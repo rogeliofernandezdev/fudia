@@ -1,7 +1,11 @@
 import type {RoleRequirements} from "../domain/role-requirements";
 import {apiFetch} from "@/shared/api/client";
 import type {OrganizationSubscription,SubscriptionPlan} from "@/modules/platform";
-import type {Location,MyProfile,MyProfileDraft,PermissionGroup,Role,RoleDraft,ScreenActions,User,UserDraft} from "../domain/types";
+import type {AccessScope,Location,MyProfile,MyProfileDraft,PermissionGroup,Role,RoleDraft,ScreenActions,User,UserDraft} from "../domain/types";
+
+export function getAccessScope(){
+  return apiFetch<AccessScope>("access-scope");
+}
 
 export function listUsers(q:string,page:number,pageSize:number){
   const params=new URLSearchParams({q,page:String(page),pageSize:String(pageSize)});

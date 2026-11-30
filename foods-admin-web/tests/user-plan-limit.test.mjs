@@ -28,6 +28,7 @@ function mount({max=6,usage=6,items=[active,inactive],pending=false,error=false,
   if(name==="react")return {useState:initial=>{const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=value}]} ,useMemo:fn=>fn()};
   if(name==="@tanstack/react-query")return {useQueryClient:()=>({invalidateQueries:async options=>{invalidations.push(options.queryKey)}}),useMutation:options=>{const index=mutationCursor++;mutations[index]=options;return {isPending:false,mutate:value=>written.push({index,value})}},useQuery:options=>{queries.push(options);return {data:{items:options.queryKey[0]==="users"?items:[],total:items.length,menuGroups:[],groups:[]},isLoading:false,isError:false}}};
   if(name==="../application/use-subscription-capacity")return capacity;
+  if(name==="../application/use-access-scope")return {useAccessScope:()=>({data:undefined,isLoading:false,isError:false})};
   if(name==="@/providers/session-context")return {useSession:()=>session};
   if(name==="@/providers/feedback-provider")return {useFeedback:()=>({notify:()=>{}})};
   if(name==="@/design-system")return Object.fromEntries(["Dialog","ConfirmDialog","EmptyState","ErrorState","RemoteModalSkeleton","Icon","IconButton","Button","FormField","Input","PageHeader","Pagination","RowActionButton","SearchField","Select","Status","TableSkeleton","Tabs","TabsBar","Textarea"].map(key=>[key,key]));
@@ -125,4 +126,11 @@ test("confirmación compartida deshabilita solo confirmar si el cupo cambia, sin
  const confirm=view.find(node=>node.type==="button"&&node.props.children==="Activar");
  assert.equal(cancel.props.disabled,false);assert.equal(confirm.props.disabled,true);
  cancel.props.onClick();assert.equal(cancelled,1);
+});
+
+test("usuarios fuera del alcance administrativo no ofrecen editar ni desactivar",()=>{
+ const edits=items=>mount({max:null,usage:1,items}).render().view.filter(node=>node.type==="RowActionButton"&&["edit","deactivate","activate"].includes(node.props.action)).length;
+ assert.ok(edits([active])>0);
+ assert.equal(edits([{...active,manageable:false}]),0);
+ assert.ok(edits([{...active,manageable:true}])>0);
 });
