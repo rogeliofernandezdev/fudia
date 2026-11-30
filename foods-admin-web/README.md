@@ -47,6 +47,25 @@ es índigo con flecha al final. Referencia: `docs/02_DESIGN_SYSTEM.md`.
 
 Ejecutar `npm run lint`, `npm run typecheck`, `npm test` y `npm run build`.
 
+### Pruebas E2E locales
+
+Con Docker, Go y Node disponibles, instalar las dependencias con `npm ci` y
+el navegador con `npx playwright install chromium`. Ejecutar `npm run test:e2e`
+desde este proyecto. El orquestador crea una base PostgreSQL desechable, aplica
+las migraciones y levanta el API y Next en puertos separados del entorno habitual.
+No requiere configurar una base del restaurante.
+
+La suite comprueba acceso válido e inválido y una venta por mostrador desde la
+apertura de caja hasta el cobro, en escritorio y móvil de 390 px. Para comprobar
+el build de producción y ejecutar la misma suite sobre él, establecer
+`E2E_WEB_MODE=start` antes del comando (PowerShell: `$env:E2E_WEB_MODE="start"`).
+El modo predeterminado usa `next dev`.
+
+El contenedor y los procesos propios se detienen al terminar. Credenciales de
+prueba, sesiones y resultados viven en el temporal del sistema; se conservan
+si hay fallos. Variables de puertos, nombre del contenedor y diagnóstico están
+documentadas en `scripts/e2e-local.mjs`.
+
 Propinas en configuración, POS, precuenta y caja:
 [docs/10_TIPS.md](docs/10_TIPS.md).
 

@@ -1,5 +1,44 @@
 # Pruebas
 
+## Humo E2E con navegador, API y PostgreSQL locales
+
+`npm run test:e2e` ejecuta `scripts/e2e-local.mjs`: crea PostgreSQL 16
+desechable en Docker, aplica las migraciones, crea el administrador y los datos
+de prueba, compila el API Go y levanta Next. Los puertos predeterminados son
+55458 (PostgreSQL), 18080 (API) y 15175 (web); rechaza los puertos habituales
+5175, 8080 y 55433 y el contenedor `foods-demo-db`. No usa la base del negocio.
+
+Requisitos: dependencias instaladas, Docker, Go y Chromium de Playwright
+(`npx playwright install chromium`). `E2E_WEB_MODE=start` compila Next y prueba
+el servidor de producción; el modo predeterminado usa desarrollo. Si hay otro
+stack E2E activo, elegir `E2E_CONTAINER`, `E2E_DB_PORT`, `E2E_API_PORT` y
+`E2E_WEB_PORT` distintos.
+
+`tests-e2e/playwright.config.ts` ejecuta un setup de sesión y tres casos en
+escritorio 1440×900 y móvil táctil 390×844: acceso válido con cookie HttpOnly,
+rechazo de credenciales inválidas y venta por mostrador. Esta última abre el
+turno si hace falta, registra dos productos por la interfaz, comprueba su
+llegada a Cocina, cobra en efectivo y verifica que el pedido deja de figurar
+en los cobros pendientes. Son siete ejecuciones contando el setup.
+
+Los proyectos comparten una base efímera y corren con un solo worker, sin
+reintentos automáticos. No se sustituyen el API ni PostgreSQL por mocks.
+El correo y Concierge están desactivados. La prueba no acredita SUNAT,
+WhatsApp, impresión ni teléfonos físicos.
+
+Tras una venta exitosa, el hook de limpieza navega a `about:blank` para
+terminar las conexiones SSE antes de cerrar el contexto y la traza de
+Playwright. Las aserciones del flujo se completan antes de esa navegación;
+en fallo se conserva la pantalla de la aplicación para el diagnóstico.
+
+Seed, credenciales de prueba, cookies y artefactos viven fuera del árbol
+vigilado por Next, en el temporal del sistema. Se borran en éxito y se
+conservan en fallo con su ruta en la consola; no versionarlos. El orquestador
+detiene solo sus procesos y contenedor. `E2E_KEEP=1` conserva el stack para
+diagnóstico y requiere detenerlo después. `E2E_DATABASE_URL` está reservado
+a una base local desechable preparada por el operador; no apuntarlo al
+entorno habitual. Esta suite es independiente de `npm test`.
+
 `salon-reservations.test.mjs` renderiza Salón con reservas: nombre visible,
 apertura bloqueada (también ante un clic obsoleto), conteo libre correcto,
 comanda habilitada al ubicar al cliente con su nombre precargado y conservación

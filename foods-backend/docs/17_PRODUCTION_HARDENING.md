@@ -152,7 +152,7 @@ la validación local no puede aportar.
 | 6.2 Restauración | VERIFICADO local / BLOQUEADO cloud | Dump/restore real en Docker, conteos idénticos y verificaciones de solo lectura; falta restauración del backup del entorno real |
 | 6.3 RPO/RTO | BLOQUEADO | Requieren objetivos de negocio y medición del entorno real |
 | 6.4 Incidentes | CORREGIDO / BLOQUEADO | Procedimiento por alerta con severidades y plantilla para restaurantes (`docs/19_RUNBOOKS.md`); guardia, contactos y comunicación por aprobar |
-| 7.1 E2E | VERIFICADO con alcance local | Suite con proveedores simulados; SUNAT, WhatsApp, teléfonos e impresión reales pendientes |
+| 7.1 E2E | VERIFICADO con alcance local | Chromium contra Next de producción, API Go y PostgreSQL desechable: 7/7 (setup, acceso válido/inválido y venta por mostrador en escritorio y 390 px), sin mocks de API/base ni reintentos automáticos; SUNAT, WhatsApp, teléfonos e impresión reales pendientes |
 | 7.2 Release/migración | CORREGIDO / BLOQUEADO | Migraciones aditivas y rollback; el despliegue GCP verifica las referencias de secretos (metadatos, sin valores) y la readiness real antes de promover, y el workflow AWS quedó coherente con su rama de despliegue; no se hizo deploy ni smoke de una revisión desplegada |
 | 7.3 Operación | BLOQUEADO | Dashboard desplegado, correo, restauración cloud y guardia sin evidencia |
 | 7.4 Go/No-Go | NO-GO | Esta implementación local no concede aprobación de producción |
@@ -300,3 +300,43 @@ de backups/PITR, workflow AWS coherente y escenario de capacidad con escrituras.
 - Runbook operativo y RPO/RTO declarados en `20_BACKUP_AND_RECOVERY.md`;
   activar la política en Cloud SQL, restauración del entorno real y
   aprobaciones siguen fuera del código.
+
+## Cierre integrado de los ocho paquetes — 2026-11-29
+
+Las ocho ramas de endurecimiento están contenidas en `feat/ui-standard`.
+El paquete 8 se guardó en `e781013e` y se integró sin conflictos en
+`5481df5e`. Incorpora la suite E2E de navegador y reutiliza las acciones fijas
+de `DataTable` en Cobros para que el cobro sea accesible a 390 px.
+
+Validación sobre la integración, con Node 22.23.1, Next 16.3.0 y Playwright
+1.64.1:
+
+- `npm run lint`: cero errores y ocho advertencias en archivos ajenos al
+  paquete 8. `npm run typecheck` y las 899 pruebas de `npm test` aprobados,
+  sin casos omitidos. Tras ajustar la limpieza E2E se repitieron TypeScript
+  y lint del archivo modificado, ambos aprobados.
+- `E2E_WEB_MODE=start` con `npm run test:e2e` ejecutó la preparación de PDF.js
+  y `next build --webpack`, seguido de Next en modo producción. El build final
+  completó en 198,8 segundos y la corrida completa terminó con código 0.
+- Chromium: 7/7 en 2,3 minutos, sin reintentos automáticos. Incluye setup de
+  sesión, acceso válido e inválido y venta por mostrador en 1440×900 y
+  390×844. El flujo abre caja, registra productos, verifica Cocina, cobra en
+  efectivo y comprueba que el pedido deja de figurar entre los pendientes.
+- Una primera corrida completó las aserciones de venta móvil, pero agotó el
+  tiempo al cerrar el contexto del navegador. La limpieza ahora navega a
+  `about:blank` tras un caso exitoso para terminar las conexiones en vivo antes
+  del cierre; en fallo conserva la pantalla para diagnóstico. La corrida final
+  acredita también ese cierre.
+- PostgreSQL 16 exclusivo: `foods-e2e-codex-close-final`, puerto 55460; API
+  en 18082 y web en 15177. Migraciones y seed sobre la base desechable;
+  correo y Concierge desactivados. Los procesos y el contenedor propios se
+  detuvieron al terminar; no se usó la base del negocio.
+
+Registros locales ignorados por Git:
+`C:/rep/foods/.cache/hardening-close-20261129/` (`lint.log`, `typecheck.log`,
+`test.log`, `typecheck-final.log`, `lint-e2e-final.log` y `e2e-final.log`).
+La guía reproducible está en `foods-admin-web/README.md` y
+`foods-admin-web/docs/07_TESTING.md`.
+
+Este cierre agrega evidencia local de integración. Se mantienen los bloqueos
+externos de la tabla y el NO-GO productivo; no se hizo deploy ni push a remoto.

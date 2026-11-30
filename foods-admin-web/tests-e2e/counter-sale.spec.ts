@@ -1,6 +1,13 @@
 import {expect,test} from "@playwright/test";
 import {readSeed} from "./support/seed";
 
+// Las pantallas operativas mantienen conexiones SSE. Tras completar las
+// aserciones, salir de la aplicación las termina antes de que Playwright cierre
+// el contexto y su traza. En fallo se conserva la pantalla para el diagnóstico.
+test.afterEach(async({page},testInfo)=>{
+  if(testInfo.status===testInfo.expectedStatus)await page.goto("about:blank");
+});
+
 // Flujo de negocio de punta a punta por la venta por mostrador, con el seed del
 // orquestador: turno en Caja → comanda manual en Pedidos → cola de Cocina → cobro
 // en efectivo en Cobros. Corre en escritorio y en 390 px: en móvil la comanda se
