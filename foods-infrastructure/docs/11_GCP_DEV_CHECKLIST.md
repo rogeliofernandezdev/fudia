@@ -92,6 +92,7 @@ No habilitar VPC Access/Service Networking para este modo.
 | fudia-github-deploy | Proyecto | Cloud Run Admin + Eventarc Admin |
 | fudia-github-deploy | artifact-fudia-dev | Artifact Registry Writer |
 | fudia-github-deploy | Las cinco cuentas runtime/Eventarc | Service Account User |
+| fudia-github-deploy | Proyecto | Secret Manager Viewer (solo metadatos: verifica que cada versión referenciada exista y esté ENABLED; nunca lee valores) |
 | fudia-api-dev, fudia-migrate-dev, fudia-processor-dev | Proyecto SQL | Cloud SQL Client |
 | Las mismas tres cuentas | database-url-fudia-dev | Secret Manager Secret Accessor |
 | fudia-api-dev | bucket-dev-fudia | Storage Object Creator + Viewer |
