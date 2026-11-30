@@ -209,8 +209,11 @@ export function buildImage(config, run = command) {
 export async function deploy(config, env, run = command, check = smoke) {
   const scope = ["--project", config.project, "--region", config.region, "--quiet"];
   const gcloud = (args, capture = false, missing = false) => run("gcloud", [...args, ...scope], capture, missing);
+  // Secret Manager is global: `gcloud secrets` rejects --region, so it gets project scope only.
+  const globalScope = ["--project", config.project, "--quiet"];
+  const gcloudGlobal = (args, capture = false, missing = false) => run("gcloud", [...args, ...globalScope], capture, missing);
   // Fail fast on stale secret references before building or touching Cloud Run.
-  verifySecretReferences(config, gcloud);
+  verifySecretReferences(config, gcloudGlobal);
   const describe = service => gcloud(["run", "services", "describe", service, "--format=json"], true, true);
   // Resolve BFF destination before publishing an image. A missing API blocks frontend deployment.
   if (config.target === "frontend" && !config.apiURL) {

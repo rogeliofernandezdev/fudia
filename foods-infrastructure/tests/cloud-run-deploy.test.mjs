@@ -134,13 +134,15 @@ test("stale or missing secret versions block the deployment before any build or 
     const config = configuration("backend", env);
     const mock = runner(config, options);
     await assert.rejects(deploy(config, {}, mock.run, async () => {}), /no está disponible/);
-    assert.ok(mock.calls.some(args => args.slice(0, 4).join(" ") === "gcloud secrets versions describe"));
+    const secretCalls = mock.calls.filter(args => args.slice(0, 4).join(" ") === "gcloud secrets versions describe");
+    assert.ok(secretCalls.length > 0);
+    assert.ok(secretCalls.every(args => !args.includes("--region")), "Secret Manager is global and rejects --region");
     assert.ok(!mock.calls.some(args => args[0] === "docker"), "nothing may be built before secret references resolve");
     assert.ok(!mock.calls.some(args => args[2] === "deploy" && args[1] === "run"));
   }
   const config = configuration("backend", env);
   const mock = runner(config);
-  const scope = ["--project", config.project, "--region", config.region, "--quiet"];
+  const scope = ["--project", config.project, "--quiet"];
   verifySecretReferences(config, (args, capture = false, missing = false) => mock.run("gcloud", [...args, ...scope], capture, missing));
   const described = mock.calls.filter(args => args.slice(0, 4).join(" ") === "gcloud secrets versions describe");
   assert.equal(described.length, 3); // DATABASE_URL, Concierge key and the migration URL.
