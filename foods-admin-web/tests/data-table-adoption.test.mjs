@@ -17,7 +17,7 @@ const listings={
   "src/modules/expenses/presentation/expenses-page.tsx":2,
   "src/modules/identity/presentation/users-roles-manager.tsx":2,
   "src/modules/operations/cash/presentation/cash-page.tsx":1,
-  "src/modules/organizations/presentation/organization-admin.tsx":3,
+  "src/modules/organizations/presentation/organization-admin.tsx":2,
   "src/modules/platform/presentation/platform-companies-page.tsx":1,
   "src/modules/menu/recipes/presentation/recipes-page.tsx":1,
   "src/modules/supply/inventory/presentation/kardex-page.tsx":1,

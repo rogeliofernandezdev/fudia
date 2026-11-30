@@ -10,6 +10,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math/big"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -115,6 +116,12 @@ type OrganizationRepository interface {
 	CreateProfile(ctx context.Context, s scope, in domain.FiscalProfileInput, currency domain.CurrencyOption) (string, error)
 	UpdateProfile(ctx context.Context, s scope, id string, in domain.FiscalProfileInput, currency domain.CurrencyOption) (int64, error)
 	DefaultProfileCount(ctx context.Context, s scope) (int, error)
+	// ProfileJurisdiction returns the stored country and currency of one of the
+	// company's fiscal profiles; ErrNotFound when it does not belong to it.
+	ProfileJurisdiction(ctx context.Context, s scope, id string) (country string, currency string, err error)
+	// ProfileCountries lists every country the company already has a profile
+	// for, active or not; a country holds one profile per company.
+	ProfileCountries(ctx context.Context, s scope) ([]string, error)
 	Locations(ctx context.Context, s scope, page int, size int) (LocationsPage, error)
 	Rates(ctx context.Context, s scope, page int, size int) (RatesPage, error)
 	Profiles(ctx context.Context, s scope, page int, size int) (ProfilesPage, error)
@@ -168,6 +175,18 @@ func (a *Organizations) ValidateFiscal(ctx context.Context, in *domain.FiscalPro
 		return domain.CurrencyOption{}, false, err
 	}
 	return currency, currencyOK, nil
+}
+
+// validateJurisdiction applies the platform's enabled countries to a company
+// profile: a new country/currency must be one the platform operates (active
+// WhatsApp channel) and use that country's currency. A profile that keeps its
+// stored country and currency stays editable even if the platform later
+// disables that country, so existing locations never get stuck.
+func (a *Organizations) validateJurisdiction(ctx context.Context, in *domain.FiscalProfileInput, storedCountry, storedCurrency string) (domain.CurrencyOption, bool, error) {
+	keeps := storedCountry != "" &&
+		strings.EqualFold(strings.TrimSpace(in.Country), storedCountry) &&
+		strings.EqualFold(strings.TrimSpace(in.Currency), storedCurrency)
+	return a.ValidateFiscal(ctx, in, !keeps)
 }
 func (a *Organizations) Get(ctx context.Context, s scope) (domain.OrganizationView, error) {
 	var result domain.OrganizationView
@@ -328,12 +347,16 @@ func (a *Organizations) UpdateSettings(ctx context.Context, s scope, in domain.O
 	in.Country = strings.ToUpper(strings.TrimSpace(in.Country))
 	in.CurrencyPosition = strings.TrimSpace(in.CurrencyPosition)
 	in.TaxName = strings.TrimSpace(in.TaxName)
-	currency, validCurrency, currencyErr := a.repo.CurrencyByCode(ctx, in.Currency)
-	_, validCountry, countryErr := a.repo.CountryByCode(ctx, in.Country)
-	if currencyErr != nil || countryErr != nil {
+	current, err := a.repo.Settings(ctx, s)
+	if err != nil {
 		return result, organizationFailure(apperror.Unavailable, "settings_unavailable", "No pudimos validar los catálogos de país y moneda.")
 	}
-	if !validCountry || !validCurrency || (in.CurrencyPosition != "before" && in.CurrencyPosition != "after") || in.TaxName == "" || len(in.TaxName) > 30 || in.TaxRate < 0 || in.TaxRate > 1 {
+	fiscal := domain.FiscalProfileInput{Country: in.Country, Currency: in.Currency, CurrencyPosition: in.CurrencyPosition, TaxName: in.TaxName, TaxRate: strconv.FormatFloat(in.TaxRate, 'f', -1, 64)}
+	currency, validJurisdiction, catalogErr := a.validateJurisdiction(ctx, &fiscal, current.Country, current.Currency)
+	if catalogErr != nil {
+		return result, organizationFailure(apperror.Unavailable, "settings_unavailable", "No pudimos validar los catálogos de país y moneda.")
+	}
+	if !validJurisdiction || (in.CurrencyPosition != "before" && in.CurrencyPosition != "after") || in.TaxName == "" || len(in.TaxName) > 30 || in.TaxRate < 0 || in.TaxRate > 1 {
 		return result, organizationFailure(apperror.Invalid, "invalid_settings", "Revisa la moneda y el porcentaje de impuesto.")
 	}
 	tx, err := a.work.Begin(ctx, unitofwork.Options{})
@@ -389,12 +412,23 @@ func (a *Organizations) CompleteSetup(ctx context.Context, s scope) (domain.Rest
 }
 func (a *Organizations) SaveProfile(ctx context.Context, s scope, id string, in domain.FiscalProfileInput, create bool) (map[string]string, error) {
 	var result map[string]string
-	currency, valid, catalogErr := a.ValidateFiscal(ctx, &in, false)
+	var storedCountry, storedCurrency string
+	if !create {
+		var err error
+		storedCountry, storedCurrency, err = a.repo.ProfileJurisdiction(ctx, s, id)
+		if errors.Is(err, ErrNotFound) {
+			return result, organizationFailure(apperror.NotFound, "profile_not_found", "No encontramos el perfil fiscal.")
+		}
+		if err != nil {
+			return result, organizationFailure(apperror.Unavailable, "profile_unavailable", "No pudimos guardar el perfil fiscal.")
+		}
+	}
+	currency, valid, catalogErr := a.validateJurisdiction(ctx, &in, storedCountry, storedCurrency)
 	if catalogErr != nil {
 		return result, organizationFailure(apperror.Unavailable, "catalogs_unavailable", "No pudimos validar los catálogos de país y moneda.")
 	}
 	if !valid {
-		return result, organizationFailure(apperror.Invalid, "invalid_profile", "Revisa país, moneda e impuesto.")
+		return result, organizationFailure(apperror.Invalid, "invalid_profile", "Elige un país habilitado en la plataforma, con su moneda, y revisa el impuesto.")
 	}
 	if err := a.ValidateSpecialTaxRegime(ctx, in.Country, in.SpecialTaxRegime); err != nil {
 		return result, err
@@ -462,10 +496,19 @@ func (a *Organizations) Profiles(ctx context.Context, s scope, page int, size in
 	if err != nil {
 		return result, organizationFailure(apperror.Unavailable, "profiles_unavailable", "No pudimos cargar el catálogo de países.")
 	}
+	enabled, err := a.repo.OnboardingCountries(ctx)
+	if err != nil {
+		return result, organizationFailure(apperror.Unavailable, "profiles_unavailable", "No pudimos cargar los países habilitados.")
+	}
 	currencies, err := a.repo.Currencies(ctx)
 	if err != nil {
 		return result, organizationFailure(apperror.Unavailable, "profiles_unavailable", "No pudimos cargar el catálogo de monedas.")
 	}
+	used, err := a.repo.ProfileCountries(ctx, s)
+	if err != nil {
+		return result, organizationFailure(apperror.Unavailable, "profiles_unavailable", "No pudimos cargar los perfiles fiscales.")
+	}
+	countryOptions, currencyOptions := enabledJurisdictions(enabled, currencies, used)
 	countryNames := make(map[string]string, len(countries))
 	for _, country := range countries {
 		countryNames[country.Code] = country.Name
@@ -482,8 +525,8 @@ func (a *Organizations) Profiles(ctx context.Context, s scope, page int, size in
 	if err != nil {
 		return result, organizationFailure(apperror.Unavailable, "profiles_unavailable", "No pudimos cargar los perfiles fiscales.")
 	}
-	out.CurrencyOptions = currencies
-	out.CountryOptions = countries
+	out.CurrencyOptions = currencyOptions
+	out.CountryOptions = countryOptions
 	out.SpecialTaxRegimeOptions = regimes
 	for i, item := range out.Items {
 		for _, regime := range regimes {
@@ -594,4 +637,30 @@ func specialRegimeOffered(regimes []domain.SpecialTaxRegime, code, country strin
 		}
 	}
 	return false
+}
+
+// enabledJurisdictions narrows the profile form to what the platform operates:
+// countries with an active WhatsApp channel the company has no profile for
+// yet, and only their own currencies. Currencies of the company's profiles stay
+// listed so the form can name them.
+func enabledJurisdictions(enabled []domain.PlatformCountryOption, currencies []domain.CurrencyOption, used []string) ([]domain.CountryOption, []domain.CurrencyOption) {
+	taken := make(map[string]bool, len(used))
+	for _, code := range used {
+		taken[code] = true
+	}
+	countries := make([]domain.CountryOption, 0, len(enabled))
+	wanted := make(map[string]bool, len(enabled))
+	for _, country := range enabled {
+		wanted[country.DefaultCurrency] = true
+		if !taken[country.Code] {
+			countries = append(countries, domain.CountryOption{Code: country.Code, Name: country.Name, DefaultCurrency: country.DefaultCurrency})
+		}
+	}
+	options := make([]domain.CurrencyOption, 0, len(wanted))
+	for _, currency := range currencies {
+		if wanted[currency.Code] {
+			options = append(options, currency)
+		}
+	}
+	return countries, options
 }

@@ -1010,12 +1010,26 @@ Registra origen manual o proveedor, referencia externa y usuario creador. Ventas
 pagos y documentos que conviertan moneda guardan una copia de la tasa aplicada y
 su identificador para mantener trazabilidad.
 
+(2026-11-30) Ningún módulo consume todavía estas tasas: pagos, caja y
+comprobantes trabajan solo en la moneda del perfil. Los endpoints
+`/v1/admin/exchange-rates` se mantienen, pero el panel oculta su pestaña hasta
+implementar el cobro en dólares (moneda por pago, fondo y arqueo de caja por
+moneda, vuelto en moneda local).
+
 ### Reglas
 
 - El código `currency` sigue ISO 4217; el símbolo `currency_symbol` es libre
   porque algunos países usan abreviaturas distintas al símbolo oficial.
 - La configuración pertenece a la empresa y se segmenta por país. El local solo
   selecciona uno de los perfiles de su propia empresa; no redefine campos sueltos.
+- (2026-11-30) Un perfil de empresa solo usa países habilitados en la
+  plataforma (activos y con canal de WhatsApp activo, la misma regla del alta)
+  y la moneda por defecto de ese país. `GET /v1/admin/fiscal-profiles` devuelve
+  en `countryOptions` solo esos países que la empresa aún no tiene, y en
+  `currencyOptions` solo sus monedas. `POST`/`PATCH` de perfiles y
+  `PATCH /v1/admin/settings` rechazan otro país o moneda (`invalid_profile` /
+  `invalid_settings`). Un perfil que conserva su país y moneda guardados sigue
+  editable aunque la plataforma desactive ese país después.
 - El país predeterminado es Perú (`PE`) y su moneda inicial es PEN; cambiar el
   perfil predeterminado sugiere la moneda vigente sin sobrescribir automáticamente
   la tasa fiscal.

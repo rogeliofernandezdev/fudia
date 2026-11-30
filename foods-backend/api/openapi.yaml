@@ -1155,13 +1155,14 @@ paths:
     get:
       operationId: listFiscalProfiles
       security: [{ sessionCookie: [] }]
-      description: "Cada perfil incluye specialTaxRegime (código o null) y specialTax (SpecialTaxStatus del régimen hoy, o null si no está acogido). La respuesta trae specialTaxRegimeOptions: SpecialTaxRegime[]."
+      description: "Cada perfil incluye specialTaxRegime (código o null) y specialTax (SpecialTaxStatus del régimen hoy, o null si no está acogido). La respuesta trae specialTaxRegimeOptions: SpecialTaxRegime[]. countryOptions lista solo los países habilitados en la plataforma (canal de WhatsApp activo) que la empresa aún no tiene; currencyOptions, solo sus monedas."
       responses: { "200": { description: Perfiles fiscales de la empresa } }
     post:
       operationId: createFiscalProfile
       security: [{ sessionCookie: [] }]
+      description: El país debe estar habilitado en la plataforma y la moneda debe ser la de ese país. Al editar, un perfil que conserva su país y moneda guardados sigue siendo válido.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FiscalProfileInput" } } } }
-      responses: { "201": { description: Perfil creado }, "409": { description: País duplicado o perfil predeterminado inválido } }
+      responses: { "201": { description: Perfil creado }, "400": { description: "invalid_profile: país no habilitado o moneda distinta a la del país" }, "409": { description: País duplicado o perfil predeterminado inválido } }
   /v1/platform/special-tax-regimes:
     get:
       operationId: listSpecialTaxRegimes

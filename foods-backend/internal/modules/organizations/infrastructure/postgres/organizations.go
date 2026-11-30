@@ -246,6 +246,18 @@ func (r *Organizations) UpdateProfile(ctx context.Context, s scope, id string, i
 	tag, err := r.db(ctx).Exec(ctx, `UPDATE organization_fiscal_profiles SET country_code=$1,currency=$2,currency_symbol=$3,currency_position=$4,currency_decimals=$5,tax_name=$6,tax_rate=$7,tax_included=$8,is_default=$9,special_tax_regime=$12,active=true,updated_at=now() WHERE id=$10 AND organization_id=$11`, in.Country, currency.Code, currency.Symbol, in.CurrencyPosition, currency.Decimals, in.TaxName, in.TaxRate, in.TaxIncluded, in.Default, id, s.OrganizationID, in.SpecialTaxRegime)
 	return tag.RowsAffected(), organizationError(err)
 }
+func (r *Organizations) ProfileJurisdiction(ctx context.Context, s scope, id string) (string, string, error) {
+	var country, currency string
+	err := r.db(ctx).QueryRow(ctx, `SELECT country_code,currency FROM organization_fiscal_profiles WHERE id=$1 AND organization_id=$2`, id, s.OrganizationID).Scan(&country, &currency)
+	return country, currency, organizationError(err)
+}
+func (r *Organizations) ProfileCountries(ctx context.Context, s scope) ([]string, error) {
+	rows, err := r.db(ctx).Query(ctx, `SELECT country_code FROM organization_fiscal_profiles WHERE organization_id=$1 ORDER BY country_code`, s.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
 func (r *Organizations) DefaultProfileCount(ctx context.Context, s scope) (int, error) {
 	var defaults int
 	err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM organization_fiscal_profiles WHERE organization_id=$1 AND is_default`, s.OrganizationID).Scan(&defaults)

@@ -1925,11 +1925,15 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   desplaza la captura; medios y montos rápidos en 2 columnas.
 - La configuración presenta la jerarquía Empresa → Perfiles por país → Locales.
   País, moneda e impuesto se editan en el perfil fiscal de la empresa; cada local
-  selecciona un perfil existente. Los tipos de cambio se gestionan en una vista
-  separada con moneda origen, moneda destino, vigencia, fuente e historial. No se
-  mezclan estos conceptos en un único formulario ni se duplican valores por local.
-- **Fiscal y moneda** (`/settings/tax`; el título coincide con el menú) tiene dos
-  pestañas: Perfiles fiscales y Tipos de cambio. El impuesto se define una sola
+  selecciona un perfil existente. No se duplican valores por local.
+- **Fiscal y moneda** (`/settings/tax`; el título coincide con el menú) muestra
+  solo la tabla de perfiles, sin pestañas; «Nuevo perfil» va en la cabecera.
+  (2026-11-30) La pestaña Tipos de cambio está oculta: ningún cobro convierte
+  moneda todavía. Vuelve junto con el cobro en dólares en caja.
+- El perfil solo ofrece lo que la plataforma tiene activo: países con canal
+  activo en Países y WhatsApp que la empresa aún no usa. La moneda no se elige:
+  es la del país, en un campo de solo lectura («Según el país.»). Si no queda
+  ningún país disponible, «Nuevo perfil» no aparece. El impuesto se define una sola
   vez, en el perfil: nombre y porcentaje general. No hay pestaña ni formulario
   de regímenes ni filas «impuesto + porcentaje»: el comprobante lleva un solo
   impuesto.
