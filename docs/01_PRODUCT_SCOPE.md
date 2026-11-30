@@ -98,7 +98,7 @@ Plataforma y fuera del plan.
 | Clientes | `clientes` | ✓ | ✓ | ✓ |
 | Reportes | `reportes` | ✓ | ✓ | ✓ |
 | Locales | `locales` | ✓ | ✓ | ✓ |
-| Fiscal y moneda | `fiscal` | ✓ | ✓ | ✓ |
+| Impuestos | `fiscal` | ✓ | ✓ | ✓ |
 | Usuarios y roles | `usuarios` | ✓ | ✓ | ✓ |
 | Fudia Concierge | `whatsapp_bot` | ✓ | ✓ | ✓ |
 | Reservas | `reservas` | — | ✓ | ✓ |

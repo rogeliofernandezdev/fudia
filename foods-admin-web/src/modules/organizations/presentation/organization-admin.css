@@ -30,7 +30,7 @@
  .organization-savebar .button{min-width:0}
 }
 
-/* Fiscal y moneda: aviso de vencimiento del IGV reducido MYPE sobre la tabla de perfiles. */
+/* Impuestos: aviso de vencimiento del IGV reducido MYPE sobre la tabla de perfiles. */
 .special-tax-notice{margin-bottom:var(--space-3)}
 
 /* Locales › Editar local: pestañas «Datos» y «Dispositivos de pago» bajo la

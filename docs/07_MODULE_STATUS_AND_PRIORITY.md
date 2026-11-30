@@ -226,7 +226,7 @@ central acepte. La tabla queda como historial del alcance.
 
 | Módulo | Clave | Estado | Observación |
 | --- | --- | --- | --- |
-| Fiscal y moneda | `fiscal` | 🟢 Ready / activable | Perfil fiscal y moneda reales. Auditoría de cierre pendiente. |
+| Impuestos | `fiscal` | 🟢 Ready / activable | Perfil fiscal por país; la moneda la fija el país. Auditoría de cierre pendiente. |
 | Usuarios y roles | `usuarios` | 🟢 Ready / activable | Roles/permisos forman parte del onboarding. Auditoría de cierre pendiente. |
 | Facturación | `facturacion` | 🟢 Ready / activable | Boleta y factura de Perú desde el cobro con motor SUNAT propio (XML UBL 2.1, firma, SOAP y CDR; aceptadas en SUNAT beta), credenciales cifradas por empresa, Comprobantes con descarga de XML y CDR, y Configuración › Facturación (2026-11-01). Falta nota de crédito, resumen diario y bajas, emisión desde Ventas, impresión con QR y Cloud Tasks. Disponible desde el 2026-11-01 en Impulso y Escala (migración 000099); la empresa decide si emite. |
 | Integraciones | `integraciones` | 🔵 En desarrollo | Pendiente completar adaptadores operativos. |

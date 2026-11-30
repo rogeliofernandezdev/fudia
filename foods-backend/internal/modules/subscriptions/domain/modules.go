@@ -69,7 +69,7 @@ var ModuleCatalog = []ModuleDef{
 	{Key: "app_manager", Name: "App manager", Description: "Supervisión operativa remota", Icon: "settings", Category: "Inteligencia"},
 
 	// Configuración
-	{Key: "fiscal", Name: "Fiscal y moneda", Description: "Perfiles fiscales, monedas, impuestos y tasas", Icon: "receipt", Category: "Configuración"},
+	{Key: "fiscal", Name: "Impuestos", Description: "Impuesto por país, IGV reducido y precios con impuesto", Icon: "receipt", Category: "Configuración"},
 	{Key: "usuarios", Name: "Usuarios y roles", Description: "Equipo, roles y accesos", Icon: "users", Category: "Configuración"},
 	{Key: "facturacion", Name: "Facturación", Description: "Series y comprobantes electrónicos", Icon: "receipt", Category: "Configuración"},
 	{Key: "integraciones", Name: "Integraciones", Description: "WhatsApp, pagos e impresión", Icon: "settings", Category: "Configuración"},

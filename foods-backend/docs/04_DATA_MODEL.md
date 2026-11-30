@@ -1107,7 +1107,7 @@ Reglas:
 - Acogerse es una decisión del administrador de la empresa (padrón SUNAT); el
   sistema no lo infiere. Se marca al registrar la empresa (paso Fiscal del alta,
   `specialTaxRegime` en `TenantOnboardingInput`, que el primer perfil fiscal
-  guarda) o después en Fiscal y moneda; ambos validan que el IGV reducido sea
+  guarda) o después en Impuestos; ambos validan que el IGV reducido sea
   del país del perfil (`ValidateSpecialTaxRegime`, 400
   `invalid_special_tax_regime`). Se audita con `fiscal_profile.updated`; las vigencias,
   con `special_tax_rate.created|updated|deleted`.

@@ -1926,14 +1926,18 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
 - La configuración presenta la jerarquía Empresa → Perfiles por país → Locales.
   País, moneda e impuesto se editan en el perfil fiscal de la empresa; cada local
   selecciona un perfil existente. No se duplican valores por local.
-- **Fiscal y moneda** (`/settings/tax`; el título coincide con el menú) muestra
+- **Impuestos** (`/settings/tax`; el título coincide con el menú; antes «Fiscal
+  y moneda», renombrada 2026-11-30 porque la moneda ya no se elige ahí) muestra
   solo la tabla de perfiles, sin pestañas; «Nuevo perfil» va en la cabecera.
   (2026-11-30) La pestaña Tipos de cambio está oculta: ningún cobro convierte
   moneda todavía. Vuelve junto con el cobro en dólares en caja.
 - El perfil solo ofrece lo que la plataforma tiene activo: países con canal
   activo en Países y WhatsApp que la empresa aún no usa. La moneda no se elige:
   es la del país, en un campo de solo lectura («Según el país.»). Si no queda
-  ningún país disponible, «Nuevo perfil» no aparece. El impuesto se define una sola
+  ningún país disponible, «Nuevo perfil» no aparece. El interruptor «Usar para
+  locales nuevos» (perfil predeterminado) y la marca «· Para locales nuevos» de la
+  tabla solo aparecen cuando la empresa tiene más de un perfil: con uno solo,
+  siempre es el predeterminado. El impuesto se define una sola
   vez, en el perfil: nombre y porcentaje general. No hay pestaña ni formulario
   de regímenes ni filas «impuesto + porcentaje»: el comprobante lleva un solo
   impuesto.
@@ -1945,7 +1949,7 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   porcentajes especiales ni ve el calendario completo. Cambiar de país lo
   desmarca. En la tabla, la celda Impuesto añade «MYPE: 10,5 % hoy».
 - Aviso de vencimiento (`InlineNotice` `warning`): cuando las vigencias
-  registradas terminan en 30 días o menos, o ya no cubren hoy, Fiscal y moneda
+  registradas terminan en 30 días o menos, o ya no cubren hoy, Impuestos
   lo muestra sobre la tabla y en el formulario: «El IGV reducido vence el
   31/12/2027. Desde el 01/01/2028 se facturará con IGV 18 % si no se registra el
   periodo siguiente».

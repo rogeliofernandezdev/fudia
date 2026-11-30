@@ -71,7 +71,7 @@ var MenuAccessCatalog = []map[string]any{
 	{"group": "Abastecimiento", "items": []map[string]string{{"value": "inventario", "label": "Inventario"}, {"value": "kardex", "label": "Kardex"}, {"value": "compras", "label": "Compras"}, {"value": "logistica", "label": "Logística"}}},
 	{"group": "Negocio", "items": []map[string]string{{"value": "clientes", "label": "Clientes"}, {"value": "crm", "label": "CRM y fidelización"}, {"value": "puntos", "label": "Plaza puntos"}, {"value": "ofertas", "label": "Ofertas y descuentos"}, {"value": "personal", "label": "Personal y asistencias"}, {"value": "locales", "label": "Locales"}}},
 	{"group": "Inteligencia", "items": []map[string]string{{"value": "bi", "label": "Restaurant BI"}, {"value": "app_manager", "label": "App manager"}}},
-	{"group": "Configuración", "items": []map[string]string{{"value": "mi_restaurante", "label": "Mi restaurante"}, {"value": "fiscal", "label": "Fiscal y moneda"}, {"value": "medios_pago", "label": "Medios de pago"}, {"value": "usuarios", "label": "Usuarios y roles"}, {"value": "facturacion", "label": "Facturación"}, {"value": "integraciones", "label": "Integraciones"}}},
+	{"group": "Configuración", "items": []map[string]string{{"value": "mi_restaurante", "label": "Mi restaurante"}, {"value": "fiscal", "label": "Impuestos"}, {"value": "medios_pago", "label": "Medios de pago"}, {"value": "usuarios", "label": "Usuarios y roles"}, {"value": "facturacion", "label": "Facturación"}, {"value": "integraciones", "label": "Integraciones"}}},
 }
 
 type MyProfilePlanView struct {
