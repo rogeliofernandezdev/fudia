@@ -36,6 +36,17 @@ Brechas comprobadas y corregidas:
 | P2 | Cada solicitud autenticada escribía el contador de sesión a PostgreSQL | Pre-agregación por lotes en `platform/ratelimit` con garantía entre réplicas documentada; los límites pequeños (≤20) siguen exactos con una escritura por solicitud |
 | P2 | `/uploads/` servía el listado del directorio de fotos | `uploadsHandler` responde 404 a directorios, sirve solo archivos y agrega `X-Content-Type-Options: nosniff` |
 | P2 | El scrape de Prometheus no podía usar la cabecera `X-Fudia-Operations-Key` | `operationsAuth` acepta también `Authorization: Bearer` en comparación de tiempo constante |
+| P1 | SUNAT 1033 podía marcar REJECTED un comprobante que SUNAT ya tenía registrado | `einvoicing/providers/sunat` consulta `getStatusCdr` tras un 1033 y guarda el estado real; sin consulta o sin CDR (boletas) queda `ERROR` reintentable, nunca REJECTED ni correlativo nuevo |
+| P1 | Dos teléfonos con la misma cuenta de Yape/Plin podían asociar el mismo pago a dos pedidos | `duplicate_of` (migración 000161): la copia de otro dispositivo se guarda descartada y enlazada, nunca asociable; un `payment_id` solo pertenece a un aviso (000160); el aviso a caja se escribe en la transacción del reporte |
+| P1 | El reenvío de correo no tenía exclusividad entre réplicas ni presupuesto visible | Reclamo con intentos y token de fencing; agotado el presupuesto pasa a `dead`; los logs no muestran el destinatario |
+| P2 | Las alertas por condición de correo podían duplicarse entre réplicas y no avisaban la resolución | Estado persistido en PostgreSQL: un aviso de apertura y uno de «Resuelta» entre evaluadores simultáneos |
+| P1 | Avisos de Concierge, auditoría de usuario y correo de bienvenida podían perderse tras un commit parcial | Se escriben dentro de la transacción del evento; si fallan, la operación responde 503 en lugar de perderse en silencio |
+| P2 | Avisos despachados, correos terminales y claves de idempotencia crecían sin límite | `platform/maintenance` borra por lotes con `SKIP LOCKED` según `FUDIA_RETENTION_*` (90 días avisos/correo, 180 idempotencia) |
+| P1 | La carrera de aceptación de delivery dependía solo del bloqueo de la aplicación | Aceptación condicional en SQL con filas afectadas e índice único de una oferta aceptada por despacho (000168); la central perdedora recibe `taken` y revierte |
+| P1 | Reservas solapadas en la misma mesa dependían solo de la validación de la aplicación | Restricción `EXCLUDE USING gist` con `btree_gist` (000169); el conflicto responde 409 por validación y por base |
+| P1 | El kárdex admitía dos movimientos para el mismo evento de origen | Identidad única por evento (`source_line`, 000170) con `ON CONFLICT DO NOTHING` en el consumo; los históricos quedan fuera del índice sin reescribirse |
+| P1 | Un gerente podía asignar roles superiores a los suyos u operar locales ajenos | Alcance efectivo por local (`identity/access_scope`): asignaciones y ediciones solo dentro del alcance, rutas que nombran un local exigen el permiso en ambos; el límite de login cuenta también por dirección de cliente |
+| P2 | Cada réplica logueaba sin correlación y la cola de correo no era observable | Handler slog con `request_id`/`correlation_id`/`trace_id` por contexto, `traceparent` W3C, exportador OTLP opcional y métricas nuevas (incluida la cola de correo); el scrape responde 200 aunque la base caiga |
 
 La asociación de Yape/Plin **continúa siendo opcional**. Detectar una
 notificación no confirma dinero, no cobra automáticamente y no obliga a
@@ -66,8 +77,11 @@ el recurso para conocer su estado actual.
 Sin clave no se ofrece esta garantía adicional. Antes de certificar G1/G7 se
 debe verificar que cada cliente conserve su clave ante timeout y recarga. No se
 activan reintentos automáticos de escrituras desde este cambio del backend.
-No se eliminan claves automáticamente: una retención futura debe acordarse con
-el máximo plazo de reintento y conservación de documentos del negocio.
+Las claves resueltas se retienen 180 días por defecto
+(`FUDIA_RETENTION_IDEMPOTENCY_DAYS`, piso de 1 día) y se borran por lotes junto
+con los avisos y correos terminales (`platform/maintenance`), nunca en medio de
+un reintento: el plazo debe seguir siendo mayor que el máximo plazo de reintento
+y conservación de documentos del negocio.
 
 ## Adopción en clientes — 2026-11-29
 
@@ -107,29 +121,29 @@ la validación local no puede aportar.
 | 0.3 Preparación | CORREGIDO / BLOQUEADO | PostgreSQL 16 local desechable y migraciones; staging representativo pendiente |
 | 1.1 Pedidos | CORREGIDO | Alta manual, rondas, QR y Concierge; pedido/stock/recetas bajo unidad de trabajo |
 | 1.2 Caja/pagos | CORREGIDO | Diario por intento; parciales distintos permitidos; bloqueo del pedido y turno existentes |
-| 1.3 Fudia Pay | CORREGIDO | Fallo de asociación y 50 intentos simultáneos contra dos pedidos; una sola asociación efectiva |
-| 1.4 Delivery | VERIFICADO | Aceptación exclusiva, bloqueo pedido→despacho→central y reconciliación existentes |
-| 1.5 Inventario | CORREGIDO | Diario para entradas, ajustes y transferencias; consumo/reversa transaccionales y stock no negativo existentes |
+| 1.3 Fudia Pay | CORREGIDO | Fallo de asociación y 50 intentos simultáneos contra dos pedidos; una sola asociación efectiva; un `payment_id` solo pertenece a un aviso (000160) y la copia del mismo pago reportada por otro teléfono queda descartada y enlazada, nunca asociable (000161) |
+| 1.4 Delivery | VERIFICADO / CORREGIDO | Aceptación exclusiva, bloqueo pedido→despacho→central y reconciliación existentes; la carrera de aceptación tiene guarda en SQL con índice único de una oferta aceptada por despacho (000168) y el aviso a caja se escribe en la transacción |
+| 1.5 Inventario | CORREGIDO | Diario para entradas, ajustes y transferencias; consumo/reversa transaccionales y stock no negativo existentes; identidad única por evento de origen en el kárdex (000170) con históricos intactos |
 | 1.6 Compras/egresos | CORREGIDO | Reutilización de claves y valoración de Inventory; gasto y resultado atómicos |
-| 1.7 Facturación | CORREGIDO / BLOQUEADO | Identidad fiscal persistida, leases y reintentos; conciliación real con SUNAT pendiente |
+| 1.7 Facturación | CORREGIDO / BLOQUEADO | Identidad fiscal persistida, leases y reintentos; el 1033 consulta el estado real con `getStatusCdr` y nunca marca REJECTED lo no confirmado (boletas sin CDR: ERROR reintentable); conciliación real con SUNAT pendiente |
 | 1.8 Suscripciones | CORREGIDO | Registro SaaS por intento; bloqueo y referencias externas únicas existentes; no hay pasarela/webhook SaaS implementado que auditar |
-| 1.9 Reservas | CORREGIDO / VERIFICADO | Alta por intento; exclusión de mesas, garantías y vencimiento existentes |
+| 1.9 Reservas | CORREGIDO / VERIFICADO | Alta por intento; exclusión de mesas en la base (`EXCLUDE`, 000169) con 409 unificado por validación y por base; garantías y vencimiento existentes |
 | 2.1 Pedido→cocina | VERIFICADO / CORREGIDO | KDS lee PostgreSQL y usa sondeo/SSE como señal; avisos persistidos antes del commit |
-| 2.2 Pedido→delivery | VERIFICADO / CORREGIDO | Bandeja existente, recuperación por barrido, lease y backoff; no se duplica infraestructura |
-| 2.3 Comprobante→SUNAT | CORREGIDO | La fila fiscal es el outbox; token de procesamiento, presupuesto y barrido recuperable |
+| 2.2 Pedido→delivery | VERIFICADO / CORREGIDO | Bandeja existente, recuperación por barrido, lease y backoff; no se duplica infraestructura; los avisos de despacho (asignación, liberación, vencimiento) se confirman con el despacho en la misma transacción |
+| 2.3 Comprobante→SUNAT | CORREGIDO | La fila fiscal es el outbox; token de procesamiento, presupuesto y barrido recuperable; el 1033 consulta el CDR y guarda el estado real sin consumir correlativo nuevo |
 | 2.4 Caja→eventos | VERIFICADO | Avisos SSE proceden de triggers transaccionales y las pantallas vuelven a consultar; no existe un cargo bancario externo nuevo |
 | 2.5 Stock→alertas | NO APLICA a outbox | Alertas de stock se derivan del saldo persistido; no se justifica otra cola |
 | 3.1 Salud | CORREGIDO | Pruebas de DB disponible/caída, timeout y terminación; el despliegue GCP exige `/health/ready` de la candidata y el workflow AWS comprueba `/health/ready` en el host antes de declarar el deploy |
-| 3.2 Logs/trazas | CORREGIDO / BLOQUEADO | Correlación y redacción compartidas; collector/exportador OpenTelemetry y trazas desplegadas pendientes |
-| 3.3 Alertas | CORREGIDO / BLOQUEADO | Emisor de correo implementado (`docs/18_MAILING.md`): tipos con switch, bandeja con reintentos y evaluador de condiciones DB con destinatarios por configuración; correo a destinatarios reales pendiente de credenciales del proveedor |
+| 3.2 Logs/trazas | CORREGIDO / BLOQUEADO | Correlación `request_id`/`correlation_id`/`trace_id` por contexto, `traceparent` W3C y exportador OTLP opcional implementados (`OTEL_EXPORTER_OTLP_ENDPOINT`); collector desplegado y trazas en producción pendientes |
+| 3.3 Alertas | CORREGIDO / BLOQUEADO | Emisor de correo (`docs/18_MAILING.md`) con fencing, presupuesto y `dead`; estado de alertas persistido con aviso de apertura y de «Resuelta»; 29 reglas Prometheus con severidades P0-P2 y runbooks (`docs/19_RUNBOOKS.md`) validadas con promtool; correo a destinatarios reales pendiente de credenciales del proveedor |
 | 3.4 Conciliación de pagos | CORREGIDO | Diagnóstico sin PII; revisión humana de detectados, sin asociaciones automáticas ambiguas |
 | 3.5 Conciliación de eventos | CORREGIDO | Barridos existentes y fiscal; listado privado acotado de pendientes/agotados |
-| 3.6 Runbooks | CORREGIDO | Procedimientos debajo; responsables y escalamiento reales pendientes |
-| 4.1 Autenticación/autorización | VERIFICADO / CORREGIDO | Sesiones/permisos existentes; límites compartidos para login y sesión; Concierge firma HMAC-SHA256 con anti-replay entre réplicas |
+| 3.6 Runbooks | CORREGIDO | `docs/19_RUNBOOKS.md` con severidades, roles, flujo de incidente y procedimiento por alerta; responsables y escalamiento reales pendientes |
+| 4.1 Autenticación/autorización | VERIFICADO / CORREGIDO | Sesiones/permisos existentes; límites compartidos para login (por correo y por dirección de cliente) y sesión; sin escalamiento de roles ni acción sobre locales ajenos (`identity/access_scope`); Concierge firma HMAC-SHA256 con anti-replay entre réplicas |
 | 4.2 Repositorios | VERIFICADO con alcance local | Suite de aislamiento, scoping de los cambios y límites de arquitectura; no equivale a pentest independiente de todo SQL |
 | 4.3 Jobs/webhooks | VERIFICADO | Contextos de filas persistidas y credenciales internas; sin nuevo webhook público |
 | 4.4 Archivos/caché | VERIFICADO / BLOQUEADO | Contratos existentes por empresa/local; `/uploads` sin listado de directorios y con `nosniff`; IAM y almacenamiento reales no comprobados |
-| 4.5 Pruebas adversariales | VERIFICADO con alcance local | Suite multiempresa/multilocal y aislamiento de claves; infraestructura externa pendiente |
+| 4.5 Pruebas adversariales | VERIFICADO con alcance local | `tenant_isolation_integration_test.go`: 2 empresas × 2 locales, inventario de rutas desde `routes.go` verificado contra el mux, ataques con huellas MD5 de filas ajenas antes/después y `TestLocationManagerCannotEscalate`; infraestructura externa pendiente |
 | 5.1 PostgreSQL | VERIFICADO con alcance local | Índices/migraciones revisados y pool acotado; planes con volumen productivo pendientes |
 | 5.2 API/workers | CORREGIDO | Límites de cuerpo y de borde, readiness, backoff, lotes acotados y recuperación sin red bajo locks |
 | 5.3 Carga | VERIFICADO local / BLOQUEADO para certificación | 1.680 consultas y 840 escrituras (alta con `Idempotency-Key` + envío a cocina), 1/8/32/64 clientes, cero errores; no demuestra 100/500/1000 restaurantes ni soak de negocio |
@@ -137,7 +151,7 @@ la validación local no puede aportar.
 | 6.1 Backups/PITR | CORREGIDO como código / BLOQUEADO en Cloud | Política declarativa por entorno en `foods-infrastructure/gcp/cloudsql-backup.policy.json` + verificación (`cloudsql-backup.mjs`, tests) y runbook `20_BACKUP_AND_RECOVERY.md`; activarla en Cloud SQL y verificar el último backup real siguen siendo del operador |
 | 6.2 Restauración | VERIFICADO local / BLOQUEADO cloud | Dump/restore real en Docker, conteos idénticos y verificaciones de solo lectura; falta restauración del backup del entorno real |
 | 6.3 RPO/RTO | BLOQUEADO | Requieren objetivos de negocio y medición del entorno real |
-| 6.4 Incidentes | CORREGIDO / BLOQUEADO | Procedimiento técnico local; guardia, contactos y comunicación por aprobar |
+| 6.4 Incidentes | CORREGIDO / BLOQUEADO | Procedimiento por alerta con severidades y plantilla para restaurantes (`docs/19_RUNBOOKS.md`); guardia, contactos y comunicación por aprobar |
 | 7.1 E2E | VERIFICADO con alcance local | Suite con proveedores simulados; SUNAT, WhatsApp, teléfonos e impresión reales pendientes |
 | 7.2 Release/migración | CORREGIDO / BLOQUEADO | Migraciones aditivas y rollback; el despliegue GCP verifica las referencias de secretos (metadatos, sin valores) y la readiness real antes de promover, y el workflow AWS quedó coherente con su rama de despliegue; no se hizo deploy ni smoke de una revisión desplegada |
 | 7.3 Operación | BLOQUEADO | Dashboard desplegado, correo, restauración cloud y guardia sin evidencia |
@@ -187,10 +201,14 @@ corte; no restaurar sobre producción como prueba.
 
 ## Migraciones y rollback
 
-Aplicar `000152`–`000157` antes del nuevo API. Son tablas, columnas e índices
-aditivos; no borran documentos ni cambian importes históricos. En tablas grandes,
-planificar índices y ventana de migración: el migrador transaccional no ejecuta
-`CREATE INDEX CONCURRENTLY`.
+Aplicar `000152`–`000157` antes del nuevo API, y desde las ramas de
+endurecimiento de 2026-11-29 el rango `000160`–`000173` (000160, 000161, 000164,
+000165, 000166, 000168, 000169, 000170 y 000173; los números intermedios no se
+usaron). Los índices de métricas de 000166 se crean junto con los de retención
+de 000165, que ya cubre `customer_notices` y `delivery_partner_messages`. Son
+tablas, columnas e índices aditivos; no borran documentos ni cambian importes
+históricos. En tablas grandes, planificar índices y ventana de migración: el
+migrador transaccional no ejecuta `CREATE INDEX CONCURRENTLY`.
 
 Preferir rollback de imagen conservando esquema y diario. Los down de 152/156
 rechazan descartar historia de idempotencia existente. Detener trabajadores

@@ -275,6 +275,7 @@ func TestConciergeStaffNoticeCommitsWithTheEvent(t *testing.T) {
 	ctx := context.Background()
 	nonce := time.Now().UnixNano()
 	t.Setenv("FUDIA_CONCIERGE_API_KEY", "concierge-test-key")
+	t.Setenv("FUDIA_CONCIERGE_LEGACY_AUTH", "true") // usa la clave estática; la firma se prueba en concierge_signature_integration_test.go
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO organization_modules(organization_id,module_key,active) VALUES($1,'whatsapp_bot',true)
 		ON CONFLICT(organization_id,module_key) DO UPDATE SET active=true,updated_at=now()`, s.OrganizationID); err != nil {

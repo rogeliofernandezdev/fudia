@@ -289,23 +289,36 @@ func TestReservationOverlapExclusionHasOneWinner(t *testing.T) {
 	}
 	repo := servicepg.NewReservations(pool)
 	work := database.NewUnitOfWork(pool)
-	// Sin bloqueo de mesa ni Overlaps: solo la base decide.
+	// Sin bloqueo de mesa ni Overlaps: solo la base decide. Dos inserciones
+	// exactamente simultáneas de rangos que se cruzan pueden terminar en un
+	// interbloqueo (40P01): PostgreSQL aborta una transacción y la otra sigue
+	// con el resultado real, así que el intento abortado se repite una vez y
+	// observa el conflicto (o el hueco) definitivo.
 	start := make(chan struct{})
 	results := make(chan error, 2)
+	createOnce := func(ctx context.Context, starts time.Time) error {
+		tx, err := work.Begin(ctx, unitofwork.Options{})
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback(ctx)
+		if _, err = repo.Create(tx.Context(), s, input(starts), starts); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	}
+	isDeadlock := func(err error) bool {
+		var pgErr *pgconn.PgError
+		return errors.As(err, &pgErr) && pgErr.Code == "40P01"
+	}
 	for _, offset := range []time.Duration{0, 30 * time.Minute} {
 		go func(starts time.Time) {
 			<-start
-			tx, err := work.Begin(ctx, unitofwork.Options{})
-			if err != nil {
-				results <- err
-				return
+			err := createOnce(ctx, starts)
+			if isDeadlock(err) {
+				err = createOnce(ctx, starts)
 			}
-			defer tx.Rollback(ctx)
-			if _, err = repo.Create(tx.Context(), s, input(starts), starts); err != nil {
-				results <- err
-				return
-			}
-			results <- tx.Commit(ctx)
+			results <- err
 		}(base.Add(offset))
 	}
 	close(start)
