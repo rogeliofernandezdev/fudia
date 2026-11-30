@@ -15,12 +15,23 @@ type Handler struct {
 	service      *application.Service
 	secureCookie bool
 	limits       shared.RateLimiter
+	address      shared.ClientAddress
 }
+
+// LoginAttemptsPerAddress caps login attempts per client address and minute,
+// above the per-account limit so a shared office network still signs in.
+const LoginAttemptsPerAddress = 30
 
 func New(service *application.Service, secureCookie bool) *Handler {
 	return &Handler{service: service, secureCookie: secureCookie}
 }
 func (h *Handler) WithRateLimiter(limiter shared.RateLimiter) *Handler { h.limits = limiter; return h }
+
+// WithClientAddress configures how the client address is derived behind proxies.
+func (h *Handler) WithClientAddress(address shared.ClientAddress) *Handler {
+	h.address = address
+	return h
+}
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Email, Password string }
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&in) != nil {
@@ -29,6 +40,11 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(in.Email) > 254 || len(in.Password) > 1024 {
 		shared.Fail(w, 400, "invalid_request", "Revisa los datos enviados.")
+		return
+	}
+	// Two buckets: per client address (many accounts from one origin) and per
+	// account (one account from many origins). Both must allow the attempt.
+	if !shared.AllowRequest(w, r, h.limits, "auth.login.ip:"+h.address.Resolve(r), LoginAttemptsPerAddress) {
 		return
 	}
 	if !shared.AllowRequest(w, r, h.limits, "auth.login:"+strings.ToLower(strings.TrimSpace(in.Email)), 10) {
@@ -103,6 +119,23 @@ func (h *Handler) RequirePermission(permission string, next http.Handler) http.H
 			return
 		}
 		if err := h.service.Authorize(r.Context(), s, permission); err != nil {
+			shared.WriteError(w, err)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RequireLocationPermission exige el permiso en el local de la sesión y en el
+// local que nombra la ruta (path value `param`). Así una acción sobre otro local
+// de la empresa no se autoriza solo con el permiso del local actual.
+func (h *Handler) RequireLocationPermission(param, permission string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, ok := shared.Scope(w, r)
+		if !ok {
+			return
+		}
+		if err := h.service.AuthorizeLocation(r.Context(), s, r.PathValue(param), permission); err != nil {
 			shared.WriteError(w, err)
 			return
 		}

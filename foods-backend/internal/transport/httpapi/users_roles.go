@@ -23,6 +23,7 @@ type IdentityAdministrationHandler interface {
 	ListOrgLocations(http.ResponseWriter, *http.Request)
 	SwitchContext(http.ResponseWriter, *http.Request)
 	ListAvailableLocations(http.ResponseWriter, *http.Request)
+	GetAccessScope(http.ResponseWriter, *http.Request)
 	Catalog(context.Context, scope) (identitydomain.EffectiveRoleCatalog, error)
 }
 
@@ -73,4 +74,12 @@ func (a *API) listAvailableLocations(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) getContext(w http.ResponseWriter, r *http.Request) {
 	a.handlers.IdentityAdministration.GetContext(w, r)
+}
+func (a *API) getAccessScope(w http.ResponseWriter, r *http.Request) {
+	a.handlers.IdentityAdministration.GetAccessScope(w, r)
+}
+
+// requireLocationPermission valida el permiso también en el local de la ruta.
+func (a *API) requireLocationPermission(param, permission string, next http.Handler) http.Handler {
+	return a.handlers.Identity.RequireLocationPermission(param, permission, next)
 }

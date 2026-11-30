@@ -80,7 +80,7 @@ export function configuration(target, env) {
     config.job = required(env, "GCP_MIGRATION_JOB", resourceName);
     config.migrationIdentity = required(env, "GCP_MIGRATION_SERVICE_ACCOUNT", accountPattern);
     config.maxConnections = integer(env, "DATABASE_MAX_CONNS", 12, 1, 100);
-    config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), ["DATABASE_URL", "FUDIA_CONCIERGE_API_KEY"]);
+    config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), ["DATABASE_URL", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
     if (!config.secrets.has("DATABASE_URL")) throw new Error("GCP_BACKEND_SECRETS debe referenciar DATABASE_URL.");
     config.migrationSecret = secretReferences(`DATABASE_URL=${required(env, "GCP_MIGRATION_DATABASE_SECRET")}`, ["DATABASE_URL"]).get("DATABASE_URL");
   } else {
@@ -91,7 +91,7 @@ export function configuration(target, env) {
     if (config.mapProvider !== "mapbox") throw new Error("El frontend actual solo implementa mapbox.");
     config.mapToken = env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || "";
     if (config.mapToken && !config.mapToken.startsWith("pk.")) throw new Error("NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN debe ser un token público pk.; nunca publicar un token secreto sk.");
-    config.secrets = secretReferences(env.GCP_FRONTEND_SECRETS, ["MAPBOX_ACCESS_TOKEN", "FUDIA_CONCIERGE_API_KEY"]);
+    config.secrets = secretReferences(env.GCP_FRONTEND_SECRETS, ["MAPBOX_ACCESS_TOKEN", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
     if (config.mapToken && !config.secrets.has("MAPBOX_ACCESS_TOKEN")) {
       throw new Error("Mapbox requiere MAPBOX_ACCESS_TOKEN en GCP_FRONTEND_SECRETS para geocodificación.");
     }
@@ -150,7 +150,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
   if (config.target === "backend") {
     if (!/^\d+$/.test(uid) || !/^\d+$/.test(gid) || uid === "0") throw new Error("La imagen backend debe usar un usuario no-root.");
     args.push(...databaseArgs(config),
-      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}`,
+      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FOODS_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}`,
       "--remove-volume-mount", "/app/uploads/products", "--remove-volume", "product-images");
   } else {
     args.push("--set-env-vars", `FOODS_API_URL=${httpsURL(config.apiURL, "FOODS_API_URL")}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}`);

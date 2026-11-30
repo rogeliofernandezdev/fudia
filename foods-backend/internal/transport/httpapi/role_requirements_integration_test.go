@@ -17,7 +17,8 @@ import (
 // acciones marcadas (Recetas necesita ver carta e inventario; administrar
 // usuarios necesita ver usuarios y locales). El catálogo publica esos requisitos.
 func TestRoleSaveCompletesRequiredPermissions(t *testing.T) {
-	api, s, _ := seedIdentityAdministrator(t)
+	api, s, adminRoleID := seedIdentityAdministrator(t)
+	grantSeededAdministratorAll(t, api, adminRoleID)
 	ctx := context.Background()
 	for _, module := range []string{"usuarios", "locales", "pedidos", "productos"} {
 		if _, err := api.db.Exec(ctx, `INSERT INTO organization_modules(organization_id,module_key,active) VALUES($1,$2,true)

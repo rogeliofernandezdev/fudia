@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	identitydomain "github.com/foods-platform/foods-backend/internal/modules/identity/domain"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -40,6 +41,16 @@ func seedIdentityAdministrator(t *testing.T) (*integrationAPI, scope, string) {
 		t.Fatal(err)
 	}
 	return New(pool), s, roleID
+}
+
+// grantSeededAdministratorAll gives the seeded functional administrator every
+// tenant permission in its local. Without it, the non-escalation rule stops it
+// from granting or editing roles with permissions it does not hold.
+func grantSeededAdministratorAll(t *testing.T, api *integrationAPI, roleID string) {
+	t.Helper()
+	if _, err := api.db.Exec(context.Background(), `UPDATE roles SET permissions=$2 WHERE id=$1`, roleID, identitydomain.CompanyAdministratorPermissions); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestIdentityLoginRequiresActiveAssignment(t *testing.T) {
@@ -286,7 +297,8 @@ func TestIdentityProfilePasswordChange(t *testing.T) {
 
 
 func TestIdentityProfileLoadsAfterRoleChange(t *testing.T) {
-	api, adminScope, _ := seedIdentityAdministrator(t)
+	api, adminScope, adminRoleID := seedIdentityAdministrator(t)
+	grantSeededAdministratorAll(t, api, adminRoleID)
 	pool := api.db
 	ctx := context.Background()
 

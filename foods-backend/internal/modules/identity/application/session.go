@@ -24,6 +24,9 @@ type SessionRepository interface {
 	SessionAccess(context.Context, []byte) (requestscope.Scope, domain.Access, error)
 	IsPlatformAdmin(context.Context, string) (bool, error)
 	HasPermission(context.Context, requestscope.Scope, string) (bool, error)
+	// HasPermissionInLocation checks a permission in a local of the session's
+	// company, active or not; a local of another company never matches.
+	HasPermissionInLocation(context.Context, requestscope.Scope, string, string) (bool, error)
 }
 type Credentials interface {
 	Matches(hash, password string) bool
@@ -133,6 +136,32 @@ func (s *Service) Authorize(ctx context.Context, scope requestscope.Scope, permi
 	}
 	if !allowed {
 		return forbidden(permission)
+	}
+	return nil
+}
+
+// AuthorizeLocation exige el permiso también en el local objetivo cuando la ruta
+// actúa sobre otro local de la empresa: tenerlo en el local de la sesión no basta.
+// El administrador de empresa lo tiene en todos sus locales.
+func (s *Service) AuthorizeLocation(ctx context.Context, scope requestscope.Scope, location, permission string) error {
+	if err := s.Authorize(ctx, scope, permission); err != nil || location == scope.LocationID {
+		return err
+	}
+	if cached, ok := ctx.Value(accessKey{}).(scopedAccess); ok && cached.scope == scope && cached.access.PlatformAdmin {
+		return nil
+	}
+	if admin, err := s.repository.IsPlatformAdmin(ctx, scope.UserID); err == nil && admin {
+		return nil
+	}
+	allowed, err := s.repository.HasPermissionInLocation(ctx, scope, location, permission)
+	if err != nil {
+		return apperror.New(apperror.Unavailable, "permissions_unavailable", "No pudimos validar tus permisos.")
+	}
+	if !allowed {
+		if label := domain.PermissionLabel(permission); label != "" {
+			return apperror.New(apperror.Forbidden, "forbidden", "Tu rol no incluye el permiso «"+label+"» en ese local. Pide a un administrador de la empresa que te lo asigne en Usuarios y roles.")
+		}
+		return apperror.New(apperror.Forbidden, "forbidden", "No tienes permisos para realizar esta acción en ese local.")
 	}
 	return nil
 }

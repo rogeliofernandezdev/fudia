@@ -352,3 +352,37 @@ envío, desactivación, oferta sin filtro de distritos y aceptación concurrente
 [15_DELIVERY_GEOGRAPHY.md](15_DELIVERY_GEOGRAPHY.md). Ejecutar la suite completa
 con PostgreSQL temporal; los permisos de administración de centrales se prueban con cookie real
 de empresa, no solo llamando directamente a handlers.
+
+## Aislamiento entre empresas y locales (2026-11-29)
+
+`tenant_isolation_integration_test.go` arma dos empresas con dos locales, roles
+predeterminados y plan Escala. Siembra en el local víctima un recurso de cada
+tipo (pedido, pago, turno y caja, reserva, mesa, zona, producto, combo,
+categoría, cliente, proveedor, artículo, orden y recepción de compra, gasto y su
+categoría, tipo de cambio, perfil fiscal, comprobante, aviso, dispositivo y
+notificación de Fudia Pay, derivación de Concierge, rol y usuario), con nombres
+que contienen un marcador. El inventario de rutas sale de `routes.go` y cada
+patrón se comprueba contra el `ServeMux` real: una ruta nueva con parámetros que
+no esté clasificada en `isolationRoutes` hace fallar la prueba. Cada ruta de
+empresa se ataca con el Administrador de empresa de A contra recursos de B, y
+las de recursos por local con el Gerente y el Mesero de A1 contra A2. Se exige
+403/404 (en escrituras también 400/409/422), cuerpos sin el marcador, sin
+identificadores ajenos ni detalles internos, y huellas MD5 idénticas de todas
+las filas de B y de A2 antes y después. Las rutas de Plataforma deben responder
+403 a usuarios de empresa; las de credencial propia (Concierge, dispositivo,
+central, motorizado, QR, trabajador) quedan clasificadas como externas. Las
+imágenes firmadas responden `direct_upload_unavailable` sin Storage local. Halló
+y corrigió `GET /v1/admin/cash-shifts/{id}/users`, que devolvía 200 con lista
+vacía a quien lee todos los turnos para un turno ajeno; ahora 404.
+
+`TestLocationManagerCannotEscalate` cubre la regla de no escalamiento: el
+Gerente de local no asigna Administrador de empresa, roles con permisos que no
+tiene ni locales que no administra; no edita, cambia la contraseña ni desactiva
+al Administrador de empresa ni a usuarios de otro local; no agrega permisos a
+roles; no opera locales ajenos (desactivar, enlace de delivery, Fudia Pay,
+series). Verifica `access-scope` y `manageable`, y que el Administrador de
+empresa conserve todo. `TestLoginRateLimitedByClientAddress` comprueba 30
+intentos por dirección, la agrupación IPv6 /64 y que otra red no se afecta.
+Unitarias: `identity/domain/access_scope_test.go` y
+`platform/httpapi/clientip_test.go` (saltos confiables, cabeceras falsificadas y
+clave del BFF).

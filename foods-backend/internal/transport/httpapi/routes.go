@@ -48,8 +48,8 @@ func (a *API) Routes() *http.ServeMux {
 		m.Handle("GET /v1/platform/organizations/{id}/delivery", a.auth(a.requirePlatformAdmin(http.HandlerFunc(d.OrganizationDelivery))))
 		m.Handle("PUT /v1/platform/organizations/{id}/delivery", a.auth(a.requirePlatformAdmin(http.HandlerFunc(d.SetOrganizationDelivery))))
 		// Enlace/QR de delivery del local: abre el WhatsApp de Fudia ya ligado al local.
-		m.Handle("GET /v1/admin/locations/{id}/delivery-link", a.auth(a.requirePermission("organizations.read", http.HandlerFunc(d.DeliveryLink))))
-		m.Handle("POST /v1/admin/locations/{id}/delivery-link", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(d.RotateDeliveryLink))))
+		m.Handle("GET /v1/admin/locations/{id}/delivery-link", a.auth(a.requireLocationPermission("id", "organizations.read", http.HandlerFunc(d.DeliveryLink))))
+		m.Handle("POST /v1/admin/locations/{id}/delivery-link", a.auth(a.requireLocationPermission("id", "organizations.manage", http.HandlerFunc(d.RotateDeliveryLink))))
 		m.Handle("GET /v1/admin/orders/{id}/delivery-dispatch", a.auth(a.requirePermission("orders.read", http.HandlerFunc(d.OrderDispatch))))
 		// Los reintentos a las centrales son automáticos; el manual queda para Plataforma.
 		m.Handle("POST /v1/admin/orders/{id}/delivery-dispatch/retry", a.auth(a.requirePlatformAdmin(http.HandlerFunc(d.RetryDispatch))))
@@ -69,10 +69,10 @@ func (a *API) Routes() *http.ServeMux {
 		// existente; una notificación nunca marca una venta pagada por sí sola.
 		// Dispositivos de pago: configuración del restaurante (Mi restaurante).
 		// Dispositivos de pago de cada local (Locales › Dispositivos de pago).
-		m.Handle("POST /v1/admin/locations/{locationId}/pay-devices/pairing", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(p.CreatePairing))))
-		m.Handle("GET /v1/admin/locations/{locationId}/pay-devices/pairing/{pairingId}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(p.PairingStatus))))
-		m.Handle("GET /v1/admin/locations/{locationId}/pay-devices", a.auth(a.requirePermission("organizations.read", http.HandlerFunc(p.Devices))))
-		m.Handle("POST /v1/admin/locations/{locationId}/pay-devices/{deviceId}/revoke", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(p.RevokeDevice))))
+		m.Handle("POST /v1/admin/locations/{locationId}/pay-devices/pairing", a.auth(a.requireLocationPermission("locationId", "organizations.manage", http.HandlerFunc(p.CreatePairing))))
+		m.Handle("GET /v1/admin/locations/{locationId}/pay-devices/pairing/{pairingId}", a.auth(a.requireLocationPermission("locationId", "organizations.manage", http.HandlerFunc(p.PairingStatus))))
+		m.Handle("GET /v1/admin/locations/{locationId}/pay-devices", a.auth(a.requireLocationPermission("locationId", "organizations.read", http.HandlerFunc(p.Devices))))
+		m.Handle("POST /v1/admin/locations/{locationId}/pay-devices/{deviceId}/revoke", a.auth(a.requireLocationPermission("locationId", "organizations.manage", http.HandlerFunc(p.RevokeDevice))))
 		m.Handle("GET /v1/admin/pay-notifications", a.auth(a.requirePermission("cash.read", http.HandlerFunc(p.Notifications))))
 		m.Handle("GET /v1/admin/pay-notifications/{id}", a.auth(a.requirePermission("cash.read", http.HandlerFunc(p.Notification))))
 		m.Handle("POST /v1/admin/pay-notifications/{id}/associate", a.auth(a.requirePermission("cash.manage", http.HandlerFunc(p.AssociateNotification))))
@@ -96,7 +96,7 @@ func (a *API) Routes() *http.ServeMux {
 	if e := a.handlers.EInvoicing; e != nil {
 		m.Handle("GET /v1/admin/einvoicing/settings", a.auth(a.requirePermission("organizations.read", http.HandlerFunc(e.Settings))))
 		m.Handle("PUT /v1/admin/einvoicing/profiles/{id}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(e.SaveProfile))))
-		m.Handle("PUT /v1/admin/einvoicing/locations/{id}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(e.SaveLocation))))
+		m.Handle("PUT /v1/admin/einvoicing/locations/{id}", a.auth(a.requireLocationPermission("id", "organizations.manage", http.HandlerFunc(e.SaveLocation))))
 		m.Handle("PUT /v1/admin/einvoicing/profiles/{id}/credentials", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(e.SaveCredentials))))
 		// Checkout reads the options of the session location; any operator may list them.
 		m.Handle("GET /v1/admin/einvoicing/checkout-options", a.auth(http.HandlerFunc(e.CheckoutOptions)))
@@ -187,8 +187,8 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("DELETE /v1/admin/fiscal-profiles/{id}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.deactivateFiscalProfile))))
 	m.Handle("GET /v1/admin/locations", a.auth(a.requirePermission("organizations.read", http.HandlerFunc(a.listLocations))))
 	m.Handle("POST /v1/admin/locations", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.createLocation))))
-	m.Handle("PATCH /v1/admin/locations/{id}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.updateLocation))))
-	m.Handle("DELETE /v1/admin/locations/{id}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.deactivateLocation))))
+	m.Handle("PATCH /v1/admin/locations/{id}", a.auth(a.requireLocationPermission("id", "organizations.manage", http.HandlerFunc(a.updateLocation))))
+	m.Handle("DELETE /v1/admin/locations/{id}", a.auth(a.requireLocationPermission("id", "organizations.manage", http.HandlerFunc(a.deactivateLocation))))
 	m.Handle("GET /v1/admin/exchange-rates", a.auth(a.requirePermission("organizations.read", http.HandlerFunc(a.listExchangeRates))))
 	m.Handle("POST /v1/admin/exchange-rates", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.createExchangeRate))))
 	m.Handle("DELETE /v1/admin/exchange-rates/{id}", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.deleteExchangeRate))))
@@ -385,6 +385,8 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/admin/organizations/{id}/locations", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.listOrgLocations))))
 	m.Handle("POST /v1/admin/switch-context", a.auth(http.HandlerFunc(a.switchContext)))
 	m.Handle("GET /v1/admin/locations/available", a.auth(http.HandlerFunc(a.listAvailableLocations)))
+	// Locales y roles que el usuario administra: el panel solo ofrece eso y el backend lo vuelve a validar.
+	m.Handle("GET /v1/admin/access-scope", a.auth(http.HandlerFunc(a.getAccessScope)))
 	m.Handle("GET /uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("./uploads"))))
 	return m
 }

@@ -773,6 +773,13 @@ func (a *Cash) Users(ctx context.Context, s scope, id string) ([]domain.CashShif
 	if err := a.requireShiftRead(ctx, s, id); err != nil {
 		return nil, err
 	}
+	// Readers of every shift skip the ownership check; an id of another local or
+	// company must still answer 404, not an empty team.
+	if _, err := a.repo.Shift(ctx, s, id); errors.Is(err, ErrNotFound) {
+		return nil, paymentFailure(apperror.NotFound, "cash_shift_not_found", "El turno de caja no está disponible para tu usuario en este local.")
+	} else if err != nil {
+		return nil, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos cargar el equipo del turno.")
+	}
 	out, err := a.repo.ShiftUsers(ctx, s, id)
 	if err != nil {
 		return nil, paymentFailure(apperror.Unavailable, "cash_unavailable", "No pudimos cargar el equipo del turno.")

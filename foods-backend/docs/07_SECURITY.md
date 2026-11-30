@@ -181,3 +181,70 @@ motorizado sigue siendo público porque vale para un solo reparto y deja de
 funcionar al entregar, liberar, registrar la entrega fallida o cambiar de
 motorizado. Las sesiones vencidas o revocadas hace más de 30 días se borran
 desde el barrido de la API. Detalle en `15_DELIVERY_GEOGRAPHY.md`.
+
+## No escalamiento entre locales y roles (2026-11-29)
+
+Tener un permiso en el local de la sesión no autoriza a usarlo en otro local.
+Las rutas que nombran un local en la ruta (`PATCH`/`DELETE
+/v1/admin/locations/{id}`, enlace de delivery, series fiscales
+`PUT /v1/admin/einvoicing/locations/{id}` y dispositivos de Fudia Pay
+`/v1/admin/locations/{locationId}/pay-devices…`) usan
+`requireLocationPermission`: exigen el permiso en el local de la sesión y en el
+de la ruta (`Service.AuthorizeLocation`, `HasPermissionInLocation`). Un local de
+otra empresa o sin el permiso responde 403 `forbidden` con el mismo texto
+público («… en ese local»), sin revelar si existe. El rol reservado Administrador
+de empresa lo tiene en todos sus locales (activos o no, para poder
+reactivarlos) y Plataforma conserva su acceso; su comportamiento no cambia.
+
+Usuarios y roles aplican la regla de no escalamiento en
+`identity/application/access_scope.go` y `identity/domain/access_scope.go`.
+Para quien no es Administrador de empresa ni Plataforma:
+
+- Crear o editar usuarios: cada asignación exige `users.manage` en ese local y
+  un rol cuyos permisos almacenados también tiene allí; nunca el rol
+  Administrador de empresa (403 `assignment_outside_scope`).
+- Editar, cambiar la contraseña o activar/desactivar a un usuario exige que
+  todas sus asignaciones estén dentro de ese alcance; un Gerente de local no
+  toca a un Administrador de empresa ni a usuarios de otros locales (403
+  `user_outside_scope`). La validación ocurre dentro de la transacción, con la
+  fila del usuario bloqueada, después de validar que roles y locales existen.
+- Roles: no se agregan permisos que quien edita no tiene en el local de su
+  sesión; los que el rol ya tenía se conservan (403 `role_outside_scope`). Solo
+  activa o desactiva roles cuyos permisos también tiene.
+
+`GET /v1/admin/access-scope` describe solo a quien consulta: si es
+Administrador de empresa y, por local, si administra el local, si administra
+usuarios y qué roles puede asignar. El formulario de usuarios y Locales solo
+ofrecen eso; `GET /v1/admin/users` marca `manageable` por usuario. Ocultar no
+sustituye la validación del backend.
+
+Quedan a decisión del negocio, sin cambios: los datos de empresa (perfil,
+perfiles fiscales y sus credenciales, medios de pago, tipos de cambio, alta de
+locales) siguen bajo `organizations.manage` del local de la sesión, por lo que
+un Gerente de local los puede modificar; y una transferencia de inventario
+exige `inventory.transfer` solo en el local que envía.
+
+## Límite de login por dirección del cliente
+
+`POST /v1/auth/login` usa dos contadores compartidos en PostgreSQL: 10 intentos
+por minuto por correo y 30 por minuto por dirección del cliente
+(`LoginAttemptsPerAddress`). Ambos deben permitir el intento; si no, 429 con
+`Retry-After`. IPv6 se agrupa por su /64.
+
+La dirección se deriva en `platform/httpapi.ClientAddress`, sin confiar a ciegas
+en `X-Forwarded-For`: cada proxy agrega a la derecha la dirección que se le
+conectó, así que solo los últimos `FOODS_TRUSTED_PROXY_HOPS` valores los escribe
+infraestructura propia y lo anterior lo controla el cliente. Con 0 (por defecto,
+local) se usa el par TCP. En Cloud Run el Google Front End agrega la dirección
+real del cliente como último valor: el despliegue fija `FOODS_TRUSTED_PROXY_HOPS=1`.
+Un balanceador adicional delante exigiría subir el número.
+
+El login del panel pasa por el BFF de Next.js, que llama al API de servidor a
+servidor; sin más, el API vería la salida del BFF y todos los usuarios
+compartirían un contador. Si `FOODS_PROXY_CLIENT_IP_KEY` (secreto de al menos 32
+caracteres, en Secret Manager para backend y frontend, nunca `NEXT_PUBLIC`) está
+configurado en ambos, el BFF envía el último valor de `X-Forwarded-For` que
+recibió en `X-Fudia-Client-IP` junto con `X-Fudia-Proxy-Key`; el API solo acepta
+esa cabecera con la clave correcta (comparación de tiempo constante). Sin la
+clave, el límite por dirección del login del panel actúa sobre la salida del BFF
+y conviene configurarla antes de producción.

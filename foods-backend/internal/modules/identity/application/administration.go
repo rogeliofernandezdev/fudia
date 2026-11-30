@@ -57,6 +57,7 @@ type AdministrationRepository interface {
 	ContextDestination(context.Context, string, string) (ContextDestination, error)
 	HasLocationRole(context.Context, string, string) (bool, error)
 	SwitchSessionContext(context.Context, []byte, domain.SwitchContextInput) error
+	AccessScopeRepository
 }
 type Passwords interface {
 	Matches(string, string) bool
@@ -156,6 +157,9 @@ func (a *Administration) SaveRole(ctx context.Context, s requestscope.Scope, id 
 	if _, ok := domain.NormalizeRoleCatalogValues(in.Permissions, catalog.Permissions); !ok {
 		return out, failure(apperror.Invalid, "role_outside_plan", "Selecciona únicamente acciones disponibles en el plan de la empresa.")
 	}
+	if err = a.checkRoleScope(ctx, s, id, in.Permissions); err != nil {
+		return out, err
+	}
 	tx, err := a.work.Begin(ctx, unitofwork.Options{})
 	if err != nil {
 		return out, failure(apperror.Unavailable, "roles_unavailable", "No pudimos guardar el rol.")
@@ -194,6 +198,9 @@ func (a *Administration) continuity(ctx context.Context, org, code, message stri
 	return nil
 }
 func (a *Administration) SetRoleActive(ctx context.Context, s requestscope.Scope, id string, active bool) error {
+	if err := a.checkRoleStatusScope(ctx, s, id); err != nil {
+		return err
+	}
 	tx, err := a.work.Begin(ctx, unitofwork.Options{})
 	if err != nil {
 		return failure(apperror.Unavailable, "roles_unavailable", "No pudimos actualizar el rol.")
@@ -217,6 +224,9 @@ func (a *Administration) SetRoleActive(ctx context.Context, s requestscope.Scope
 func (a *Administration) Users(ctx context.Context, s requestscope.Scope, f UserFilter) (UserPage, error) {
 	f.Query = strings.TrimSpace(f.Query)
 	out, err := a.repo.Users(ctx, s.OrganizationID, f)
+	if err == nil {
+		err = a.markManageable(ctx, s, &out)
+	}
 	if err != nil {
 		return out, failure(apperror.Unavailable, "users_unavailable", "No pudimos cargar los usuarios.")
 	}
@@ -273,6 +283,9 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 		if !ok {
 			return "", failure(apperror.Invalid, "invalid_assignment", "Uno de los roles o locales seleccionados ya no está disponible.")
 		}
+	}
+	if err = a.checkUserScope(tx.Context(), s, id, in.Assignments); err != nil {
+		return "", err
 	}
 	hash := ""
 	if in.Password != "" {
@@ -347,6 +360,9 @@ func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope
 	}
 	if target.PlatformAdmin && !actor {
 		return failure(apperror.Forbidden, "protected_platform_admin", "Una cuenta de plataforma no puede modificarse desde la administración de una empresa.")
+	}
+	if err = a.checkUserScope(tx.Context(), s, id, nil); err != nil {
+		return err
 	}
 	if active && !target.Active && !target.PlatformAdmin {
 		if err = a.organizations.EnsureCapacity(tx.Context(), s.OrganizationID, "users"); err != nil {

@@ -13,7 +13,8 @@ import (
 )
 
 func TestEmprendeSubscriptionAndRoleCatalog(t *testing.T) {
-	api, s, _ := seedIdentityAdministrator(t)
+	api, s, adminRoleID := seedIdentityAdministrator(t)
+	grantSeededAdministratorAll(t, api, adminRoleID)
 	ctx := context.Background()
 	var planID string
 	if err := api.db.QueryRow(ctx, `SELECT id FROM subscription_plans WHERE code='emprende'`).Scan(&planID); err != nil {

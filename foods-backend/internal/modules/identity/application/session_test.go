@@ -52,6 +52,14 @@ func (r *memorySessions) HasPermission(_ context.Context, s requestscope.Scope, 
 	return r.allowed, r.errorPermission
 }
 
+func (r *memorySessions) HasPermissionInLocation(_ context.Context, s requestscope.Scope, location, p string) (bool, error) {
+	r.permissionLookups++
+	r.seenScope = s
+	r.seenScope.LocationID = location
+	r.seenPermission = p
+	return r.allowed, r.errorPermission
+}
+
 type credentials struct{ err error }
 
 func (credentials) Matches(hash, password string) bool { return hash == password }

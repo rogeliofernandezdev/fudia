@@ -294,6 +294,14 @@ DATABASE_URL y versiones numéricas, no `latest`, para poder reproducir y revert
 una revisión. Concierge puede omitirse de la lista si no se usa; eso no habilita
 sus llamadas. El Job recibe únicamente su propia URL, nunca los tokens del API.
 
+El backend se despliega con `FOODS_TRUSTED_PROXY_HOPS=1`: en Cloud Run el
+Google Front End agrega la dirección real del cliente como último valor de
+`X-Forwarded-For` y el límite de login la usa (ver
+`foods-backend/docs/07_SECURITY.md`). `FOODS_PROXY_CLIENT_IP_KEY` es opcional:
+la misma referencia (al menos 32 caracteres) en `GCP_BACKEND_SECRETS` y
+`GCP_FRONTEND_SECRETS` permite que el BFF del panel pase la dirección del
+navegador; sin ella, el login del panel cuenta por la salida del BFF.
+
 ### Variables y secret del frontend
 
 | Configuración | Dónde | Ejemplo / uso |
