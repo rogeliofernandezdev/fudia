@@ -82,6 +82,12 @@ func (r *SessionRepository) HasPermission(ctx context.Context, s requestscope.Sc
 	err := database.ExecutorFor(ctx, r.db).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id JOIN users u ON u.id=ur.user_id AND u.organization_id=ro.organization_id AND u.active JOIN locations l ON l.id=$2 AND l.organization_id=ro.organization_id AND l.active WHERE ur.user_id=$1 AND (ur.location_id=l.id OR ro.system_key='administrator') AND ro.organization_id=$3 AND ro.active AND $4 = ANY(ro.permissions))`, s.UserID, s.LocationID, s.OrganizationID, permission).Scan(&allowed)
 	return allowed, err
 }
+func (r *SessionRepository) HasPermissionInLocation(ctx context.Context, s requestscope.Scope, location, permission string) (bool, error) {
+	var allowed bool
+	// The location is compared as text so a malformed identifier simply does not match.
+	err := database.ExecutorFor(ctx, r.db).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id JOIN users u ON u.id=ur.user_id AND u.organization_id=ro.organization_id AND u.active JOIN locations l ON l.id::text=$2 AND l.organization_id=ro.organization_id WHERE ur.user_id=$1 AND (ur.location_id=l.id OR ro.system_key='administrator') AND ro.organization_id=$3 AND ro.active AND $4 = ANY(ro.permissions))`, s.UserID, location, s.OrganizationID, permission).Scan(&allowed)
+	return allowed, err
+}
 func translate(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return application.ErrNotFound

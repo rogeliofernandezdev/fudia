@@ -146,3 +146,17 @@ autorización efectiva sigue en el backend; la interfaz solo se pone al día.
 Las pruebas simultáneas de roles distintos requieren perfiles o
 contextos de navegador aislados. Varias ventanas incógnitas del mismo perfil no
 son contextos aislados: comparten una sola cookie mientras permanezcan abiertas.
+
+## Alcance administrativo por local (2026-11-29)
+
+`useAccessScope` (`GET /v1/admin/access-scope`) dice qué locales administra el
+usuario y qué roles puede asignar en cada uno. En Usuarios y roles el formulario
+solo ofrece locales con «administrar usuarios» y, por fila, los roles asignables
+en el local elegido (nunca Administrador de empresa ni roles con permisos que
+el usuario no tiene). Editar y desactivar se ocultan en usuarios con
+`manageable=false`. En Locales, editar y desactivar se ocultan en locales sin
+«administrar empresa y locales»; mientras el alcance carga rige el permiso de
+la sesión. El backend vuelve a validar cada escritura y responde 403 con el
+motivo (`assignment_outside_scope`, `user_outside_scope`, `role_outside_scope`).
+El login pasa la dirección del navegador al API solo si el servidor tiene
+`FOODS_PROXY_CLIENT_IP_KEY` (secreto de servidor, nunca `NEXT_PUBLIC`).

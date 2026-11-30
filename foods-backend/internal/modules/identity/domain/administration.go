@@ -31,6 +31,8 @@ type UserView struct {
 	Active        bool             `json:"active"`
 	PlatformAdmin bool             `json:"platformAdmin"`
 	Assignments   []UserAssignment `json:"assignments"`
+	// Manageable: the acting user may edit, reset or deactivate this user.
+	Manageable bool `json:"manageable"`
 }
 type UserInput struct {
 	FullName    string           `json:"fullName"`

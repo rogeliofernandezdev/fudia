@@ -1,5 +1,8 @@
 export type Assignment={roleId:string;roleName?:string;locationId:string;locationName?:string};
-export type User={id:string;fullName:string;email:string;active:boolean;platformAdmin:boolean;assignments:Assignment[]};
+/** manageable: quien consulta puede editarlo, cambiar su contraseña o desactivarlo. */
+export type User={id:string;fullName:string;email:string;active:boolean;platformAdmin:boolean;assignments:Assignment[];manageable?:boolean};
+/** Lo que el usuario administra por local (GET /v1/admin/access-scope). */
+export type AccessScope={companyAdministrator:boolean;locations:{id:string;name:string;active:boolean;manageLocation:boolean;manageUsers:boolean;assignableRoleIds:string[]}[]};
 export type Role={
   id:string;
   name:string;

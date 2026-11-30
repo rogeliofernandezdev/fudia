@@ -156,3 +156,10 @@ func (h *Administration) GetContext(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Context(r.Context(), adminScope(r))
 	adminResponse(w, 200, out, err)
 }
+
+// GetAccessScope dice qué locales administra el usuario y qué roles puede asignar
+// en cada uno; el formulario de usuarios y Locales solo ofrecen eso.
+func (h *Administration) GetAccessScope(w http.ResponseWriter, r *http.Request) {
+	out, err := h.service.AccessScope(r.Context(), adminScope(r))
+	adminResponse(w, 200, out, err)
+}

@@ -1013,6 +1013,36 @@ paths:
       operationId: getAdminContext
       security: [{ sessionCookie: [] }]
       responses: { "200": { description: Contexto activo de empresa y local, content: { application/json: { schema: { $ref: "#/components/schemas/SessionContext" } } } }, "401": { $ref: "#/components/responses/Unauthorized" } }
+  /v1/admin/access-scope:
+    get:
+      operationId: getAccessScope
+      summary: Locales y roles que el usuario administra
+      description: "Solo describe a quien consulta. companyAdministrator es true para el Administrador de empresa (y plataforma), que administra todos los locales. Por local: manageLocation (organizations.manage allí), manageUsers (users.manage allí) y assignableRoleIds (roles activos que puede asignar en ese local: nunca el Administrador de empresa y solo roles cuyos permisos también tiene allí). El panel solo ofrece eso; el backend vuelve a validar cada escritura."
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Alcance administrativo del usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [companyAdministrator, locations]
+                properties:
+                  companyAdministrator: { type: boolean }
+                  locations:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, active, manageLocation, manageUsers, assignableRoleIds]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        active: { type: boolean }
+                        manageLocation: { type: boolean }
+                        manageUsers: { type: boolean }
+                        assignableRoleIds: { type: array, items: { type: string, format: uuid } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { description: No se pudo validar el alcance }
   /v1/admin/locations/available:
     get:
       operationId: listAvailableLocations
@@ -1196,10 +1226,10 @@ paths:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     put:
       operationId: saveEInvoicingLocation
-      description: "Series por tipo de comprobante del país y comprobante sugerido al cobrar. Una serie con comprobantes emitidos no se renombra. Permiso organizations.manage; auditoría einvoicing.location.updated."
+      description: "Series por tipo de comprobante del país y comprobante sugerido al cobrar. Una serie con comprobantes emitidos no se renombra. Permiso organizations.manage en el local de la sesión y en el de la ruta (403 si falta); auditoría einvoicing.location.updated."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [series], properties: { defaultDocument: { type: string, enum: [none, receipt, invoice] }, series: { type: object, additionalProperties: { type: string }, description: "Clave = tipo de comprobante (receipt, invoice). Perú: B### y F###" } } } } } }
-      responses: { "200": { description: Configuración actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/EInvoicingSettings" } } } }, "400": { description: invalid_einvoicing_series o invalid_einvoicing_settings }, "404": { description: location_not_found }, "409": { description: einvoicing_series_in_use, einvoicing_series_taken o einvoicing_unsupported_country } }
+      responses: { "200": { description: Configuración actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/EInvoicingSettings" } } } }, "400": { description: invalid_einvoicing_series o invalid_einvoicing_settings }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: location_not_found }, "409": { description: einvoicing_series_in_use, einvoicing_series_taken o einvoicing_unsupported_country } }
   /v1/admin/einvoicing/checkout-options:
     get:
       operationId: getEInvoicingCheckoutOptions
@@ -1262,13 +1292,15 @@ paths:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     patch:
       operationId: updateLocation
+      description: Exige organizations.manage en el local de la sesión y en el local editado; el Administrador de empresa lo tiene en todos.
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LocationInput" } } } }
-      responses: { "204": { description: Local actualizado } }
+      responses: { "204": { description: Local actualizado }, "403": { $ref: "#/components/responses/Forbidden" } }
     delete:
       operationId: deactivateLocation
+      description: Exige organizations.manage en el local de la sesión y en el local desactivado.
       security: [{ sessionCookie: [] }]
-      responses: { "204": { description: Local desactivado }, "409": { description: Es el local de la sesión actual } }
+      responses: { "204": { description: Local desactivado }, "403": { $ref: "#/components/responses/Forbidden" }, "409": { description: Es el local de la sesión actual } }
   /v1/admin/exchange-rates:
     get:
       operationId: listExchangeRates
@@ -2270,11 +2302,11 @@ paths:
   # de Yape y Plin que Caja revisa y confirma con el flujo de pagos existente;
   # una notificación detectada nunca marca una venta pagada por sí sola.
   /v1/admin/locations/{locationId}/pay-devices:
-    parameters: [{ name: locationId, in: path, required: true, schema: { type: string, format: uuid }, description: "Local de la empresa de la sesión; uno ajeno responde 404." }]
+    parameters: [{ name: locationId, in: path, required: true, schema: { type: string, format: uuid }, description: "Local de la empresa de la sesión; uno ajeno, o sin el permiso en ese local, responde 403." }]
     get:
       operationId: listPayDevices
       summary: Pagina los dispositivos de pago del local
-      description: "Requiere organizations.read. status=active|revoked filtra (vacío: todos); page desde 1 y size de 10 a 100 (20 por defecto). Activos primero y luego por fecha de vinculación. No hay edición: el nombre es el modelo que declara la app y volver a vincular crea un registro nuevo."
+      description: "Requiere organizations.read en el local de la sesión y en el de la ruta (403 si falta en cualquiera). status=active|revoked filtra (vacío: todos); page desde 1 y size de 10 a 100 (20 por defecto). Activos primero y luego por fecha de vinculación. No hay edición: el nombre es el modelo que declara la app y volver a vincular crea un registro nuevo."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [active, revoked] } }
@@ -2289,7 +2321,7 @@ paths:
     post:
       operationId: createPayPairing
       summary: Genera el código temporal de vinculación para el QR del local
-      description: "Requiere organizations.manage. Código de un solo uso, vigente 10 minutos; nunca contiene credenciales permanentes. El dispositivo queda ligado al local de la ruta."
+      description: "Requiere organizations.manage en el local de la sesión y en el de la ruta (403 si falta en cualquiera). Código de un solo uso, vigente 10 minutos; nunca contiene credenciales permanentes. El dispositivo queda ligado al local de la ruta."
       security: [{ sessionCookie: [] }]
       responses:
         "200": { description: Código generado, content: { application/json: { schema: { $ref: "#/components/schemas/PayPairingDraft" } } } }
@@ -2303,7 +2335,7 @@ paths:
     get:
       operationId: getPayPairingStatus
       summary: Estado del código que Locales muestra como QR (como WhatsApp Web)
-      description: "Requiere organizations.manage; solo códigos del local de la ruta. pending: esperando el escaneo; scanned: la app leyó el QR y está activando el dispositivo (incluye model); linked: dispositivo vinculado (incluye deviceName); expired: venció sin usarse. Se consulta cada 1,5 s y el modal se cierra al vincular. Cache-Control: no-store."
+      description: "Requiere organizations.manage en el local de la sesión y en el de la ruta (403 si falta en cualquiera); solo códigos del local de la ruta. pending: esperando el escaneo; scanned: la app leyó el QR y está activando el dispositivo (incluye model); linked: dispositivo vinculado (incluye deviceName); expired: venció sin usarse. Se consulta cada 1,5 s y el modal se cierra al vincular. Cache-Control: no-store."
       security: [{ sessionCookie: [] }]
       responses:
         "200": { description: Estado del código, content: { application/json: { schema: { $ref: "#/components/schemas/PayPairingStatus" } } } }
@@ -2317,7 +2349,7 @@ paths:
     post:
       operationId: revokePayDevice
       summary: Revoca la credencial del dispositivo
-      description: "Requiere organizations.manage. El dispositivo deja de autenticarse de inmediato y debe vincularse de nuevo; queda en el historial de revocados."
+      description: "Requiere organizations.manage en el local de la sesión y en el de la ruta (403 si falta en cualquiera). El dispositivo deja de autenticarse de inmediato y debe vincularse de nuevo; queda en el historial de revocados."
       security: [{ sessionCookie: [] }]
       responses:
         "200": { description: Dispositivo revocado, content: { application/json: { schema: { $ref: "#/components/schemas/PayDevice" } } } }
@@ -2887,18 +2919,20 @@ paths:
     get:
       operationId: getLocationDeliveryLink
       summary: Enlace/QR de delivery del local
-      description: "Exige organizations.read. token vacío si aún no se generó. El token se resuelve como un QR (/v1/public/tables/{token}, /start de Concierge) con serviceType=delivery: abre el WhatsApp de Fudia ya ligado al local para pedir delivery o recojo, sin mesa."
+      description: "Exige organizations.read en el local de la sesión y en el de la ruta (403 si falta). token vacío si aún no se generó. El token se resuelve como un QR (/v1/public/tables/{token}, /start de Concierge) con serviceType=delivery: abre el WhatsApp de Fudia ya ligado al local para pedir delivery o recojo, sin mesa."
       security: [{ sessionCookie: [] }]
       responses:
         "200": { description: Enlace, content: { application/json: { schema: { $ref: "#/components/schemas/LocationDeliveryLink" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: Local inexistente en la empresa }
     post:
       operationId: rotateLocationDeliveryLink
       summary: Genera el enlace de delivery del local o lo reemplaza por uno nuevo
-      description: "Exige organizations.manage. Regenerar invalida el token anterior: los QR impresos con él dejan de abrir."
+      description: "Exige organizations.manage en el local de la sesión y en el de la ruta (403 si falta). Regenerar invalida el token anterior: los QR impresos con él dejan de abrir."
       security: [{ sessionCookie: [] }]
       responses:
         "200": { description: Enlace vigente, content: { application/json: { schema: { $ref: "#/components/schemas/LocationDeliveryLink" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: Local inexistente en la empresa }
   /v1/admin/geographic-areas:
     get:
@@ -3067,17 +3101,17 @@ paths:
       description: "Agrega a permissions las acciones que exigen los accesos y acciones elegidos (MenuRequirements y PermissionRequirements), si el plan las incluye."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RoleInput" } } } }
-      responses: { "201": { description: Rol personalizado creado }, "400": { description: Accesos o permisos no disponibles para el plan de la empresa } }
+      responses: { "201": { description: Rol personalizado creado }, "400": { description: Accesos o permisos no disponibles para el plan de la empresa }, "403": { description: "role_outside_scope: quien no es Administrador de empresa no puede agregar permisos que no tiene en el local de su sesión", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } } }
   /v1/admin/roles/{id}:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     patch:
       operationId: updateRole
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RoleInput" } } } }
-      responses: { "200": { description: Rol actualizado. Conserva las asignaciones no visibles del plan anterior. }, "400": { description: Accesos o permisos no disponibles para el plan de la empresa }, "409": { description: Rol predeterminado protegido } }
+      responses: { "200": { description: Rol actualizado. Conserva las asignaciones no visibles del plan anterior. }, "400": { description: Accesos o permisos no disponibles para el plan de la empresa }, "403": { description: "role_outside_scope: no puede agregar permisos que quien edita no tiene; los que el rol ya tenía se conservan", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }, "409": { description: Rol predeterminado protegido } }
   /v1/admin/roles/{id}/status:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
-    patch: { operationId: updateRoleStatus, security: [{ sessionCookie: [] }], responses: { "204": { description: Estado actualizado } } }
+    patch: { operationId: updateRoleStatus, description: "Quien no es Administrador de empresa solo activa o desactiva roles cuyos permisos también tiene (403 role_outside_scope).", security: [{ sessionCookie: [] }], responses: { "204": { description: Estado actualizado }, "403": { $ref: "#/components/responses/Forbidden" } } }
   /v1/admin/permission-catalog:
     get:
       operationId: getPermissionCatalog
@@ -3085,22 +3119,24 @@ paths:
       security: [{ sessionCookie: [] }]
       responses: { "200": { description: Catálogo efectivo de accesos y permisos }, "503": { description: No se pudo consultar el alcance del plan } }
   /v1/admin/users:
-    get: { operationId: listUsers, security: [{ sessionCookie: [] }], responses: { "200": { description: Usuarios paginados de la empresa } } }
+    get: { operationId: listUsers, security: [{ sessionCookie: [] }], responses: { "200": { description: "Usuarios paginados de la empresa. Cada usuario incluye manageable: true si quien consulta puede editarlo, cambiar su contraseña o desactivarlo (todas sus asignaciones están en locales donde tiene users.manage, con roles cuyos permisos también tiene, y no es Administrador de empresa)." } } }
     post:
       operationId: createUser
       security: [{ sessionCookie: [] }]
+      description: "Regla de no escalamiento: quien no es Administrador de empresa solo asigna locales donde tiene users.manage y roles cuyos permisos también tiene en ese local; nunca el rol Administrador de empresa (403 assignment_outside_scope)."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UserInput" } } } }
-      responses: { "201": { description: Usuario creado } }
+      responses: { "201": { description: Usuario creado }, "403": { $ref: "#/components/responses/Forbidden" } }
   /v1/admin/users/{id}:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     patch:
       operationId: updateUser
+      description: "Además de las reglas de createUser, el usuario editado debe estar dentro del alcance de quien edita (403 user_outside_scope): un Gerente de local no modifica ni cambia la contraseña de un Administrador de empresa ni de usuarios con accesos en otros locales."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UserInput" } } } }
-      responses: { "200": { description: Usuario actualizado } }
+      responses: { "200": { description: Usuario actualizado }, "403": { $ref: "#/components/responses/Forbidden" } }
   /v1/admin/users/{id}/status:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
-    patch: { operationId: updateUserStatus, security: [{ sessionCookie: [] }], responses: { "204": { description: Estado actualizado }, "409": { description: Conflicto por auto-desactivación o último administrador; plan_limit_reached si reactivar supera el máximo de usuarios activos, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }, "503": { description: No se pudo validar el usuario o la capacidad de la suscripción } } }
+    patch: { operationId: updateUserStatus, description: "Solo usuarios dentro del alcance de quien actúa (403 user_outside_scope).", security: [{ sessionCookie: [] }], responses: { "204": { description: Estado actualizado }, "403": { $ref: "#/components/responses/Forbidden" }, "409": { description: Conflicto por auto-desactivación o último administrador; plan_limit_reached si reactivar supera el máximo de usuarios activos, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }, "503": { description: No se pudo validar el usuario o la capacidad de la suscripción } } }
   /health/live:
     get:
       summary: Liveness sin dependencias externas

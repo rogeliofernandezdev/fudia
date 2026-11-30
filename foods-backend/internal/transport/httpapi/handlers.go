@@ -138,6 +138,8 @@ type IdentityHandler interface {
 	Logout(http.ResponseWriter, *http.Request)
 	Auth(http.Handler) http.Handler
 	RequirePermission(string, http.Handler) http.Handler
+	// RequireLocationPermission also demands the permission in the local named by the path value.
+	RequireLocationPermission(string, string, http.Handler) http.Handler
 }
 type CustomerHandler interface {
 	List(http.ResponseWriter, *http.Request)
