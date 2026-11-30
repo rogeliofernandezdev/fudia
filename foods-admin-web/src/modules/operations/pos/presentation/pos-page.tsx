@@ -173,7 +173,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       {orders.isLoading?<POSLoading/>
       :orders.isError?<ErrorState title="No pudimos cargar los pedidos" text={orders.error.message} onRetry={()=>void orders.refetch()}/>
       :!items.length?<EmptyState icon={q?"search":"receipt"} title={q?"Sin coincidencias":paymentStatus==="unpaid"?"No hay cobros pendientes":"No hay pedidos con ese estado de cobro"} text={q?"Prueba con otro término de búsqueda.":"Los pedidos con saldo por cobrar aparecerán aquí. Los pagados se consultan en Ventas."}/>
-      :<DataTable label="Pedidos por cobrar" containerClassName="hover-scroll pos-table-wrap" className="pos-table">
+      :<DataTable label="Pedidos por cobrar" containerClassName="hover-scroll pos-table-wrap" className="pos-table" stickyActions>
         <thead><tr><th>Pedido</th><th>Canal</th><th className="pos-money">Total</th><th className="pos-money">Pagado</th><th className="pos-money">Saldo</th><th>Cobro</th><th className="pos-th-actions">Acciones</th></tr></thead>
         <tbody>{items.map((item,index)=>{
           const meta=paymentMeta[item.paymentStatus];
