@@ -513,3 +513,39 @@ intentos por dirección, la agrupación IPv6 /64 y que otra red no se afecta.
 Unitarias: `identity/domain/access_scope_test.go` y
 `platform/httpapi/clientip_test.go` (saltos confiables, cabeceras falsificadas y
 clave del BFF).
+
+## Plataforma y despliegue (endurecimiento 2026-11-29)
+
+- `concierge_signature_integration_test.go` recorre las rutas reales de
+  Concierge con el almacén anti-replay de PostgreSQL: firma válida,
+  repetición en otra réplica (401 `concierge_request_replayed`), firma fuera
+  de la ventana (401 `concierge_request_expired`), clave estática rechazada
+  sin rollout y aceptada con `FUDIA_CONCIERGE_LEGACY_AUTH`, y la misma firma
+  llegando a dos réplicas a la vez (solo una gana). Las pruebas existentes
+  del bot conservan la clave estática bajo ese modo rollout.
+- `platform/httpapi/edge_test.go` fija la clasificación de rutas de borde, la
+  IP de cliente según los saltos de proxy de confianza, el 429 con
+  `Retry-After`, los buckets por token hasheado (nunca el token en claro) y
+  el límite de cuerpo 413 para cuerpos con y sin `Content-Length`.
+- `platform/ratelimit/aggregating_test.go` acota las escrituras compartidas
+  por lote, la exactitud de límites ≤20 en dos réplicas, el sobregiro máximo
+  entre réplicas, el fallo cerrado ante error del almacén, el arrastre de
+  hits no sincronizados y la memoria acotada por buckets.
+- `uploads_test.go` sirve archivos y responde 404 a `/uploads/`,
+  subdirectorios y rutas escapadas, con `nosniff`.
+- `rate_limits_integration_test.go` comprueba `AddHits` por lotes contra
+  PostgreSQL real: primer lote, tope al límite+1 y reinicio de ventana.
+- Capacidad con escrituras: `TestCapacityWriteOrders`
+  (`capacity_writes_integration_test.go`) mide, con PostgreSQL real y el
+  inyector de alcance exclusivo de pruebas, la operación de negocio completa
+  alta de pedido de mostrador con `Idempotency-Key` + «Enviar comanda» a
+  cocina, en etapas 1/8/32/64 clientes, exige cero errores y valida que la
+  base conserve un pedido confirmado por cada operación aceptada. Publica
+  `capacity-writes-report.json` junto al `capacity-report.json` de lecturas
+  (`FUDIA_LOAD_TEST=1`).
+- `foods-infrastructure/tests/cloud-run-deploy.test.mjs` cubre el despliegue
+  GCP: verificación de referencias de secretos (metadatos, sin valores) antes
+  de construir, smoke que exige `/health` con la versión y `/health/ready`,
+  y bloqueo de promoción tras fallos. `cloudsql-backup.test.mjs` valida la
+  política declarada de backups/PITR. Requieren `node --test`, sin recursos
+  de nube.

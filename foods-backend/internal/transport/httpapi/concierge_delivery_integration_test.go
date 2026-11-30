@@ -20,6 +20,7 @@ func TestConciergeDeliveryAndPickupOrders(t *testing.T) {
 	ctx := context.Background()
 	nonce := time.Now().UnixNano()
 	t.Setenv("FUDIA_CONCIERGE_API_KEY", "concierge-test-key")
+	t.Setenv("FUDIA_CONCIERGE_LEGACY_AUTH", "true") // estas pruebas usan la clave estática; la firma se prueba en concierge_signature_integration_test.go
 
 	var productID, qrToken string
 	if err := pool.QueryRow(ctx, `

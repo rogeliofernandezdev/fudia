@@ -1,0 +1,48 @@
+{
+  "provider": "google-cloud-sql-postgres",
+  "description": "Política declarativa de backups automáticos diarios y recuperación a un punto en el tiempo (PITR) para Cloud SQL. La aplica un operador con acceso; el pipeline no la ejecuta ni crea recursos.",
+  "timezone": "America/Lima",
+  "environments": {
+    "dev": {
+      "automatedBackups": {
+        "enabled": true,
+        "startTime": "04:00",
+        "retentionDays": 7,
+        "location": "same-region"
+      },
+      "pointInTimeRecovery": {
+        "enabled": true,
+        "transactionLogRetentionDays": 7
+      }
+    },
+    "staging": {
+      "automatedBackups": {
+        "enabled": true,
+        "startTime": "04:00",
+        "retentionDays": 7,
+        "location": "same-region"
+      },
+      "pointInTimeRecovery": {
+        "enabled": true,
+        "transactionLogRetentionDays": 7
+      }
+    },
+    "production": {
+      "automatedBackups": {
+        "enabled": true,
+        "startTime": "03:00",
+        "retentionDays": 30,
+        "location": "same-region"
+      },
+      "pointInTimeRecovery": {
+        "enabled": true,
+        "transactionLogRetentionDays": 7
+      }
+    }
+  },
+  "restore": {
+    "verificationCommand": "go run ./cmd/verify-restore",
+    "isolatedNamePrefix": "foods_restore_",
+    "notes": "Toda restauración se prueba en una instancia o base aislada con el prefijo foods_restore_ y se verifica con cmd/verify-restore antes de cualquier corte. Nunca se restaura sobre producción como prueba."
+  }
+}

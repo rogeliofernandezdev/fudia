@@ -150,8 +150,10 @@ Los logs no copian conversaciones, QR, credenciales ni teléfonos en claro.
 
 Concierge **ya es un servicio independiente del ejecutable Go**: el chatbot no
 importa paquetes de `foods-backend` ni accede directamente a PostgreSQL.
-Intercambia datos a través de contratos HTTP versionables y
-`X-Fudia-Concierge-Key`. El dominio, los servicios y la orquestación no
+Intercambia datos a través de contratos HTTP versionables autenticados con la
+firma HMAC de `FUDIA_CONCIERGE_API_KEY` (`src/infrastructure/request_signing.py`;
+la cabecera estática `X-Fudia-Concierge-Key` queda solo para el rollout). El
+dominio, los servicios y la orquestación no
 pueden importar adaptadores concretos; este límite está protegido por
 `tests/test_architecture_guards.py` y `src/services/ports.py`.
 

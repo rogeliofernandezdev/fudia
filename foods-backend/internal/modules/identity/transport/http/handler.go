@@ -16,6 +16,15 @@ type Handler struct {
 	secureCookie bool
 	limits       shared.RateLimiter
 	address      shared.ClientAddress
+	// sessionLimits counts authenticated requests; it may pre-aggregate in
+	// memory (platform/ratelimit). Falls back to limits.
+	sessionLimits shared.RateLimiter
+}
+
+// WithSessionRateLimiter sets the limiter of authenticated requests only.
+func (h *Handler) WithSessionRateLimiter(limiter shared.RateLimiter) *Handler {
+	h.sessionLimits = limiter
+	return h
 }
 
 // LoginAttemptsPerAddress caps login attempts per client address and minute,
@@ -97,7 +106,11 @@ func (h *Handler) Auth(next http.Handler) http.Handler {
 			limit = 10
 			surface = "events"
 		}
-		if !shared.AllowRequest(w, r, h.limits, "session:"+s.OrganizationID+":"+s.UserID+":"+surface, limit) {
+		sessionLimits := h.sessionLimits
+		if sessionLimits == nil {
+			sessionLimits = h.limits
+		}
+		if !shared.AllowRequest(w, r, sessionLimits, "session:"+s.OrganizationID+":"+s.UserID+":"+surface, limit) {
 			return
 		}
 		observability.SetScope(r.Context(), s.OrganizationID, s.LocationID)

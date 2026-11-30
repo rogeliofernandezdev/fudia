@@ -233,10 +233,13 @@ por minuto por correo y 30 por minuto por dirección del cliente
 
 La dirección se deriva en `platform/httpapi.ClientAddress`, sin confiar a ciegas
 en `X-Forwarded-For`: cada proxy agrega a la derecha la dirección que se le
-conectó, así que solo los últimos `FOODS_TRUSTED_PROXY_HOPS` valores los escribe
+la derecha la dirección que se le
+conectó, así que solo los últimos `FUDIA_TRUSTED_PROXY_HOPS` valores los escribe
 infraestructura propia y lo anterior lo controla el cliente. Con 0 (por defecto,
 local) se usa el par TCP. En Cloud Run el Google Front End agrega la dirección
-real del cliente como último valor: el despliegue fija `FOODS_TRUSTED_PROXY_HOPS=1`.
+real del cliente como último valor: el despliegue fija `FUDIA_TRUSTED_PROXY_HOPS=1`
+(la misma variable que usan los límites de borde, leída por
+`platform/httpapi.TrustedProxyHops`).
 Un balanceador adicional delante exigiría subir el número.
 
 El login del panel pasa por el BFF de Next.js, que llama al API de servidor a
@@ -248,3 +251,37 @@ recibió en `X-Fudia-Client-IP` junto con `X-Fudia-Proxy-Key`; el API solo acept
 esa cabecera con la clave correcta (comparación de tiempo constante). Sin la
 clave, el límite por dirección del login del panel actúa sobre la salida del BFF
 y conviene configurarla antes de producción.
+
+## Autenticación de servicio Concierge → backend
+
+Las llamadas de Fudia Concierge a `/v1/integrations/concierge/*` ya no envían
+la clave compartida como credencial portadora: firman cada intento con
+HMAC-SHA256 (`platform/servicesign`) sobre el método, el request-target tal
+como se envía (path y query), un timestamp unix, un nonce y el SHA-256 del
+cuerpo. El backend acepta una ventana de ±5 minutos y cada firma una sola vez:
+`service_request_signatures` (migración 000173) guarda solo el hash de la firma
+compartido por todas las réplicas, así que una repetición contra otra réplica
+responde 401 `concierge_request_replayed`. Los reintentos del cliente generan
+nonce y timestamp nuevos. La clave (`FUDIA_CONCIERGE_API_KEY`) sigue siendo el
+secreto compartido, vive en Secret Manager y nunca viaja; la cabecera estática
+`X-Fudia-Concierge-Key` solo se acepta durante el rollout con
+`FUDIA_CONCIERGE_LEGACY_AUTH=true` y comparación en tiempo constante. El
+preflight de Concierge firma su comprobación con un QR inexistente, sin efectos
+de negocio. Prueba de rutas reales y réplicas:
+`concierge_signature_integration_test.go`.
+
+## Límites de borde, cuerpo y archivos servidos
+
+Antes de enrutar, `hardenRequests` aplica a las rutas públicas, de integración
+y de emparejamiento móvil un presupuesto por minuto por IP de cliente y por
+token de capacidad (SHA-256 del token, nunca el token en claro), con 429,
+`Retry-After` y limpieza acotada; la IP de cliente se toma del salto de proxy
+de confianza configurado con `FUDIA_TRUSTED_PROXY_HOPS`, no de cabeceras que el
+cliente controla. Las rutas con sesión se limitan por identidad después de
+autenticar, con pre-agregación por lotes (`platform/ratelimit`) que conserva la
+garantía entre réplicas. Todo cuerpo JSON se limita a 1 MiB (configurable con
+`FUDIA_MAX_BODY_BYTES`) respondiendo 413 antes de decodificar; las rutas de
+subida de foto conservan su propio tope (6 MiB por defecto) en streaming.
+`/uploads` sirve archivos individuales con `X-Content-Type-Options: nosniff`
+y responde 404 a directorios: no existe listado. El scrape operativo acepta
+`X-Fudia-Operations-Key` o `Authorization: Bearer` en tiempo constante.

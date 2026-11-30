@@ -1,6 +1,12 @@
 # Contrato con Fudia
 
-Los endpoints de integración exigen X-Fudia-Concierge-Key; el QR no sustituye esta credencial.
+Los endpoints de integración autentican con firma HMAC-SHA256
+(`X-Fudia-Signature`, `X-Fudia-Timestamp`, `X-Fudia-Nonce`, generados por
+`src/infrastructure/request_signing.py`): el backend acepta cada firma una sola
+vez dentro de una ventana de ±5 minutos. `FUDIA_CONCIERGE_API_KEY` sigue siendo
+el secreto compartido y nunca viaja; la cabecera estática
+`X-Fudia-Concierge-Key` solo se acepta durante el rollout
+(`FUDIA_CONCIERGE_LEGACY_AUTH`). El QR no sustituye esta credencial.
 
 ## Carta
 
@@ -109,7 +115,8 @@ Cuando el personal pulsa «Enviar comanda» sobre lo que el cliente pidió por e
 (`kind:"order_sent"`, uno por ronda y WhatsApp) y cuando Cocina/Barra deja listo todo
 un pedido de mostrador o recojo creado por Concierge (`kind:"order_ready"`),
 foods-backend registra un aviso en su bandeja de salida. Estas rutas
-son globales (sin `{token}`) y usan la misma clave `X-Fudia-Concierge-Key`:
+son globales (sin `{token}`) y usan la misma firma HMAC que el resto de
+integraciones:
 
 - `GET /v1/integrations/concierge/notices/pending?limit=20` reserva hasta 50
   avisos por 60 s y devuelve `{items:[{id, kind:"order_ready"|"order_sent"|"order_on_the_way"|"delivery_contact_request", orderId,

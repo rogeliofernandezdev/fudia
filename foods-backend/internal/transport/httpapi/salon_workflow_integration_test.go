@@ -84,6 +84,7 @@ func TestSalonKitchenPaymentDeliveryWorkflow(t *testing.T) {
 
 	// La cuenta pedida desde el chat espera la entrega del mozo, no solo Cocina.
 	t.Setenv("FUDIA_CONCIERGE_API_KEY", "concierge-test-key")
+	t.Setenv("FUDIA_CONCIERGE_LEGACY_AUTH", "true") // estas pruebas usan la clave estática; la firma se prueba en concierge_signature_integration_test.go
 	var qrToken string
 	if err := pool.QueryRow(ctx, `UPDATE tables SET qr_enabled=true WHERE id=$1 RETURNING qr_token`, tableID).Scan(&qrToken); err != nil {
 		t.Fatal(err)

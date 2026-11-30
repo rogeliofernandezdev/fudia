@@ -78,7 +78,7 @@ func main() {
 	metrics := observability.NewHTTPMetrics()
 	registerOperations(mux, ctx, db, metrics, mailingAlertMetrics(mailingMaintenance.alerts))
 	go sweepFiscalDocuments(ctx, logger, maintenance.documents)
-	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, mux), metrics))
+	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, hardenRequests(db, mux)), metrics))
 	logger.Info("api_started", "address", server.Addr, "version", version, "tracing", observability.Tracer() != nil)
 	stopped := make(chan struct{})
 	go func() {

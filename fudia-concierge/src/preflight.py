@@ -25,6 +25,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from config.settings import Settings, settings
+from src.infrastructure.request_signing import signature_headers
 from src.infrastructure.vertex_adapter import build_vertex_client
 
 HINTS = {
@@ -184,9 +185,10 @@ async def check_http(cfg: Settings) -> None:
                 raise PreflightFailure("backend_health", "response_invalid")
         with check_stage("backend_integration"):
             # An intentionally nonexistent QR tests authentication without business effects.
+            target = "/v1/integrations/concierge/preflight-invalid-qr/menu"
             response = await client.get(
-                f"{cfg.fudia_api_url}/v1/integrations/concierge/preflight-invalid-qr/menu",
-                headers={"X-Fudia-Concierge-Key": cfg.fudia_concierge_api_key},
+                f"{cfg.fudia_api_url}{target}",
+                headers=signature_headers(cfg.fudia_concierge_api_key, "GET", target, b""),
             )
             if response.status_code != 404:
                 raise PreflightFailure(

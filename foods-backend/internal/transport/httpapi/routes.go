@@ -387,6 +387,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/admin/locations/available", a.auth(http.HandlerFunc(a.listAvailableLocations)))
 	// Locales y roles que el usuario administra: el panel solo ofrece eso y el backend lo vuelve a validar.
 	m.Handle("GET /v1/admin/access-scope", a.auth(http.HandlerFunc(a.getAccessScope)))
-	m.Handle("GET /uploads/", http.StripPrefix("/uploads/", http.FileServer(http.Dir("./uploads"))))
+	// Fotos locales (sin GCS): solo archivos; un directorio responde 404, sin listado.
+	m.Handle("GET /uploads/", uploadsHandler("./uploads"))
 	return m
 }
