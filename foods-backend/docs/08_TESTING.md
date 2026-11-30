@@ -1,5 +1,11 @@
 # Pruebas
 
+`TestRecipePricingSettingsPersistForCompanyAndPreserveMenuPrices` verifica el
+35 % inicial de la migración 000174, persistencia por empresa compartida entre
+locales, aislamiento de otra empresa, validación de porcentajes, rechazo sin
+`organizations.manage` o con Recetas deshabilitado, y conservación del precio
+manual de Carta. Ejecutar con PostgreSQL efímero y todas las migraciones.
+
 Reservas y ocupación (migración 000151): `reservation_availability_integration_test.go`
 comprueba horario, duración, tolerancia antes del barrido, estados terminales,
 nombre del cliente y dos asignaciones simultáneas a la misma mesa.

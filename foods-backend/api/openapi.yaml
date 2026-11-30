@@ -1583,6 +1583,24 @@ paths:
       responses:
         "200": { description: Recetas paginadas, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize], properties: { items: { type: array, items: { $ref: "#/components/schemas/RecipeSummary" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer } } } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/recipes/pricing-settings:
+    get:
+      operationId: getRecipePricingSettings
+      summary: Porcentaje objetivo de insumos compartido por todas las recetas de la empresa; requiere menu.read
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Configuración de costeo, content: { application/json: { schema: { $ref: "#/components/schemas/RecipePricingSettings" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      operationId: saveRecipePricingSettings
+      summary: Guarda el porcentaje general desde Mi restaurante; requiere organizations.manage
+      description: No modifica precios de Carta ni recetas. Requiere Recetas e Inventario activos.
+      security: [{ sessionCookie: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RecipePricingSettings" } } } }
+      responses:
+        "200": { description: Configuración guardada, content: { application/json: { schema: { $ref: "#/components/schemas/RecipePricingSettings" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/admin/recipes/{productId}:
     parameters:
       - { in: path, name: productId, required: true, schema: { type: string, format: uuid } }
@@ -3835,7 +3853,7 @@ components:
     InventoryUnitsResponse: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/InventoryUnit" } } } }
     RecipeSummary:
       type: object
-      required: [id, productId, productName, yieldQuantity, notes, active, updatedAt, itemCount]
+      required: [id, productId, productName, yieldQuantity, notes, active, updatedAt, itemCount, suggestedPrice]
       properties:
         id: { type: string, format: uuid }
         productId: { type: string, format: uuid }
@@ -3845,6 +3863,7 @@ components:
         active: { type: boolean }
         updatedAt: { type: string, format: date-time }
         itemCount: { type: integer }
+        suggestedPrice: { type: [string, "null"], description: "Precio sugerido por porción, sin impuestos. Usa insumos y mermas, costo promedio del local, porcentaje general de la empresa y precisión monetaria. null si algún insumo carece de costo." }
     Recipe:
       type: object
       required: [id, productId, productName, yieldQuantity, notes, active, updatedAt, items]
@@ -3870,6 +3889,11 @@ components:
         consumptionUnit: { type: string }
         consumptionQuantity: { type: string, description: Cantidad tal como se configura en la receta }
         consumptionFactor: { type: string, description: Factor decimal guardado hacia la unidad de Inventario }
+    RecipePricingSettings:
+      type: object
+      required: [foodCostPercent]
+      properties:
+        foodCostPercent: { type: number, minimum: 0.01, maximum: 100, multipleOf: 0.01, default: 35, description: "Porcentaje del precio sugerido que deben representar los insumos y sus mermas. Se ingresa 35 para 35 %. Compartido por toda la empresa." }
     RecipeInput:
       type: object
       required: [yieldQuantity, active, items]

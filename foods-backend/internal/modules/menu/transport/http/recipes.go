@@ -7,6 +7,20 @@ import (
 	"net/http"
 )
 
+func (h *Catalog) GetRecipePricingSettings(w http.ResponseWriter, r *http.Request) {
+	out, err := h.service.RecipePricingSettings(r.Context(), menuScope(r))
+	respond(w, 200, out, err)
+}
+func (h *Catalog) SaveRecipePricingSettings(w http.ResponseWriter, r *http.Request) {
+	var in domain.RecipePricingSettings
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_recipe_pricing", "Indica un porcentaje mayor que 0 y hasta 100.")
+		return
+	}
+	out, err := h.service.SaveRecipePricingSettings(r.Context(), menuScope(r), in)
+	respond(w, 200, out, err)
+}
+
 func (h *Catalog) ListRecipes(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Recipes(r.Context(), menuScope(r), catalogFilter(r))
 	respond(w, 200, out, err)

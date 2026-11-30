@@ -79,6 +79,8 @@ type CatalogRepository interface {
 	PublicComboGroups(context.Context, scope, string, time.Time) ([]domain.PublicComboGroup, error)
 	PublicModifierProduct(ctx context.Context, s scope, productID string) (bool, bool, error)
 	RecipeModules(context.Context, scope) (bool, bool, error)
+	RecipePricingSettings(context.Context, scope) (domain.RecipePricingSettings, error)
+	SaveRecipePricingSettings(context.Context, scope, domain.RecipePricingSettings) (domain.RecipePricingSettings, error)
 	Recipes(context.Context, scope, CatalogFilter) (RecipePage, error)
 	Recipe(context.Context, scope, string) (domain.RecipeView, error)
 	LockRecipeProduct(ctx context.Context, s scope, productID string) (string, string, error)

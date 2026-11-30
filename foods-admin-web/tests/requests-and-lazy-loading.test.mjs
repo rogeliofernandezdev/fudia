@@ -49,7 +49,7 @@ test("peticiones: Recetas pagina en el servidor y espera a que termine de escrib
   assert.doesNotMatch(api,/recipes\?q=\$\{encodeURIComponent\(q\)\}&page=1&pageSize=100/,"pedir 100 de una vez ocultaba la receta 101");
   const page=read("modules/menu/recipes/presentation/recipes-page.tsx");
   assert.match(page,/const debouncedQ=useDebouncedValue\(q\);/);
-  assert.match(page,/queryKey:\["recipes",debouncedQ,page,size\],queryFn:\(\)=>listRecipes\(\{q:debouncedQ,page,pageSize:size\}\),placeholderData:keepPreviousData/);
+  assert.match(page,/queryKey:\["recipes",organization\?\.id,location\?\.id,debouncedQ,page,size\],queryFn:\(\)=>listRecipes\(\{q:debouncedQ,page,pageSize:size\}\),placeholderData:keepPreviousData/);
   assert.match(page,/<Pagination page=\{page\} size=\{size\} total=\{recipes\.data\?\.total\?\?0\}/,"el total viene del servidor");
   assert.match(page,/if\(recipes\.data&&page>lastPage\)setPage\(lastPage\)/,"una página vacía tras desactivar vuelve a la última");
   assert.doesNotMatch(page,/useClientPagination/);

@@ -13,6 +13,17 @@ func (r *Catalog) RecipeModules(ctx context.Context, s scope) (bool, bool, error
 	return recipes, inventory, err
 }
 
+func (r *Catalog) RecipePricingSettings(ctx context.Context, s scope) (domain.RecipePricingSettings, error) {
+	var out domain.RecipePricingSettings
+	err := r.db(ctx).QueryRow(ctx, `SELECT recipe_food_cost_percent::float8 FROM organizations WHERE id=$1 AND active`, s.OrganizationID).Scan(&out.FoodCostPercent)
+	return out, menuError(err)
+}
+func (r *Catalog) SaveRecipePricingSettings(ctx context.Context, s scope, in domain.RecipePricingSettings) (domain.RecipePricingSettings, error) {
+	var out domain.RecipePricingSettings
+	err := r.db(ctx).QueryRow(ctx, `UPDATE organizations SET recipe_food_cost_percent=$2,updated_at=now() WHERE id=$1 AND active RETURNING recipe_food_cost_percent::float8`, s.OrganizationID, in.FoodCostPercent).Scan(&out.FoodCostPercent)
+	return out, menuError(err)
+}
+
 func (r *Catalog) LockRecipeProduct(ctx context.Context, s scope, productID string) (string, string, error) {
 	var productName string
 	var control string
@@ -51,19 +62,30 @@ func (r *Catalog) Recipes(ctx context.Context, s scope, f application.CatalogFil
 	}
 	rows, err := r.db(ctx).Query(ctx, `
 		SELECT pr.id,pr.product_id,p.name,pr.yield_quantity::text,pr.notes,pr.active,pr.updated_at,
-		  (SELECT count(*) FROM product_recipe_items ri WHERE ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id)
+		  costing.item_count,
+		  (ceil(costing.portion_cost/(o.recipe_food_cost_percent/100)*power(10,fp.currency_decimals))/power(10,fp.currency_decimals))::text
 		FROM product_recipes pr
 		JOIN products p ON p.id=pr.product_id AND p.organization_id=pr.organization_id
+		JOIN organizations o ON o.id=pr.organization_id
+		LEFT JOIN organization_fiscal_profiles fp ON fp.organization_id=pr.organization_id AND fp.is_default AND fp.active
+		LEFT JOIN LATERAL (
+		  SELECT count(*) AS item_count,
+		    CASE WHEN count(*)>0 AND bool_and(COALESCE(sb.average_unit_cost,0)>0)
+		    THEN sum(ri.quantity*sb.average_unit_cost*(1+ri.waste_percent/100))/pr.yield_quantity END AS portion_cost
+		  FROM product_recipe_items ri
+		  LEFT JOIN stock_balances sb ON sb.organization_id=ri.organization_id AND sb.inventory_item_id=ri.inventory_item_id AND sb.location_id=$5
+		  WHERE ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
+		) costing ON true
 		WHERE pr.organization_id=$1 AND ($2='' OR p.name ILIKE '%'||$2||'%')
 		ORDER BY pr.active DESC,p.name LIMIT $3 OFFSET $4
-	`, s.OrganizationID, q, f.Size, (f.Page-1)*f.Size)
+	`, s.OrganizationID, q, f.Size, (f.Page-1)*f.Size, s.LocationID)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var x domain.RecipeSummary
-		if err = rows.Scan(&x.ID, &x.ProductID, &x.ProductName, &x.YieldQuantity, &x.Notes, &x.Active, &x.UpdatedAt, &x.ItemCount); err != nil {
+		if err = rows.Scan(&x.ID, &x.ProductID, &x.ProductName, &x.YieldQuantity, &x.Notes, &x.Active, &x.UpdatedAt, &x.ItemCount, &x.SuggestedPrice); err != nil {
 			return out, err
 		}
 		out.Items = append(out.Items, x)

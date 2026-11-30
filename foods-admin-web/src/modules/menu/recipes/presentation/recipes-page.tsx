@@ -11,7 +11,7 @@ import {createLookupSelectStyles} from "@/design-system/search-select-styles";
 import {Button,ConfirmDialog,Pagination,SearchField,EmptyState,ErrorState,FieldLabel,Icon,Input,Select,PageHeader,RowActionButton,Status,Textarea,Tooltip,ModalHeader,ModalFooter,ModalForm} from "@/design-system";
 import {compatibleMeasurementUnits,convertMeasurementQuantity,suggestedRecipeUnit} from "@/shared/units/measurement-unit";
 import {stockStatus} from "@/shared/stock-status";
-import {useFeedback,useSession} from "@/providers";
+import {useFeedback,useMoney,useSession} from "@/providers";
 import {isPermissionError,missingPermissionLabel} from "@/shared/api/client";
 import {
  getRecipe,
@@ -25,6 +25,7 @@ import {
 } from "../infrastructure/recipes-api";
 
 const empty=(productId=""):RecipeDraft=>({productId,yieldQuantity:"1",notes:"",active:true,items:[]});
+const RecipeCostPanel=dynamic(()=>import("./recipe-cost-panel").then(module=>module.RecipeCostPanel),{loading:()=><Skeleton height="var(--size-64)"/>});
 const wasteHint="Porcentaje extra que se descuenta del inventario.";
 // El API devuelve números DECIMAL como texto con escala fija («0.0000»);
 // al editar se muestran sin ceros de relleno (0, 0.04, 2) para que el campo
@@ -56,9 +57,10 @@ async function loadRecipeIngredientOptions(q:string):Promise<RecipeLookupOption[
 }
 
 export function RecipesPage(){
+ const money=useMoney();
  const qc=useQueryClient();
  const{notify}=useFeedback();
- const{can,organization}=useSession();
+ const{can,organization,location}=useSession();
  const[q,setQ]=useState("");
  const debouncedQ=useDebouncedValue(q);
  const[page,setPage]=useState(1);
@@ -74,7 +76,7 @@ export function RecipesPage(){
 
  // Paginado en el servidor (el API corta en 100) y con la búsqueda en pausa de 300 ms:
  // una receta 101 sigue apareciendo y escribir no lanza una petición por tecla.
- const recipes=useQuery({queryKey:["recipes",debouncedQ,page,size],queryFn:()=>listRecipes({q:debouncedQ,page,pageSize:size}),placeholderData:keepPreviousData});
+ const recipes=useQuery({queryKey:["recipes",organization?.id,location?.id,debouncedQ,page,size],queryFn:()=>listRecipes({q:debouncedQ,page,pageSize:size}),placeholderData:keepPreviousData});
  const ingredientDefaults=useQuery({queryKey:["recipe-inventory-options","initial"],queryFn:()=>listRecipeInventory(""),enabled:Boolean(draft)});
  const unitCatalog=useQuery({queryKey:["recipe-units",organization?.id],queryFn:listRecipeUnits,enabled:Boolean(draft),staleTime:30000});
  const units=unitCatalog.data?.items??[];
@@ -210,7 +212,7 @@ export function RecipesPage(){
     <EmptyState icon="search" title="Sin coincidencias" text="Ningún plato con receta coincide con la búsqueda."/>
    :!items.length?
     <EmptyState icon="cookingPot" title="Aún no hay recetas" text="Configura una receta para descontar insumos automáticamente al vender un plato preparado." action={canManage?<Button icon="plus" onClick={openNew}>Nueva receta</Button>:undefined}/>
-   :<><DataTable label="Listado de recetas" containerClassName="hover-scroll"><thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{items.map((r,i)=><tr className={i%2?"alternate":""} key={r.id}><td><b>{r.productName}</b></td><td>{r.yieldQuantity}</td><td>{r.itemCount}</td><td><Status active={r.active}>{r.active?"Activa":"Inactiva"}</Status></td><td>{canManage?<div className="table-actions"><RowActionButton action="edit" label={loadingId===r.productId?"Cargando receta":"Editar receta"} disabled={loadingId===r.productId||statusChange.isPending} onClick={()=>void edit(r.productId)}/><RowActionButton action={r.active?"deactivate":"activate"} stateLabel={`Estado de ${r.productName}`} label={r.active?"Desactivar receta":"Activar receta"} disabled={statusChange.isPending||loadingId===r.productId} onClick={()=>r.active?setStatusTarget(r):statusChange.mutate({productId:r.productId,active:true})}/></div>:<span className="recipe-read-only">Solo lectura</span>}</td></tr>)}</tbody></DataTable><Pagination page={page} size={size} total={recipes.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/></>}
+   :<><DataTable label="Listado de recetas" containerClassName="hover-scroll"><thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Precio sugerido</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{items.map((r,i)=><tr className={i%2?"alternate":""} key={r.id}><td><b>{r.productName}</b></td><td>{trimDecimal(r.yieldQuantity)}</td><td>{r.itemCount}</td><td>{r.suggestedPrice!=null?<>{money(r.suggestedPrice)}<small>Sin impuestos</small></>:<span className="recipe-read-only">Costo incompleto</span>}</td><td><Status active={r.active}>{r.active?"Activa":"Inactiva"}</Status></td><td>{canManage?<div className="table-actions"><RowActionButton action="edit" label={loadingId===r.productId?"Cargando receta":"Editar receta"} disabled={loadingId===r.productId||statusChange.isPending} onClick={()=>void edit(r.productId)}/><RowActionButton action={r.active?"deactivate":"activate"} stateLabel={`Estado de ${r.productName}`} label={r.active?"Desactivar receta":"Activar receta"} disabled={statusChange.isPending||loadingId===r.productId} onClick={()=>r.active?setStatusTarget(r):statusChange.mutate({productId:r.productId,active:true})}/></div>:<span className="recipe-read-only">Solo lectura</span>}</td></tr>)}</tbody></DataTable><Pagination page={page} size={size} total={recipes.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/></>}
   </section>
 
   {draft&&<div className="modal-backdrop modal-overlay-in" role="presentation">
@@ -348,6 +350,7 @@ export function RecipesPage(){
         })}
        </div>}
       </section>
+      {can("inventory.read")&&<RecipeCostPanel draft={draft} ingredients={ingredientOptions} units={units}/>}
      </div>
 
      <ModalFooter className="recipe-form-footer">
@@ -373,12 +376,13 @@ export function RecipesPage(){
 function RecipeListSkeleton(){
  return <div className="table-wrap recipe-skeleton-wrap" aria-label="Cargando recetas" aria-busy="true">
   <table className="recipe-skeleton-table">
-   <thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Estado</th><th>Acciones</th></tr></thead>
+   <thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Precio sugerido</th><th>Estado</th><th>Acciones</th></tr></thead>
    <tbody>
     {Array.from({length:5},(_,row)=><tr className={row%2?"alternate":""} key={row}>
      <td><span className="recipe-skeleton-product"><i/><small/></span></td>
      <td><i className="recipe-skeleton-number"/></td>
      <td><i className="recipe-skeleton-number short"/></td>
+     <td><i className="recipe-skeleton-number"/></td>
      <td><i className="recipe-skeleton-status"/></td>
      <td><span className="recipe-skeleton-actions"><i/><i/></span></td>
     </tr>)}

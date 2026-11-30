@@ -2,6 +2,10 @@ package domain
 
 import "time"
 
+type RecipePricingSettings struct {
+	FoodCostPercent float64 `json:"foodCostPercent"`
+}
+
 type RecipeItemView struct {
 	ID                  string `json:"id"`
 	InventoryItemID     string `json:"inventoryItemId"`
@@ -40,12 +44,13 @@ type RecipeIngredientInput struct {
 	ConsumptionFactor        string   `json:"-"`
 }
 type RecipeSummary struct {
-	ID            string    `json:"id"`
-	ProductID     string    `json:"productId"`
-	ProductName   string    `json:"productName"`
-	YieldQuantity string    `json:"yieldQuantity"`
-	Notes         string    `json:"notes"`
-	Active        bool      `json:"active"`
-	UpdatedAt     time.Time `json:"updatedAt"`
-	ItemCount     int       `json:"itemCount"`
+	ID             string    `json:"id"`
+	ProductID      string    `json:"productId"`
+	ProductName    string    `json:"productName"`
+	YieldQuantity  string    `json:"yieldQuantity"`
+	Notes          string    `json:"notes"`
+	Active         bool      `json:"active"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	ItemCount      int       `json:"itemCount"`
+	SuggestedPrice *string   `json:"suggestedPrice"`
 }

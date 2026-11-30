@@ -1,5 +1,18 @@
 # Estado e integración
 
+Recetas consulta `GET /recipes/pricing-settings`: el costo objetivo de insumos es
+general para la empresa, con valor inicial 35 %. Se edita en Mi restaurante y
+se guarda con sus acciones Guardar/Cancelar mediante `PUT` al mismo recurso,
+protegido por `organizations.manage`. La consulta se comparte por empresa para
+actualizar las sugerencias al guardar. Cada receta calcula el costo por porción
+con sus cantidades, unidades, costos promedio del local y mermas, y divide por
+el porcentaje objetivo. El precio sugerido se muestra sin impuestos, redondeado
+hacia arriba a la precisión monetaria. No modifica el precio de Carta.
+El listado incluye la columna Precio sugerido desde `GET /recipes`, calculada
+en el backend en la misma consulta paginada y por local. Si falta algún costo,
+devuelve `null` y muestra Costo incompleto. Guardar el porcentaje invalida el
+listado para refrescar las sugerencias.
+
 ## Cambio de local
 
 El selector consulta `locations/available`; el backend incluye todos los locales

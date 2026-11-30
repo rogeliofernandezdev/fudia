@@ -3,8 +3,12 @@ import type {MeasurementUnit} from "@/shared/units/measurement-unit";
 
 export type RecipeIngredient={id?:string;inventoryItemId:string;name?:string;unit?:string;quantity:string;wastePercent:string;consumptionUnit?:string;consumptionQuantity?:string;consumptionFactor?:string};
 export type Recipe={id:string;productId:string;productName:string;yieldQuantity:string;notes:string;active:boolean;updatedAt:string;items:RecipeIngredient[]};
-export type RecipeSummary={id:string;productId:string;productName:string;yieldQuantity:string;notes:string;active:boolean;updatedAt:string;itemCount:number};
+export type RecipeSummary={id:string;productId:string;productName:string;yieldQuantity:string;notes:string;active:boolean;updatedAt:string;itemCount:number;suggestedPrice:string|null};
 export type RecipeDraft={productId:string;yieldQuantity:string;notes:string;active:boolean;items:Array<{inventoryItemId:string;quantity:string;wastePercent:string;consumptionUnit?:string}>};
+
+export type RecipePricingSettings={foodCostPercent:number};
+export function getRecipePricingSettings(){return apiFetch<RecipePricingSettings>("recipes/pricing-settings")}
+export function saveRecipePricingSettings(foodCostPercent:number){return apiFetch<RecipePricingSettings>("recipes/pricing-settings",{method:"PUT",body:JSON.stringify({foodCostPercent})})}
 
 export function listRecipeUnits(){return apiFetch<{items:MeasurementUnit[]}>("inventory/units")}
 
@@ -30,7 +34,7 @@ export async function listRecipeProducts(q=""){
  ));
  return {...first,items:[...first.items,...rest.flatMap(page=>page.items)]};
 }
-type RecipeInventoryLookup={items:Array<{id:string;name:string;kind:string;unit:string;quantity:string;minimumStock:string}>;total:number;page:number;pageSize:number};
+type RecipeInventoryLookup={items:Array<{id:string;name:string;kind:string;unit:string;quantity:string;minimumStock:string;averageUnitCost:string}>;total:number;page:number;pageSize:number};
 export async function listRecipeInventory(q=""){
  const search=q.trim();
  if(!search)return apiFetch<RecipeInventoryLookup>("inventory/products?page=1&pageSize=10");
@@ -41,4 +45,18 @@ export async function listRecipeInventory(q=""){
   apiFetch<RecipeInventoryLookup>(`inventory/products?q=${encodeURIComponent(search)}&page=${index+2}&pageSize=100`)
  ));
  return {...first,items:[...first.items,...rest.flatMap(page=>page.items)]};
+}
+
+export type RecipeCostSource={price:string;items:Array<{id:string;name:string;unit:string;averageUnitCost:string|null}>};
+/** Solo lee precios y costos existentes; no guarda ni modifica la receta. */
+export async function loadRecipeCostSource(productId:string,ingredients:Array<{id:string;name:string}>):Promise<RecipeCostSource>{
+ const[product,items]=await Promise.all([
+  apiFetch<{price:string}>(`products/${encodeURIComponent(productId)}`),
+  Promise.all(ingredients.map(async ingredient=>{
+   const response=await listRecipeInventory(ingredient.name);
+   const found=response.items.find(item=>item.id===ingredient.id);
+   return{id:ingredient.id,name:found?.name??ingredient.name,unit:found?.unit??"",averageUnitCost:found?.averageUnitCost??null};
+  })),
+ ]);
+ return{price:product.price,items};
 }

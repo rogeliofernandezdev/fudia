@@ -24,6 +24,31 @@ func (a *Catalog) checkRecipes(ctx context.Context, s scope, write bool) error {
 	}
 	return nil
 }
+func (a *Catalog) RecipePricingSettings(ctx context.Context, s scope) (domain.RecipePricingSettings, error) {
+	if err := a.checkRecipes(ctx, s, false); err != nil {
+		return domain.RecipePricingSettings{}, err
+	}
+	out, err := a.repo.RecipePricingSettings(ctx, s)
+	if err != nil {
+		return out, menuFailure(apperror.Unavailable, "recipe_pricing_unavailable", "No pudimos cargar el porcentaje de costeo.")
+	}
+	return out, nil
+}
+func (a *Catalog) SaveRecipePricingSettings(ctx context.Context, s scope, in domain.RecipePricingSettings) (domain.RecipePricingSettings, error) {
+	if err := a.checkRecipes(ctx, s, true); err != nil {
+		return domain.RecipePricingSettings{}, err
+	}
+	if math.IsNaN(in.FoodCostPercent) || math.IsInf(in.FoodCostPercent, 0) || in.FoodCostPercent < 0.01 || in.FoodCostPercent > 100 || math.Abs(in.FoodCostPercent*100-math.Round(in.FoodCostPercent*100)) > 1e-7 {
+		return domain.RecipePricingSettings{}, menuFailure(apperror.Invalid, "invalid_recipe_pricing", "Indica un porcentaje mayor que 0 y hasta 100.")
+	}
+	in.FoodCostPercent = math.Round(in.FoodCostPercent*100) / 100
+	out, err := a.repo.SaveRecipePricingSettings(ctx, s, in)
+	if err != nil {
+		return out, menuFailure(apperror.Unavailable, "recipe_pricing_unavailable", "No pudimos guardar el porcentaje de costeo.")
+	}
+	_ = a.audit.Record(ctx, s, "recipe.pricing.updated", "organization", s.OrganizationID)
+	return out, nil
+}
 func (a *Catalog) Recipes(ctx context.Context, s scope, f CatalogFilter) (RecipePage, error) {
 	var out RecipePage
 	if err := a.checkRecipes(ctx, s, false); err != nil {

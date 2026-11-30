@@ -53,6 +53,8 @@ type MenuCatalogHandler interface {
 	GetProductImage(http.ResponseWriter, *http.Request)
 	AttachProductImage(http.ResponseWriter, *http.Request)
 	ListRecipes(http.ResponseWriter, *http.Request)
+	GetRecipePricingSettings(http.ResponseWriter, *http.Request)
+	SaveRecipePricingSettings(http.ResponseWriter, *http.Request)
 	GetRecipe(http.ResponseWriter, *http.Request)
 	SaveRecipe(http.ResponseWriter, *http.Request)
 	ListProductAvailability(http.ResponseWriter, *http.Request)

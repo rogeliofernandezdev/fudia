@@ -4,6 +4,13 @@ import (
 	"net/http"
 )
 
+func (a *API) getRecipePricingSettings(w http.ResponseWriter, r *http.Request) {
+	a.handlers.MenuCatalog.GetRecipePricingSettings(w, r)
+}
+func (a *API) saveRecipePricingSettings(w http.ResponseWriter, r *http.Request) {
+	a.handlers.MenuCatalog.SaveRecipePricingSettings(w, r)
+}
+
 func (a *API) listRecipes(w http.ResponseWriter, r *http.Request) {
 	a.handlers.MenuCatalog.ListRecipes(w, r)
 }

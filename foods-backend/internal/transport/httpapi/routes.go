@@ -254,6 +254,8 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/admin/purchase-receipts/{id}", a.auth(a.requirePermission("purchases.read", http.HandlerFunc(a.getPurchaseReceipt))))
 	m.Handle("POST /v1/admin/purchase-receipts/{id}/returns", a.auth(a.requirePermission("purchases.manage", http.HandlerFunc(a.createPurchaseReturn))))
 	m.Handle("GET /v1/admin/recipes", a.auth(a.requirePermission("menu.read", http.HandlerFunc(a.listRecipes))))
+	m.Handle("GET /v1/admin/recipes/pricing-settings", a.auth(a.requirePermission("menu.read", http.HandlerFunc(a.getRecipePricingSettings))))
+	m.Handle("PUT /v1/admin/recipes/pricing-settings", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.saveRecipePricingSettings))))
 	m.Handle("GET /v1/admin/recipes/{productId}", a.auth(a.requirePermission("menu.read", http.HandlerFunc(a.getRecipe))))
 	m.Handle("PUT /v1/admin/recipes/{productId}", a.auth(a.requirePermission("recipes.manage", http.HandlerFunc(a.saveRecipe))))
 	m.Handle("GET /v1/admin/expenses", a.auth(a.requirePermission("expenses.read", http.HandlerFunc(a.listExpenses))))

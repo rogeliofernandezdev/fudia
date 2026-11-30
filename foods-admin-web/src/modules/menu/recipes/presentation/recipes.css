@@ -51,11 +51,12 @@
 .recipe-read-only{color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-semibold)}
 .recipe-skeleton-wrap{overflow:hidden}
 .recipe-skeleton-table{table-layout:fixed;width:100%}
-.recipe-skeleton-table th:nth-child(1){width:38%}
-.recipe-skeleton-table th:nth-child(2){width:16%}
-.recipe-skeleton-table th:nth-child(3){width:14%}
-.recipe-skeleton-table th:nth-child(4){width:16%}
-.recipe-skeleton-table th:nth-child(5){width:16%}
+.recipe-skeleton-table th:nth-child(1){width:30%}
+.recipe-skeleton-table th:nth-child(2){width:12%}
+.recipe-skeleton-table th:nth-child(3){width:10%}
+.recipe-skeleton-table th:nth-child(4){width:18%}
+.recipe-skeleton-table th:nth-child(5){width:14%}
+.recipe-skeleton-table th:nth-child(6){width:16%}
 .recipe-skeleton-table td{height:var(--size-58);vertical-align:middle}
 .recipe-skeleton-table i,.recipe-skeleton-product small{background:var(--cloud-100);border-radius:var(--radius-control);display:block;animation:recipe-skeleton-shimmer var(--duration-ambient) ease-in-out infinite}
 .recipe-skeleton-product{width:min(var(--size-220),82%);gap:var(--space-1-5);display:grid}

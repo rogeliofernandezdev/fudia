@@ -11,6 +11,7 @@ import {useSession} from "@/providers/session-context";
 import {useAccessScope,useSubscriptionCapacity} from "@/modules/identity";
 import {TipSettingsFields,getTipSettings,tipDraftFromPolicy,type TipSettings} from "@/modules/operations/tips";
 import {LocationDeliverySection} from "@/modules/delivery";
+import {RecipePricingField,useRecipePricingSettings} from "@/modules/menu/recipes";
 import {ApiClientError} from "@/shared/api/client";
 import {ProfileLogoSlot,ProfileMenuPanel,useRestaurantProfile} from "./restaurant-profile-settings";
 import {GeographicFields} from "./geographic-fields";
@@ -33,8 +34,10 @@ function OrganizationFormSkeleton(){return <div className="organization-layout" 
 
 export function CompanySettings(){
  const{notify}=useFeedback();
- const{can}=useSession();
+ const{can,modules}=useSession();
  const canManage=can("organizations.manage");
+ const showRecipePricing=Boolean(modules?.recetas&&modules?.inventario&&can("menu.read"));
+ const recipePricing=useRecipePricingSettings(showRecipePricing);
  const client=useQueryClient();
  const query=useQuery({queryKey:["organization"],queryFn:getOrganization});
  const profile=useRestaurantProfile();
@@ -42,18 +45,18 @@ export function CompanySettings(){
  const[submitted,setSubmitted]=useState(false);
  const value={...query.data,...draft} as Organization;
  const companyDirty=Object.keys(draft).length>0;
- const dirty=companyDirty||profile.dirty;
+ const dirty=companyDirty||profile.dirty||recipePricing.dirty;
  const errors=submitted?organizationErrors(value):{};
  const save=useMutation({
   // Company first: a failed identity upload must not discard already valid legal data.
-  mutationFn:async()=>{const images=profile.dirty;if(companyDirty){client.setQueryData(["organization"],await updateOrganization(value));setDraft({});setSubmitted(false);}await profile.persist();return images;},
+  mutationFn:async()=>{const images=profile.dirty;if(companyDirty){client.setQueryData(["organization"],await updateOrganization(value));setDraft({});setSubmitted(false);}await profile.persist();await recipePricing.persist();return images;},
   onSuccess:images=>{void client.invalidateQueries({queryKey:["einvoicing-checkout"]});void client.invalidateQueries({queryKey:["einvoicing-settings"]});notify({tone:"success",title:"Cambios guardados",message:images?"Tu restaurante quedó actualizado. Las imágenes se optimizan en segundo plano.":"Los datos de tu restaurante quedaron actualizados."})},
   onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message}),
  });
  const locked=!canManage||save.isPending;
  function change<K extends keyof Organization>(key:K,value:Organization[K]){setDraft(current=>({...current,[key]:value}))}
- function cancel(){setDraft({});setSubmitted(false);profile.reset()}
- function submit(){if(!canManage||!dirty||save.isPending||profile.reading)return;setSubmitted(true);if(Object.keys(organizationErrors(value)).length)return;save.mutate()}
+ function cancel(){setDraft({});setSubmitted(false);profile.reset();recipePricing.reset()}
+ function submit(){if(!canManage||!dirty||save.isPending||profile.reading)return;setSubmitted(true);if(Object.keys(organizationErrors(value)).length||recipePricing.invalid)return;save.mutate()}
  return <><PageHeader title="Mi restaurante" description="Datos, logo y carta virtual."/>
   {query.isLoading?<OrganizationFormSkeleton/>:query.isError?<section className="panel management"><ErrorState title="No pudimos cargar la empresa" text={query.error.message} onRetry={()=>void query.refetch()} retrying={query.isFetching}/></section>:
   <form className="organization-layout" noValidate onSubmit={event=>{event.preventDefault();submit()}}>
@@ -67,6 +70,7 @@ export function CompanySettings(){
     </div>
    </OrganizationPanel>
    <ProfileMenuPanel profile={profile} disabled={locked}/>
+   {showRecipePricing&&<OrganizationPanel icon="utensils" title="Recetas"><div className="form-section-grid"><RecipePricingField state={recipePricing} disabled={locked}/></div></OrganizationPanel>}
    {canManage&&(dirty||save.isPending)&&<footer className="panel organization-savebar">
     <span><i/>Cambios sin guardar</span>
     <div><Button kind="ghost" disabled={save.isPending} onClick={cancel}>Cancelar</Button><Button type="submit" icon="check" disabled={save.isPending||profile.reading} loading={save.isPending}>{save.isPending?"Guardando…":"Guardar"}</Button></div>
