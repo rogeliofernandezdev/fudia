@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/foods-platform/foods-backend/internal/modules/platformadmin/application"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -30,6 +31,14 @@ func TestClassifyOnboardingUserError(t *testing.T) {
 			name:       "duplicate administrator email",
 			step:       onboardingStepCreateAdministrator,
 			err:        &pgconn.PgError{Code: "23505", ConstraintName: "users_organization_id_email_key"},
+			wantStatus: http.StatusConflict,
+			wantCode:   "admin_email_already_registered",
+			wantOK:     true,
+		},
+		{
+			name:       "duplicate administrator email across organizations",
+			step:       onboardingStepCreateAdministrator,
+			err:        application.ErrEmailAlreadyRegistered,
 			wantStatus: http.StatusConflict,
 			wantCode:   "admin_email_already_registered",
 			wantOK:     true,

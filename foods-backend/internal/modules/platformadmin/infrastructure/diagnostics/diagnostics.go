@@ -15,6 +15,9 @@ import (
 type Diagnostics struct{}
 
 func (Diagnostics) Classify(err error) application.FailureCategory {
+	if errors.Is(err, application.ErrEmailAlreadyRegistered) {
+		return application.FailureEmail
+	}
 	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, subscriptioncontracts.ErrNotFound) {
 		return application.FailureMissing
 	}

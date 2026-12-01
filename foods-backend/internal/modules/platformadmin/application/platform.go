@@ -16,6 +16,7 @@ import (
 
 var ErrNotFound = errors.New("platform record not found")
 var ErrConflict = errors.New("platform record conflict")
+var ErrEmailAlreadyRegistered = errors.New("admin email already registered")
 
 type scope = requestscope.Scope
 type Filter struct {

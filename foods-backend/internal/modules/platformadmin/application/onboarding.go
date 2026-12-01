@@ -94,7 +94,7 @@ func ClassifyOnboardingUserError(step string, category FailureCategory, err erro
 	case FailureTaxID:
 		return apperror.New(apperror.Conflict, "tax_id_already_registered", "La identificación fiscal ya está registrada en otra empresa."), true
 	case FailureEmail:
-		return apperror.New(apperror.Conflict, "admin_email_already_registered", "El correo del administrador ya está registrado en esta empresa."), true
+		return apperror.New(apperror.Conflict, "admin_email_already_registered", "El correo del administrador ya está registrado en otra cuenta. Usa un correo diferente."), true
 	case FailureLocationCode:
 		return apperror.New(apperror.Conflict, "location_code_already_registered", "El código del local ya está registrado en esta empresa."), true
 	}

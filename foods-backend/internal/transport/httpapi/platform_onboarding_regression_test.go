@@ -134,6 +134,38 @@ func TestPlatformOnboardingReportsDuplicateTaxID(t *testing.T) {
 	}
 }
 
+func TestPlatformOnboardingReportsDuplicateAdminEmailAcrossOrganizations(t *testing.T) {
+	pool := integrationPool(t)
+	actor := seedInventoryScope(t, pool)
+	api := New(pool)
+	nonce := time.Now().UnixNano()
+	email := fmt.Sprintf("unique-owner-%d@example.test", nonce)
+
+	create := func(taxID, adminEmail string) *httptest.ResponseRecorder {
+		body := seededOnboardingBody(t, pool, "emprende", taxID, adminEmail)
+		req := httptest.NewRequest("POST", "/v1/platform/organizations", bytes.NewReader(body))
+		req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, actor))
+		rec := httptest.NewRecorder()
+		api.onboardTenant(rec, req)
+		return rec
+	}
+
+	firstTaxID := fmt.Sprintf("%011d", (nonce+1)%100000000000)
+	if first := create(firstTaxID, email); first.Code != 201 {
+		t.Fatalf("first onboarding: %d %s", first.Code, first.Body.String())
+	}
+
+	secondTaxID := fmt.Sprintf("%011d", (nonce+2)%100000000000)
+	second := create(secondTaxID, strings.ToUpper(email))
+	if second.Code != 409 || !strings.Contains(second.Body.String(), "admin_email_already_registered") {
+		t.Fatalf("duplicate admin email across restaurants must be rejected with 409: %d %s", second.Code, second.Body.String())
+	}
+	var createdSecond int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM organizations WHERE tax_id=$1`, secondTaxID).Scan(&createdSecond); err != nil || createdSecond != 0 {
+		t.Fatalf("rejected onboarding must not leave an organization behind: %d %v", createdSecond, err)
+	}
+}
+
 func TestPlatformOnboardingAcceptsDatabaseOnlyCountryAndCurrency(t *testing.T) {
 	pool := integrationPool(t)
 	actor := seedInventoryScope(t, pool)

@@ -51,7 +51,7 @@ export function PlatformOnboardingPage(){
   const loadError=context.error instanceof Error?context.error.message:"";
   const firstPlanId=ctx?.plans[0]?.id??"";
 
-  const{register,control,setValue,getValues,trigger,reset,handleSubmit,formState:{errors}}=useForm<PlatformOnboardingDraft>({
+  const{register,control,setValue,setError,getValues,trigger,reset,handleSubmit,formState:{errors}}=useForm<PlatformOnboardingDraft>({
     defaultValues:blank,resolver:onboardingResolver,mode:"onSubmit",reValidateMode:"onChange",
   });
   const[planId,billingCycle,address,latitude,longitude,districtCode]=useWatch({control,name:["planId","billingCycle","address","latitude","longitude","districtCode"]});
@@ -92,7 +92,11 @@ export function PlatformOnboardingPage(){
       reset({...blank,planId:firstPlanId,country:country?.code??"",currency,timezone:country?.defaultTimezone??""});
       setStep(0);setReached(0);
     },
-    onError:e=>{const message=e instanceof ApiClientError&&e.status>=500&&e.correlationId?`${e.message} Código de seguimiento: ${e.correlationId}`:e.message;notify({tone:"danger",title:createdId?"Restaurante creado; falta guardar la identidad":"No se pudo registrar",message})},
+    onError:e=>{
+      if(e instanceof ApiClientError&&e.code==="admin_email_already_registered"){setStep(lastStep);setError("adminEmail",{type:"server",message:e.message},{shouldFocus:true});}
+      const message=e instanceof ApiClientError&&e.status>=500&&e.correlationId?`${e.message} Código de seguimiento: ${e.correlationId}`:e.message;
+      notify({tone:"danger",title:createdId?"Restaurante creado; falta guardar la identidad":"No se pudo registrar",message});
+    },
   });
 
   function goTo(index:number){if(index<=reached)setStep(index)}

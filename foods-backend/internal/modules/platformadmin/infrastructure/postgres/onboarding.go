@@ -17,6 +17,19 @@ import (
 // batch cada sentencia sí ve la anterior y ubica la empresa por su tax_id único.
 func (r *Platform) CreateTenant(ctx context.Context, s scope, in domain.TenantOnboardingInput, currency orgcontracts.CurrencyOption, hash string) (domain.TenantRecords, error) {
 	var out domain.TenantRecords
+	var emailTaken bool
+	if err := r.db(ctx).QueryRow(ctx, `
+		WITH locked AS (
+			SELECT pg_advisory_xact_lock(hashtextextended('onboarding_email:' || lower($1), 0))
+		)
+		SELECT EXISTS(SELECT 1 FROM users WHERE lower(email)=lower($1))
+		FROM locked
+	`, in.AdminEmail).Scan(&emailTaken); err != nil {
+		return out, &application.TenantCreateError{Step: application.TenantStepAdministrator, Err: err}
+	}
+	if emailTaken {
+		return out, &application.TenantCreateError{Step: application.TenantStepAdministrator, Err: application.ErrEmailAlreadyRegistered}
+	}
 	batch := &pgx.Batch{}
 	batch.Queue(`INSERT INTO organizations(legal_name,trade_name,tax_id,timezone,founded_on) VALUES($1,$2,$3,$4,NULLIF($5,'')::date) RETURNING id`, in.LegalName, in.TradeName, in.TaxID, in.Timezone, in.FoundedOn)
 	batch.Queue(`
