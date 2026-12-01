@@ -8,13 +8,15 @@ import {useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Skeleton} from "@/design-system/skeleton";
 import {createLookupSelectStyles} from "@/design-system/search-select-styles";
-import {Button,ConfirmDialog,Pagination,SearchField,EmptyState,ErrorState,FieldLabel,Icon,Input,Select,PageHeader,RowActionButton,Status,Textarea,Tooltip,ModalHeader,ModalFooter,ModalForm} from "@/design-system";
+import {Button,ConfirmDialog,Pagination,SearchField,EmptyState,ErrorState,FieldLabel,Icon,InlineNotice,Input,Select,PageHeader,RowActionButton,Status,Textarea,Tooltip,ModalHeader,ModalFooter,ModalForm} from "@/design-system";
 import {compatibleMeasurementUnits,convertMeasurementQuantity,suggestedRecipeUnit} from "@/shared/units/measurement-unit";
 import {stockStatus} from "@/shared/stock-status";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {isPermissionError,missingPermissionLabel} from "@/shared/api/client";
+import {evaluateDraftRecipeCapacity} from "../domain/recipe-capacity";
 import {
  getRecipe,
+ getRecipeProductAvailability,
  listRecipeInventory,
  listRecipeProducts,
  listRecipes,
@@ -79,6 +81,12 @@ export function RecipesPage(){
  const recipes=useQuery({queryKey:["recipes",organization?.id,location?.id,debouncedQ,page,size],queryFn:()=>listRecipes({q:debouncedQ,page,pageSize:size}),placeholderData:keepPreviousData});
  const ingredientDefaults=useQuery({queryKey:["recipe-inventory-options","initial"],queryFn:()=>listRecipeInventory(""),enabled:Boolean(draft)});
  const unitCatalog=useQuery({queryKey:["recipe-units",organization?.id],queryFn:listRecipeUnits,enabled:Boolean(draft),staleTime:30000});
+ const productAvailability=useQuery({
+  queryKey:["recipe-product-availability",organization?.id,location?.id,draft?.productId],
+  queryFn:()=>getRecipeProductAvailability(draft?.productId??""),
+  enabled:Boolean(draft?.productId),
+  staleTime:0,
+ });
  const units=unitCatalog.data?.items??[];
  // Sin «Ver inventario» no se puede listar ni buscar insumos: se explica qué falta y no se ofrece reintentar.
  const ingredientsForbidden=isPermissionError(ingredientDefaults.error);
@@ -94,7 +102,7 @@ export function RecipesPage(){
    setProductOption(null);
    setIngredientOptions({});
    setAttempted(false);
-   void qc.invalidateQueries({queryKey:["recipes"]});
+   for(const key of ["recipes","product-availability","products","order-catalog","combos","dashboard"])void qc.invalidateQueries({queryKey:[key]});
    notify({tone:"success",title:"Receta guardada",message:r.productName+" ya usa la configuración de consumo indicada."});
   },
   onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message}),
@@ -118,7 +126,7 @@ export function RecipesPage(){
   },
   onSuccess:(_,variables)=>{
    setStatusTarget(null);
-   void qc.invalidateQueries({queryKey:["recipes"]});
+   for(const key of ["recipes","product-availability","products","order-catalog","combos","dashboard"])void qc.invalidateQueries({queryKey:[key]});
    notify({
     tone:"success",
     title:variables.active?"Receta activada":"Receta desactivada",
@@ -201,6 +209,14 @@ export function RecipesPage(){
  // Al desactivar o filtrar, la página actual puede quedar más allá del total: vuelve a la última.
  const lastPage=Math.max(1,Math.ceil((recipes.data?.total??0)/size));
  if(recipes.data&&page>lastPage)setPage(lastPage);
+ const selectedAvailability=productAvailability.data??null;
+ const pendingTodayPortions=selectedAvailability&&selectedAvailability.quantityControl==="portions"&&selectedAvailability.manualStatus!=="sold_out"&&selectedAvailability.portionQuantity!=null
+  ?Math.max(0,selectedAvailability.portionQuantity-selectedAvailability.soldQuantity)
+  :0;
+ const draftCapacity=draft&&draft.active&&draft.items.length>0&&units.length>0
+  ?evaluateDraftRecipeCapacity(draft.yieldQuantity,draft.items,ingredientOptions,units)
+  :null;
+ const draftShortage=draftCapacity?.complete&&pendingTodayPortions>0?draftCapacity.check(pendingTodayPortions):null;
 
  return <>
   <PageHeader
@@ -357,6 +373,8 @@ export function RecipesPage(){
         })}
        </div>}
       </section>
+      {draftShortage?<InlineNotice className="recipe-capacity-notice" tone="danger" title="El cupo de hoy supera el stock de insumos">{`${productOption?.label??"Este plato"} tiene ${pendingTodayPortions} ${pendingTodayPortions===1?"porción pendiente":"porciones pendientes"} hoy, pero el stock actual de ${draftShortage.ingredientName} (${draftShortage.available} ${draftShortage.unit}) ${draftShortage.maxPortions===0?"no alcanza":`solo alcanza para ${draftShortage.maxPortions}`} (necesitas ${draftShortage.required} ${draftShortage.unit}). Ajusta el cupo en Disponibilidad o registra stock en Inventario.`}</InlineNotice>
+      :draftCapacity?.complete&&pendingTodayPortions>0&&draftCapacity.maxPortions!=null?<InlineNotice className="recipe-capacity-notice" tone="info" title="Cupo compatible con los insumos">{`Cupo pendiente hoy: ${pendingTodayPortions} ${pendingTodayPortions===1?"porción":"porciones"}. Con el stock actual alcanzan hasta ${draftCapacity.maxPortions} ${draftCapacity.maxPortions===1?"porción":"porciones"}${draftCapacity.limitingIngredient?` (${draftCapacity.limitingIngredient})`:""}.`}</InlineNotice>:null}
       {can("inventory.read")&&<RecipeCostPanel draft={draft} ingredients={ingredientOptions} units={units}/>}
      </div>
 

@@ -15,6 +15,9 @@ export type AvailabilityItem={
   inventoryUnit:string|null;
   note:string;
   businessDate:string;
+  hasRecipe?:boolean;
+  recipeMaxPortions?:number|null;
+  recipeLimitingIngredient?:string|null;
 };
 /** Motivo de un toque del catálogo cerrado del API. «other» exige detalle. */
 export type AvailabilityReasonOption={value:string;label:string};

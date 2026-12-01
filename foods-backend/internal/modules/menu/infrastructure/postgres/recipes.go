@@ -9,8 +9,174 @@ import (
 
 func (r *Catalog) RecipeModules(ctx context.Context, s scope) (bool, bool, error) {
 	var recipes, inventory bool
-	err := r.db(ctx).QueryRow(ctx, `SELECT COALESCE((SELECT active FROM organization_modules WHERE organization_id=$1 AND module_key='recetas'),true),COALESCE((SELECT active FROM organization_modules WHERE organization_id=$1 AND module_key='inventario'),true)`, s.OrganizationID).Scan(&recipes, &inventory)
+	err := r.db(ctx).QueryRow(ctx, `
+		SELECT COALESCE((
+		         SELECT m.active AND (sub.organization_id IS NULL OR (sub.status<>'cancelled' AND m.module_key=ANY(pl.module_keys)))
+		         FROM organization_modules m
+		         LEFT JOIN organization_subscriptions sub ON sub.organization_id=m.organization_id
+		         LEFT JOIN subscription_plans pl ON pl.id=sub.plan_id
+		         WHERE m.organization_id=$1 AND m.module_key='recetas'
+		       ), true),
+		       COALESCE((
+		         SELECT m.active AND (sub.organization_id IS NULL OR (sub.status<>'cancelled' AND m.module_key=ANY(pl.module_keys)))
+		         FROM organization_modules m
+		         LEFT JOIN organization_subscriptions sub ON sub.organization_id=m.organization_id
+		         LEFT JOIN subscription_plans pl ON pl.id=sub.plan_id
+		         WHERE m.organization_id=$1 AND m.module_key='inventario'
+		       ), true)`, s.OrganizationID).Scan(&recipes, &inventory)
 	return recipes, inventory, err
+}
+
+func (r *Catalog) ProductRecipeStock(ctx context.Context, s scope, productID string) (string, []domain.RecipeCapacityIngredient, bool, error) {
+	var recipeID, yield string
+	err := r.db(ctx).QueryRow(ctx, `
+		SELECT id::text, yield_quantity::text
+		FROM product_recipes
+		WHERE organization_id=$1 AND product_id=$2 AND active
+		FOR SHARE`, s.OrganizationID, productID).Scan(&recipeID, &yield)
+	if err != nil {
+		if menuError(err) == application.ErrNotFound {
+			return "", nil, false, nil
+		}
+		return "", nil, false, menuError(err)
+	}
+	lockRows, err := r.db(ctx).Query(ctx, `
+		SELECT sb.inventory_item_id::text
+		FROM stock_balances sb
+		WHERE sb.organization_id=$1 AND sb.location_id=$2
+		  AND sb.inventory_item_id IN (
+		    SELECT ri.inventory_item_id FROM product_recipe_items ri
+		    WHERE ri.recipe_id=$3 AND ri.organization_id=$1
+		  )
+		ORDER BY sb.inventory_item_id
+		FOR SHARE`, s.OrganizationID, s.LocationID, recipeID)
+	if err != nil {
+		return "", nil, false, err
+	}
+	for lockRows.Next() {
+	}
+	lockErr := lockRows.Err()
+	lockRows.Close()
+	if lockErr != nil {
+		return "", nil, false, lockErr
+	}
+	rows, err := r.db(ctx).Query(ctx, `
+		SELECT ri.inventory_item_id::text, COALESCE(p.name, ii.name), ii.unit,
+		       COALESCE(ri.consumption_unit, ii.unit), COALESCE(ri.consumption_factor, 1)::text,
+		       ri.quantity::text, ri.waste_percent::text, COALESCE(sb.quantity, 0)::text
+		FROM product_recipe_items ri
+		JOIN inventory_items ii ON ii.id=ri.inventory_item_id AND ii.organization_id=ri.organization_id
+		LEFT JOIN products p ON p.id=ii.product_id AND p.organization_id=ii.organization_id
+		LEFT JOIN stock_balances sb ON sb.organization_id=ri.organization_id AND sb.location_id=$2 AND sb.inventory_item_id=ri.inventory_item_id
+		WHERE ri.recipe_id=$3 AND ri.organization_id=$1
+		ORDER BY COALESCE(p.name, ii.name), ri.inventory_item_id`,
+		s.OrganizationID, s.LocationID, recipeID)
+	if err != nil {
+		return "", nil, false, err
+	}
+	defer rows.Close()
+	items := []domain.RecipeCapacityIngredient{}
+	for rows.Next() {
+		var x domain.RecipeCapacityIngredient
+		if err = rows.Scan(&x.InventoryItemID, &x.Name, &x.Unit, &x.ConsumptionUnit, &x.ConsumptionFactor, &x.Quantity, &x.WastePercent, &x.AvailableStock); err != nil {
+			return "", nil, false, err
+		}
+		items = append(items, x)
+	}
+	return yield, items, true, rows.Err()
+}
+
+func (r *Catalog) RecipeIngredientStocks(ctx context.Context, s scope, itemIDs []string) (map[string]domain.RecipeCapacityIngredient, error) {
+	out := map[string]domain.RecipeCapacityIngredient{}
+	if len(itemIDs) == 0 {
+		return out, nil
+	}
+	lockRows, err := r.db(ctx).Query(ctx, `
+		SELECT sb.inventory_item_id::text
+		FROM stock_balances sb
+		WHERE sb.organization_id=$1 AND sb.location_id=$2 AND sb.inventory_item_id=ANY($3::uuid[])
+		ORDER BY sb.inventory_item_id
+		FOR SHARE`, s.OrganizationID, s.LocationID, itemIDs)
+	if err != nil {
+		return nil, err
+	}
+	for lockRows.Next() {
+	}
+	lockErr := lockRows.Err()
+	lockRows.Close()
+	if lockErr != nil {
+		return nil, lockErr
+	}
+	rows, err := r.db(ctx).Query(ctx, `
+		SELECT ii.id::text, COALESCE(p.name, ii.name), ii.unit, COALESCE(sb.quantity, 0)::text
+		FROM inventory_items ii
+		LEFT JOIN products p ON p.id=ii.product_id AND p.organization_id=ii.organization_id
+		LEFT JOIN stock_balances sb ON sb.organization_id=ii.organization_id AND sb.location_id=$2 AND sb.inventory_item_id=ii.id
+		WHERE ii.organization_id=$1 AND ii.id=ANY($3::uuid[])
+		ORDER BY ii.id`, s.OrganizationID, s.LocationID, itemIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var x domain.RecipeCapacityIngredient
+		if err = rows.Scan(&x.InventoryItemID, &x.Name, &x.Unit, &x.AvailableStock); err != nil {
+			return nil, err
+		}
+		out[x.InventoryItemID] = x
+	}
+	return out, rows.Err()
+}
+
+func (r *Catalog) RecipeCapacities(ctx context.Context, s scope, productIDs []string) (map[string]domain.RecipeCapacity, error) {
+	out := map[string]domain.RecipeCapacity{}
+	if len(productIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.db(ctx).Query(ctx, `
+		SELECT pr.product_id::text, pr.yield_quantity::text,
+		       ri.inventory_item_id::text, COALESCE(p.name, ii.name), ii.unit,
+		       COALESCE(ri.consumption_unit, ii.unit), COALESCE(ri.consumption_factor, 1)::text,
+		       ri.quantity::text, ri.waste_percent::text, COALESCE(sb.quantity, 0)::text
+		FROM product_recipes pr
+		JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
+		JOIN inventory_items ii ON ii.id=ri.inventory_item_id AND ii.organization_id=ri.organization_id
+		LEFT JOIN products p ON p.id=ii.product_id AND p.organization_id=ii.organization_id
+		LEFT JOIN stock_balances sb ON sb.organization_id=ri.organization_id AND sb.location_id=$2 AND sb.inventory_item_id=ri.inventory_item_id
+		WHERE pr.organization_id=$1 AND pr.product_id=ANY($3::uuid[]) AND pr.active
+		ORDER BY pr.product_id, COALESCE(p.name, ii.name), ri.inventory_item_id`,
+		s.OrganizationID, s.LocationID, productIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type group struct {
+		yield string
+		items []domain.RecipeCapacityIngredient
+	}
+	byProduct := map[string]*group{}
+	for rows.Next() {
+		var productID, yield string
+		var x domain.RecipeCapacityIngredient
+		if err = rows.Scan(&productID, &yield, &x.InventoryItemID, &x.Name, &x.Unit, &x.ConsumptionUnit, &x.ConsumptionFactor, &x.Quantity, &x.WastePercent, &x.AvailableStock); err != nil {
+			return nil, err
+		}
+		g := byProduct[productID]
+		if g == nil {
+			g = &group{yield: yield}
+			byProduct[productID] = g
+		}
+		g.items = append(g.items, x)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	for productID, g := range byProduct {
+		if cap, ok := domain.EvaluateRecipeCapacity(g.yield, g.items); ok {
+			out[productID] = cap
+		}
+	}
+	return out, nil
 }
 
 func (r *Catalog) RecipePricingSettings(ctx context.Context, s scope) (domain.RecipePricingSettings, error) {

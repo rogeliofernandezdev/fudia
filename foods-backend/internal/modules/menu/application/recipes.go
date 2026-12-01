@@ -7,15 +7,35 @@ import (
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
+	"sort"
+	"strconv"
 	"strings"
 )
 
-func (a *Catalog) checkRecipes(ctx context.Context, s scope, write bool) error {
+func (a *Catalog) recipesEnabled(ctx context.Context, s scope) (bool, error) {
+	if a.access != nil {
+		recipes, err := a.access.ModuleEntitled(ctx, s.OrganizationID, "recetas")
+		if err != nil {
+			return false, err
+		}
+		if !recipes {
+			return false, nil
+		}
+		return a.access.ModuleEntitled(ctx, s.OrganizationID, "inventario")
+	}
 	recipes, inventory, err := a.repo.RecipeModules(ctx, s)
+	if err != nil {
+		return false, err
+	}
+	return recipes && inventory, nil
+}
+
+func (a *Catalog) checkRecipes(ctx context.Context, s scope, write bool) error {
+	enabled, err := a.recipesEnabled(ctx, s)
 	if err != nil {
 		return menuFailure(apperror.Unavailable, "module_unavailable", "No pudimos validar el módulo de recetas.")
 	}
-	if !recipes || !inventory {
+	if !enabled {
 		message := "El módulo Recetas no está habilitado para esta empresa."
 		if write {
 			message = "Habilita Recetas antes de configurarlas."
@@ -131,6 +151,48 @@ func (a *Catalog) SaveRecipe(ctx context.Context, s scope, productID string, in 
 			return result, unitErr
 		}
 		x.BaseQuantity, x.ConsumptionQuantityValue, x.ConsumptionUnit, x.ConsumptionFactor = normalized.BaseQuantity, normalized.ConsumptionQuantity, normalized.ConsumptionUnit, normalized.Factor
+	}
+	if in.Active && control == "portions" {
+		day, dayErr := a.repo.BusinessDate(tx.Context(), s)
+		if dayErr != nil {
+			return result, menuFailure(apperror.Unavailable, "recipe_unavailable", "No pudimos determinar la fecha operativa del local.")
+		}
+		currentPortionQuantity, soldQuantity, currentStatus, _, availErr := a.repo.LockDailyAvailability(tx.Context(), s, productID, day)
+		if availErr != nil && !errors.Is(availErr, ErrNotFound) {
+			return result, menuFailure(apperror.Unavailable, "recipe_unavailable", "No pudimos validar la disponibilidad actual del plato.")
+		}
+		if availErr == nil && currentStatus != "sold_out" && currentPortionQuantity != nil {
+			pending := *currentPortionQuantity - soldQuantity
+			if pending > 0 {
+				itemIDs := make([]string, 0, len(in.Items))
+				for _, x := range in.Items {
+					itemIDs = append(itemIDs, x.InventoryItemID)
+				}
+				sort.Strings(itemIDs)
+				stocks, stockErr := a.repo.RecipeIngredientStocks(tx.Context(), s, itemIDs)
+				if stockErr != nil {
+					return result, menuFailure(apperror.Unavailable, "recipe_unavailable", "No pudimos validar las existencias actuales de los insumos.")
+				}
+				candidates := make([]domain.RecipeCapacityIngredient, 0, len(in.Items))
+				for _, x := range in.Items {
+					stock := stocks[x.InventoryItemID]
+					candidates = append(candidates, domain.RecipeCapacityIngredient{
+						InventoryItemID:   x.InventoryItemID,
+						Name:              stock.Name,
+						Unit:              stock.Unit,
+						ConsumptionUnit:   x.ConsumptionUnit,
+						ConsumptionFactor: x.ConsumptionFactor,
+						Quantity:          x.BaseQuantity,
+						WastePercent:      strconv.FormatFloat(x.WastePercent, 'f', -1, 64),
+						AvailableStock:    stock.AvailableStock,
+					})
+				}
+				yieldStr := strconv.FormatFloat(in.YieldQuantity, 'f', -1, 64)
+				if shortage := domain.CheckRecipeStockForPortions(pending, yieldStr, candidates); shortage != nil {
+					return result, menuFailure(apperror.Conflict, "insufficient_recipe_stock", domain.FormatSaveRecipeShortage(productName, pending, *shortage))
+				}
+			}
+		}
 	}
 	var recipeID string
 	err = func() error {

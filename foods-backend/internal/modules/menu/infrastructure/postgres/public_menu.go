@@ -93,7 +93,7 @@ func (r *Catalog) PublicCombo(ctx context.Context, s scope, id string, day time.
 		Scan(&out.Name, &out.Description, &out.Price, &out.ImageURL, &available)
 	return out, available, menuError(err)
 }
-func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day time.Time) ([]domain.PublicComboGroup, error) {
+func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day time.Time, recipesEnabled bool) ([]domain.PublicComboGroup, error) {
 	groupRows, err := r.db(ctx).Query(ctx, `
 		SELECT id::text,name,required,min_selections,max_selections
 		FROM menu_combo_groups
@@ -151,6 +151,17 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			         ),0) > 0)
 			       )
 			       AND (
+			         NOT $6 OR NOT EXISTS (
+			           SELECT 1
+			           FROM product_recipes pr
+			           JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
+			           LEFT JOIN stock_balances rsb
+			             ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id
+			           WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active
+			             AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100)
+			         )
+			       )
+			       AND (
 			         o.default_quota IS NULL OR
 			         COALESCE((
 			           SELECT sum(oi.qty)
@@ -176,7 +187,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			 AND pa.product_id=p.id AND pa.business_date=$4
 			WHERE o.group_id=ANY($1::uuid[]) AND o.organization_id=$2
 			ORDER BY o.group_id,o.sort_order,o.id
-		`, groupIDs, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), database.UUIDArg(id))
+		`, groupIDs, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), database.UUIDArg(id), recipesEnabled)
 	if err != nil {
 		return nil, err
 	}

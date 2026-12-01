@@ -62,7 +62,7 @@ export function InventoryPage(){
  });
  const transferSave=useMutation({
   mutationFn:createInventoryTransfer,
-  onSuccess:result=>{setTransferOpen(false);void client.invalidateQueries({queryKey:["inventory"]});void client.invalidateQueries({queryKey:["inventory-movements"]});notify({tone:"success",title:"Transferencia registrada",message:"El stock se movió a "+result.toLocationName+"."})},
+  onSuccess:result=>{setTransferOpen(false);for(const key of ["inventory","inventory-movements","product-availability","products","order-catalog","combos"])void client.invalidateQueries({queryKey:[key]});notify({tone:"success",title:"Transferencia registrada",message:"El stock se movió a "+result.toLocationName+"."})},
   onError:error=>notify({tone:"danger",title:"No se pudo transferir",message:error.message}),
  });
 
@@ -70,8 +70,7 @@ export function InventoryPage(){
   mutationFn:({draft,key}:{draft:InventoryAdjustmentDraft;key:string})=>createInventoryAdjustment(draft,key),
   onSuccess:result=>{
    setAdjustmentOpen(false);
-   void client.invalidateQueries({queryKey:["inventory"]});
-   void client.invalidateQueries({queryKey:["inventory-movements"]});
+   for(const key of ["inventory","inventory-movements","product-availability","products","order-catalog","combos"])void client.invalidateQueries({queryKey:[key]});
    const message=result.movementType==="cost_adjustment"
     ?`${result.name}: costo actualizado a ${currency.symbol} ${formatRegionalNumber(result.averageUnitCost,location?.country,{minimumFractionDigits:2,maximumFractionDigits:4})} por ${result.unit}.`
     :`${result.name}: ${result.movementType==="entry"?"+":"-"}${formatRegionalNumber(result.quantity,location?.country,{maximumFractionDigits:6})} ${result.unit}. Saldo ${formatRegionalNumber(result.stockAfter,location?.country,{maximumFractionDigits:6})} ${result.unit}.`;

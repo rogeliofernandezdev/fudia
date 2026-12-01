@@ -91,9 +91,20 @@ const comboShortSQL = `
 		              AND COALESCE(pa.sold_quantity,0) < pa.portion_quantity)
 		          OR (p.quantity_control='inventory' AND COALESCE(sb.quantity,0) > 0)
 		        )
+		        AND (
+		          NOT $5 OR NOT EXISTS (
+		            SELECT 1
+		            FROM product_recipes pr
+		            JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
+		            LEFT JOIN stock_balances rsb
+		              ON rsb.organization_id=ri.organization_id AND rsb.location_id=$3 AND rsb.inventory_item_id=ri.inventory_item_id
+		            WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active
+		              AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100)
+		          )
+		        )
 		    ) < GREATEST(g.min_selections, CASE WHEN g.required THEN 1 ELSE 0 END)`
 
-func (r *Catalog) ComboAvailable(ctx context.Context, s scope, comboProductID string, day time.Time) (bool, error) {
+func (r *Catalog) ComboAvailable(ctx context.Context, s scope, comboProductID string, day time.Time, recipesEnabled bool) (bool, error) {
 	var available bool
 	err := r.db(ctx).QueryRow(ctx, `
 		SELECT NOT EXISTS (
@@ -101,14 +112,14 @@ func (r *Catalog) ComboAvailable(ctx context.Context, s scope, comboProductID st
 		  FROM menu_combo_groups g
 		  WHERE g.combo_product_id=$1 AND g.organization_id=$2 AND g.required
 		`+comboShortSQL+`
-		)`, comboProductID, s.OrganizationID, s.LocationID, day.Format("2006-01-02")).Scan(&available)
+		)`, comboProductID, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), recipesEnabled).Scan(&available)
 	return available, err
 }
 
 // BlockedCombos devuelve, de los menús indicados, los que hoy no se pueden vender
 // porque algún grupo obligatorio se quedó sin opciones. Una consulta para toda la
 // página (antes, una por menú en la carta de Concierge y en Disponibilidad).
-func (r *Catalog) BlockedCombos(ctx context.Context, s scope, comboProductIDs []string, day time.Time) (map[string]bool, error) {
+func (r *Catalog) BlockedCombos(ctx context.Context, s scope, comboProductIDs []string, day time.Time, recipesEnabled bool) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(comboProductIDs) == 0 {
 		return out, nil
@@ -117,7 +128,7 @@ func (r *Catalog) BlockedCombos(ctx context.Context, s scope, comboProductIDs []
 		SELECT DISTINCT g.combo_product_id::text
 		FROM menu_combo_groups g
 		WHERE g.combo_product_id=ANY($1::uuid[]) AND g.organization_id=$2 AND g.required
-		`+comboShortSQL, comboProductIDs, s.OrganizationID, s.LocationID, day.Format("2006-01-02"))
+		`+comboShortSQL, comboProductIDs, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), recipesEnabled)
 	if err != nil {
 		return nil, err
 	}

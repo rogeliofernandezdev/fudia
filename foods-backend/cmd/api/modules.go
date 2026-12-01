@@ -132,6 +132,8 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 
 	accessRepo := subscriptionpg.NewAccess(db)
 	access := subscriptionapp.NewAccess(accessRepo)
+	stock.WithModuleAccess(access)
+	menu.WithModuleAccess(access)
 	subscriptions := subscriptionapp.New(subscriptionpg.New(db), work, audit)
 	organizations := orgapp.New(orgpg.New(db), work, access, audit)
 	profiles := orgapp.NewRestaurantProfiles(orgpg.NewRestaurantProfiles(db), menu.RestaurantMedia())

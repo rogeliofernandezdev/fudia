@@ -45,7 +45,21 @@ func (r *Stock) LockQuantityProducts(ctx context.Context, s scope, productIDs []
 }
 func (r *Stock) RecipeModules(ctx context.Context, s scope) (bool, bool, error) {
 	var recipes, inventory bool
-	err := r.db(ctx).QueryRow(ctx, `SELECT COALESCE((SELECT active FROM organization_modules WHERE organization_id=$1 AND module_key='recetas'),true),COALESCE((SELECT active FROM organization_modules WHERE organization_id=$1 AND module_key='inventario'),true)`, s.OrganizationID).Scan(&recipes, &inventory)
+	err := r.db(ctx).QueryRow(ctx, `
+		SELECT COALESCE((
+		         SELECT m.active AND (sub.organization_id IS NULL OR (sub.status<>'cancelled' AND m.module_key=ANY(pl.module_keys)))
+		         FROM organization_modules m
+		         LEFT JOIN organization_subscriptions sub ON sub.organization_id=m.organization_id
+		         LEFT JOIN subscription_plans pl ON pl.id=sub.plan_id
+		         WHERE m.organization_id=$1 AND m.module_key='recetas'
+		       ), true),
+		       COALESCE((
+		         SELECT m.active AND (sub.organization_id IS NULL OR (sub.status<>'cancelled' AND m.module_key=ANY(pl.module_keys)))
+		         FROM organization_modules m
+		         LEFT JOIN organization_subscriptions sub ON sub.organization_id=m.organization_id
+		         LEFT JOIN subscription_plans pl ON pl.id=sub.plan_id
+		         WHERE m.organization_id=$1 AND m.module_key='inventario'
+		       ), true)`, s.OrganizationID).Scan(&recipes, &inventory)
 	return recipes, inventory, err
 }
 func (r *Stock) ActiveRecipes(ctx context.Context, s scope, productIDs []string) (map[string]domain.ActiveRecipe, error) {

@@ -30,11 +30,15 @@ type StockFilter struct {
 	Scope      string
 	Page, Size int
 }
+type ModuleEntitlement interface {
+	ModuleEntitled(ctx context.Context, org, key string) (bool, error)
+}
 type Stock struct {
 	repo         StockRepository
 	work         unitofwork.Manager
 	audit        audit.Repository
 	productNames menucontracts.ProductNames
+	access       ModuleEntitlement
 }
 
 func NewStock(repo StockRepository, work unitofwork.Manager, audit audit.Repository) *Stock {
@@ -42,6 +46,10 @@ func NewStock(repo StockRepository, work unitofwork.Manager, audit audit.Reposit
 }
 func (a *Stock) WithProductNames(names menucontracts.ProductNames) *Stock {
 	a.productNames = names
+	return a
+}
+func (a *Stock) WithModuleAccess(access ModuleEntitlement) *Stock {
+	a.access = access
 	return a
 }
 func stockFailure(kind apperror.Kind, code, message string) error {

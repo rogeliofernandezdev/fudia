@@ -168,13 +168,30 @@ func orderMovementNote(movementType string) string {
 		return "Salida automática por venta"
 	}
 }
-func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[string]float64) (map[string]float64, error) {
+func (a *Stock) recipesEnabled(ctx context.Context, s scope) (bool, error) {
+	if a.access != nil {
+		recipes, err := a.access.ModuleEntitled(ctx, s.OrganizationID, "recetas")
+		if err != nil {
+			return false, err
+		}
+		if !recipes {
+			return false, nil
+		}
+		return a.access.ModuleEntitled(ctx, s.OrganizationID, "inventario")
+	}
 	recipes, inventory, err := a.repo.RecipeModules(ctx, s)
+	if err != nil {
+		return false, err
+	}
+	return recipes && inventory, nil
+}
+func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[string]float64) (map[string]float64, error) {
+	enabled, err := a.recipesEnabled(ctx, s)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]float64{}
-	if !recipes || !inventory {
+	if !enabled {
 		return out, nil
 	}
 	ids := make([]string, 0, len(products))

@@ -9,6 +9,32 @@ import (
 	"strings"
 )
 
+func (a *Catalog) applyRecipeCapacities(ctx context.Context, s scope, raw []domain.AvailabilitySnapshot) (bool, error) {
+	enabled, err := a.recipesEnabled(ctx, s)
+	if err != nil {
+		return false, err
+	}
+	if !enabled || len(raw) == 0 {
+		return enabled, nil
+	}
+	ids := make([]string, 0, len(raw))
+	for _, snapshot := range raw {
+		ids = append(ids, snapshot.Item.ProductID)
+	}
+	capacities, err := a.repo.RecipeCapacities(ctx, s, ids)
+	if err != nil {
+		return enabled, err
+	}
+	for i := range raw {
+		if cap, ok := capacities[raw[i].Item.ProductID]; ok {
+			c := cap
+			raw[i].HasRecipe = true
+			raw[i].RecipeCapacity = &c
+		}
+	}
+	return enabled, nil
+}
+
 func (a *Catalog) Availability(ctx context.Context, s scope, f CatalogFilter, excludeCombos bool) (AvailabilityPage, error) {
 	out := AvailabilityPage{Items: []domain.AvailabilityItem{}, Page: f.Page, PageSize: f.Size, SoldOutReasons: domain.AvailabilitySoldOutReasons, QuotaReasons: domain.AvailabilityQuotaReasons}
 	day, err := a.repo.BusinessDate(ctx, s)
@@ -20,6 +46,10 @@ func (a *Catalog) Availability(ctx context.Context, s scope, f CatalogFilter, ex
 	if err != nil {
 		return out, menuFailure(apperror.Unavailable, "availability_unavailable", "No pudimos cargar la disponibilidad de la carta.")
 	}
+	recipesOn, err := a.applyRecipeCapacities(ctx, s, raw)
+	if err != nil {
+		return out, menuFailure(apperror.Unavailable, "availability_unavailable", "No pudimos validar el stock de recetas.")
+	}
 	out.Total = total
 	combos := []string{}
 	for _, snapshot := range raw {
@@ -29,7 +59,7 @@ func (a *Catalog) Availability(ctx context.Context, s scope, f CatalogFilter, ex
 		}
 		out.Items = append(out.Items, item)
 	}
-	blocked, err := a.repo.BlockedCombos(ctx, s, combos, day)
+	blocked, err := a.repo.BlockedCombos(ctx, s, combos, day, recipesOn)
 	if err != nil {
 		return out, menuFailure(apperror.Unavailable, "availability_unavailable", "No pudimos validar las opciones de un menú.")
 	}
@@ -123,6 +153,26 @@ func (a *Catalog) UpdateAvailability(ctx context.Context, s scope, productID str
 		}
 		if in.Status != "sold_out" && (in.PortionQuantity == nil || *in.PortionQuantity < 1) {
 			return menuFailure(apperror.Invalid, "invalid_availability", "Ingresa cuántas porciones están disponibles hoy.")
+		}
+		if in.Status != "sold_out" && in.PortionQuantity != nil {
+			pending := *in.PortionQuantity - soldQuantity
+			if pending > 0 {
+				recipesOn, modErr := a.recipesEnabled(tx.Context(), s)
+				if modErr != nil {
+					return menuFailure(apperror.Unavailable, "availability_unavailable", "No pudimos validar el módulo de recetas.")
+				}
+				if recipesOn {
+					yield, ingredients, hasRecipe, recErr := a.repo.ProductRecipeStock(tx.Context(), s, productID)
+					if recErr != nil {
+						return menuFailure(apperror.Unavailable, "availability_unavailable", "No pudimos validar el stock de insumos de la receta.")
+					}
+					if hasRecipe {
+						if shortage := domain.CheckRecipeStockForPortions(pending, yield, ingredients); shortage != nil {
+							return menuFailure(apperror.Conflict, "insufficient_recipe_stock", domain.FormatAvailabilityRecipeShortage(pending, soldQuantity, *shortage))
+						}
+					}
+				}
+			}
 		}
 	}
 	if currentStatus == "low" {

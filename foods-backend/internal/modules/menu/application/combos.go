@@ -60,6 +60,10 @@ func (a *Catalog) SaveCombo(ctx context.Context, s scope, id string, in domain.C
 	if err != nil {
 		return result, menuFailure(apperror.Conflict, "combo_conflict", "No pudimos guardar el menú o combo.")
 	}
+	recipesOn, err := a.recipesEnabled(tx.Context(), s)
+	if err != nil {
+		return result, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos validar las recetas.")
+	}
 	for groupIndex, group := range in.Groups {
 		var groupID string
 		err = func() error {
@@ -71,7 +75,7 @@ func (a *Catalog) SaveCombo(ctx context.Context, s scope, id string, in domain.C
 			return result, menuFailure(apperror.Conflict, "combo_conflict", "No pudimos guardar los grupos.")
 		}
 		for optionIndex, option := range group.Options {
-			tag, optionErr := a.repo.CreateComboOption(tx.Context(), s, id, groupID, option, optionIndex)
+			tag, optionErr := a.repo.CreateComboOption(tx.Context(), s, id, groupID, option, optionIndex, recipesOn)
 			if optionErr != nil {
 				return result, menuFailure(apperror.Conflict, "combo_option_conflict", "No pudimos guardar una de las alternativas.")
 			}
@@ -101,7 +105,11 @@ func (a *Catalog) OrderCombos(ctx context.Context, s scope, f CatalogFilter) (Or
 	if err != nil {
 		return out, menuFailure(apperror.Unavailable, "combos_unavailable", "No pudimos determinar la fecha operativa del local.")
 	}
-	out, err = a.repo.OrderCombos(ctx, s, f, day)
+	recipesOn, err := a.recipesEnabled(ctx, s)
+	if err != nil {
+		return out, menuFailure(apperror.Unavailable, "combos_unavailable", "No pudimos validar las recetas.")
+	}
+	out, err = a.repo.OrderCombos(ctx, s, f, day, recipesOn)
 	if err != nil {
 		return out, menuFailure(apperror.Unavailable, "combos_unavailable", "No pudimos cargar los menús y combos.")
 	}
@@ -182,6 +190,9 @@ func (a *Catalog) OrderCombo(ctx context.Context, s scope, id string) (domain.Or
 		snapshots, _, readErr := a.repo.Availability(ctx, s, CatalogFilter{Page: 1, Size: 100, ProductIDs: ids[offset:end]}, day, false)
 		if readErr != nil {
 			return out, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos comprobar las existencias de las opciones.")
+		}
+		if _, capErr := a.applyRecipeCapacities(ctx, s, snapshots); capErr != nil {
+			return out, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos validar las recetas de las opciones.")
 		}
 		for _, snapshot := range snapshots {
 			item := domain.ResolveAvailability(snapshot, day.Format("2006-01-02"))

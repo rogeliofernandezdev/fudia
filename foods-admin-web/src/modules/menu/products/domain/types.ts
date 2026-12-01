@@ -27,7 +27,7 @@ export type Product=ProductImageFields&{
   costPrice:string|null;
 };
 export type List<T>={items:T[];total:number;page?:number;pageSize?:number;serviceDestinationOptions?:ServiceDestinationOption[]};
-export type ProductListItem=Product&{availableQuantity:number|null;inventoryUnit:string|null};
+export type ProductListItem=Product&{availableQuantity:number|null;inventoryUnit:string|null;recipeMaxPortions?:number|null;recipeLimitingIngredient?:string|null};
 export type ProductDraft=ProductImageFields&{
   removeImage?:boolean;
   id?:string;

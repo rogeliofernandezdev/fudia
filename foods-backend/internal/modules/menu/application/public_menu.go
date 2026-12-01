@@ -17,10 +17,30 @@ func (a *Catalog) PublicMenu(ctx context.Context, s scope, q, productID string) 
 	if err != nil {
 		return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos cargar la carta.")
 	}
+	recipesOn, err := a.recipesEnabled(ctx, s)
+	if err != nil {
+		return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos validar las recetas.")
+	}
+	capacities := map[string]domain.RecipeCapacity{}
+	if recipesOn && len(raw) > 0 {
+		productIDs := make([]string, 0, len(raw))
+		for _, v := range raw {
+			productIDs = append(productIDs, v.Item.ProductID)
+		}
+		capacities, err = a.repo.RecipeCapacities(ctx, s, productIDs)
+		if err != nil {
+			return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos validar el stock de recetas.")
+		}
+	}
 	items := []domain.PublicMenuItem{}
 	combos := []string{}
 	for _, v := range raw {
 		item := v.Item
+		if cap, ok := capacities[item.ProductID]; ok {
+			c := cap
+			v.Availability.HasRecipe = true
+			v.Availability.RecipeCapacity = &c
+		}
 		resolved := domain.ResolveAvailability(v.Availability, day.Format("2006-01-02"))
 		item.Status = resolved.Status
 		item.Remaining = resolved.Remaining
@@ -29,7 +49,7 @@ func (a *Catalog) PublicMenu(ctx context.Context, s scope, q, productID string) 
 		}
 		items = append(items, item)
 	}
-	blocked, err := a.repo.BlockedCombos(ctx, s, combos, day)
+	blocked, err := a.repo.BlockedCombos(ctx, s, combos, day, recipesOn)
 	if err != nil {
 		return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos validar un menú.")
 	}
@@ -74,7 +94,11 @@ func (a *Catalog) PublicCombo(ctx context.Context, s scope, id string) (domain.P
 	if !available {
 		return result, menuFailure(apperror.Conflict, "combo_unavailable", "Este menú o combo no está disponible en este momento.")
 	}
-	viable, err := a.repo.ComboAvailable(ctx, s, id, day)
+	recipesOn, err := a.recipesEnabled(ctx, s)
+	if err != nil {
+		return result, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos validar las recetas del local.")
+	}
+	viable, err := a.repo.ComboAvailable(ctx, s, id, day, recipesOn)
 	if err != nil {
 		return result, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos validar las alternativas del menú.")
 	}
@@ -82,7 +106,7 @@ func (a *Catalog) PublicCombo(ctx context.Context, s scope, id string) (domain.P
 		return result, menuFailure(apperror.Conflict, "combo_unavailable", "Este menú no tiene suficientes alternativas disponibles.")
 	}
 	out.ID = id
-	out.Groups, err = a.repo.PublicComboGroups(ctx, s, id, day)
+	out.Groups, err = a.repo.PublicComboGroups(ctx, s, id, day, recipesOn)
 	if err != nil {
 		return result, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos cargar los grupos del menú.")
 	}

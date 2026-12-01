@@ -79,8 +79,10 @@ type ProductInput struct {
 }
 type ProductListItem struct {
 	Product
-	AvailableQuantity *float64 `json:"availableQuantity"`
-	InventoryUnit     *string  `json:"inventoryUnit"`
+	AvailableQuantity        *float64 `json:"availableQuantity"`
+	InventoryUnit            *string  `json:"inventoryUnit"`
+	RecipeMaxPortions        *int     `json:"recipeMaxPortions"`
+	RecipeLimitingIngredient *string  `json:"recipeLimitingIngredient"`
 }
 
 func NormalizeCategoryProductScope(value, fallback string) (string, string) {

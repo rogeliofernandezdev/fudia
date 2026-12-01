@@ -36,13 +36,14 @@ func (r *Catalog) CreateComboGroup(ctx context.Context, s scope, id string, grou
 	err := r.db(ctx).QueryRow(ctx, `INSERT INTO menu_combo_groups(organization_id,combo_product_id,name,required,min_selections,max_selections,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, s.OrganizationID, id, strings.TrimSpace(group.Name), group.Required, group.MinSelections, group.MaxSelections, groupIndex).Scan(&groupID)
 	return groupID, menuError(err)
 }
-func (r *Catalog) CreateComboOption(ctx context.Context, s scope, id string, groupID string, option domain.ComboOptionInput, optionIndex int) (int64, error) {
+func (r *Catalog) CreateComboOption(ctx context.Context, s scope, id string, groupID string, option domain.ComboOptionInput, optionIndex int, recipesEnabled bool) (int64, error) {
 	tag, err := r.db(ctx).Exec(ctx, `INSERT INTO menu_combo_options(organization_id,group_id,option_product_id,surcharge,sort_order,default_quota) SELECT $1,$2,p.id,$4,$5,$6 FROM products p WHERE p.id=$3 AND p.organization_id=$1 AND p.active AND p.id<>$7
  AND ($6::integer IS NULL OR $6>0)
  AND EXISTS(SELECT 1 FROM locations l LEFT JOIN product_availability pa ON pa.organization_id=p.organization_id AND pa.location_id=l.id AND pa.product_id=p.id AND pa.business_date=(now() AT TIME ZONE l.timezone)::date
  WHERE l.id=$8 AND l.organization_id=p.organization_id AND l.active AND COALESCE(pa.manual_status,'available')<>'sold_out'
  AND (p.quantity_control='none' OR (p.quantity_control='portions' AND COALESCE(pa.portion_quantity,0)-COALESCE(pa.sold_quantity,0)>=COALESCE($6,1))
- OR (p.quantity_control='inventory' AND COALESCE((SELECT sb.quantity FROM inventory_items ii JOIN stock_balances sb ON sb.organization_id=ii.organization_id AND sb.inventory_item_id=ii.id AND sb.location_id=l.id WHERE ii.organization_id=p.organization_id AND ii.product_id=p.id AND ii.active),0)>=COALESCE($6,1))))`, s.OrganizationID, groupID, option.ProductID, normalizedSurcharge(option.Surcharge), optionIndex, option.Quota, id, s.LocationID)
+ OR (p.quantity_control='inventory' AND COALESCE((SELECT sb.quantity FROM inventory_items ii JOIN stock_balances sb ON sb.organization_id=ii.organization_id AND sb.inventory_item_id=ii.id AND sb.location_id=l.id WHERE ii.organization_id=p.organization_id AND ii.product_id=p.id AND ii.active),0)>=COALESCE($6,1)))
+ AND (NOT $9 OR NOT EXISTS (SELECT 1 FROM product_recipes pr JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id LEFT JOIN stock_balances rsb ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND COALESCE(rsb.quantity,0) + 0.000000001 < COALESCE($6,1) * (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100))))`, s.OrganizationID, groupID, option.ProductID, normalizedSurcharge(option.Surcharge), optionIndex, option.Quota, id, s.LocationID, recipesEnabled)
 	return tag.RowsAffected(), menuError(err)
 }
 func (r *Catalog) BusinessDate(ctx context.Context, s scope) (time.Time, error) {
@@ -74,7 +75,7 @@ func (r *Catalog) Combos(ctx context.Context, s scope, f application.CatalogFilt
 	out.Total = total
 	return out, rows.Err()
 }
-func (r *Catalog) OrderCombos(ctx context.Context, s scope, f application.CatalogFilter, day time.Time) (application.OrderComboPage, error) {
+func (r *Catalog) OrderCombos(ctx context.Context, s scope, f application.CatalogFilter, day time.Time, recipesEnabled bool) (application.OrderComboPage, error) {
 	out := application.OrderComboPage{Items: []domain.OrderComboSummary{}, Page: f.Page, PageSize: f.Size}
 	search, page, size := "%"+strings.TrimSpace(f.Query)+"%", f.Page, f.Size
 	var err error
@@ -114,6 +115,17 @@ func (r *Catalog) OrderCombos(ctx context.Context, s scope, f application.Catalo
 				    ),0) > 0)
 				  )
 				  AND (
+				    NOT $5 OR NOT EXISTS (
+				      SELECT 1
+				      FROM product_recipes pr
+				      JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
+				      LEFT JOIN stock_balances rsb
+				        ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id
+				      WHERE pr.organization_id=op.organization_id AND pr.product_id=op.id AND pr.active
+				        AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100)
+				    )
+				  )
+				  AND (
 				    o.default_quota IS NULL OR
 				    COALESCE((
 				      SELECT sum(oi.qty)
@@ -142,7 +154,7 @@ func (r *Catalog) OrderCombos(ctx context.Context, s scope, f application.Catalo
 		LEFT JOIN product_availability pa ON pa.organization_id=p.organization_id AND pa.location_id=l.id
 		  AND pa.product_id=p.id AND pa.business_date=$3
 		WHERE c.organization_id=$1 AND p.name ILIKE $4 AND ` + availabilityWhere
-	if err = r.db(ctx).QueryRow(ctx, countSQL, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), search).Scan(&total); err != nil {
+	if err = r.db(ctx).QueryRow(ctx, countSQL, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), search, recipesEnabled).Scan(&total); err != nil {
 		return out, err
 	}
 
@@ -158,8 +170,8 @@ func (r *Catalog) OrderCombos(ctx context.Context, s scope, f application.Catalo
 		  AND pa.product_id=p.id AND pa.business_date=$3
 		WHERE c.organization_id=$1 AND p.name ILIKE $4 AND ` + availabilityWhere + `
 		ORDER BY p.name
-		LIMIT $5 OFFSET $6`
-	rows, err := r.db(ctx).Query(ctx, listSQL, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), search, size, (page-1)*size)
+		LIMIT $6 OFFSET $7`
+	rows, err := r.db(ctx).Query(ctx, listSQL, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), search, recipesEnabled, size, (page-1)*size)
 	if err != nil {
 		return out, err
 	}

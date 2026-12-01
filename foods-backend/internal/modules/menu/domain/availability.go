@@ -23,6 +23,12 @@ type AvailabilityItem struct {
 	BusinessDate    string   `json:"businessDate"`
 	// HasModifiers: el plato pide opciones al tomarlo (término, acompañamiento…).
 	HasModifiers bool `json:"hasModifiers"`
+	// HasRecipe indica si el plato tiene una receta activa cuando el plan habilita Recetas.
+	HasRecipe bool `json:"hasRecipe"`
+	// RecipeMaxPortions indica cuántas porciones enteras alcanzan con las existencias actuales del local.
+	RecipeMaxPortions *int `json:"recipeMaxPortions"`
+	// RecipeLimitingIngredient nombra el insumo con menor capacidad cuando aplica receta.
+	RecipeLimitingIngredient *string `json:"recipeLimitingIngredient"`
 }
 type AvailabilityInput struct {
 	Status          string `json:"status"`
@@ -85,6 +91,8 @@ type AvailabilitySnapshot struct {
 	ManualStatus                    string
 	ScheduleAvailable, IsCombo      bool
 	InventoryQuantity, MinimumStock float64
+	HasRecipe                       bool
+	RecipeCapacity                  *RecipeCapacity
 }
 
 func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem {
@@ -94,6 +102,15 @@ func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem 
 		raw.ManualStatus = "available"
 	}
 	item.ManualStatus = raw.ManualStatus
+	item.HasRecipe = raw.HasRecipe
+	if raw.RecipeCapacity != nil {
+		maxPortions := raw.RecipeCapacity.MaxPortions
+		item.RecipeMaxPortions = &maxPortions
+		if raw.RecipeCapacity.LimitingIngredient != "" {
+			limiting := raw.RecipeCapacity.LimitingIngredient
+			item.RecipeLimitingIngredient = &limiting
+		}
+	}
 	item.Status, item.Source = "available", "always"
 
 	if raw.ManualStatus == "sold_out" {
@@ -102,6 +119,17 @@ func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem 
 		item.Status, item.Source = "unavailable", "schedule"
 	} else {
 		switch item.QuantityControl {
+		case "none":
+			if raw.RecipeCapacity != nil {
+				item.Source = "recipe"
+				remaining := float64(raw.RecipeCapacity.MaxPortions)
+				item.Remaining = &remaining
+				if remaining <= 0 {
+					item.Status = "sold_out"
+				} else if remaining <= 3 {
+					item.Status = "low"
+				}
+			}
 		case "portions":
 			item.Source = "portions"
 			remaining := 0.0
@@ -111,11 +139,23 @@ func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem 
 					remaining = 0
 				}
 			}
-			item.Remaining = &remaining
 			if item.PortionQuantity == nil || remaining <= 0 {
+				item.Remaining = &remaining
 				item.Status = "sold_out"
-			} else if remaining <= 3 {
-				item.Status = "low"
+			} else if raw.RecipeCapacity != nil && float64(raw.RecipeCapacity.MaxPortions) < remaining {
+				recipeRemaining := float64(raw.RecipeCapacity.MaxPortions)
+				item.Source = "recipe"
+				item.Remaining = &recipeRemaining
+				if recipeRemaining <= 0 {
+					item.Status = "sold_out"
+				} else if recipeRemaining <= 3 {
+					item.Status = "low"
+				}
+			} else {
+				item.Remaining = &remaining
+				if remaining <= 3 {
+					item.Status = "low"
+				}
 			}
 		case "inventory":
 			item.Source = "inventory"

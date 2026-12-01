@@ -14,6 +14,7 @@
 .recipe-notes-field{grid-column:1/-1}
 .recipe-notes-field .ds-textarea{min-height:var(--size-64)}
 .recipe-ingredients{border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);margin-top:var(--space-3-5);overflow:hidden}
+.recipe-capacity-notice{margin-top:var(--space-3)}
 .recipe-ingredients-toolbar{min-height:var(--size-54);background:var(--surface);border-bottom:var(--stroke-1) solid var(--line);align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) var(--space-3);display:flex}
 .recipe-ingredients-toolbar>div{min-width:0;align-items:center;gap:var(--space-2-5);display:flex}
 .recipe-ingredients-toolbar>div>span:last-child{min-width:0;display:grid;gap:var(--space-0-5)}

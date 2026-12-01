@@ -110,14 +110,15 @@ function mount({unitError=false,emptyUnits=false}={}){
   if(name==="react")return{useState:initial=>{const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=typeof value==="function"?value(state[index]):value}]}};
   if(name==="next/dynamic")return{default:()=>"AsyncSelect"};
   if(name==="@/providers")return{useMoney:()=>value=>`S/ ${value}`,useSession:()=>({can:()=>true,organization:{id:"org"}}),useFeedback:()=>({notify:value=>notices.push(value)})};
-  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","ConfirmDialog","EmptyState","ErrorState","FieldLabel","Icon","Input","Select","PageHeader","RowActionButton","Status","Textarea","ModalHeader","ModalFooter","ModalForm","Skeleton","DataTable","Dialog"].map(key=>[key,key]).concat([["createLookupSelectStyles",()=>({})]]));
+  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","ConfirmDialog","EmptyState","ErrorState","FieldLabel","Icon","InlineNotice","Input","Select","PageHeader","RowActionButton","Status","Textarea","ModalHeader","ModalFooter","ModalForm","Skeleton","DataTable","Dialog"].map(key=>[key,key]).concat([["createLookupSelectStyles",()=>({})]]));
   if(name==="./recipes.css")return{};
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/stock-status")return{stockStatus:(quantity,minimum)=>{if(!(quantity>0))return{key:"out",tone:"gray",label:"Sin stock",hint:""};if(minimum>0&&quantity<=minimum)return{key:"low",tone:"orange",label:"Stock bajo",hint:""};return{key:"ok",tone:"green",label:"Saludable",hint:""}}};
   if(name==="@/shared/api/client")return{isPermissionError:()=>false,missingPermissionLabel:()=>""};
   if(name==="@/shared/units/measurement-unit")return unitsApi;
-  if(name==="../infrastructure/recipes-api")return{getRecipe:async()=>recipe,saveRecipe:draft=>{saved.push(draft)},listRecipeInventory:()=>{},listRecipes:()=>{},listRecipeUnits:()=>{}};
-  if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:()=>{}}),useMutation:options=>({isPending:false,mutate:async draft=>options.mutationFn(draft)}),useQuery:({queryKey})=>queryKey[0]==="recipes"?{data:{items:[recipe],total:1},isLoading:false,isError:false}:queryKey[0]==="recipe-units"?{data:{items:emptyUnits?[]:units},isLoading:false,isError:unitError,error:new Error("Sin conexión"),refetch:()=>{}}:{data:{items:[]},isLoading:false,isError:false}};
+  if(name==="../domain/recipe-capacity")return compile("modules/menu/recipes/domain/recipe-capacity.ts",dep=>dep==="@/shared/units/measurement-unit"?unitsApi:require(dep));
+  if(name==="../infrastructure/recipes-api")return{getRecipe:async()=>recipe,getRecipeProductAvailability:async()=>null,saveRecipe:draft=>{saved.push(draft)},listRecipeInventory:()=>{},listRecipes:()=>{},listRecipeUnits:()=>{}};
+  if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:()=>{}}),useMutation:options=>({isPending:false,mutate:async draft=>options.mutationFn(draft)}),useQuery:({queryKey})=>queryKey[0]==="recipes"?{data:{items:[recipe],total:1},isLoading:false,isError:false}:queryKey[0]==="recipe-units"?{data:{items:emptyUnits?[]:units},isLoading:false,isError:unitError,error:new Error("Sin conexión"),refetch:()=>{}}:queryKey[0]==="recipe-product-availability"?{data:null,isLoading:false,isError:false}:{data:{items:[]},isLoading:false,isError:false}};
   return require(name);
  });
  const nodes=tree=>{const result=[];function visit(node){if(Array.isArray(node)){node.forEach(visit);return}if(node&&typeof node==="object"){result.push(node);visit(node.props?.children);visit(node.props?.action)}}visit(tree);return result};

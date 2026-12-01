@@ -24,6 +24,7 @@
 .availability-quota-editor .ds-input::-webkit-inner-spin-button,.availability-quota-editor .ds-input::-webkit-outer-spin-button{margin:0;appearance:none}
 .availability-quota-editor .button.availability-quota-save{width:100%;height:var(--control-height);font-size:var(--font-size-base);box-shadow:none}
 .availability-quota-cell .field-error{margin:var(--space-2) 0 0;font-size:var(--font-size-label)}
+.availability-recipe-hint{margin:var(--space-1-5) 0 0;color:var(--ink-600);font-size:var(--font-size-label);line-height:var(--line-height-snug);display:block}
 .availability-inventory-source{display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--font-size-base);line-height:var(--line-height-normal)}
 .availability-inventory-source>svg{flex-shrink:0;margin-top:var(--space-0-5);color:var(--primary-700)}
 .availability-inventory-source small{display:block;margin-top:var(--space-1);font-size:var(--font-size-label)}

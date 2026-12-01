@@ -50,6 +50,9 @@ type ProductPage struct {
 type ImageStore interface {
 	Save(context.Context, string, string, io.Reader) (string, error)
 }
+type ModuleEntitlement interface {
+	ModuleEntitled(ctx context.Context, org, key string) (bool, error)
+}
 type Catalog struct {
 	repo        CatalogRepository
 	work        unitofwork.Manager
@@ -57,6 +60,7 @@ type Catalog struct {
 	images      ImageStore
 	direct      *ProductImages
 	recipeUnits inventorycontracts.RecipeUnitResolver
+	access      ModuleEntitlement
 }
 
 func NewCatalog(repo CatalogRepository, work unitofwork.Manager, audit audit.Repository, images ImageStore) *Catalog {
@@ -65,6 +69,10 @@ func NewCatalog(repo CatalogRepository, work unitofwork.Manager, audit audit.Rep
 func (a *Catalog) WithProductImages(images *ProductImages) *Catalog { a.direct = images; return a }
 func (a *Catalog) WithRecipeUnits(units inventorycontracts.RecipeUnitResolver) *Catalog {
 	a.recipeUnits = units
+	return a
+}
+func (a *Catalog) WithModuleAccess(access ModuleEntitlement) *Catalog {
+	a.access = access
 	return a
 }
 func (a *Catalog) DirectImagesEnabled() bool { return a.direct != nil }
@@ -76,9 +84,12 @@ type CatalogRepository interface {
 	RenameInventoryProduct(context.Context, scope, string, string) (int64, error)
 	PublicMenu(context.Context, scope, []string, string, time.Time) ([]domain.PublicMenuSnapshot, error)
 	PublicCombo(ctx context.Context, s scope, id string, day time.Time) (domain.PublicComboDetail, bool, error)
-	PublicComboGroups(context.Context, scope, string, time.Time) ([]domain.PublicComboGroup, error)
+	PublicComboGroups(context.Context, scope, string, time.Time, bool) ([]domain.PublicComboGroup, error)
 	PublicModifierProduct(ctx context.Context, s scope, productID string) (bool, bool, error)
 	RecipeModules(context.Context, scope) (bool, bool, error)
+	ProductRecipeStock(ctx context.Context, s scope, productID string) (string, []domain.RecipeCapacityIngredient, bool, error)
+	RecipeIngredientStocks(ctx context.Context, s scope, itemIDs []string) (map[string]domain.RecipeCapacityIngredient, error)
+	RecipeCapacities(ctx context.Context, s scope, productIDs []string) (map[string]domain.RecipeCapacity, error)
 	RecipePricingSettings(context.Context, scope) (domain.RecipePricingSettings, error)
 	SaveRecipePricingSettings(context.Context, scope, domain.RecipePricingSettings) (domain.RecipePricingSettings, error)
 	Recipes(context.Context, scope, CatalogFilter) (RecipePage, error)
@@ -88,9 +99,9 @@ type CatalogRepository interface {
 	DeleteRecipeIngredients(ctx context.Context, s scope, recipeID string) (int64, error)
 	CreateRecipeIngredient(ctx context.Context, s scope, recipeID string, x domain.RecipeIngredientInput) (int64, error)
 	Availability(context.Context, scope, CatalogFilter, time.Time, bool) ([]domain.AvailabilitySnapshot, int, error)
-	ComboAvailable(context.Context, scope, string, time.Time) (bool, error)
+	ComboAvailable(context.Context, scope, string, time.Time, bool) (bool, error)
 	// BlockedCombos marca en una consulta los menús que hoy no se pueden vender.
-	BlockedCombos(context.Context, scope, []string, time.Time) (map[string]bool, error)
+	BlockedCombos(context.Context, scope, []string, time.Time, bool) (map[string]bool, error)
 	AvailabilityHistory(context.Context, scope, string, CatalogFilter) (AvailabilityHistoryPage, error)
 	ProductExists(context.Context, scope, string) (bool, error)
 	LockAvailabilityProduct(ctx context.Context, s scope, productID string) (string, error)
@@ -108,9 +119,9 @@ type CatalogRepository interface {
 	UpdateCombo(ctx context.Context, s scope, id string, in domain.ComboInput) (int64, error)
 	DeleteComboGroups(ctx context.Context, s scope, id string) (int64, error)
 	CreateComboGroup(ctx context.Context, s scope, id string, group domain.ComboGroupInput, groupIndex int) (string, error)
-	CreateComboOption(ctx context.Context, s scope, id string, groupID string, option domain.ComboOptionInput, optionIndex int) (int64, error)
+	CreateComboOption(ctx context.Context, s scope, id string, groupID string, option domain.ComboOptionInput, optionIndex int, recipesEnabled bool) (int64, error)
 	Combos(context.Context, scope, CatalogFilter) (ComboPage, error)
-	OrderCombos(context.Context, scope, CatalogFilter, time.Time) (OrderComboPage, error)
+	OrderCombos(context.Context, scope, CatalogFilter, time.Time, bool) (OrderComboPage, error)
 	Combo(context.Context, scope, string) (domain.Combo, error)
 	OrderCombo(context.Context, scope, string, time.Time) (domain.OrderCombo, bool, error)
 	BusinessDate(context.Context, scope) (time.Time, error)
@@ -477,6 +488,49 @@ func (a *Catalog) Products(ctx context.Context, s scope, f CatalogFilter) (Produ
 		return out, menuFailure(apperror.Unavailable, "products_unavailable", "No pudimos cargar los productos.")
 	}
 	out.ServiceDestinationOptions = domain.ServiceDestinations
+	recipesOn, err := a.recipesEnabled(ctx, s)
+	if err != nil {
+		return out, menuFailure(apperror.Unavailable, "products_unavailable", "No pudimos validar las recetas del local.")
+	}
+	if recipesOn {
+		recipeIDs := make([]string, 0, len(out.Items))
+		for _, p := range out.Items {
+			if p.HasRecipe {
+				recipeIDs = append(recipeIDs, p.ID)
+			}
+		}
+		if len(recipeIDs) > 0 {
+			capacities, capErr := a.repo.RecipeCapacities(ctx, s, recipeIDs)
+			if capErr != nil {
+				return out, menuFailure(apperror.Unavailable, "products_unavailable", "No pudimos calcular el stock por recetas.")
+			}
+			for i := range out.Items {
+				cap, ok := capacities[out.Items[i].ID]
+				if !ok {
+					continue
+				}
+				maxPortions := cap.MaxPortions
+				out.Items[i].RecipeMaxPortions = &maxPortions
+				if cap.LimitingIngredient != "" {
+					limiting := cap.LimitingIngredient
+					out.Items[i].RecipeLimitingIngredient = &limiting
+				}
+				// Un producto inactivo, agotado manualmente o fuera de horario conserva 0.
+				if out.Items[i].AvailableQuantity != nil && *out.Items[i].AvailableQuantity <= 0 {
+					continue
+				}
+				recipeMax := float64(maxPortions)
+				switch out.Items[i].QuantityControl {
+				case "none":
+					out.Items[i].AvailableQuantity = &recipeMax
+				case "portions":
+					if out.Items[i].AvailableQuantity == nil || recipeMax < *out.Items[i].AvailableQuantity {
+						out.Items[i].AvailableQuantity = &recipeMax
+					}
+				}
+			}
+		}
+	}
 	ids := make([]string, 0, len(out.Items))
 	for _, p := range out.Items {
 		ids = append(ids, p.ID)

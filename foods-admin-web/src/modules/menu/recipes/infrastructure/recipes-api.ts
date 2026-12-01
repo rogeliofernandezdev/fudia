@@ -47,6 +47,12 @@ export async function listRecipeInventory(q=""){
  return {...first,items:[...first.items,...rest.flatMap(page=>page.items)]};
 }
 
+export type RecipeProductAvailability={productId:string;quantityControl:"none"|"portions"|"inventory";manualStatus:"available"|"sold_out";portionQuantity:number|null;soldQuantity:number;remaining:number|null};
+export async function getRecipeProductAvailability(productId:string):Promise<RecipeProductAvailability|null>{
+ const response=await apiFetch<{items:RecipeProductAvailability[]}>(`product-availability?productIds=${encodeURIComponent(productId)}&page=1&pageSize=1`);
+ return response.items[0]??null;
+}
+
 export type RecipeCostSource={price:string;items:Array<{id:string;name:string;unit:string;averageUnitCost:string|null}>};
 /** Solo lee precios y costos existentes; no guarda ni modifica la receta. */
 export async function loadRecipeCostSource(productId:string,ingredients:Array<{id:string;name:string}>):Promise<RecipeCostSource>{
