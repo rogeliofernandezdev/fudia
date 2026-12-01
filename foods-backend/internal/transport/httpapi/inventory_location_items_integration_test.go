@@ -371,3 +371,60 @@ func TestInventoryUnitChangeHidesPresentationsNeverDeletes(t *testing.T) {
 		t.Fatalf("unit change audit must name hidden presentations: %d %v", audited, err)
 	}
 }
+
+func TestInventoryDraftAndCancelledOrdersDoNotCountAsHistory(t *testing.T) {
+	h := newLocationItemsHarness(t)
+	ctx := context.Background()
+	nonce := time.Now().UnixNano()
+	salt := h.create(h.a, `{"newIngredient":{"name":"Sal de prueba"},"unit":"g"}`)
+	_, d := h.detail(h.a, salt.ID)
+	var basePresentationID string
+	for _, p := range d.Presentations {
+		if p.IsBase {
+			basePresentationID = p.ID
+		}
+	}
+	var supplierID, orderID string
+	if err := h.pool.QueryRow(ctx, `INSERT INTO suppliers(organization_id,tax_id,name) VALUES($1,$2,'Proveedor borrador') RETURNING id`,
+		h.a.OrganizationID, fmt.Sprintf("%011d", nonce%100000000000)).Scan(&supplierID); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.pool.QueryRow(ctx, `INSERT INTO purchase_orders(organization_id,location_id,supplier_id,number,status,total) VALUES($1,$2,$3,$4,'draft',25) RETURNING id`,
+		h.a.OrganizationID, h.a.LocationID, supplierID, fmt.Sprintf("OC-DRF-%d", nonce)).Scan(&orderID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.pool.Exec(ctx, `INSERT INTO purchase_order_items(organization_id,purchase_order_id,inventory_item_id,presentation_id,quantity,presentation_type,units_per_presentation,unit_cost) VALUES($1,$2,$3,$4,25,'unit',1,1)`,
+		h.a.OrganizationID, orderID, salt.ID, basePresentationID); err != nil {
+		t.Fatal(err)
+	}
+
+	// A draft order blocks as an open order, but must not count as history.
+	if _, d = h.detail(h.a, salt.ID); d.HasHistory {
+		t.Fatalf("draft purchase order must not mark article as having history: %+v", d)
+	}
+	if p := h.preview(h.a, salt.ID, "kg"); p.Allowed || p.Mode != "free" || strings.Contains(strings.Join(p.Blockers, " "), "miden lo mismo") || !strings.Contains(strings.Join(p.Blockers, " "), "sin recibir") {
+		t.Fatalf("draft order must only block as open order: %+v", p)
+	}
+
+	// Cancelling the draft removes the open-order blocker and allows g→kg freely.
+	if _, err := h.pool.Exec(ctx, `UPDATE purchase_orders SET status='cancelled' WHERE id=$1`, orderID); err != nil {
+		t.Fatal(err)
+	}
+	if p := h.preview(h.a, salt.ID, "kg"); !p.Allowed || p.Mode != "free" {
+		t.Fatalf("cancelled unreceived order must allow g→kg: %+v", p)
+	}
+	if rec := h.settings(h.a, salt.ID, `{"unit":"kg","minimumStock":0,"optimalStock":0}`); rec.Code != 204 {
+		t.Fatalf("unit change after cancelling draft: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Once an order is received, it counts as history and blocks kg→g.
+	if _, err := h.pool.Exec(ctx, `UPDATE purchase_orders SET status='received' WHERE id=$1`, orderID); err != nil {
+		t.Fatal(err)
+	}
+	if _, d = h.detail(h.a, salt.ID); !d.HasHistory {
+		t.Fatalf("received purchase order must mark article as having history: %+v", d)
+	}
+	if p := h.preview(h.a, salt.ID, "g"); p.Allowed || p.Mode != "correction" || !strings.Contains(strings.Join(p.Blockers, " "), "miden lo mismo") {
+		t.Fatalf("received order must block kg→g as history: %+v", p)
+	}
+}

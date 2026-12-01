@@ -13,12 +13,19 @@ var _ application.ItemAdminRepository = (*Stock)(nil)
 // openPurchaseStatuses are purchase orders that can still receive stock.
 const openPurchaseStatuses = `('draft','pending_approval','approved','partially_received')`
 
-// itemHistorySQL is true when any document, in any location, references the article.
+// itemHistorySQL is true when any real operational record, in any location,
+// references the article. Draft, pending-approval, approved-unreceived and
+// cancelled purchase orders never moved stock and do not count as history.
 const itemHistorySQL = `(
   EXISTS(SELECT 1 FROM stock_movements x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM inventory_entries x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM inventory_adjustments x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
-  OR EXISTS(SELECT 1 FROM purchase_order_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
+  OR EXISTS(
+    SELECT 1 FROM purchase_order_items x
+    JOIN purchase_orders po ON po.id=x.purchase_order_id AND po.organization_id=x.organization_id
+    WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id
+      AND po.status IN ('partially_received','received')
+  )
   OR EXISTS(SELECT 1 FROM purchase_return_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM inventory_transfer_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM product_recipe_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
