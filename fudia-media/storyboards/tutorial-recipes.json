@@ -1,0 +1,55 @@
+{
+  "id": "tutorial-recipes",
+  "title": "Recetas e insumos",
+  "status": "pending_live_evidence",
+  "pendingReason": "Guion de pasos pendiente de validación funcional; no producir con texto provisional.",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Recetas e insumos",
+      "text": "Con Fudia, relaciona tus preparaciones con sus insumos. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Relaciona tus preparaciones con sus insumos",
+      "text": "Revisa recetas e insumos en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "recipes-overview"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Relaciona tus preparaciones con sus insumos",
+      "text": "Revisa recetas e insumos en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "recipe-detail"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-3",
+      "title": "Relaciona tus preparaciones con sus insumos",
+      "text": "Revisa recetas e insumos en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "recipe-saved"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

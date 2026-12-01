@@ -1,0 +1,65 @@
+{
+  "id": "tutorial-fudia-pay",
+  "title": "Funcionamiento de Fudia Pay",
+  "status": "pending_live_evidence",
+  "pendingReason": "Guion de pasos pendiente de validación funcional; no producir con texto provisional.",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Funcionamiento de Fudia Pay",
+      "text": "Con Fudia, conecta los avisos de tu Android con caja. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Conecta los avisos de tu Android con caja",
+      "text": "Revisa funcionamiento de fudia pay en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "pay-native"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Conecta los avisos de tu Android con caja",
+      "text": "Revisa el aviso recibido. Verifica el medio, el importe y el remitente. Un aviso detectado todavía no es un pago confirmado en la cuenta.",
+      "minSeconds": 16,
+      "captures": [
+        "pay-detected"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-3",
+      "title": "Conecta los avisos de tu Android con caja",
+      "text": "Selecciona la cuenta correcta. Revisa el saldo y el importe que se aplicará antes de confirmar la asociación.",
+      "minSeconds": 16,
+      "captures": [
+        "pay-associated"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-4",
+      "title": "Conecta los avisos de tu Android con caja",
+      "text": "Confirma la asociación después de verificar el aviso. Fudia registra el pago en la cuenta; la aplicación no transfiere los fondos.",
+      "minSeconds": 16,
+      "captures": [
+        "pay-confirmed"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

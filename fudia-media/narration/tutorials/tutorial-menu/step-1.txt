@@ -1,0 +1,1 @@
+Abre Carta en el chat. Los platos y precios corresponden al catálogo vigente del local. Busca lo que deseas pedir y revisa su disponibilidad.

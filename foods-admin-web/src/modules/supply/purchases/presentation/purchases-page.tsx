@@ -6,7 +6,7 @@ import "./purchases.css";
 import {useRef,useState} from "react";
 import {useFieldArray,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,Input,MoneyInput,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Tag,Textarea,ModalBody,ModalForm,ModalHeader,ModalFooter,FormSection} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,Input,Modal,ModalBody,ModalCancel,ModalFooter,ModalForm,ModalHeader,MoneyInput,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Tag,Textarea,FormSection} from "@/design-system";
 import {useCurrency,useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {formatRegionalCalendarDate,formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
@@ -638,17 +638,60 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
 }
 
 function SupplierDialog({initial,busy,close,save}:{initial:SupplierDraft;busy:boolean;close:()=>void;save:(draft:SupplierDraft)=>void}){
-  const{register,handleSubmit,formState:{errors}}=useForm<SupplierDraft>({defaultValues:initial,resolver:supplierResolver,mode:"onSubmit",reValidateMode:"onChange"});
-  return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal supplier-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="supplier-title" aria-busy={busy}><ModalHeader title={initial.id?"Editar proveedor":"Nuevo proveedor"} titleId="supplier-title" onClose={close} busy={busy} closeLabel="Cerrar"/><form onSubmit={handleSubmit(save)} noValidate><div className="form-sections">
-    <FormSection icon="truck" title="Datos del proveedor">
-    <FormField className="span-2" label="Nombre o razón social" error={errors.name?.message}><Input autoFocus {...register("name")} placeholder="Ej. Distribuidora Andina"/></FormField>
-    <FormField label="RUC" optional error={errors.taxId?.message}><Input icon="badge" inputMode="numeric" maxLength={11} {...register("taxId")} placeholder="20123456789"/></FormField>
-    </FormSection>
-    <FormSection icon="phone" tone="teal" title="Contacto">
-    <FormField label="Teléfono" optional><Input icon="phone" type="tel" {...register("phone")} placeholder="Ej. 987 654 321"/></FormField>
-    <FormField label="Correo electrónico" optional error={errors.email?.message}><Input icon="mail" type="email" {...register("email")} placeholder="compras@proveedor.com"/></FormField>
-    </FormSection>
-  </div><ModalFooter><Button action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></form></Dialog></div>;
+  const editing=Boolean(initial.id);
+  const{register,handleSubmit,formState:{errors,isDirty}}=useForm<SupplierDraft>({defaultValues:initial,resolver:supplierResolver,mode:"onSubmit",reValidateMode:"onChange"});
+  return <Modal title={editing?"Editar proveedor":"Nuevo proveedor"} size="md" className="supplier-modal" dirty={isDirty} busy={busy} onClose={close}>
+    <ModalForm onSubmit={handleSubmit(save)} noValidate inert={busy}>
+      <ModalBody className="supplier-body">
+        <div className="supplier-sections">
+          <FormSection icon="truck" appearance="vivid" title="Datos del proveedor" bare>
+            <div className="form-grid supplier-identity-grid">
+              <FormField label="Nombre o razón social" icon="edit" error={errors.name?.message}>
+                <Input autoFocus maxLength={180} autoComplete="organization" {...register("name")} placeholder="Ej. Distribuidora Andina"/>
+              </FormField>
+              <FormField label="RUC" optional error={errors.taxId?.message}>
+                <Input
+                  className="supplier-ruc-input"
+                  icon="badge"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={11}
+                  autoComplete="off"
+                  onInput={event=>{
+                    const clean=event.currentTarget.value.replace(/[^0-9]/g,"");
+                    if(clean!==event.currentTarget.value)event.currentTarget.value=clean;
+                  }}
+                  {...register("taxId")}
+                  placeholder="Ej. 20123456789"
+                />
+              </FormField>
+            </div>
+          </FormSection>
+
+          <section className="purchase-form-section" aria-labelledby="supplier-contact-title">
+            <div className="purchase-lines-section-head">
+              <h3 className="form-section-title" id="supplier-contact-title">
+                <IconTile name="phone" tone="brand" appearance="vivid" size="sm"/>Contacto
+              </h3>
+              <span className="purchase-section-count">Opcional</span>
+            </div>
+            <div className="form-grid">
+              <FormField label="Teléfono" error={errors.phone?.message}>
+                <Input icon="phone" type="tel" inputMode="tel" maxLength={40} autoComplete="tel" {...register("phone")} placeholder="Ej. 987 654 321"/>
+              </FormField>
+              <FormField label="Correo electrónico" error={errors.email?.message}>
+                <Input icon="mail" type="email" inputMode="email" maxLength={180} autoComplete="email" {...register("email")} placeholder="compras@proveedor.com"/>
+              </FormField>
+            </div>
+          </section>
+        </div>
+      </ModalBody>
+      <ModalFooter>
+        <ModalCancel/>
+        <Button type="submit" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
+      </ModalFooter>
+    </ModalForm>
+  </Modal>;
 }
 
 function PurchaseDetail({order,mode,canManage,canApprove,canReceive,busy,pending,currency,country,timezone,close,edit,changeStatus,approve,receive,cancel,viewReceipt,viewingReceiptId}:{order:PurchaseOrder;mode:"view"|"review";canManage:boolean;canApprove:boolean;canReceive:boolean;busy:boolean;/** Acción en curso: su botón muestra el gerundio y el spinner. */pending?:"approve"|"draft"|"pending_approval"|"cancelled";currency:string;country?:string|null;timezone?:string|null;close:()=>void;edit:()=>void;changeStatus:(next:"draft"|"pending_approval"|"cancelled")=>void;approve:()=>void;receive:()=>void;cancel:()=>void;viewReceipt:(id:string)=>void;viewingReceiptId:string}){

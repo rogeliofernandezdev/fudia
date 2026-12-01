@@ -1,0 +1,55 @@
+{
+  "id": "tutorial-expenses",
+  "title": "Gastos y egresos",
+  "status": "pending_live_evidence",
+  "pendingReason": "Guion de pasos pendiente de validación funcional; no producir con texto provisional.",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Gastos y egresos",
+      "text": "Con Fudia, registra salidas con una categoría y un medio de pago. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Registra salidas con una categoría y un medio de pago",
+      "text": "Revisa gastos y egresos en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "expenses-overview"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Registra salidas con una categoría y un medio de pago",
+      "text": "Revisa gastos y egresos en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "expense-created"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-3",
+      "title": "Registra salidas con una categoría y un medio de pago",
+      "text": "Revisa gastos y egresos en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "expense-detail"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

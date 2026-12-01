@@ -1,0 +1,44 @@
+{
+  "id": "tutorial-assistant",
+  "title": "Asistente inteligente",
+  "status": "pending_live_evidence",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Asistente inteligente",
+      "text": "Con Fudia, consulta la carta de forma natural. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Consulta la carta de forma natural",
+      "text": "Escribe tu consulta en la conversación. El asistente utiliza la información del restaurante para responder y ayudarte a elegir.",
+      "minSeconds": 16,
+      "captures": [
+        "customer-assistant"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Consulta la carta de forma natural",
+      "text": "Cuando el resumen esté correcto, pulsa Confirmar pedido. Espera la confirmación del restaurante antes de repetir la operación.",
+      "minSeconds": 16,
+      "captures": [
+        "customer-confirmed"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+El mozo recibe el aviso, confirma la entrega y cierra la cuenta cuando todos los productos fueron entregados.

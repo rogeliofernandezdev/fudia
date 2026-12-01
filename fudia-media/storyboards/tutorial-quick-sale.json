@@ -1,0 +1,65 @@
+{
+  "id": "tutorial-quick-sale",
+  "title": "Venta rápida",
+  "status": "pending_live_evidence",
+  "pendingReason": "Guion de pasos pendiente de validación funcional; no producir con texto provisional.",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Venta rápida",
+      "text": "Con Fudia, registra una venta por mostrador. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Registra una venta por mostrador",
+      "text": "Revisa venta rápida en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "counter-products"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Registra una venta por mostrador",
+      "text": "Revisa venta rápida en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "counter-created"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-3",
+      "title": "Registra una venta por mostrador",
+      "text": "Revisa venta rápida en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "counter-checkout"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-4",
+      "title": "Registra una venta por mostrador",
+      "text": "Revisa venta rápida en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "counter-paid"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

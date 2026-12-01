@@ -1,0 +1,1 @@
+Con Fudia, distingue un pedido listo de uno entregado. Veamos el flujo en un local de demostración.

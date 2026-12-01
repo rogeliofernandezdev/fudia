@@ -1,0 +1,55 @@
+{
+  "id": "tutorial-notifications",
+  "title": "Notificaciones",
+  "status": "pending_live_evidence",
+  "pendingReason": "Guion de pasos pendiente de validación funcional; no producir con texto provisional.",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Notificaciones",
+      "text": "Con Fudia, conoce lo que requiere atención. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Conoce lo que requiere atención",
+      "text": "Revisa notificaciones en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "waiter-notice"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Conoce lo que requiere atención",
+      "text": "Abre el pedido de la mesa. Revisa sus productos y su estado antes de continuar con la atención.",
+      "minSeconds": 16,
+      "captures": [
+        "waiter-received"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-3",
+      "title": "Conoce lo que requiere atención",
+      "text": "Revisa notificaciones en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "cash-notice"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

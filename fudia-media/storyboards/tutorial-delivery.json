@@ -1,0 +1,55 @@
+{
+  "id": "tutorial-delivery",
+  "title": "Pedidos de delivery",
+  "status": "pending_live_evidence",
+  "pendingReason": "Guion de pasos pendiente de validación funcional; no producir con texto provisional.",
+  "format": "horizontal",
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Pedidos de delivery",
+      "text": "Con Fudia, registra pedidos con sus datos de entrega. Veamos el flujo en un local de demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "step-1",
+      "title": "Registra pedidos con sus datos de entrega",
+      "text": "Revisa pedidos de delivery en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "delivery-created"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-2",
+      "title": "Registra pedidos con sus datos de entrega",
+      "text": "Revisa pedidos de delivery en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "delivery-kitchen"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "step-3",
+      "title": "Registra pedidos con sus datos de entrega",
+      "text": "Revisa pedidos de delivery en el local seleccionado. Esta escena requiere completar y revisar su explicación con los pasos de la captura real antes de producir el tutorial.",
+      "minSeconds": 16,
+      "captures": [
+        "delivery-dispatched"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Fudia. Solicita una demostración para conocer este flujo en tu negocio.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

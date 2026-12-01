@@ -1,0 +1,1 @@
+Utiliza Enviar comanda cuando corresponda. El pedido pasa a la cola real de preparación sin volver a registrar los productos anteriores.

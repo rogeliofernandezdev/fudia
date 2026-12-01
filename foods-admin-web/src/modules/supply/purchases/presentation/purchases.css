@@ -64,8 +64,13 @@
 .purchase-validation{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-2-5);border-radius:var(--radius-tile);background:var(--danger-50);color:var(--danger);font-size:var(--font-size-label);font-weight:var(--weight-semibold)}
 .purchase-item-modal footer{flex-wrap:wrap}
 .purchase-item-modal footer .purchase-validation{flex-basis:100%}
-.supplier-modal{width:min(var(--size-620),calc(100vw - var(--size-32)))}
-.supplier-form-body{padding:var(--space-5)}
+.supplier-modal{width:min(var(--size-620),100%)}
+.supplier-body{padding-top:var(--space-4)}
+.supplier-sections{display:grid;gap:var(--space-5)}
+.supplier-sections>.form-section.is-vivid{gap:var(--space-2-5)}
+.supplier-sections>.form-section.is-vivid>.form-section-title{padding-bottom:var(--space-2)}
+.supplier-identity-grid{grid-template-columns:minmax(0,1.65fr) minmax(var(--size-170),1fr);gap:var(--space-4)}
+.supplier-ruc-input{font-variant-numeric:tabular-nums}
 .purchase-reference-controls{display:flex;gap:var(--space-2);min-width:0}
 .purchase-reference-controls .ds-select{flex:1;min-width:0}
 .purchase-reference-controls :is(.button,.ds-icon-button){flex-shrink:0}
@@ -227,14 +232,13 @@
  .purchase-receipt-item{grid-column:1/-1}
  .purchase-receipt-line>label{grid-column:1/-1}
  .supplier-modal{width:100%}
- .supplier-form-body{padding:var(--space-4)}
  .purchase-detail-summary{flex-direction:column;align-items:stretch}
  .purchase-detail-total{justify-items:start;text-align:left}
  .purchase-detail-meta{flex-direction:column;gap:var(--space-3)}
  .purchase-detail-actions{display:grid;grid-template-columns:1fr;width:100%}
  .purchase-detail-actions .button{width:100%}
 }
-@media(max-width:600px){.purchase-presentation-row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.purchase-presentation-row{grid-template-columns:minmax(0,1fr)}.supplier-identity-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.purchase-detail-table-wrap{display:none}.purchase-detail-mobile-items{display:grid}}
 .purchase-presentations>.field-help,.purchase-item-section>.field-help{margin:0}
 /* Historial de recepción dentro del detalle de la orden: recepciones (+) y correcciones o devoluciones (−) en orden cronológico. */

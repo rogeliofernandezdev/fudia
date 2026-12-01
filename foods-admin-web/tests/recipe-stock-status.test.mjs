@@ -24,6 +24,8 @@ test("receta: los insumos muestran su estado de stock con la matriz aprobada",()
  assert.match(page,/stockStatus\(/,"el editor de recetas usa el mapeo compartido");
  assert.match(page,/formatOptionLabel=\{\(option,meta\)/,"el desplegable de insumos muestra el estado por opción");
  assert.match(page,/recipe-ingredient-stock/,"la fila del insumo elegido muestra su estado");
+ assert.match(page,/selected&&selected\.stockQuantity!==undefined/,"no finge «Sin stock» cuando aún no se cargó el stock del insumo");
+ assert.match(page,/listRecipeInventory\(item\.name\?\?""\)/,"al editar una receta hidrata el stock real de cada insumo desde Inventario");
  assert.match(read("src/shared/stock-status.ts"),/Reponlo para poder vender/,"sin stock avisa que debe reponer antes de vender");
  assert.match(read("src/shared/stock-status.ts"),/repone pronto para no bloquear pedidos/,"stock bajo avisa el riesgo de bloquear pedidos");
  const api=read("src/modules/menu/recipes/infrastructure/recipes-api.ts");

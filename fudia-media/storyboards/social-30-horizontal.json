@@ -1,0 +1,48 @@
+{
+  "id": "social-30-horizontal",
+  "title": "Fudia · 30 segundos · horizontal",
+  "status": "pending_live_evidence",
+  "format": "horizontal",
+  "targetSeconds": 30,
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Tu restaurante.\nTodo conectado.",
+      "text": "Descubre Fudia, la plataforma para gestionar tu restaurante.",
+      "minSeconds": 4,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "order",
+      "title": "De la mesa\na tu equipo.",
+      "text": "Tus clientes eligen en el chat. El personal revisa el pedido y cocina recibe la comanda.",
+      "minSeconds": 11,
+      "captures": [
+        "customer-menu",
+        "waiter-received",
+        "kitchen-received"
+      ],
+      "kind": "split"
+    },
+    {
+      "id": "control",
+      "title": "Cada cuenta,\nbajo control.",
+      "text": "Confirma la entrega, cierra la cuenta y revisa el cobro desde caja.",
+      "minSeconds": 10,
+      "captures": [
+        "waiter-delivered",
+        "checkout-confirmed"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "outro",
+      "title": "Más control.\nMenos complicaciones.",
+      "text": "Fudia. Solicita una demostración.",
+      "minSeconds": 5,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

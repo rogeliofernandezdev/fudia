@@ -1,0 +1,53 @@
+{
+  "name": "fudia-media",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "media:setup": "tsx scripts/cli.ts setup",
+    "media:audit": "tsx scripts/cli.ts audit",
+    "media:validate": "tsx scripts/cli.ts validate",
+    "media:inspect": "tsx scripts/cli.ts inspect",
+    "media:capture": "tsx scripts/cli.ts capture",
+    "media:approve": "tsx scripts/cli.ts approve",
+    "media:narrate": "tsx scripts/cli.ts narrate",
+    "media:plan": "tsx scripts/cli.ts plan",
+    "media:preview": "remotion studio src/index.tsx --public-dir assets",
+    "media:render:preview": "tsx scripts/cli.ts render --video brand-preview --preview",
+    "media:render:commercial": "tsx scripts/cli.ts render --video commercial",
+    "media:render:tutorials": "tsx scripts/cli.ts render --group tutorials",
+    "media:render:social": "tsx scripts/cli.ts render --group social",
+    "media:postprocess": "tsx scripts/cli.ts postprocess",
+    "media:verify": "tsx scripts/cli.ts verify",
+    "media:build": "tsx scripts/cli.ts pipeline",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "build": "tsx scripts/cli.ts bundle"
+  },
+  "dependencies": {
+    "@playwright/test": "1.65.1",
+    "@remotion/bundler": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "dotenv": "17.2.3",
+    "ffmpeg-static": "5.3.0",
+    "ffprobe-static": "3.1.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.548",
+    "zod": "4.1.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/node": "22.19.1",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.1",
+    "globals": "16.5.0",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.1"
+  }
+}

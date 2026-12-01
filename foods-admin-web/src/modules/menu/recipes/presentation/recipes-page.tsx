@@ -143,7 +143,14 @@ export function RecipesPage(){
    const r=await getRecipe(productId);
    setEditingProductId(productId);
    setProductOption({value:r.productId,label:r.productName});
-   setIngredientOptions(Object.fromEntries(r.items.map(item=>[item.inventoryItemId,{value:item.inventoryItemId,label:item.name??"Insumo",unit:item.unit??""}])));
+   const hydrated=can("inventory.read")&&r.items.length
+    ?await Promise.all(r.items.map(async item=>{
+     const response=await Promise.resolve(listRecipeInventory(item.name??"")).catch(()=>null);
+     const found=response?.items.find(candidate=>candidate.id===item.inventoryItemId);
+     return [item.inventoryItemId,{value:item.inventoryItemId,label:item.name??"Insumo",unit:item.unit??"",...(found?{stockQuantity:found.quantity,minimumStock:found.minimumStock}:{})}] as const;
+    }))
+    :r.items.map(item=>[item.inventoryItemId,{value:item.inventoryItemId,label:item.name??"Insumo",unit:item.unit??""}] as const);
+   setIngredientOptions(Object.fromEntries(hydrated));
    setDraft({
     productId:r.productId,
     yieldQuantity:trimDecimal(r.yieldQuantity),
@@ -321,7 +328,7 @@ export function RecipesPage(){
             menuPosition="fixed"
            />
            {ingredientInvalid&&<small className="field-error">Selecciona un insumo.</small>}
-           {selected&&(()=>{const status=stockStatus(Number(selected.stockQuantity||0),Number(selected.minimumStock||0));return <div className="recipe-ingredient-stock" data-status={status.key}>
+           {selected&&selected.stockQuantity!==undefined&&(()=>{const status=stockStatus(Number(selected.stockQuantity),Number(selected.minimumStock||0));return <div className="recipe-ingredient-stock" data-status={status.key}>
             <Status tone={status.tone}>{status.label}</Status>
             {status.key!=="ok"&&<small>{status.hint}</small>}
            </div>})()}
