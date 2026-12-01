@@ -45,10 +45,11 @@ type ItemFacts struct {
 	AssignedHere       bool
 	ActiveHere         bool
 	QuantityHere       float64
-	HasHistory         bool
-	OpenOrdersHere     int
-	OpenOrdersAny      int
-	Recipes            []ItemRecipeUse
+	HasHistory          bool
+	OpenOrdersHere      int
+	DraftOrdersAny      int
+	InProgressOrdersAny int
+	Recipes             []ItemRecipeUse
 	OtherLocations     []ItemLocationUse
 	FractionalAnyStock bool
 }
@@ -147,20 +148,28 @@ func UnitChangeBlockers(f ItemFacts, to UnitChangeTarget) []string {
 	if !to.Exists {
 		return append(blockers, "Selecciona una unidad registrada en tu empresa.")
 	}
-	if f.HasHistory && sameMeasure(f.UnitFamily, to.Family) {
-		blockers = append(blockers, f.UnitName+" y "+strings.ToLower(to.Name)+" miden lo mismo: con historial, cambiar entre ellas exigiría convertir cantidades, costos y recetas, y eso aún no está disponible.")
+	same := sameMeasure(f.UnitFamily, to.Family)
+	if f.HasHistory && same {
+		blockers = append(blockers, f.UnitName+" y "+strings.ToLower(to.Name)+" miden lo mismo: como ya tiene movimientos, compras o stock registrado, cambiar entre ellas exigiría convertir cantidades y costos, y eso aún no está disponible.")
 	}
-	if f.OpenOrdersAny > 0 {
-		blockers = append(blockers, "Está en "+ordersLabel(f.OpenOrdersAny)+" sin recibir. Recíbela o cancélala primero.")
+	if f.InProgressOrdersAny > 0 {
+		blockers = append(blockers, "Tiene "+ordersLabel(f.InProgressOrdersAny)+" en curso. "+ordersAction(f.InProgressOrdersAny, "Recíbela o cancélala", "Recíbelas o cancélalas")+" en Compras primero.")
 	}
-	recipes := []ItemRecipeUse{}
-	for _, r := range f.Recipes {
-		if r.ConsumptionUnit != "" && r.ConsumptionUnit != f.Unit {
-			recipes = append(recipes, r)
+	if f.DraftOrdersAny > 0 {
+		blockers = append(blockers, "Está en "+ordersLabel(f.DraftOrdersAny)+" en borrador. "+draftAction(f.DraftOrdersAny)+" en Compras primero.")
+	}
+	if same && len(f.Recipes) > 0 {
+		blockers = append(blockers, recipeList(f.Recipes)+". Quítalo de "+recipeNoun(f.Recipes)+" en Recetas primero para cambiar de "+strings.ToLower(f.UnitName)+" a "+strings.ToLower(to.Name)+".")
+	} else {
+		recipes := []ItemRecipeUse{}
+		for _, r := range f.Recipes {
+			if r.ConsumptionUnit != "" && r.ConsumptionUnit != f.Unit {
+				recipes = append(recipes, r)
+			}
 		}
-	}
-	if len(recipes) > 0 {
-		blockers = append(blockers, recipeList(recipes)+" en otra unidad. Cambia "+recipeNoun(recipes)+" primero.")
+		if len(recipes) > 0 {
+			blockers = append(blockers, recipeList(recipes)+" en otra unidad. Cambia "+recipeNoun(recipes)+" en Recetas primero.")
+		}
 	}
 	if to.Countable && f.FractionalAnyStock {
 		blockers = append(blockers, "Hay existencias o niveles de stock con decimales. "+to.Name+" solo admite cantidades enteras: ajústalos primero.")
@@ -207,6 +216,20 @@ func ordersLabel(n int) string {
 		return "1 orden de compra"
 	}
 	return strconv.Itoa(n) + " órdenes de compra"
+}
+
+func ordersAction(n int, singular, plural string) string {
+	if n == 1 {
+		return singular
+	}
+	return plural
+}
+
+func draftAction(n int) string {
+	if n == 1 {
+		return "Quítalo del borrador o cancélalo"
+	}
+	return "Quítalo de esos borradores o cancélalos"
 }
 
 // recipeList starts the sentence with the verb agreeing with the count:

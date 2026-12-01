@@ -26,15 +26,20 @@ func TestUnitChangeBlockers(t *testing.T) {
 	if got := UnitChangeBlockers(ItemFacts{Unit: "kg", Recipes: []ItemRecipeUse{{ProductName: "Pan", ConsumptionUnit: "kg"}}}, target); len(got) != 0 {
 		t.Fatalf("recipe in own unit follows the correction: %v", got)
 	}
-	got := UnitChangeBlockers(ItemFacts{Unit: "kg", OpenOrdersAny: 1, FractionalAnyStock: true, Recipes: []ItemRecipeUse{{ProductName: "Pan", ConsumptionUnit: "g"}}}, target)
+	got := UnitChangeBlockers(ItemFacts{Unit: "kg", DraftOrdersAny: 1, InProgressOrdersAny: 2, FractionalAnyStock: true, Recipes: []ItemRecipeUse{{ProductName: "Pan", ConsumptionUnit: "g"}}}, target)
 	joined := strings.Join(got, " ")
-	for _, want := range []string{"1 orden de compra", "Lo usa la receta de Pan en otra unidad. Cambia esa receta", "decimales"} {
+	for _, want := range []string{"Tiene 2 órdenes de compra en curso", "Está en 1 orden de compra en borrador", "Lo usa la receta de Pan en otra unidad. Cambia esa receta en Recetas primero", "decimales"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in %q", want, joined)
 		}
 	}
 	if got := UnitChangeBlockers(ItemFacts{Unit: "kg", FractionalAnyStock: true}, UnitChangeTarget{Code: "g", Name: "Gramo", Exists: true}); len(got) != 0 {
 		t.Fatalf("measurable unit accepts decimals: %v", got)
+	}
+	// Same measure with only a recipe (no history) gives an actionable recipe blocker.
+	sameWithRecipe := UnitChangeBlockers(ItemFacts{Unit: "kg", UnitName: "Kilogramo", UnitFamily: "mass", Recipes: []ItemRecipeUse{{ProductName: "Aguadito de pollo", ConsumptionUnit: "g"}}}, UnitChangeTarget{Code: "g", Name: "Gramo", Family: "mass", Exists: true})
+	if len(sameWithRecipe) != 1 || !strings.Contains(sameWithRecipe[0], "Aguadito de pollo") || !strings.Contains(sameWithRecipe[0], "Quítalo de esa receta en Recetas primero") {
+		t.Fatalf("same measure with recipe only must give actionable recipe blocker: %v", sameWithRecipe)
 	}
 }
 

@@ -13,9 +13,13 @@ var _ application.ItemAdminRepository = (*Stock)(nil)
 // openPurchaseStatuses are purchase orders that can still receive stock.
 const openPurchaseStatuses = `('draft','pending_approval','approved','partially_received')`
 
+// inProgressPurchaseStatuses are confirmed or submitted purchase orders awaiting receipt.
+const inProgressPurchaseStatuses = `('pending_approval','approved','partially_received')`
+
 // itemHistorySQL is true when any real operational record, in any location,
 // references the article. Draft, pending-approval, approved-unreceived and
-// cancelled purchase orders never moved stock and do not count as history.
+// cancelled purchase orders never moved stock and do not count as history;
+// active recipes are evaluated explicitly by UnitChangeBlockers.
 const itemHistorySQL = `(
   EXISTS(SELECT 1 FROM stock_movements x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM inventory_entries x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
@@ -28,7 +32,6 @@ const itemHistorySQL = `(
   )
   OR EXISTS(SELECT 1 FROM purchase_return_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM inventory_transfer_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
-  OR EXISTS(SELECT 1 FROM product_recipe_items x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id)
   OR EXISTS(SELECT 1 FROM stock_balances x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id AND x.quantity<>0)
 )`
 
@@ -47,7 +50,11 @@ func (r *Stock) ItemFacts(ctx context.Context, s scope, id string, lock bool) (d
 		       (SELECT count(DISTINCT po.id) FROM purchase_order_items poi
 		         JOIN purchase_orders po ON po.id=poi.purchase_order_id AND po.organization_id=poi.organization_id
 		         WHERE poi.organization_id=ii.organization_id AND poi.inventory_item_id=ii.id
-		           AND po.status IN ` + openPurchaseStatuses + `)::int,
+		           AND po.status='draft')::int,
+		       (SELECT count(DISTINCT po.id) FROM purchase_order_items poi
+		         JOIN purchase_orders po ON po.id=poi.purchase_order_id AND po.organization_id=poi.organization_id
+		         WHERE poi.organization_id=ii.organization_id AND poi.inventory_item_id=ii.id
+		           AND po.status IN ` + inProgressPurchaseStatuses + `)::int,
 		       EXISTS(SELECT 1 FROM stock_balances x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id AND x.quantity<>trunc(x.quantity))
 		       OR EXISTS(SELECT 1 FROM inventory_location_settings x WHERE x.organization_id=ii.organization_id AND x.inventory_item_id=ii.id
 		         AND (x.minimum_stock<>trunc(x.minimum_stock) OR x.reorder_point<>trunc(x.reorder_point) OR x.optimal_stock<>trunc(x.optimal_stock)))
@@ -64,7 +71,7 @@ func (r *Stock) ItemFacts(ctx context.Context, s scope, id string, lock bool) (d
 	}
 	err := r.db(ctx).QueryRow(ctx, query, s.OrganizationID, id, s.LocationID).Scan(
 		&f.InventoryItemID, &f.ProductID, &f.ProductName, &f.Name, &f.Unit, &f.UnitName, &f.UnitFamily, &f.UnitCountable,
-		&f.AssignedHere, &f.ActiveHere, &f.QuantityHere, &f.HasHistory, &f.OpenOrdersHere, &f.OpenOrdersAny, &f.FractionalAnyStock)
+		&f.AssignedHere, &f.ActiveHere, &f.QuantityHere, &f.HasHistory, &f.OpenOrdersHere, &f.DraftOrdersAny, &f.InProgressOrdersAny, &f.FractionalAnyStock)
 	if err != nil {
 		return f, stockError(err)
 	}

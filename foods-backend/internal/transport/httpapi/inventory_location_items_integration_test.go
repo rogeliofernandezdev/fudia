@@ -319,9 +319,9 @@ func TestInventoryUnitCorrectionKeepsNumbersAndRespectsRecipes(t *testing.T) {
 	if _, err := h.pool.Exec(ctx, `UPDATE product_recipe_items SET consumption_unit='kg',consumption_quantity=0.2,consumption_factor=1 WHERE recipe_id=$1`, recipeID); err != nil {
 		t.Fatal(err)
 	}
-	// kg→g would read 0.2 kg as 0.2 g: with history it needs a conversion.
-	if p := h.preview(h.a, flour.ID, "g"); p.Allowed || !strings.Contains(strings.Join(p.Blockers, " "), "miden lo mismo") {
-		t.Fatalf("same measure correction must be blocked: %+v", p)
+	// kg→g would read 0.2 kg as 0.2 g: blocked with an actionable recipe message.
+	if p := h.preview(h.a, flour.ID, "g"); p.Allowed || !strings.Contains(strings.Join(p.Blockers, " "), "Pan casero") || !strings.Contains(strings.Join(p.Blockers, " "), "Quítalo de esa receta") {
+		t.Fatalf("same measure with recipe must be blocked with recipe action: %+v", p)
 	}
 	if rec := h.settings(h.a, flour.ID, `{"unit":"g","minimumStock":0,"optimalStock":0}`); rec.Code != 409 {
 		t.Fatalf("kg→g with history must fail: %d %s", rec.Code, rec.Body.String())
@@ -398,15 +398,23 @@ func TestInventoryDraftAndCancelledOrdersDoNotCountAsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A draft order blocks as an open order, but must not count as history.
+	// A draft order blocks with a draft-specific action, and must not count as history.
 	if _, d = h.detail(h.a, salt.ID); d.HasHistory {
 		t.Fatalf("draft purchase order must not mark article as having history: %+v", d)
 	}
-	if p := h.preview(h.a, salt.ID, "kg"); p.Allowed || p.Mode != "free" || strings.Contains(strings.Join(p.Blockers, " "), "miden lo mismo") || !strings.Contains(strings.Join(p.Blockers, " "), "sin recibir") {
-		t.Fatalf("draft order must only block as open order: %+v", p)
+	if p := h.preview(h.a, salt.ID, "kg"); p.Allowed || p.Mode != "free" || strings.Contains(strings.Join(p.Blockers, " "), "miden lo mismo") || !strings.Contains(strings.Join(p.Blockers, " "), "en borrador") {
+		t.Fatalf("draft order must only block with draft action: %+v", p)
 	}
 
-	// Cancelling the draft removes the open-order blocker and allows g→kg freely.
+	// An approved (in-progress, unreceived) order blocks with an in-progress message, not history.
+	if _, err := h.pool.Exec(ctx, `UPDATE purchase_orders SET status='approved',approved_at=now() WHERE id=$1`, orderID); err != nil {
+		t.Fatal(err)
+	}
+	if p := h.preview(h.a, salt.ID, "kg"); p.Allowed || p.Mode != "free" || strings.Contains(strings.Join(p.Blockers, " "), "miden lo mismo") || !strings.Contains(strings.Join(p.Blockers, " "), "en curso") {
+		t.Fatalf("approved unreceived order must block as in-progress without history: %+v", p)
+	}
+
+	// Cancelling the unreceived order removes the blocker and allows g→kg freely.
 	if _, err := h.pool.Exec(ctx, `UPDATE purchase_orders SET status='cancelled' WHERE id=$1`, orderID); err != nil {
 		t.Fatal(err)
 	}
