@@ -33,15 +33,17 @@ function mount({status="draft",api,refresh=Promise.resolve()}={}){
   if(name==="@/providers")return{
    useSession:()=>({can:()=>true,location:{country:"PE",timezone:"America/Lima"}}),
    useSettings:()=>({currencySymbol:"S/"}),
+    useCurrency:()=>({symbol:"S/",position:"before"}),
    useMoney:()=>amount=>`S/ ${Number(amount).toFixed(2)}`,
    useFeedback:()=>({notify:value=>{responseClose();events.push(value)}}),
   };
-  if(name.startsWith("@/design-system"))return Object.fromEntries(["Dialog","Button","ConfirmDialog","Icon","Input","PageHeader","Pagination","RemoteModalSkeleton","RowActionButton","Select","Status","Textarea"].map(key=>[key,key]));
+  if(name.startsWith("@/design-system"))return Object.fromEntries(["Dialog","Button","ConfirmDialog","Icon","IconTile","Input","MoneyInput","ModalBody","ModalForm","ModalHeader","ModalFooter","FormSection","PageHeader","Pagination","RemoteModalSkeleton","RowActionButton","Select","Status","Tag","Textarea"].map(key=>[key,key]));
   if(name==="next/dynamic")return{__esModule:true,default:()=>"LazyDialog"};
   if(name==="react-hook-form"||name.includes("purchase-schema")||name.endsWith(".css"))return{};
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:value=>String(value),formatRegionalDateTime:()=>"8 oct. 2026",formatRegionalCalendarDate:()=>"8 oct. 2026"};
+   if(name==="../../inventory/domain/unit-label")return{unitQuantityLabel:(q,u)=>`${q} ${u}`};
   if(name.startsWith("../domain/")&&!name.includes("purchase-schema")){
    const domain={};
    vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/modules/supply/purchases/domain/${name.slice("../domain/".length)}.ts`,import.meta.url),"utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports:domain,require});

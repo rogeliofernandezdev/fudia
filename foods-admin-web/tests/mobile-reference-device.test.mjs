@@ -121,7 +121,7 @@ test("Compras aplica su variante móvil: pantalla completa, una columna y 16 px"
  const file="modules/supply/purchases/presentation/purchases.css";
  const narrow=selector=>rulesFor(file,selector).find(rule=>rule.media==="(max-width:760px)")?.values;
  assert.equal(narrow(".purchase-detail-body").padding,"var(--space-3) var(--space-4)");
- assert.equal(narrow(".purchase-form-body").padding,"var(--space-3) 0","el form heredado ya aporta 16 px");
+ assert.equal(narrow(".purchase-form-body").padding,"var(--space-3) var(--space-4) var(--space-4)","el cuerpo con ModalForm define su propia sangría de 16 px");
  assert.equal(narrow(".purchase-item-body").padding,"var(--space-3) 0");
  assert.equal(narrow(".purchase-order-meta-grid")["grid-template-columns"],"1fr");
 });

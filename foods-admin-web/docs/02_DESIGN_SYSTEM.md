@@ -3378,32 +3378,44 @@ recta…»), sin título que repita la pestaña.
 ### Compras: nueva orden de compra
 
 La cabecera lleva solo «Nueva orden de compra» (o «Editar orden») y X, sin
-subtítulo. El cuerpo es blanco y tipográfico: «Datos de la orden» y «Artículos · N»
-son títulos de sección de 16 px / 700, sin icono ni frase de ayuda, separados por una
-línea `cloud-100`; no hay tarjetas `cloud-50` anidadas. Sin líneas, bajo «Artículos»
-queda una sola frase de ayuda. Las líneas son una lista blanca con borde `line` y
-líneas finas entre filas, sin número, icono ni cabecera tintada: nombre 14 px / 600,
-«Se vende» o «Insumo» · unidad y la X de quitar a la derecha (`RowActionButton
-remove` de tono peligro compartido, tooltip anclado al borde, `standard-actions`,
-para no crear scroll horizontal). Encima de la lista, una sola fila de rótulos de
-columna —Presentación de compra, Cantidad, Costo unitario y Subtotal— en 12 px / 600
-`ink-600` alinea las columnas (2026-11-14): en escritorio (>980 px) los campos no
-repiten rótulos y sus controles llevan `aria-label`; a ≤980 px la fila de rótulos
-desaparece y cada campo vuelve a mostrar el suyo. La presentación lleva junto al
-selector el botón suave «Nueva presentación» (`IconButton` +, patrón compartido con
-el alta de artículo) para crear una conversión sin salir de la orden. Debajo,
-Presentación de compra, Cantidad, Costo unitario y Subtotal (16 px / 600 tabular,
-alineado a la derecha). En
-móvil Presentación ocupa la fila, Cantidad y Costo comparten la siguiente y Subtotal
-va en una fila con etiqueta a la izquierda y monto a la derecha. Al agregar un
-artículo su presentación predeterminada queda seleccionada.
+subtítulo. El formulario usa `ModalForm` y `ModalBody` (un solo contenedor
+desplazable, sin doble sangría) con dos bloques en estilo `vivid` (como
+Transferir a otro local y Caja): «Datos de la orden» usa `FormSection
+appearance="vivid"` (`invoice` azul sólido de 32 px, título 16 px / 700 y línea
+fina `line`) y «Artículos» usa su cabecera equivalente con `IconTile` `stock`
+verde sólido de 32 px, contador en píldora neutra (`N artículos`) y línea fina.
+«Notas» conserva una altura compacta (`--control-height`, redimensionable) para
+dejar visibles los artículos y el botón de agregar sin desplazamiento
+innecesario. Sin líneas, bajo «Artículos» aparece un bloque suave `cloud-25` con
+una sola frase de ayuda (sin icono extra). Las líneas viven en un panel blanco con
+borde `line`, radio de tarjeta (`--radius-card`), elevación mínima y líneas finas
+`line` entre filas: en escritorio (>980 px) abre el panel una cabecera `cloud-50`
+con los rótulos de columna —Presentación de compra, Cantidad, Costo unitario,
+Subtotal y la columna de acción— en 12 px / 600 `ink-600`, los campos no repiten
+rótulos y sus controles llevan `aria-label`; a ≤980 px la cabecera desaparece y
+cada campo muestra su etiqueta. Cada fila muestra en una sola línea superior el
+nombre 14 px / 600, `Tag` neutro de tipo («Insumo» o «Se vende»), unidad base y
+a la derecha la cápsula `primary-50` de equivalencia («Ingresa N unidades · costo
+/ unidad») cuando la presentación convierte distinto de 1; debajo, la fila de
+controles alinea Presentación de compra (con `IconButton` + «Nueva presentación»),
+Cantidad sin icono automático (`icon={false}`), Costo unitario (`MoneyInput`),
+Subtotal (16 px / 700 tabular a la derecha) y la X de quitar (`RowActionButton
+remove` de tono peligro compartido, `standard-actions`) en la misma línea. En
+móvil Presentación ocupa la fila, Cantidad y Costo comparten la siguiente y
+Subtotal y quitar comparten la fila inferior. Al agregar un artículo su
+presentación predeterminada queda seleccionada.
 
 **Agregar a una lista** usa la fila punteada azul `purchase-add-row`: ancho
 completo, 48 px, borde punteado `primary-300`, fondo `primary-50`, icono y texto
-`primary-700` 600; al pasar el mouse `primary-100` con borde `primary-400`. Va al final
-de la lista («Agregar artículo», «Crear artículo nuevo») y nunca es una segunda acción
-primaria: el pie conserva Cancelar y «Guardar borrador». Cierra la sección la fila
-«Total estimado · N líneas» con el monto en 18 px / 700 tabular, sin franja tintada.
+`primary-700` 600; al pasar el mouse `primary-100` con borde `primary-400` y
+respuesta de presión `scale(var(--press-scale))`. Va al final de la lista
+(«Agregar artículo», «Crear artículo nuevo») y nunca es una segunda acción
+primaria: el pie conserva Cancelar y «Guardar borrador». Sobre `ModalFooter`
+queda fija la franja de resumen blanca con borde superior `line`: a la izquierda
+el proveedor elegido (o «Resumen de la orden») con el conteo de líneas en
+borrador, y a la derecha la ficha destacada `primary-100` con «Total estimado» y
+el importe en 22 px / 700 `primary-700` tabular, siempre visible aunque la lista
+se desplace.
 
 ### Compras: agregar artículo
 

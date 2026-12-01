@@ -6,14 +6,15 @@ import "./purchases.css";
 import {useRef,useState} from "react";
 import {useFieldArray,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Textarea,ModalHeader,ModalFooter,FormSection} from "@/design-system";
-import {useFeedback,useMoney,useSession,useSettings} from "@/providers";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,Input,MoneyInput,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Tag,Textarea,ModalBody,ModalForm,ModalHeader,ModalFooter,FormSection} from "@/design-system";
+import {useCurrency,useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {formatRegionalCalendarDate,formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {purchaseOrderResolver,supplierResolver} from "../domain/purchase-schema";
 import {purchaseLineTotal,purchaseOrderTotal,requiresWholeQuantity} from "../domain/purchase-totals";
 import {canReviewPurchase,purchaseStatusMeta} from "../domain/purchase-status";
+import {unitQuantityLabel} from "../../inventory/domain/unit-label";
 import type {PurchaseInventoryOption,PurchaseOrder,PurchaseOrderDraft,PurchaseOrderEvent,PurchaseOrderSummary,PurchaseReceiptDetail,PurchaseStatus,PurchaseTab,Supplier,SupplierDraft} from "../domain/types";
 import {approvePurchaseOrder,createPurchaseInventoryItem,createPurchaseReturn,getPurchaseOrder,getPurchaseReceipt,listPurchaseInventoryAll,listPurchaseOrders,listSuppliers,receivePurchaseOrder,savePurchaseOrder,saveSupplier,setPurchaseOrderStatus,setSupplierActive} from "../infrastructure/purchases-api";
 
@@ -477,8 +478,10 @@ export function PurchasesPage(){
 
 function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,close,save}:{initial:PurchaseOrderDraft;suppliers:Supplier[];inventory:PurchaseInventoryOption[];currencySymbol:string;busy:boolean;close:()=>void;save:(draft:PurchaseOrderDraft)=>void}){
   const qc=useQueryClient();
+  const{location}=useSession();
   const{notify}=useFeedback();
   const money=useMoney();
+  const currency=useCurrency();
   // Artículos elegidos o creados durante la sesión: completan el catálogo paginado mientras el refresco llega.
   const[sessionItems,setSessionItems]=useState<PurchaseInventoryOption[]>([]);
   const[presentationTarget,setPresentationTarget]=useState<{item:PurchaseInventoryOption;index:number}|null>(null);
@@ -486,6 +489,9 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
   const{control,register,handleSubmit,setValue,setError,formState:{errors,isSubmitted}}=useForm<PurchaseOrderDraft>({defaultValues:initial,resolver:purchaseOrderResolver,mode:"onSubmit",reValidateMode:"onChange"});
   const{fields,append,remove}=useFieldArray({control,name:"items"});
   const lines=useWatch({control,name:"items"})??[];
+  const selectedSupplierId=useWatch({control,name:"supplierId"})??"";
+  const expectedAtValue=useWatch({control,name:"expectedAt"})??"";
+  const selectedSupplier=suppliers.find(supplier=>supplier.id===selectedSupplierId);
   const catalog=[...inventory.map(item=>sessionItems.find(updated=>updated.id===item.id)??item),...sessionItems.filter(item=>!inventory.some(existing=>existing.id===item.id))];
   const total=purchaseOrderTotal(lines);
 
@@ -541,47 +547,73 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
   return <>
     <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal purchase-order-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="purchase-order-title" aria-busy={busy}>
       <ModalHeader title={initial.id?"Editar orden":"Nueva orden de compra"} titleId="purchase-order-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
-      <form onSubmit={handleSubmit(submit)} noValidate inert={busy}><div className="purchase-form-body">
-        <section className="purchase-form-section" aria-labelledby="purchase-order-data-title">
-          <h3 className="purchase-form-heading" id="purchase-order-data-title">Datos de la orden</h3>
+      <ModalForm onSubmit={handleSubmit(submit)} noValidate inert={busy}><ModalBody className="purchase-form-body">
+        <FormSection icon="invoice" appearance="vivid" title="Datos de la orden" bare>
           <div className="form-grid purchase-order-meta-grid">
             <FormField label="Proveedor" error={errors.supplierId?.message}><Select autoFocus {...register("supplierId")}><option value="">{suppliers.length?"Selecciona un proveedor":"No hay proveedores activos"}</option>{suppliers.map(supplier=><option value={supplier.id} key={supplier.id}>{supplier.name}{supplier.taxId?" · "+supplier.taxId:""}</option>)}</Select></FormField>
             <FormField label="Entrega esperada" optional><Input type="date" {...register("expectedAt")}/></FormField>
-            <FormField className="span-2" label="Notas" optional error={errors.notes?.message}><Textarea rows={2} maxLength={500} {...register("notes")} placeholder="Condiciones, referencia o indicaciones para la compra"/></FormField>
+            <FormField className="span-2" label="Notas" optional error={errors.notes?.message}><Textarea className="purchase-order-notes" rows={1} maxLength={500} {...register("notes")} placeholder="Condiciones, referencia o indicaciones para la compra"/></FormField>
           </div>
-        </section>
+        </FormSection>
 
         <section className="purchase-form-section purchase-order-lines-section" aria-labelledby="purchase-order-lines-title">
-          <h3 className="purchase-form-heading" id="purchase-order-lines-title">Artículos{fields.length>0&&<span> · {fields.length}</span>}</h3>
-          {!fields.length&&<p className="purchase-lines-help">Busca un artículo existente o crea uno nuevo para incluirlo en la orden.</p>}
-          {fields.length>0&&<div className="purchase-lines-header" aria-hidden="true"><span>Presentación de compra</span><span>Cantidad</span><span>Costo unitario</span><span>Subtotal</span></div>}
-          {fields.length>0&&<ol className="purchase-lines">{fields.map((field,index)=>{
-            // Recién agregado, useWatch aún no trae la línea: los valores del campo permiten pintar sus presentaciones y preseleccionar la predeterminada.
-            const value=lines[index]??field;
-            const selected=catalog.find(item=>item.id===value?.inventoryItemId);
-            return <li className="purchase-line" key={field.id}>
-              <div className="purchase-line-head">
-                <div className="purchase-line-item-copy">
-                  <b>{selected?.name??"Artículo no disponible"}</b>
-                  <small>{selected?(selected.kind==="ingredient"?"Insumo":"Se vende")+" · "+(selected.unitName??selected.unit):"Selecciona otro artículo"}</small>
+          <div className="purchase-lines-section-head">
+            <h3 className="form-section-title" id="purchase-order-lines-title"><IconTile name="stock" tone="brand" appearance="vivid" size="sm"/>Artículos</h3>
+            {fields.length>0&&<span className="purchase-section-count">{fields.length} {fields.length===1?"artículo":"artículos"}</span>}
+          </div>
+          {!fields.length&&<div className="purchase-lines-empty">
+            <p className="purchase-lines-help">Busca un artículo existente o crea uno nuevo para incluirlo en la orden.</p>
+          </div>}
+          {fields.length>0&&<div className="purchase-lines-box">
+            <div className="purchase-lines-header" aria-hidden="true"><span>Presentación de compra</span><span>Cantidad</span><span>Costo unitario</span><span>Subtotal</span><span/></div>
+            <ol className="purchase-lines">{fields.map((field,index)=>{
+              // Recién agregado, useWatch aún no trae la línea: los valores del campo permiten pintar sus presentaciones y preseleccionar la predeterminada.
+              const value=lines[index]??field;
+              const selected=catalog.find(item=>item.id===value?.inventoryItemId);
+              const presentation=selected?.presentations.find(option=>option.id===value?.presentationId);
+              const qty=Number(value?.quantity??0);
+              const factor=Number(presentation?.unitsPerPresentation??1);
+              const unitCostNum=Number(value?.unitCost??0);
+              const hasConversion=Boolean(selected&&presentation&&Number.isFinite(qty)&&qty>0&&Number.isFinite(factor)&&factor>0&&factor!==1);
+              const unitLabel=selected?.unitName??selected?.unit??"";
+              const stockUnits=hasConversion?unitQuantityLabel(formatRegionalNumber(qty*factor,location?.country,{maximumFractionDigits:3}),unitLabel):"";
+              const perBaseUnit=hasConversion&&Number.isFinite(unitCostNum)&&unitCostNum>0?money(unitCostNum/factor)+" / "+unitLabel.toLocaleLowerCase("es"):"";
+              return <li className="purchase-line" key={field.id}>
+                <div className="purchase-line-head">
+                  <div className="purchase-line-title-row">
+                    <b>{selected?.name??"Artículo no disponible"}</b>
+                    {selected&&<Tag>{selected.kind==="ingredient"?"Insumo":"Se vende"}</Tag>}
+                    <span className="purchase-line-unit">{selected?unitLabel:"Selecciona otro artículo"}</span>
+                  </div>
+                  {stockUnits&&<span className="purchase-line-equivalence">Ingresa {stockUnits}{perBaseUnit?" · "+perBaseUnit:""}</span>}
                 </div>
-                <div className="purchase-line-actions standard-actions">
-                  <RowActionButton action="remove" className="purchase-line-remove" label={"Quitar "+(selected?.name??"artículo")} onClick={()=>remove(index)}/>
+                <div className="purchase-line-fields">
+                  <FormField as="div" label="Presentación de compra" error={errors.items?.[index]?.presentationId?.message}><div className="purchase-reference-controls"><Select aria-label={"Presentación de compra de "+(selected?.name??"artículo")} {...register(`items.${index}.presentationId`)} disabled={!selected} aria-invalid={Boolean(errors.items?.[index]?.presentationId)}><option value="">Selecciona...</option>{(selected?.presentations??[]).map(option=><option value={option.id} key={option.id}>{presentationName(option.presentationType,option.unitsPerPresentation,selected?.unitName??selected?.unit,option.name)}</option>)}</Select>{selected&&<IconButton icon="plus" label="Nueva presentación" accessibleLabel={"Nueva presentación de "+selected.name} onClick={()=>setPresentationTarget({item:selected,index})}/>}</div></FormField>
+                  <FormField label="Cantidad" icon={false} error={errors.items?.[index]?.quantity?.message}><Input className="purchase-qty-input" aria-label={"Cantidad de "+(selected?.name??"artículo")} type="number" min="0.001" step={requiresWholeQuantity(presentation?.presentationType??"unit")?"1":"0.001"} inputMode="decimal" {...register(`items.${index}.quantity`)}/></FormField>
+                  <FormField label="Costo unitario" error={errors.items?.[index]?.unitCost?.message}><MoneyInput symbol={currencySymbol} position={currency.position} aria-label={"Costo unitario de "+(selected?.name??"artículo")} {...register(`items.${index}.unitCost`)} placeholder="0.00" aria-invalid={Boolean(errors.items?.[index]?.unitCost)}/></FormField>
+                  <div className="purchase-line-total"><small>Subtotal</small><b>{money(purchaseLineTotal(value?.quantity??"",value?.unitCost??""))}</b></div>
+                  <div className="purchase-line-actions standard-actions">
+                    <RowActionButton action="remove" className="purchase-line-remove" label={"Quitar "+(selected?.name??"artículo")} onClick={()=>remove(index)}/>
+                  </div>
                 </div>
-              </div>
-              <div className="purchase-line-fields">
-                <FormField as="div" label="Presentación de compra" error={errors.items?.[index]?.presentationId?.message}><div className="purchase-reference-controls"><Select aria-label={"Presentación de compra de "+(selected?.name??"artículo")} {...register(`items.${index}.presentationId`)} disabled={!selected} aria-invalid={Boolean(errors.items?.[index]?.presentationId)}><option value="">Selecciona...</option>{(selected?.presentations??[]).map(presentation=><option value={presentation.id} key={presentation.id}>{presentationName(presentation.presentationType,presentation.unitsPerPresentation,selected?.unitName??selected?.unit,presentation.name)}</option>)}</Select>{selected&&<IconButton icon="plus" label="Nueva presentación" accessibleLabel={"Nueva presentación de "+selected.name} onClick={()=>setPresentationTarget({item:selected,index})}/>}</div></FormField>
-                <FormField label="Cantidad" error={errors.items?.[index]?.quantity?.message}><Input aria-label={"Cantidad de "+(selected?.name??"artículo")} type="number" min="0.001" step={requiresWholeQuantity(selected?.presentations.find(option=>option.id===value?.presentationId)?.presentationType??"unit")?"1":"0.001"} inputMode="decimal" {...register(`items.${index}.quantity`)}/></FormField>
-                <FormField label="Costo unitario" error={errors.items?.[index]?.unitCost?.message}><div className={"money-input"+(errors.items?.[index]?.unitCost?" has-error":"")}><span>{currencySymbol}</span><Input aria-label={"Costo unitario de "+(selected?.name??"artículo")} inputMode="decimal" {...register(`items.${index}.unitCost`)} placeholder="0.00" aria-invalid={Boolean(errors.items?.[index]?.unitCost)}/></div></FormField>
-                <div className="purchase-line-total"><small>Subtotal</small><b>{money(purchaseLineTotal(value?.quantity??"",value?.unitCost??""))}</b></div>
-              </div>
-            </li>;
-          })}</ol>}
+              </li>;
+            })}</ol>
+          </div>}
           <button type="button" className="purchase-add-row" onClick={()=>setItemTarget("new")}><Icon name="plus" size={18}/>Agregar artículo</button>
           {typeof errors.items?.message==="string"&&<div className="purchase-validation" role="alert"><Icon name="alert" size={16}/>{errors.items.message}</div>}
-          {fields.length>0&&<div className="purchase-total"><span>Total estimado<small>{fields.length} {fields.length===1?"línea":"líneas"}</small></span><strong>{money(total)}</strong></div>}
         </section>
-      </div><ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||!suppliers.length||fields.length===0} loading={busy}>{busy?"Guardando…":"Guardar borrador"}</Button></ModalFooter></form>
+      </ModalBody>
+      {fields.length>0&&<div className="purchase-total">
+        <div className="purchase-total-meta">
+          <b>{selectedSupplier?selectedSupplier.name:"Resumen de la orden"}</b>
+          <span>{fields.length} {fields.length===1?"artículo":"artículos"}{expectedAtValue?" · Entrega "+formatRegionalCalendarDate(expectedAtValue,location?.country):""}</span>
+        </div>
+        <div className="purchase-total-card">
+          <span>Total estimado</span>
+          <strong>{money(total)}</strong>
+        </div>
+      </div>}
+      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||!suppliers.length||fields.length===0} loading={busy}>{busy?"Guardando…":"Guardar borrador"}</Button></ModalFooter></ModalForm>
     </Dialog></div>
 
     {presentationTarget&&<PurchasePresentationDialog item={presentationTarget.item} close={()=>setPresentationTarget(null)} save={presentation=>{
@@ -624,19 +656,57 @@ function PurchaseDetail({order,mode,canManage,canApprove,canReceive,busy,pending
   const meta=statusMeta[order.status];
   const receivable=order.status==="approved"||order.status==="partially_received";
   const cancellable=order.status==="draft"||order.status==="pending_approval"||order.status==="approved";
+  const hasReviewActions=mode==="review"&&(canManage||canApprove||canReceive)&&order.status!=="received"&&order.status!=="cancelled";
+  const packagedItems=order.items.filter(item=>item.presentationType!=="unit"&&Number(item.stockQuantity)>0);
+  const totalRequested=order.items.reduce((sum,item)=>sum+Number(item.quantity),0);
+  const totalReceived=order.items.reduce((sum,item)=>sum+Number(item.receivedQuantity),0);
+  const receiptProgress=totalRequested>0?Math.min(100,Math.round((totalReceived/totalRequested)*100)):0;
+  const showProgress=receivable||order.status==="received";
   const history=order.history??[];
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal purchase-detail-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="purchase-detail-title" aria-busy={busy}><ModalHeader title={mode==="view"?"Detalle de orden":"Revisar orden"} titleId="purchase-detail-title" onClose={close} busy={busy} closeLabel="Cerrar"/><div className="purchase-detail-body">
-    <section className="purchase-detail-summary"><div><small>Proveedor</small><b>{order.supplierName}</b></div><div><small>Total</small><b>{currency}</b></div><div><small>Artículos</small><b>{order.itemCount}</b></div></section>
-    <section className="purchase-detail-meta"><div><small>Creada</small><b>{formatRegionalDateTime(order.createdAt,{country,timeZone:timezone},{dateStyle:"medium",timeStyle:"short"})}</b></div><div><small>Entrega esperada</small><b>{order.expectedAt?formatRegionalCalendarDate(order.expectedAt,country,{dateStyle:"medium"}):"Sin fecha"}</b></div><div><small>Notas</small><b>{order.notes||"Sin notas"}</b></div></section>
-    <section className="purchase-detail-lines"><header><div><small>Detalle</small><h3>Artículos de la orden</h3></div></header><DataTable label="Estado de recepción por artículo" containerClassName="hover-scroll" className="purchase-receipt-progress-table"><thead><tr><th>Artículo</th><th>Presentación de compra</th><th>Solicitado</th><th>Recibido</th><th>Pendiente</th><th>Costo</th><th>Subtotal</th></tr></thead><tbody>{order.items.map((item,index)=><tr className={index%2?"alternate":""} key={item.id}><td><b>{item.itemName}</b></td><td>{presentationName(item.presentationType,item.unitsPerPresentation,item.unitName??item.unit,item.presentationName)}</td><td>{formatRegionalNumber(Number(item.quantity),country,{maximumFractionDigits:3})}</td><td><b className="purchase-received-qty">{formatRegionalNumber(Number(item.receivedQuantity),country,{maximumFractionDigits:3})}</b></td><td><b className={Number(item.pendingQuantity)>0?"purchase-pending-qty":""}>{formatRegionalNumber(Number(item.pendingQuantity),country,{maximumFractionDigits:3})}</b></td><td>{formatRegionalNumber(Number(item.unitCost),country,{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td><b className="table-amount">{money(item.lineTotal)}</b></td></tr>)}</tbody></DataTable></section>
-    {(history.length>0||receivable)&&<section className="purchase-detail-lines purchase-order-history" aria-labelledby="purchase-history-title"><header><div><small>Historial</small><h3 id="purchase-history-title">Recepciones y correcciones</h3></div>{history.length>0&&<span>{history.length} {history.length===1?"documento":"documentos"}</span>}</header>
-      {history.length?<ol className="purchase-history-list">{history.map(event=>{const meta=historyMeta[event.kind];return <li className={"purchase-history-event "+event.kind} key={event.id}>
+    <section className="purchase-detail-summary">
+      <div className="purchase-detail-identity">
+        <IconTile name="truck" tone="primary" appearance="vivid" size="lg"/>
+        <div className="purchase-detail-supplier">
+          <small>Proveedor</small>
+          <b>{order.supplierName}</b>
+          <div className="purchase-detail-meta">
+            <div><Icon name="clock" size={14}/><small>Creada</small><b>{formatRegionalDateTime(order.createdAt,{country,timeZone:timezone},{dateStyle:"medium",timeStyle:"short"})}</b></div>
+            <div><Icon name="calendar" size={14}/><small>Entrega</small><b>{order.expectedAt?formatRegionalCalendarDate(order.expectedAt,country,{dateStyle:"medium"}):"Sin fecha"}</b></div>
+          </div>
+        </div>
+      </div>
+      <div className="purchase-detail-total"><small>Total de la orden</small><strong>{currency}</strong><span>{order.itemCount} {order.itemCount===1?"artículo":"artículos"}</span></div>
+    </section>
+    {order.notes&&<div className="purchase-detail-note-bar"><Icon name="note" size={16}/><div><small>Notas</small><p>{order.notes}</p></div></div>}
+    {showProgress&&<div className="purchase-detail-progress" aria-label="Progreso de recepción">
+      <div className="purchase-detail-progress-head"><span>Progreso de recepción</span><b>{formatRegionalNumber(totalReceived,country,{maximumFractionDigits:3})} de {formatRegionalNumber(totalRequested,country,{maximumFractionDigits:3})} ({receiptProgress}%)</b></div>
+      <div className="purchase-detail-progress-track" role="progressbar" aria-valuenow={receiptProgress} aria-valuemin={0} aria-valuemax={100}><span style={{width:`${receiptProgress}%`}}/></div>
+    </div>}
+    <section className="purchase-detail-section" aria-labelledby="purchase-items-title">
+      <header className="purchase-detail-section-head"><h3 id="purchase-items-title">Artículos de la orden</h3><span className="purchase-section-count">{order.itemCount} {order.itemCount===1?"artículo":"artículos"}</span></header>
+      <div className="purchase-detail-lines"><DataTable label="Estado de recepción por artículo" containerClassName="hover-scroll purchase-detail-table-wrap" className="purchase-receipt-progress-table"><thead><tr><th>Artículo</th><th>Presentación</th><th className="numeric-col">Solicitado</th><th className="numeric-col">Recibido</th><th className="numeric-col">Pendiente</th><th className="numeric-col">Costo</th><th className="numeric-col">Total</th></tr></thead><tbody>{order.items.map((item,index)=><tr className={index%2?"alternate":""} key={item.id}><td><b>{item.itemName}</b></td><td className="purchase-presentation-cell">{presentationName(item.presentationType,item.unitsPerPresentation,item.unitName??item.unit,item.presentationName)}</td><td className="numeric-col">{formatRegionalNumber(Number(item.quantity),country,{maximumFractionDigits:3})}</td><td className="numeric-col"><b className="purchase-received-qty">{formatRegionalNumber(Number(item.receivedQuantity),country,{maximumFractionDigits:3})}</b></td><td className="numeric-col"><b className={Number(item.pendingQuantity)>0?"purchase-pending-qty":""}>{formatRegionalNumber(Number(item.pendingQuantity),country,{maximumFractionDigits:3})}</b></td><td className="numeric-col purchase-money">{money(item.unitCost)}</td><td className="numeric-col"><b className="table-amount">{money(item.lineTotal)}</b></td></tr>)}</tbody></DataTable>
+      <ul className="purchase-detail-mobile-items">{order.items.map(item=><li key={item.id}>
+        <div className="purchase-mobile-item-head"><b>{item.itemName}</b><strong className="purchase-money">{money(item.lineTotal)}</strong></div>
+        <p className="purchase-mobile-item-meta">{presentationName(item.presentationType,item.unitsPerPresentation,item.unitName??item.unit,item.presentationName)} · {money(item.unitCost)} c/u</p>
+        <dl className="purchase-mobile-item-stats">
+          <div><dt>Solicitado</dt><dd><b>{formatRegionalNumber(Number(item.quantity),country,{maximumFractionDigits:3})}</b></dd></div>
+          <div><dt>Recibido</dt><dd><b className="purchase-received-qty">{formatRegionalNumber(Number(item.receivedQuantity),country,{maximumFractionDigits:3})}</b></dd></div>
+          <div><dt>Pendiente</dt><dd><b className={Number(item.pendingQuantity)>0?"purchase-pending-qty":""}>{formatRegionalNumber(Number(item.pendingQuantity),country,{maximumFractionDigits:3})}</b></dd></div>
+        </dl>
+      </li>)}</ul></div>
+      {packagedItems.length>0&&<div className="purchase-detail-equivalences"><small>Equivalencia en inventario</small><ul>{packagedItems.map(item=><li key={item.id}><span><b>{item.itemName}</b> · {formatRegionalNumber(Number(item.quantity),country,{maximumFractionDigits:3})} × {presentationName(item.presentationType,item.unitsPerPresentation,item.unitName??item.unit,item.presentationName)}</span><strong>Total: {unitQuantityLabel(formatRegionalNumber(Number(item.stockQuantity),country,{maximumFractionDigits:3}),item.unitName??item.unit)}</strong></li>)}</ul></div>}
+    </section>
+    {(history.length>0||receivable)&&<section className="purchase-detail-section purchase-order-history" aria-labelledby="purchase-history-title">
+      <header className="purchase-detail-section-head"><h3 id="purchase-history-title">Recepciones y correcciones</h3>{history.length>0&&<span className="purchase-section-count">{history.length} {history.length===1?"documento":"documentos"}</span>}</header>
+      {history.length?<div className="purchase-detail-lines"><ol className="purchase-history-list">{history.map(event=>{const meta=historyMeta[event.kind];return <li className={"purchase-history-event "+event.kind} key={event.id}>
         <span className="purchase-history-icon" aria-hidden="true"><Icon name={meta.icon} size={16}/></span>
         <div><b>{meta.label}</b><small><time dateTime={event.createdAt}>{formatRegionalDateTime(event.createdAt,{country,timeZone:timezone},{dateStyle:"medium",timeStyle:"short"})}</time> · {event.createdByName} · {event.itemCount} {event.itemCount===1?"artículo":"artículos"}</small>{event.reason&&<p>{event.reason}</p>}{event.notes&&<p>{event.notes}</p>}</div>
         {event.kind==="receipt"&&<RowActionButton action="view" label={viewingReceiptId===event.id?"Cargando recepción":`Ver recepción del ${formatRegionalDateTime(event.createdAt,{country,timeZone:timezone},{dateStyle:"medium",timeStyle:"short"})}`} disabled={viewingReceiptId===event.id} aria-busy={viewingReceiptId===event.id} onClick={()=>viewReceipt(event.id)}/>}
-      </li>})}</ol>:<p className="purchase-history-empty">Todavía no se recibió mercadería de esta orden.</p>}
+      </li>})}</ol></div>:<p className="purchase-history-empty">Todavía no se recibió mercadería de esta orden.</p>}
     </section>}
-  </div><ModalFooter status={<Status tone={meta.tone}>{meta.label}</Status>} statusLabel="Estado de la orden">{mode==="review"&&(canManage||canApprove||canReceive)&&order.status!=="received"&&order.status!=="cancelled"&&<section className="purchase-detail-actions"><div><small>Siguiente paso</small><b>{nextStepLabel(order.status)}</b></div><div>{canManage&&order.status==="draft"&&<><Button kind="secondary" icon="edit" onClick={edit} disabled={busy}>Editar</Button><Button icon="arrowRightCircle" onClick={()=>changeStatus("pending_approval")} disabled={busy} loading={pending==="pending_approval"}>{pending==="pending_approval"?"Enviando…":"Enviar a aprobación"}</Button></>}{order.status==="pending_approval"&&<>{canManage&&<Button kind="ghost" icon="chevronLeft" onClick={()=>changeStatus("draft")} disabled={busy} loading={pending==="draft"}>{pending==="draft"?"Volviendo a borrador…":"Volver a borrador"}</Button>}{canApprove&&<Button icon="check" onClick={approve} disabled={busy} loading={pending==="approve"}>{pending==="approve"?"Aprobando…":"Aprobar"}</Button>}</>}{canReceive&&receivable&&<Button kind="primary" icon="stock" onClick={receive} disabled={busy}>{order.status==="partially_received"?"Continuar en Recepciones":"Ir a Recepciones"}</Button>}{canManage&&cancellable&&<Button action="cancel-record" onClick={cancel} disabled={busy}>Cancelar orden</Button>}</div></section>}</ModalFooter></Dialog></div>;
+    {hasReviewActions&&<div className="purchase-next-step" role="note"><Icon name="info" size={16}/><div><b>Siguiente paso</b><span>{nextStepLabel(order.status)}</span></div></div>}
+  </div><ModalFooter status={<Status tone={meta.tone}>{meta.label}</Status>} statusLabel="Estado de la orden">{hasReviewActions&&<div className="purchase-detail-actions">{canManage&&cancellable&&<Button action="cancel-record" onClick={cancel} disabled={busy}>Cancelar orden</Button>}{canManage&&order.status==="draft"&&<><Button kind="secondary" icon="edit" onClick={edit} disabled={busy}>Editar</Button><Button icon="arrowRightCircle" onClick={()=>changeStatus("pending_approval")} disabled={busy} loading={pending==="pending_approval"}>{pending==="pending_approval"?"Enviando…":"Enviar a aprobación"}</Button></>}{order.status==="pending_approval"&&<>{canManage&&<Button kind="ghost" icon="chevronLeft" onClick={()=>changeStatus("draft")} disabled={busy} loading={pending==="draft"}>{pending==="draft"?"Volviendo a borrador…":"Volver a borrador"}</Button>}{canApprove&&<Button icon="check" onClick={approve} disabled={busy} loading={pending==="approve"}>{pending==="approve"?"Aprobando…":"Aprobar"}</Button>}</>}{canReceive&&receivable&&<Button kind="primary" icon="stock" onClick={receive} disabled={busy}>{order.status==="partially_received"?"Continuar en Recepciones":"Ir a Recepciones"}</Button>}</div>}</ModalFooter></Dialog></div>;
 }
 const historyMeta:Record<PurchaseOrderEvent["kind"],{label:string;icon:"stock"|"undo"|"truck"}>={
   receipt:{label:"Recepción",icon:"stock"},
@@ -645,16 +715,18 @@ const historyMeta:Record<PurchaseOrderEvent["kind"],{label:string;icon:"stock"|"
 };
 function ReceiptHistoryDetail({receipt,canManage,close,startReturn}:{receipt:PurchaseReceiptDetail;canManage:boolean;close:()=>void;startReturn:()=>void}){
  const{location}=useSession();
+ const money=useMoney();
  const returnable=receipt.items.some(i=>Number(i.returnableQuantity)>0);
  const quantity=(value:string)=>formatRegionalNumber(Number(value),location?.country,{maximumFractionDigits:3});
  return <div className="modal-backdrop modal-overlay-in" role="presentation"><Dialog onResponseClose={close} className="crud-modal purchase-detail-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="receipt-history-title">
 
   <ModalHeader title="Recepción de compra" titleId="receipt-history-title" onClose={close} closeLabel="Cerrar"/>
-  <div className="purchase-detail-body"><section className="purchase-detail-summary"><div><small>Recibida</small><b>{formatRegionalDateTime(receipt.createdAt,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"})}</b></div><div><small>Proveedor</small><b>{receipt.supplierName}</b></div><div><small>Usuario</small><b>{receipt.createdByName}</b></div></section>
-   <section className="purchase-detail-lines"><header><div><small>Detalle</small><h3>Artículos recibidos</h3></div></header><DataTable label="Artículos de la recepción" containerClassName="hover-scroll"><thead><tr><th>Artículo</th><th>Recibido</th><th>Devuelto/corregido</th><th>Disponible</th><th>Costo</th></tr></thead><tbody>{receipt.items.map((i,index)=><tr className={index%2?"alternate":""} key={i.id}><td><b>{i.itemName}</b></td><td>{quantity(i.quantity)}</td><td>{quantity(i.returnedQuantity)}</td><td><b>{quantity(i.returnableQuantity)}</b></td><td>{formatRegionalNumber(Number(i.unitCost),location?.country,{minimumFractionDigits:2,maximumFractionDigits:4})}</td></tr>)}</tbody></DataTable></section>
+  <div className="purchase-detail-body"><section className="purchase-detail-summary"><div><small>Proveedor</small><b>{receipt.supplierName}</b></div><div><small>Recibida</small><b>{formatRegionalDateTime(receipt.createdAt,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"})}</b></div><div><small>Usuario</small><b>{receipt.createdByName}</b></div></section>
+   <section className="purchase-detail-section" aria-labelledby="receipt-items-title"><header className="purchase-detail-section-head"><h3 id="receipt-items-title">Artículos recibidos</h3><span>{receipt.items.length} {receipt.items.length===1?"artículo":"artículos"}</span></header><div className="purchase-detail-lines"><DataTable label="Artículos de la recepción" containerClassName="hover-scroll" className="purchase-receipt-progress-table"><thead><tr><th>Artículo</th><th className="numeric-col">Recibido</th><th className="numeric-col">Devuelto/corregido</th><th className="numeric-col">Disponible</th><th className="numeric-col">Costo</th></tr></thead><tbody>{receipt.items.map((i,index)=><tr className={index%2?"alternate":""} key={i.id}><td><b>{i.itemName}</b></td><td className="numeric-col">{quantity(i.quantity)}</td><td className="numeric-col">{quantity(i.returnedQuantity)}</td><td className="numeric-col"><b>{quantity(i.returnableQuantity)}</b></td><td className="numeric-col purchase-money">{money(i.unitCost)}</td></tr>)}</tbody></DataTable></div></section>
    {receipt.notes&&<section className="purchase-detail-meta purchase-receipt-history-notes"><div><small>Notas</small><b>{receipt.notes}</b></div></section>}
+   {canManage&&returnable&&<div className="purchase-next-step" role="note"><Icon name="info" size={16}/><div><b>Correcciones:</b> <span>Corrige lo recibido o registra una devolución al proveedor.</span></div></div>}
   </div>
-  {canManage&&returnable&&<ModalFooter><section className="purchase-detail-actions"><div><small>Correcciones</small><b>Corrige lo recibido o registra una devolución al proveedor.</b></div><div><Button kind="danger-outline" icon="undo" onClick={startReturn}>Corregir / devolver</Button></div></section></ModalFooter>}
+  {canManage&&returnable&&<ModalFooter><div className="purchase-detail-actions"><Button kind="danger-outline" icon="undo" onClick={startReturn}>Corregir / devolver</Button></div></ModalFooter>}
  </Dialog></div>
 }
 
@@ -662,6 +734,11 @@ function PurchaseDetailError({message,close}:{message:string;close:()=>void}){re
 
 function PurchaseEditorError({message,close,retry}:{message:string;close:()=>void;retry:()=>void}){return <div className="modal-backdrop modal-overlay-in" role="presentation"><Dialog onResponseClose={close} className="crud-modal purchase-order-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="purchase-editor-error-title"><ModalHeader title="No pudimos preparar el formulario" titleId="purchase-editor-error-title" onClose={close} closeLabel="Cerrar"/><ErrorState title="Catálogos no disponibles" text={message} onRetry={retry}/></Dialog></div>}
 
-function presentationName(type:string,factor:string,unit?:string,name?:string){if(type==="unit")return unit??name??type;return `${name??type} × ${formatRegionalNumber(Number(factor),undefined,{maximumFractionDigits:3})} ${unit??""}`}
+function presentationName(type:string,factor:string,unit?:string,name?:string){
+  if(type==="unit")return unit??name??type;
+  const formatted=formatRegionalNumber(Number(factor),undefined,{maximumFractionDigits:3});
+  const content=unit?unitQuantityLabel(formatted,unit):formatted;
+  return `${name??type} de ${content}`;
+}
 function nextStepLabel(status:PurchaseStatus){if(status==="draft")return"Completa la orden y envíala para aprobación.";if(status==="pending_approval")return"Revisa el total y aprueba antes de recibir.";if(status==="approved")return"Registra lo que realmente llegó; la orden no movió stock.";if(status==="partially_received")return"Completa las cantidades que aún están pendientes.";return"Sin acciones pendientes."}
 

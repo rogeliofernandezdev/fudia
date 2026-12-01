@@ -77,6 +77,8 @@
  .inventory-toolbar{align-items:stretch;flex-direction:column}
  .inventory-toolbar .ds-input-shell,.inventory-toolbar .ds-select{width:100%;min-width:0}
  .inventory-adjustment-modal,.inventory-transfer-modal{width:100%;height:100%;max-height:none;border-radius:var(--radius-card)}
+ .inventory-adjustment-modal .ds-tabs button{flex:1 1 0;padding:var(--space-1) var(--space-1-5)}
+ .inventory-adjustment-modal .ds-tabs::after{content:none}
  .inventory-adjustment-fields{grid-template-columns:1fr}
  .inventory-transfer-body{max-height:none;flex:1;padding:var(--space-5) var(--space-4);gap:var(--space-5)}
  .inventory-transfer-modal form{min-height:0;flex:1;display:flex;flex-direction:column}
