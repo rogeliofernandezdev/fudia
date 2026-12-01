@@ -93,12 +93,12 @@ export function InventoryPage(){
   <section className="panel standardized-management inventory-panel">
    <div className="inventory-toolbar">
     <SearchField value={search} onChange={event=>{setSearch(event.target.value);setPage(1)}} placeholder="Buscar artículo..."/>
-    <Select chip aria-label="Filtrar por estado" value={status} onChange={event=>{setStatus(event.target.value as InventoryStatusFilter);setPage(1)}}><option value="active">Activos</option><option value="inactive">Inactivos</option><option value="all">Todos los estados</option></Select>
+    <Select chip aria-label="Filtrar por estado" value={status} onChange={event=>{setStatus(event.target.value as InventoryStatusFilter);setPage(1)}}><option value="active">Activos</option><option value="low">Stock bajo</option><option value="out">Sin stock</option><option value="inactive">Inactivos</option><option value="all">Todos los estados</option></Select>
    </div>
    {inventory.isLoading?<TableSkeleton columns={inventoryColumns} label="Cargando inventario"/>:inventory.isError?
     <ErrorState title="No pudimos cargar el inventario" text={inventory.error.message} onRetry={()=>void inventory.refetch()}/>
    :!items.length?
-    <EmptyState icon={search?"search":"stock"} title={search?"Sin coincidencias":status==="inactive"?"Sin artículos inactivos":"Aún no hay artículos"} text={search?"Prueba con otro nombre.":status==="inactive"?"Los artículos que desactives en este local aparecerán aquí.":"Inventario solo permite consultar y ajustar artículos existentes."}/>
+    <EmptyState icon={search?"search":"stock"} title={search?"Sin coincidencias":status==="inactive"?"Sin artículos inactivos":status==="out"?"Sin artículos sin stock":status==="low"?"Sin artículos con stock bajo":"Aún no hay artículos"} text={search?"Prueba con otro nombre.":status==="inactive"?"Los artículos que desactives en este local aparecerán aquí.":status==="out"?"Todos los artículos activos tienen existencia disponible en este local.":status==="low"?"Ningún artículo activo está en o por debajo de su stock mínimo.":"Inventario solo permite consultar y ajustar artículos existentes."}/>
    :<DataTable label="Inventario del local" containerClassName="hover-scroll inventory-table-wrap">
      <thead><tr>{inventoryColumns.map(column=><th key={column}>{column}</th>)}</tr></thead>
      <tbody>{items.map((item,index)=>{

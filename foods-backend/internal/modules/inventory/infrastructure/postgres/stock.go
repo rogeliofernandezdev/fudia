@@ -42,10 +42,22 @@ var _ application.StockRepository = (*Stock)(nil)
 // NULL when the location does not use the article.
 const hereStateSQL = `COALESCE(ils.active,CASE WHEN sb.inventory_item_id IS NOT NULL THEN true END)`
 
+const itemStockStatusSQL = `CASE
+		         WHEN COALESCE(sb.quantity,0)<=0 THEN 'out'
+		         WHEN COALESCE(ils.minimum_stock,ii.minimum_stock)>0 AND COALESCE(sb.quantity,0)<=COALESCE(ils.minimum_stock,ii.minimum_stock) THEN 'low'
+		         ELSE 'ok'
+		       END`
+
 // itemStatusFilter selects the location's list by status: active (default),
+// low (active with stock <= minimum), out (active with stock <= 0),
 // inactive or all. The argument is the SQL placeholder holding the status.
 func itemStatusFilter(arg string) string {
-	return `(` + hereStateSQL + ` IS NOT NULL AND (` + arg + `='all' OR (` + arg + `='inactive' AND NOT ` + hereStateSQL + `) OR (` + arg + ` NOT IN ('all','inactive') AND ` + hereStateSQL + `)))`
+	return `(` + hereStateSQL + ` IS NOT NULL AND (` +
+		arg + `='all' OR (` +
+		arg + `='inactive' AND NOT ` + hereStateSQL + `) OR (` +
+		arg + `='out' AND ` + hereStateSQL + ` AND COALESCE(sb.quantity,0)<=0) OR (` +
+		arg + `='low' AND ` + hereStateSQL + ` AND COALESCE(sb.quantity,0)>0 AND COALESCE(ils.minimum_stock,ii.minimum_stock)>0 AND COALESCE(sb.quantity,0)<=COALESCE(ils.minimum_stock,ii.minimum_stock)) OR (` +
+		arg + ` NOT IN ('all','inactive','out','low') AND ` + hereStateSQL + `)))`
 }
 
 // notInactiveHereSQL rejects articles deactivated in the location placeholder.
@@ -449,11 +461,7 @@ func (r *Stock) Items(ctx context.Context, s scope, f application.StockFilter) (
 		       COALESCE(ils.optimal_stock,COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock)))::text,
 		       COALESCE(sb.average_unit_cost,0)::text,
 		       round(COALESCE(sb.quantity,0)*COALESCE(sb.average_unit_cost,0),4)::text,
-		       CASE
-		         WHEN COALESCE(sb.quantity,0)<=0 THEN 'out'
-		         WHEN COALESCE(ils.minimum_stock,ii.minimum_stock)>0 AND COALESCE(sb.quantity,0)<=COALESCE(ils.minimum_stock,ii.minimum_stock) THEN 'low'
-		         ELSE 'ok'
-		       END,
+		       `+itemStockStatusSQL+`,
 		       COALESCE(sb.updated_at,ii.updated_at)
 		FROM inventory_items ii
 		LEFT JOIN products p

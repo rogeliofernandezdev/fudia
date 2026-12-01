@@ -760,17 +760,55 @@ function ReceiptHistoryDetail({receipt,canManage,close,startReturn}:{receipt:Pur
  const{location}=useSession();
  const money=useMoney();
  const returnable=receipt.items.some(i=>Number(i.returnableQuantity)>0);
+ const totalReturned=receipt.items.reduce((sum,i)=>sum+Number(i.returnedQuantity),0);
+ const receiptTotal=receipt.items.reduce((sum,i)=>sum+Number(i.quantity)*Number(i.unitCost),0);
+ const packagedItems=receipt.items.filter(i=>i.presentationType!=="unit"&&Number(i.stockQuantity)>0);
+ const receiptStatus=!returnable
+  ?{tone:"gray" as const,label:"Devuelta o corregida"}
+  :totalReturned>0
+   ?{tone:"orange" as const,label:"Parcialmente devuelta"}
+   :{tone:"green" as const,label:"Recibida"};
  const quantity=(value:string)=>formatRegionalNumber(Number(value),location?.country,{maximumFractionDigits:3});
+ const receivedAt=formatRegionalDateTime(receipt.createdAt,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"});
  return <div className="modal-backdrop modal-overlay-in" role="presentation"><Dialog onResponseClose={close} className="crud-modal purchase-detail-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="receipt-history-title">
-
   <ModalHeader title="Recepción de compra" titleId="receipt-history-title" onClose={close} closeLabel="Cerrar"/>
-  <div className="purchase-detail-body"><section className="purchase-detail-summary"><div><small>Proveedor</small><b>{receipt.supplierName}</b></div><div><small>Recibida</small><b>{formatRegionalDateTime(receipt.createdAt,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"})}</b></div><div><small>Usuario</small><b>{receipt.createdByName}</b></div></section>
-   <section className="purchase-detail-section" aria-labelledby="receipt-items-title"><header className="purchase-detail-section-head"><h3 id="receipt-items-title">Artículos recibidos</h3><span>{receipt.items.length} {receipt.items.length===1?"artículo":"artículos"}</span></header><div className="purchase-detail-lines"><DataTable label="Artículos de la recepción" containerClassName="hover-scroll" className="purchase-receipt-progress-table"><thead><tr><th>Artículo</th><th className="numeric-col">Recibido</th><th className="numeric-col">Devuelto/corregido</th><th className="numeric-col">Disponible</th><th className="numeric-col">Costo</th></tr></thead><tbody>{receipt.items.map((i,index)=><tr className={index%2?"alternate":""} key={i.id}><td><b>{i.itemName}</b></td><td className="numeric-col">{quantity(i.quantity)}</td><td className="numeric-col">{quantity(i.returnedQuantity)}</td><td className="numeric-col"><b>{quantity(i.returnableQuantity)}</b></td><td className="numeric-col purchase-money">{money(i.unitCost)}</td></tr>)}</tbody></DataTable></div></section>
-   {receipt.notes&&<section className="purchase-detail-meta purchase-receipt-history-notes"><div><small>Notas</small><b>{receipt.notes}</b></div></section>}
-   {canManage&&returnable&&<div className="purchase-next-step" role="note"><Icon name="info" size={16}/><div><b>Correcciones:</b> <span>Corrige lo recibido o registra una devolución al proveedor.</span></div></div>}
+  <div className="purchase-detail-body">
+   <section className="purchase-detail-summary">
+    <div className="purchase-detail-identity">
+     <IconTile name="stock" tone="brand" appearance="vivid" size="lg"/>
+     <div className="purchase-receipt-supplier">
+      <b>{receipt.supplierName}</b>
+      <p className="purchase-receipt-meta-line">
+       <span>Recibida {receivedAt}</span>
+       <span>Registrada por {receipt.createdByName}</span>
+      </p>
+     </div>
+    </div>
+    <div className="purchase-detail-total"><small>Total recibido</small><strong>{money(receiptTotal)}</strong><span>{receipt.items.length} {receipt.items.length===1?"artículo":"artículos"}</span></div>
+   </section>
+   {receipt.notes&&<div className="purchase-detail-note-bar"><div><small>Notas</small><p>{receipt.notes}</p></div></div>}
+   <section className="purchase-detail-section" aria-labelledby="receipt-items-title">
+    <header className="purchase-detail-section-head"><h3 id="receipt-items-title">Artículos recibidos</h3><span className="purchase-section-count">{receipt.items.length} {receipt.items.length===1?"artículo":"artículos"}</span></header>
+    <div className="purchase-detail-lines">
+     <DataTable label="Artículos de la recepción" containerClassName="hover-scroll purchase-detail-table-wrap" className="purchase-receipt-progress-table">
+      <thead><tr><th>Artículo</th><th>Presentación</th><th className="numeric-col">Recibido</th><th className="numeric-col">Devuelto / corregido</th><th className="numeric-col">Disponible</th><th className="numeric-col">Costo</th><th className="numeric-col">Total</th></tr></thead>
+      <tbody>{receipt.items.map((i,index)=>{const lineTotal=Number(i.quantity)*Number(i.unitCost);return <tr className={index%2?"alternate":""} key={i.id}><td><b>{i.itemName}</b></td><td className="purchase-presentation-cell">{presentationName(i.presentationType,i.unitsPerPresentation,undefined,i.presentationName)}</td><td className="numeric-col"><b className="purchase-received-qty">{quantity(i.quantity)}</b></td><td className="numeric-col"><b className={Number(i.returnedQuantity)>0?"purchase-pending-qty":""}>{quantity(i.returnedQuantity)}</b></td><td className="numeric-col"><b>{quantity(i.returnableQuantity)}</b></td><td className="numeric-col purchase-money">{money(i.unitCost)}</td><td className="numeric-col"><b className="table-amount">{money(lineTotal)}</b></td></tr>})}</tbody>
+     </DataTable>
+     <ul className="purchase-detail-mobile-items">{receipt.items.map(i=>{const lineTotal=Number(i.quantity)*Number(i.unitCost);return <li key={i.id}>
+      <div className="purchase-mobile-item-head"><b>{i.itemName}</b><strong className="purchase-money">{money(lineTotal)}</strong></div>
+      <p className="purchase-mobile-item-meta">{presentationName(i.presentationType,i.unitsPerPresentation,undefined,i.presentationName)} · {money(i.unitCost)} c/u</p>
+      <dl className="purchase-mobile-item-stats">
+       <div><dt>Recibido</dt><dd><b className="purchase-received-qty">{quantity(i.quantity)}</b></dd></div>
+       <div><dt>Devuelto</dt><dd><b className={Number(i.returnedQuantity)>0?"purchase-pending-qty":""}>{quantity(i.returnedQuantity)}</b></dd></div>
+       <div><dt>Disponible</dt><dd><b>{quantity(i.returnableQuantity)}</b></dd></div>
+      </dl>
+     </li>})}</ul>
+    </div>
+    {packagedItems.length>0&&<div className="purchase-detail-equivalences"><small>Ingreso a inventario</small><ul>{packagedItems.map(i=><li key={i.id}><span><b>{i.itemName}</b> · {quantity(i.quantity)} × {presentationName(i.presentationType,i.unitsPerPresentation,undefined,i.presentationName)}</span><strong>Total: {quantity(i.stockQuantity)}</strong></li>)}</ul></div>}
+   </section>
   </div>
-  {canManage&&returnable&&<ModalFooter><div className="purchase-detail-actions"><Button kind="danger-outline" icon="undo" onClick={startReturn}>Corregir / devolver</Button></div></ModalFooter>}
- </Dialog></div>
+  <ModalFooter status={<Status tone={receiptStatus.tone}>{receiptStatus.label}</Status>} statusLabel="Estado de la recepción">{canManage&&returnable&&<div className="purchase-detail-actions"><Button kind="danger-outline" icon="undo" onClick={startReturn}>Corregir / devolver</Button></div>}</ModalFooter>
+ </Dialog></div>;
 }
 
 function PurchaseDetailError({message,close}:{message:string;close:()=>void}){return <div className="modal-backdrop modal-overlay-in" role="presentation"><Dialog onResponseClose={close} className="crud-modal purchase-detail-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="purchase-detail-error-title"><ModalHeader title="No pudimos cargar el detalle" titleId="purchase-detail-error-title" onClose={close} closeLabel="Cerrar"/><ErrorState title="Detalle no disponible" text={message}/></Dialog></div>}

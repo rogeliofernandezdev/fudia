@@ -23,7 +23,7 @@ var ErrNameTaken = errors.New("inventory item name already exists")
 
 type StockFilter struct {
 	Query, InventoryItemID, ProductID, MovementType, SourceType, From, To string
-	// Status filters the location's list: active (default), inactive or all.
+	// Status filters the location's list: active (default), low, out, inactive or all.
 	Status string
 	// Scope "location" limits article lookups to the active location's list;
 	// otherwise they cover the company (recipes are company-wide).

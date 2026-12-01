@@ -26,11 +26,19 @@ function mount(items){
   if(name==="@/providers/session-context")return {useSession:()=>({can:()=>true,location:{id:"local",country:"PE"}})};
   if(name==="@/shared/hooks/use-debounced-value")return {useDebouncedValue:value=>value};
   if(name==="@/shared/i18n/regional-format")return regional;
-  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","Icon","Input","PageHeader","Pagination","RemoteModalSkeleton","RowActionButton","Status","Dialog"].map(key=>[key,key]));
+  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","EmptyState","ErrorState","Icon","Input","PageHeader","Pagination","RemoteModalSkeleton","RowActionButton","SearchField","Select","Status","TableSkeleton","Dialog"].map(key=>[key,key]));
   return require(name);
  });
  return nodes(InventoryPage());
 }
+
+test("inventario incluye filtros de Stock bajo y Sin stock",()=>{
+ const view=mount([base]);
+ const select=view.find(node=>node.type==="Select"&&node.props["aria-label"]==="Filtrar por estado");
+ assert.ok(select);
+ const options=nodes(select).filter(node=>node.type==="option").map(node=>[node.props.value,node.props.children]);
+ assert.deepEqual(options,[["active","Activos"],["low","Stock bajo"],["out","Sin stock"],["inactive","Inactivos"],["all","Todos los estados"]]);
+});
 
 test("inventario muestra solo stock mínimo, con cero y cantidades fraccionarias",()=>{
  const items=[base,{...base,inventoryItemId:"cola",minimumStock:"5",reorderPoint:"5"},{...base,inventoryItemId:"zero",minimumStock:"0",reorderPoint:"0"},{...base,inventoryItemId:"fraction",minimumStock:"1.125",reorderPoint:"2.5"}];

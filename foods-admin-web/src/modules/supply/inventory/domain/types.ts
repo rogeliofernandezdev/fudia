@@ -108,7 +108,7 @@ export type StockMovement={
 /** unit viaja solo cuando cambia: la ficha (nombre y unidad) es de la empresa. */
 export type InventorySettingsDraft={inventoryItemId:string;name:string;unit?:string;minimumStock:string;optimalStock:string};
 /** Estado del artículo en el local activo: el listado muestra los activos por defecto. */
-export type InventoryStatusFilter="active"|"inactive"|"all";
+export type InventoryStatusFilter="active"|"low"|"out"|"inactive"|"all";
 export type InventoryItemPresentation={id:string;presentationType:string;unitsPerPresentation:string;name:string;isDefault:boolean;isBase:boolean;used:boolean};
 export type InventoryItemLocation={locationId:string;name:string;active:boolean;quantity:string};
 /** Ficha del artículo en el local activo, con las reglas de edición evaluadas por el backend. */

@@ -1536,7 +1536,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { in: query, name: q, schema: { type: string } }
-        - { in: query, name: status, schema: { type: string, enum: [active, inactive, all], default: active }, description: "Estado del artículo en el local activo." }
+        - { in: query, name: status, schema: { type: string, enum: [active, low, out, inactive, all], default: active }, description: "Estado del artículo en el local activo: activos, stock bajo, sin stock, inactivos o todos." }
         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
         - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
