@@ -28,6 +28,8 @@ const emptySupplier:SupplierDraft={id:"",taxId:"",name:"",email:"",phone:""};
 const orderColumns=["Proveedor","Entrega esperada","Creada","Total","Estado","Acciones"];
 const receiptColumns=["Proveedor","Entrega esperada","Artículos","Estado","Acciones"];
 const supplierColumns=["Proveedor","RUC","Contacto","Estado","Acciones"];
+// El API devuelve DECIMAL con escala fija («1.000», «40.000»); al editar se conserva el número limpio (1, 40, 1.5).
+const trimDecimal=(value:string)=>{const n=Number(value);return value.trim()!==""&&Number.isFinite(n)?String(n):value};
 
 
 export function PurchasesPage(){
@@ -217,8 +219,8 @@ export function PurchasesPage(){
         items:order.items.map(item=>({
           inventoryItemId:item.inventoryItemId,
           presentationId:item.presentationId,
-          quantity:item.quantity,
-          unitCost:item.unitCost,
+          quantity:trimDecimal(item.quantity),
+          unitCost:trimDecimal(item.unitCost),
         })),
       });
     }catch(error){

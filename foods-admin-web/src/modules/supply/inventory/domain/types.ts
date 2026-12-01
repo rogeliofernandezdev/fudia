@@ -1,7 +1,14 @@
 export type InventoryStatus="ok"|"low"|"out";
 export type InventoryKind="product"|"ingredient";
-export type InventoryAdjustmentType="entry"|"exit";
-export type InventoryAdjustmentReason="surplus_adjustment"|"shortage_adjustment"|"waste"|"expiration"|"other_exit";
+export type InventoryAdjustmentType="entry"|"exit"|"cost_adjustment";
+export type InventoryAdjustmentReason=string;
+
+export type InventoryAdjustmentReasonOption={
+  code:string;
+  movementType:InventoryAdjustmentType;
+  label:string;
+  requiresObservation:boolean;
+};
 
 export type InventoryItem={
   inventoryItemId:string;
@@ -50,7 +57,7 @@ export type InventoryAdjustmentDraft={
   reason:InventoryAdjustmentReason;
   quantity:string;
   observation:string;
-  /** Costo por unidad base; solo aplica a entradas. Vacío usa el costo promedio vigente. */
+  /** Costo por unidad base; en entradas promedia (vacío usa el vigente) y en cost_adjustment fija el nuevo promedio. */
   unitCost:string;
 };
 
@@ -61,9 +68,11 @@ export type InventoryAdjustmentResult={
   unit:string;
   movementType:InventoryAdjustmentType;
   reason:InventoryAdjustmentReason;
+  reasonLabel:string;
   quantity:number;
   stockBefore:number;
   stockAfter:number;
+  costBefore:number;
   unitCost:number;
   averageUnitCost:number;
   observation:string;
@@ -80,6 +89,7 @@ export type StockMovement={
   movementType:"entry"|"sale"|"sale_reversal"|"sale_adjustment"|"inventory_adjustment"|"supplier_return"|"receipt_correction"|"transfer_out"|"transfer_in"|"recipe_consumption"|"recipe_reversal";
   adjustmentType?:InventoryAdjustmentType|null;
   reason?:InventoryAdjustmentReason|null;
+  reasonLabel?:string|null;
   quantityDelta:string;
   balanceBefore:string;
   balanceAfter:string;

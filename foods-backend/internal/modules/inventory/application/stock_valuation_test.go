@@ -46,6 +46,19 @@ func (r *valuationRepository) SaveBalance(_ context.Context, _ scope, _ string, 
 func (r *valuationRepository) CreateEntry(context.Context, scope, *string, string, domain.InventoryEntryInput, string) (string, error) {
 	return "entry-1", nil
 }
+func (r *valuationRepository) AdjustmentReason(_ context.Context, movementType, code string) (domain.AdjustmentReasonView, error) {
+	reasons := map[string]domain.AdjustmentReasonView{
+		"entry:surplus_adjustment":         {Code: "surplus_adjustment", MovementType: "entry", Label: "Ajuste por sobrante"},
+		"entry:initial_stock":              {Code: "initial_stock", MovementType: "entry", Label: "Inventario inicial"},
+		"entry:entry_correction":           {Code: "entry_correction", MovementType: "entry", Label: "Corrección de registro", RequiresObservation: true},
+		"exit:waste":                       {Code: "waste", MovementType: "exit", Label: "Merma"},
+		"cost_adjustment:cost_entry_error": {Code: "cost_entry_error", MovementType: "cost_adjustment", Label: "Error de digitación de costo", RequiresObservation: true},
+	}
+	if found, ok := reasons[movementType+":"+code]; ok {
+		return found, nil
+	}
+	return domain.AdjustmentReasonView{}, ErrNotFound
+}
 func (r *valuationRepository) LockAdjustmentItem(context.Context, scope, domain.InventoryAdjustmentInput) (*string, string, string, error) {
 	return nil, "Arroz", "kg", nil
 }
@@ -59,7 +72,7 @@ func (r *valuationRepository) UpdateAdjustmentBalance(_ context.Context, _ scope
 	r.quantity, r.average = quantity, average
 	return 1, nil
 }
-func (r *valuationRepository) CreateAdjustment(context.Context, scope, domain.InventoryAdjustmentInput, float64, float64) (string, time.Time, error) {
+func (r *valuationRepository) CreateAdjustment(context.Context, scope, domain.InventoryAdjustmentInput, float64, float64, float64, float64) (string, time.Time, error) {
 	return "adjustment-1", time.Time{}, nil
 }
 func (r *valuationRepository) SaveMovement(_ context.Context, _ scope, m Movement) error {
@@ -166,5 +179,47 @@ func TestLocationSettingsSeparatesMissingItemsFromFailures(t *testing.T) {
 	}
 	if code := linkFailureCode(stock.LocationSettings(context.Background(), scope{}, "item-1", domain.LocationSettings{MinimumStock: domain.MaxStockQuantity})); code != "invalid_inventory_settings" {
 		t.Fatalf("levels past the column limit must be rejected: %q", code)
+	}
+}
+
+func TestCostAdjustmentRevaluesStockWithoutChangingQuantity(t *testing.T) {
+	repo := &valuationRepository{quantity: 10, average: 8.8}
+	stock := NewStock(repo, stockWork{}, noAudit{})
+	res, err := stock.CreateAdjustment(context.Background(), scope{}, domain.InventoryAdjustmentInput{
+		InventoryItemID: "item-1",
+		MovementType:    "cost_adjustment",
+		Reason:          "cost_entry_error",
+		UnitCost:        cost(9.5),
+		Observation:     "Error al cargar inventario inicial",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := repo.movements[0]
+	if repo.quantity != 10 || !closeTo(repo.average, 9.5) || m.Delta != 0 || m.Balance != 10 || !closeTo(m.UnitCost, 9.5) || !closeTo(m.ValueDelta, 7) || !closeTo(m.BalanceValue, 95) {
+		t.Fatalf("cost adjustment must keep quantity and revalue balance: qty=%v avg=%v movement=%#v", repo.quantity, repo.average, m)
+	}
+	if res["reasonLabel"] != "Error de digitación de costo" || res["costBefore"] != 8.8 {
+		t.Fatalf("unexpected cost adjustment response: %#v", res)
+	}
+}
+
+func TestAdjustmentValidatesReasonObservationAndCostChange(t *testing.T) {
+	repo := &valuationRepository{quantity: 10, average: 8.8}
+	stock := NewStock(repo, stockWork{}, noAudit{})
+	if _, err := stock.CreateAdjustment(context.Background(), scope{}, domain.InventoryAdjustmentInput{
+		InventoryItemID: "item-1", MovementType: "entry", Reason: "entry_correction", Quantity: 2,
+	}); linkFailureCode(err) != "invalid_inventory_adjustment" {
+		t.Fatalf("reason requiring observation must reject empty observation, got %v", err)
+	}
+	if _, err := stock.CreateAdjustment(context.Background(), scope{}, domain.InventoryAdjustmentInput{
+		InventoryItemID: "item-1", MovementType: "cost_adjustment", Reason: "cost_entry_error", UnitCost: cost(8.8), Observation: "Igual",
+	}); linkFailureCode(err) != "invalid_inventory_adjustment" {
+		t.Fatalf("cost adjustment with unchanged cost must be rejected, got %v", err)
+	}
+	if _, err := stock.CreateAdjustment(context.Background(), scope{}, domain.InventoryAdjustmentInput{
+		InventoryItemID: "item-1", MovementType: "entry", Reason: "waste", Quantity: 2,
+	}); linkFailureCode(err) != "invalid_inventory_adjustment" {
+		t.Fatalf("mismatched reason for movementType must be rejected, got %v", err)
 	}
 }

@@ -1,6 +1,6 @@
 "use client";
 import {Dialog} from "@/design-system/dialog";
-import {useDeferredValue,useEffect,useRef,useState} from "react";
+import {type FormEvent,useDeferredValue,useEffect,useRef,useState} from "react";
 import {useInfiniteQuery,useQuery,useQueryClient} from "@tanstack/react-query";
 import {useForm,useWatch} from "react-hook-form";
 import {Button,EmptyState,ErrorState,FormField,Icon,Input,Skeleton,Status,ModalHeader,ModalFooter} from "@/design-system";
@@ -96,7 +96,6 @@ export function PurchaseItemDialog({
   const mode=useWatch({control,name:"mode"});
   const categoryId=useWatch({control,name:"categoryId"})??"";
   const unit=useWatch({control,name:"unit"})??"";
-  const unitCountable=useWatch({control,name:"unitCountable"});
   const unitName=useWatch({control,name:"unitName"});
   const presentations=useWatch({control,name:"presentations"})??[];
   const locked=busy||isSubmitting;
@@ -149,7 +148,7 @@ export function PurchaseItemDialog({
   const assignableItems=linkSearch?assignable.data?.items??[]:[];
   const nothingFound=!items.isLoading&&!items.isError&&!existing.length&&(!linkSearch||(!linkable.isLoading&&!linkable.isError&&!linkableItems.length&&!assignable.isLoading&&!assignable.isError&&!assignableItems.length));
 
-  const quantityInput={step:unitCountable?"1":"0.001",inputMode:unitCountable?"numeric" as const:"decimal" as const};
+  const integerInput={type:"text" as const,inputMode:"numeric" as const,pattern:"[0-9]*",autoComplete:"off",onInput:(event:FormEvent<HTMLInputElement>)=>{const clean=event.currentTarget.value.replace(/[^0-9]/g,"");if(clean!==event.currentTarget.value)event.currentTarget.value=clean;}};
   const stockFields=<><section className="purchase-item-section">
     <div className="purchase-section-title"><span><Icon name="box" size={18}/></span><div><b>Unidad y presentación</b><small>Cómo se almacena y cómo se compra.</small></div></div>
     <div className="form-grid">
@@ -165,8 +164,8 @@ export function PurchaseItemDialog({
   <section className="purchase-item-section">
     <div className="purchase-section-title"><span><Icon name="stock" size={18}/></span><div><b>Niveles de stock del local</b><small>{location?.name??"Local activo"}{unitName?` · Cantidades en ${unitName.toLowerCase()}`:""}</small></div></div>
     <div className="form-grid">
-      <FormField label="Stock mínimo" icon="box" className="numeric-value" optional error={errors.minimumStock?.message} help="Nivel para avisarte que queda poco stock."><Input type="number" min="0" {...quantityInput} placeholder="0" disabled={locked} {...register("minimumStock")}/></FormField>
-      <FormField label="Stock óptimo" icon="box" className="numeric-value" optional error={errors.optimalStock?.message} help="Meta al reponer, al menos igual al mínimo. Vacío: usa el mínimo."><Input type="number" min="0" {...quantityInput} placeholder="Igual al mínimo" disabled={locked} {...register("optimalStock")}/></FormField>
+      <FormField label="Stock mínimo" icon="box" className="numeric-value" optional error={errors.minimumStock?.message} help="Nivel para avisarte que queda poco stock."><Input {...integerInput} placeholder="0" disabled={locked} {...register("minimumStock")}/></FormField>
+      <FormField label="Stock óptimo" icon="box" className="numeric-value" optional error={errors.optimalStock?.message} help="Meta al reponer, al menos igual al mínimo. Vacío: usa el mínimo."><Input {...integerInput} placeholder="Igual al mínimo" disabled={locked} {...register("optimalStock")}/></FormField>
     </div>
   </section></>;
 

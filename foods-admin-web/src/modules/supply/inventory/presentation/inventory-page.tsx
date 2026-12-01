@@ -6,11 +6,11 @@ import "./inventory.css";
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,InlineNotice,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,ModalHeader} from "@/design-system";
-import {useFeedback} from "@/providers";
+import {useCurrency,useFeedback} from "@/providers";
 import {useSession} from "@/providers/session-context";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
-import {createInventoryAdjustment,createInventoryTransfer,getInventoryItem,listInventory,listInventoryUnitOptions,listTransferLocations,setInventoryItemActive,updateInventorySettings} from "../infrastructure/inventory-api";
+import {createInventoryAdjustment,createInventoryTransfer,getInventoryItem,listInventory,listInventoryAdjustmentReasons,listInventoryUnitOptions,listTransferLocations,setInventoryItemActive,updateInventorySettings} from "../infrastructure/inventory-api";
 import type {InventoryAdjustmentDraft,InventoryItem,InventoryStatusFilter} from "../domain/types";
 
 const InventoryAdjustmentDialog=dynamic(()=>import("./inventory-adjustment-dialog").then(module=>module.InventoryAdjustmentDialog),{ssr:false});
@@ -30,6 +30,7 @@ export function InventoryPage(){
  const client=useQueryClient();
  const{notify}=useFeedback();
  const{can,location}=useSession();
+ const currency=useCurrency();
  const canManage=can("inventory.manage");
  const[search,setSearch]=useState("");
  const debouncedSearch=useDebouncedValue(search);
@@ -44,6 +45,7 @@ export function InventoryPage(){
 
  const inventory=useQuery({queryKey:["inventory",debouncedSearch,status,page,size],queryFn:()=>listInventory({q:debouncedSearch,status,page,pageSize:size}),meta:{live:["inventory"]}});
  const locations=useQuery({queryKey:["transfer-locations"],queryFn:listTransferLocations,enabled:transferOpen,staleTime:30000});
+ const adjustmentReasons=useQuery({queryKey:["inventory-adjustment-reasons"],queryFn:listInventoryAdjustmentReasons,enabled:adjustmentOpen,staleTime:300000});
  const detail=useQuery({queryKey:["inventory-item",settingsItem?.inventoryItemId],queryFn:()=>getInventoryItem(settingsItem?.inventoryItemId??""),enabled:Boolean(settingsItem)});
  const units=useQuery({queryKey:["inventory-unit-options"],queryFn:listInventoryUnitOptions,enabled:Boolean(settingsItem),staleTime:60000});
  // Desactivar revisa antes las reglas del local para explicar qué falta resolver.
@@ -70,12 +72,10 @@ export function InventoryPage(){
    setAdjustmentOpen(false);
    void client.invalidateQueries({queryKey:["inventory"]});
    void client.invalidateQueries({queryKey:["inventory-movements"]});
-   const sign=result.movementType==="entry"?"+":"-";
-   notify({
-    tone:"success",
-    title:"Ajuste registrado",
-    message:result.name+": "+sign+formatRegionalNumber(result.quantity,location?.country,{maximumFractionDigits:6})+" "+result.unit+". Saldo "+formatRegionalNumber(result.stockAfter,location?.country,{maximumFractionDigits:6})+" "+result.unit+".",
-   });
+   const message=result.movementType==="cost_adjustment"
+    ?`${result.name}: costo actualizado a ${currency.symbol} ${formatRegionalNumber(result.averageUnitCost,location?.country,{minimumFractionDigits:2,maximumFractionDigits:4})} por ${result.unit}.`
+    :`${result.name}: ${result.movementType==="entry"?"+":"-"}${formatRegionalNumber(result.quantity,location?.country,{maximumFractionDigits:6})} ${result.unit}. Saldo ${formatRegionalNumber(result.stockAfter,location?.country,{maximumFractionDigits:6})} ${result.unit}.`;
+   notify({tone:"success",title:"Ajuste registrado",message});
   },
   onError:error=>notify({tone:"danger",title:"No se pudo registrar el ajuste",message:error.message}),
  });
@@ -133,7 +133,12 @@ export function InventoryPage(){
    :<InventoryTransferDialog locations={locations.data?.items??[]} currentLocationId={location?.id??""} busy={transferSave.isPending} close={()=>setTransferOpen(false)} save={draft=>transferSave.mutate(draft)}/>
   )}
 
-  {adjustmentOpen&&<InventoryAdjustmentDialog busy={save.isPending} close={()=>setAdjustmentOpen(false)} save={(draft,key)=>save.mutate({draft,key})}/>}
+  {adjustmentOpen&&(adjustmentReasons.isLoading?
+   <RemoteModalSkeleton className="inventory-adjustment-modal" label="Cargando motivos de ajuste" rows={5} title="Registrar ajuste" close={()=>setAdjustmentOpen(false)}/>
+   :adjustmentReasons.isError?
+   <LoadError title="No pudimos cargar los motivos" stateTitle="Motivos no disponibles" message={adjustmentReasons.error.message} close={()=>setAdjustmentOpen(false)} retry={()=>void adjustmentReasons.refetch()}/>
+   :<InventoryAdjustmentDialog reasons={adjustmentReasons.data?.items??[]} busy={save.isPending} close={()=>setAdjustmentOpen(false)} save={(draft,key)=>save.mutate({draft,key})}/>
+  )}
 
   <ConfirmDialog
    open={Boolean(statusTarget)}

@@ -132,23 +132,23 @@ test("guardar omite el reorden heredado del contrato HTTP",async()=>{
 
 test("unidades contables muestran enteros y rechazan fracciones en ambos niveles",async()=>{
  const saved=[];const ui=mount({save:async value=>saved.push(value)});
- assert.ok(ui.render().nodes.filter(node=>node.type==="Input"&&node.props.type==="number").every(node=>node.props.step==="1"&&node.props.inputMode==="numeric"));
+ assert.ok(ui.render().nodes.filter(node=>node.type==="Input"&&(node.props.name==="minimumStock"||node.props.name==="optimalStock")).every(node=>node.props.type==="text"&&node.props.inputMode==="numeric"));
  for(const field of ["minimumStock","optimalStock"]){
   ui.control.setValue(field,"1.5");
   await ui.render().button.props.onClick();
   assert.equal(saved.length,0);
-  assert.equal(ui.render().nodes.find(node=>node.type==="FormField"&&node.props.children.props.name===field).props.error,"Ingresa una cantidad entera para esta unidad.");
+  assert.equal(ui.render().nodes.find(node=>node.type==="FormField"&&node.props.children.props.name===field).props.error,"Ingresa una cantidad entera.");
   ui.control.setValue(field,"2");
  }
  await ui.render().button.props.onClick();assert.equal(saved.length,1);
 });
 
-test("unidades medibles conservan fracciones y eliminan solo ceros de presentación",async()=>{
- const saved=[];const ui=mount({record:{...item,unit:"kg",unitName:"Kilogramo",unitCountable:false,minimumStock:"0.500",reorderPoint:"1.250",optimalStock:"2.000"},save:async value=>saved.push(value)});
- assert.equal(ui.control.getValues("minimumStock"),"0.5");
- assert.equal(ui.control.getValues("optimalStock"),"2");
- assert.ok(ui.render().nodes.filter(node=>node.type==="Input"&&node.props.type==="number").every(node=>node.props.step==="0.001"&&node.props.inputMode==="decimal"));
- await ui.render().button.props.onClick();assert.equal(saved[0].minimumStock,"0.5");
+test("unidades medibles también piden niveles de stock enteros sin flechas de número",async()=>{
+ const saved=[];const ui=mount({record:{...item,unit:"kg",unitName:"Kilogramo",unitCountable:false,minimumStock:"1.000",reorderPoint:"2.000",optimalStock:"5.000"},save:async value=>saved.push(value)});
+ assert.equal(ui.control.getValues("minimumStock"),"1");
+ assert.equal(ui.control.getValues("optimalStock"),"5");
+ assert.ok(ui.render().nodes.filter(node=>node.type==="Input"&&(node.props.name==="minimumStock"||node.props.name==="optimalStock")).every(node=>node.props.type==="text"&&node.props.inputMode==="numeric"));
+ await ui.render().button.props.onClick();assert.equal(saved[0].minimumStock,"1");
 });
 
 test("un nivel fraccionario histórico no se redondea silenciosamente",async()=>{

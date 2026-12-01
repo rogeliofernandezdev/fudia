@@ -222,6 +222,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("POST /v1/admin/purchase-units", a.auth(a.requirePermission("purchases.manage", http.HandlerFunc(a.createInventoryUnit))))
 	m.Handle("GET /v1/admin/inventory/products", a.auth(a.requirePermission("inventory.read", http.HandlerFunc(a.listInventoryProducts))))
 	m.Handle("POST /v1/admin/inventory/entries", a.auth(a.requirePermission("inventory.manage", http.HandlerFunc(a.createInventoryEntry))))
+	m.Handle("GET /v1/admin/inventory/adjustment-reasons", a.auth(a.requirePermission("inventory.read", http.HandlerFunc(a.listInventoryAdjustmentReasons))))
 	m.Handle("POST /v1/admin/inventory/adjustments", a.auth(a.requirePermission("inventory.manage", http.HandlerFunc(a.createInventoryAdjustment))))
 	m.Handle("GET /v1/admin/inventory/movements", a.auth(a.requirePermission("inventory.read", http.HandlerFunc(a.listInventoryMovements))))
 	m.Handle("PATCH /v1/admin/inventory/items/{id}/settings", a.auth(a.requirePermission("inventory.manage", http.HandlerFunc(a.updateInventoryLocationSettings))))

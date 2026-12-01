@@ -1,6 +1,6 @@
 import {apiFetch} from "@/shared/api/client";
 import {idempotencyHeader} from "@/shared/api/idempotency";
-import type {InventoryAdjustmentDraft,InventoryAdjustmentResult,InventoryItemDetail,InventoryList,InventoryProductOption,InventorySettingsDraft,InventoryStatusFilter,InventoryTransferDraft,InventoryTransferSummary,InventoryUnitChangePreview,InventoryUnitOption,LocationOption,StockMovementsResponse} from "../domain/types";
+import type {InventoryAdjustmentDraft,InventoryAdjustmentReasonOption,InventoryAdjustmentResult,InventoryItemDetail,InventoryList,InventoryProductOption,InventorySettingsDraft,InventoryStatusFilter,InventoryTransferDraft,InventoryTransferSummary,InventoryUnitChangePreview,InventoryUnitOption,LocationOption,StockMovementsResponse} from "../domain/types";
 
 export function listInventory(input:{q:string;page:number;pageSize:number;status?:InventoryStatusFilter}){
   const params=new URLSearchParams({q:input.q,page:String(input.page),pageSize:String(input.pageSize),status:input.status??"active"});
@@ -12,10 +12,18 @@ export function searchInventoryProducts(q=""){
   const params=new URLSearchParams({q:q.trim(),page:"1",pageSize:"20",scope:"location"});
   return apiFetch<{items:InventoryProductOption[];total:number}>(`inventory/products?${params.toString()}`);
 }
+export function listInventoryAdjustmentReasons(){
+  return apiFetch<{items:InventoryAdjustmentReasonOption[]}>("inventory/adjustment-reasons");
+}
 export function createInventoryAdjustment(draft:InventoryAdjustmentDraft,operationKey:string){
+  const isCost=draft.movementType==="cost_adjustment";
   return apiFetch<InventoryAdjustmentResult>("inventory/adjustments",{method:"POST",headers:idempotencyHeader(operationKey),body:JSON.stringify({
-    inventoryItemId:draft.inventoryItemId,movementType:draft.movementType,reason:draft.reason,quantity:Number(draft.quantity),observation:draft.observation.trim(),
-    ...(draft.movementType==="entry"&&draft.unitCost.trim()!==""?{unitCost:Number(draft.unitCost)}:{}),
+    inventoryItemId:draft.inventoryItemId,
+    movementType:draft.movementType,
+    reason:draft.reason,
+    quantity:isCost?0:Number(draft.quantity),
+    observation:draft.observation.trim(),
+    ...((isCost||(draft.movementType==="entry"&&draft.unitCost.trim()!==""))?{unitCost:Number(draft.unitCost)}:{}),
   })});
 }
 export function updateInventorySettings(draft:InventorySettingsDraft){

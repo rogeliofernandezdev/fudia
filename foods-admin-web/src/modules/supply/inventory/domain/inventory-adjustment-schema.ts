@@ -1,40 +1,53 @@
 import {z} from "zod";
 import type {FieldError,FieldErrors,Resolver} from "react-hook-form";
-import type {InventoryAdjustmentDraft} from "./types";
+import type {InventoryAdjustmentDraft,InventoryAdjustmentReasonOption} from "./types";
 
-const schema=z.object({
-  inventoryItemId:z.string().trim().min(1,"Selecciona un artículo."),
-  movementType:z.enum(["entry","exit"]),
-  reason:z.enum(["surplus_adjustment","shortage_adjustment","waste","expiration","other_exit"]),
-  quantity:z.string().trim().refine(value=>{
-    const parsed=Number(value);
-    return value!==""&&Number.isFinite(parsed)&&parsed>0;
-  },"Ingresa una cantidad mayor que cero."),
-  observation:z.string().max(240,"La observación no puede superar 240 caracteres."),
-  unitCost:z.string().trim().refine(value=>{
-    if(value==="")return true;
-    const parsed=Number(value);
-    return Number.isFinite(parsed)&&parsed>=0&&parsed<1e10;
-  },"Ingresa un costo igual o mayor que cero."),
-}).superRefine((value,ctx)=>{
-  if(value.movementType==="entry"&&value.reason!=="surplus_adjustment"){
-    ctx.addIssue({code:"custom",path:["reason"],message:"Selecciona un motivo de entrada válido."});
-  }
-  if(value.movementType==="exit"&&!["shortage_adjustment","waste","expiration","other_exit"].includes(value.reason)){
-    ctx.addIssue({code:"custom",path:["reason"],message:"Selecciona un motivo de salida válido."});
-  }
-});
-
-export const inventoryAdjustmentResolver:Resolver<InventoryAdjustmentDraft>=(values)=>{
-  const result=schema.safeParse(values);
-  if(result.success)return {values:result.data,errors:{}};
-
-  const errors:Record<string,FieldError>={};
-  for(const issue of result.error.issues){
-    const field=issue.path[0];
-    if(typeof field==="string"&&!errors[field]){
-      errors[field]={type:issue.code,message:issue.message};
+export function inventoryAdjustmentResolver(reasons:InventoryAdjustmentReasonOption[]):Resolver<InventoryAdjustmentDraft>{
+  const schema=z.object({
+    inventoryItemId:z.string().trim().min(1,"Selecciona un artículo."),
+    movementType:z.enum(["entry","exit","cost_adjustment"]),
+    reason:z.string().trim().min(1,"Selecciona un motivo."),
+    quantity:z.string().trim(),
+    observation:z.string().max(240,"La observación no puede superar 240 caracteres."),
+    unitCost:z.string().trim(),
+  }).superRefine((value,ctx)=>{
+    const selectedReason=reasons.find(r=>r.movementType===value.movementType&&r.code===value.reason);
+    if(!selectedReason){
+      ctx.addIssue({code:"custom",path:["reason"],message:"Selecciona un motivo válido para el tipo de movimiento."});
     }
-  }
-  return {values:{},errors:errors as FieldErrors<InventoryAdjustmentDraft>};
-};
+    if(selectedReason?.requiresObservation&&value.observation.trim()===""){
+      ctx.addIssue({code:"custom",path:["observation"],message:"Agrega una observación para explicar este ajuste."});
+    }
+    if(value.movementType==="cost_adjustment"){
+      const parsed=Number(value.unitCost);
+      if(value.unitCost===""||!Number.isFinite(parsed)||parsed<0||parsed>=1e10){
+        ctx.addIssue({code:"custom",path:["unitCost"],message:"Ingresa un nuevo costo igual o mayor que cero."});
+      }
+      return;
+    }
+    const qty=Number(value.quantity);
+    if(value.quantity===""||!Number.isFinite(qty)||qty<=0){
+      ctx.addIssue({code:"custom",path:["quantity"],message:"Ingresa una cantidad mayor que cero."});
+    }
+    if(value.movementType==="entry"&&value.unitCost!==""){
+      const parsed=Number(value.unitCost);
+      if(!Number.isFinite(parsed)||parsed<0||parsed>=1e10){
+        ctx.addIssue({code:"custom",path:["unitCost"],message:"Ingresa un costo igual o mayor que cero."});
+      }
+    }
+  });
+
+  return (values)=>{
+    const result=schema.safeParse(values);
+    if(result.success)return {values:result.data,errors:{}};
+
+    const errors:Record<string,FieldError>={};
+    for(const issue of result.error.issues){
+      const field=issue.path[0];
+      if(typeof field==="string"&&!errors[field]){
+        errors[field]={type:issue.code,message:issue.message};
+      }
+    }
+    return {values:{},errors:errors as FieldErrors<InventoryAdjustmentDraft>};
+  };
+}

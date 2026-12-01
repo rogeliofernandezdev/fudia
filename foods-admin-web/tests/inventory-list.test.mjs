@@ -22,7 +22,7 @@ function mount(items){
   if(name==="next/dynamic")return {default:()=>"DynamicDialog"};
   if(name.endsWith(".css")||name.startsWith("../"))return {};
   if(name==="@tanstack/react-query")return {useQueryClient:()=>({}),useMutation:()=>({}),useQuery:options=>({data:{items:options.queryKey[0]==="inventory"?items:[],total:items.length},isLoading:false,isError:false})};
-  if(name==="@/providers")return {useFeedback:()=>({notify:()=>{}})};
+  if(name==="@/providers")return {useFeedback:()=>({notify:()=>{}}),useCurrency:()=>({symbol:"S/",position:"prefix"})};
   if(name==="@/providers/session-context")return {useSession:()=>({can:()=>true,location:{id:"local",country:"PE"}})};
   if(name==="@/shared/hooks/use-debounced-value")return {useDebouncedValue:value=>value};
   if(name==="@/shared/i18n/regional-format")return regional;

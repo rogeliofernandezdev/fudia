@@ -185,22 +185,17 @@ test("el alta muestra niveles opcionales del local y permite omitir el óptimo",
  assert.equal(saved.length,1);assert.equal(saved[0].optimalStock,"");
 });
 
-test("los niveles respetan la unidad contable y conservan los valores al corregir",async()=>{
+test("los niveles de stock exigen enteros sin flechas de número y conservan los valores al corregir",async()=>{
  const saved=[];const ui=mount({save:async draft=>saved.push(draft)});
  ui.chooseMode("new_ingredient");ui.fill({...valid,minimumStock:"5",optimalStock:"15.5"});
- ui.render().nodes.find(node=>node.type==="PurchasePresentationsField").props.onUnitRuleChange({countable:true,unitName:"Botella"});
  const input=ui.render().nodes.find(node=>node.type==="Input"&&node.props.name==="optimalStock");
- assert.equal(input.props.step,"1");assert.equal(input.props.inputMode,"numeric");
+ assert.equal(input.props.type,"text");assert.equal(input.props.inputMode,"numeric");
  await ui.render().button.props.onClick();await tick();
- assert.equal(saved.length,0);assert.equal(ui.control.getFieldState("optimalStock").error.message,"Ingresa una cantidad entera para esta unidad.");
+ assert.equal(saved.length,0);assert.equal(ui.control.getFieldState("optimalStock").error.message,"Ingresa un stock óptimo entero igual o mayor que cero.");
  assert.equal(ui.control.getValues("minimumStock"),"5");
- ui.render().nodes.find(node=>node.type==="PurchaseUnitField").props.onChange("kg");
- ui.render().nodes.find(node=>node.type==="PurchasePresentationsField").props.onUnitRuleChange({countable:false,unitName:"Kilogramo"});
- ui.render().nodes.find(node=>node.type==="PurchasePresentationsField").props.onChange([{presentationType:"unit",unitsPerPresentation:"1",isDefault:true}]);
- const measured=ui.render().nodes.find(node=>node.type==="Input"&&node.props.name==="optimalStock");
- assert.equal(measured.props.step,"0.001");assert.equal(measured.props.inputMode,"decimal");
+ ui.fill({optimalStock:"15"});
  await ui.render().button.props.onClick();await tick();
- assert.equal(saved.length,1);assert.equal(saved[0].optimalStock,"15.5");
+ assert.equal(saved.length,1);assert.equal(saved[0].optimalStock,"15");
 });
 
 test("un artículo de otro local se agrega a este local en lugar de duplicarse",async()=>{

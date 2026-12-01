@@ -187,6 +187,7 @@ type InventoryStockHandler interface {
 	ListPurchaseInventoryItems(http.ResponseWriter, *http.Request)
 	ListInventoryMovements(http.ResponseWriter, *http.Request)
 	CreateInventoryEntry(http.ResponseWriter, *http.Request)
+	ListInventoryAdjustmentReasons(http.ResponseWriter, *http.Request)
 	CreateInventoryAdjustment(http.ResponseWriter, *http.Request)
 	CreateInventoryCombination(http.ResponseWriter, *http.Request)
 	SavePurchasePresentation(http.ResponseWriter, *http.Request)

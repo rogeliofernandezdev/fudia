@@ -118,10 +118,12 @@ type StockRepository interface {
 	LockEntryBalance(ctx context.Context, s scope, inventoryItemID string) (float64, float64, error)
 	CreateEntry(ctx context.Context, s scope, productID *string, inventoryItemID string, in domain.InventoryEntryInput, presentationID string) (string, error)
 	LockAdjustmentItem(ctx context.Context, s scope, in domain.InventoryAdjustmentInput) (*string, string, string, error)
+	AdjustmentReasons(ctx context.Context, movementType string) ([]domain.AdjustmentReasonView, error)
+	AdjustmentReason(ctx context.Context, movementType, code string) (domain.AdjustmentReasonView, error)
 	EnsureAdjustmentBalance(ctx context.Context, s scope, in domain.InventoryAdjustmentInput) (int64, error)
 	LockAdjustmentBalance(ctx context.Context, s scope, in domain.InventoryAdjustmentInput) (float64, float64, error)
 	UpdateAdjustmentBalance(ctx context.Context, s scope, in domain.InventoryAdjustmentInput, stockAfter float64, newAverage float64) (int64, error)
-	CreateAdjustment(ctx context.Context, s scope, in domain.InventoryAdjustmentInput, stockBefore float64, stockAfter float64) (string, time.Time, error)
+	CreateAdjustment(ctx context.Context, s scope, in domain.InventoryAdjustmentInput, stockBefore, stockAfter, costBefore, costAfter float64) (string, time.Time, error)
 	Items(context.Context, scope, StockFilter) (ItemsPage, error)
 	Products(context.Context, scope, StockFilter) (ProductsPage, error)
 	Movements(context.Context, scope, StockFilter) (MovementsPage, error)
@@ -479,6 +481,17 @@ func (a *Stock) CreateEntry(ctx context.Context, s scope, in domain.InventoryEnt
 	return result, nil
 
 }
+func (a *Stock) AdjustmentReasons(ctx context.Context, movementType string) ([]domain.AdjustmentReasonView, error) {
+	movementType = strings.ToLower(strings.TrimSpace(movementType))
+	if movementType != "" && !domain.ValidInventoryAdjustmentMovementType(movementType) {
+		return nil, stockFailure(apperror.Invalid, "invalid_inventory_adjustment", "Selecciona un tipo de ajuste válido.")
+	}
+	reasons, err := a.repo.AdjustmentReasons(ctx, movementType)
+	if err != nil {
+		return nil, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos cargar los motivos de ajuste.")
+	}
+	return reasons, nil
+}
 func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.InventoryAdjustmentInput) (map[string]any, error) {
 	var result map[string]any
 	var invalid string
@@ -494,6 +507,17 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 	defer tx.Rollback(ctx)
 	if tx.Replay {
 		return tx.Result, nil
+	}
+
+	reason, err := a.repo.AdjustmentReason(tx.Context(), in.MovementType, in.Reason)
+	if errors.Is(err, ErrNotFound) {
+		return result, stockFailure(apperror.Invalid, "invalid_inventory_adjustment", "Selecciona un motivo válido para el tipo de movimiento.")
+	}
+	if err != nil {
+		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos validar el motivo del ajuste.")
+	}
+	if reason.RequiresObservation && in.Observation == "" {
+		return result, stockFailure(apperror.Invalid, "invalid_inventory_adjustment", "Agrega una observación para explicar este ajuste.")
 	}
 
 	var productID *string
@@ -523,28 +547,34 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos bloquear el saldo del artículo.")
 	}
 
-	delta := in.Quantity
-	if in.MovementType == "exit" {
+	delta := 0.0
+	if in.MovementType == "entry" {
+		delta = in.Quantity
+	} else if in.MovementType == "exit" {
 		delta = -in.Quantity
 	}
 	stockAfter := domain.RoundStockQuantity(stockBefore + delta)
 	if stockAfter < 0 {
 		return result, stockFailure(apperror.Conflict, "insufficient_stock", "La salida supera el stock actual del artículo.")
 	}
-	if stockAfter < 0 {
-		stockAfter = 0
-	}
 	if stockAfter >= domain.MaxStockQuantity {
 		return result, stockLimitFailure()
 	}
 
-	// Entries bring their own cost into the average; exits leave at average cost.
+	// Entries blend cost into the average; exits leave at average; cost adjustments revalue directly.
 	unitCost, newAverage := averageCost, averageCost
-	if in.MovementType == "entry" {
+	switch in.MovementType {
+	case "entry":
 		if unitCost, err = inflowCost(in.UnitCost, averageCost); err != nil {
 			return result, err
 		}
 		newAverage = weightedAverage(stockBefore, averageCost, in.Quantity, unitCost)
+	case "cost_adjustment":
+		unitCost = *in.UnitCost
+		newAverage = *in.UnitCost
+		if math.Abs(newAverage-averageCost) < 0.00005 {
+			return result, stockFailure(apperror.Invalid, "invalid_inventory_adjustment", "Ingresa un costo diferente al promedio actual.")
+		}
 	}
 	if _, err = a.repo.UpdateAdjustmentBalance(tx.Context(), s, in, stockAfter, newAverage); err != nil {
 		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos actualizar el stock.")
@@ -554,13 +584,19 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 	var createdAt time.Time
 	if err = func() error {
 		var err error
-		adjustmentID, createdAt, err = a.repo.CreateAdjustment(tx.Context(), s, in, stockBefore, stockAfter)
+		adjustmentID, createdAt, err = a.repo.CreateAdjustment(tx.Context(), s, in, stockBefore, stockAfter, averageCost, newAverage)
 		return err
 	}(); err != nil {
 		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar la trazabilidad del ajuste.")
 	}
 
-	if err = a.inflow(tx.Context(), s, productID, in.InventoryItemID, "inventory_adjustment", delta, stockAfter, unitCost, newAverage, "inventory_adjustment", adjustmentID, in.Observation); err != nil {
+	movement := valuedMovement(productID, in.InventoryItemID, "inventory_adjustment", delta, stockAfter, unitCost, newAverage, "inventory_adjustment", adjustmentID, in.Observation)
+	if in.MovementType == "cost_adjustment" {
+		valueBefore := math.Round(stockBefore*averageCost*10000) / 10000
+		movement.BalanceValue = math.Round(stockAfter*newAverage*10000) / 10000
+		movement.ValueDelta = math.Round((movement.BalanceValue-valueBefore)*10000) / 10000
+	}
+	if err = a.repo.SaveMovement(tx.Context(), s, movement); err != nil {
 		return result, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos registrar el movimiento de Kárdex.")
 	}
 
@@ -571,9 +607,11 @@ func (a *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.Invento
 		"unit":            unit,
 		"movementType":    in.MovementType,
 		"reason":          in.Reason,
+		"reasonLabel":     reason.Label,
 		"quantity":        in.Quantity,
 		"stockBefore":     stockBefore,
 		"stockAfter":      stockAfter,
+		"costBefore":      averageCost,
 		"unitCost":        unitCost,
 		"averageUnitCost": newAverage,
 		"observation":     in.Observation,

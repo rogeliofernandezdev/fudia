@@ -59,6 +59,10 @@ func (h *Stock) CreateInventoryEntry(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.CreateEntry(r.Context(), stockScope(r), in)
 	stockResponse(w, 201, out, err)
 }
+func (h *Stock) ListInventoryAdjustmentReasons(w http.ResponseWriter, r *http.Request) {
+	out, err := h.service.AdjustmentReasons(r.Context(), r.URL.Query().Get("movementType"))
+	stockResponse(w, 200, map[string]any{"items": out}, err)
+}
 func (h *Stock) CreateInventoryAdjustment(w http.ResponseWriter, r *http.Request) {
 	var in domain.InventoryAdjustmentInput
 	if json.NewDecoder(r.Body).Decode(&in) != nil {

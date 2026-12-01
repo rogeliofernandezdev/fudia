@@ -107,6 +107,7 @@ type InventoryMovementView struct {
 	MovementType      string    `json:"movementType"`
 	AdjustmentType    *string   `json:"adjustmentType,omitempty"`
 	Reason            *string   `json:"reason,omitempty"`
+	ReasonLabel       *string   `json:"reasonLabel,omitempty"`
 	QuantityDelta     string    `json:"quantityDelta"`
 	BalanceBefore     string    `json:"balanceBefore"`
 	BalanceAfter      string    `json:"balanceAfter"`
@@ -120,13 +121,19 @@ type InventoryMovementView struct {
 	CreatedByName     string    `json:"createdByName"`
 	CreatedAt         time.Time `json:"createdAt"`
 }
+type AdjustmentReasonView struct {
+	Code                string `json:"code"`
+	MovementType        string `json:"movementType"`
+	Label               string `json:"label"`
+	RequiresObservation bool   `json:"requiresObservation"`
+}
 type InventoryAdjustmentInput struct {
 	InventoryItemID string  `json:"inventoryItemId"`
 	MovementType    string  `json:"movementType"`
 	Reason          string  `json:"reason"`
 	Quantity        float64 `json:"quantity"`
 	Observation     string  `json:"observation"`
-	// UnitCost values an entry adjustment per base unit; exits always leave at average cost.
+	// UnitCost values an entry adjustment or sets the new average cost in cost_adjustment; exits always leave at average cost.
 	UnitCost *float64 `json:"unitCost"`
 }
 type InventoryCombinationView struct {
@@ -261,42 +268,42 @@ func NormalizeInventoryEntry(in InventoryEntryInput) (InventoryEntryInput, strin
 	}
 	return in, ""
 }
-func ValidInventoryAdjustmentReason(movementType, reason string) bool {
-	switch movementType {
-	case "entry":
-		return reason == "surplus_adjustment"
-	case "exit":
-		return reason == "shortage_adjustment" || reason == "waste" || reason == "expiration" || reason == "other_exit"
-	default:
-		return false
-	}
+func ValidInventoryAdjustmentMovementType(movementType string) bool {
+	return movementType == "entry" || movementType == "exit" || movementType == "cost_adjustment"
 }
 func NormalizeInventoryAdjustment(in InventoryAdjustmentInput) (InventoryAdjustmentInput, string) {
 	in.InventoryItemID = strings.TrimSpace(in.InventoryItemID)
 	in.MovementType = strings.ToLower(strings.TrimSpace(in.MovementType))
 	in.Reason = strings.ToLower(strings.TrimSpace(in.Reason))
 	in.Observation = strings.TrimSpace(in.Observation)
-	if !validAmount(in.Quantity, MaxStockQuantity) {
-		return in, "La cantidad debe ser mayor que cero y menor que 100000000000."
-	}
-	in.Quantity = math.Round(in.Quantity*1000) / 1000
 	if in.InventoryItemID == "" {
 		return in, "Selecciona un artículo existente."
 	}
-	if in.MovementType != "entry" && in.MovementType != "exit" {
-		return in, "Selecciona si el ajuste es una entrada o una salida."
+	if !ValidInventoryAdjustmentMovementType(in.MovementType) {
+		return in, "Selecciona un tipo de ajuste válido."
 	}
-	if !ValidInventoryAdjustmentReason(in.MovementType, in.Reason) {
+	if in.Reason == "" {
 		return in, "Selecciona un motivo válido para el tipo de movimiento."
-	}
-	if in.Quantity <= 0 {
-		return in, "La cantidad debe ser mayor que cero."
 	}
 	if len([]rune(in.Observation)) > 240 {
 		return in, "La observación no puede superar 240 caracteres."
 	}
-	if in.MovementType == "exit" {
-		in.UnitCost = nil
+	if in.MovementType == "cost_adjustment" {
+		in.Quantity = 0
+		if in.UnitCost == nil {
+			return in, "Ingresa el nuevo costo unitario."
+		}
+	} else {
+		if !validAmount(in.Quantity, MaxStockQuantity) {
+			return in, "La cantidad debe ser mayor que cero y menor que 100000000000."
+		}
+		in.Quantity = math.Round(in.Quantity*1000) / 1000
+		if in.Quantity <= 0 {
+			return in, "La cantidad debe ser mayor que cero."
+		}
+		if in.MovementType == "exit" {
+			in.UnitCost = nil
+		}
 	}
 	var invalidCost string
 	if in.UnitCost, invalidCost = NormalizeUnitCost(in.UnitCost); invalidCost != "" {

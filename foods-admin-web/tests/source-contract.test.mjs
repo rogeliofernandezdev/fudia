@@ -141,17 +141,16 @@ test("producto e inventario mantienen una sola fuente de verdad",()=>{
   assert.ok(dialog.includes("`Cantidad (${selected.unit})`"),"La unidad de inventario acompaña a la cantidad, sin un dato aparte");
   assert.equal(/FormSection|ChoiceGroup|<ModalHeader[^>]* icon=/.test(dialog),false,"El ajuste agrupa por proximidad: sin secciones ni icono de título");
   assert.ok(dialog.includes("<ModalForm")&&dialog.includes("<ModalBody>")&&dialog.includes("<Tabs "),"El ajuste usa los contenedores y pestañas compartidos");
-  assert.ok(dialog.includes("Tipo de movimiento"),"El ajuste solicita entrada o salida");
+  assert.ok(dialog.includes("Tipo de movimiento"),"El ajuste solicita tipo de movimiento");
   assert.ok(dialog.includes('value:"entry"'),"El ajuste permite entrada");
   assert.ok(dialog.includes('value:"exit"'),"El ajuste permite salida");
-  for(const reason of ["Ajuste por sobrante","Ajuste por faltante","Merma","Vencimiento","Otro motivo de salida"])assert.ok(dialog.includes(reason),reason);
+  assert.ok(dialog.includes('value:"cost_adjustment"'),"El ajuste permite ajuste de costo");
+  assert.ok(inventory.includes("listInventoryAdjustmentReasons"),"Los motivos de ajuste provienen del catálogo del backend");
   assert.ok(dialog.includes("La salida no puede superar el stock actual."),"La interfaz evita saldos negativos antes de enviar");
-  assert.ok(dialog.includes('label="Observación" optional'),"La observación permanece opcional mediante FormField optional");
+  assert.ok(dialog.includes('label="Observación" optional'),"La observación usa FormField optional según el motivo");
   assert.ok(dialog.includes('busy?"Guardando…":"Guardar"'),"El footer conserva el texto estándar de guardado");
-  assert.ok(adjustmentSchema.includes('movementType:z.enum(["entry","exit"])'),"El esquema restringe los tipos de ajuste");
-  assert.ok(adjustmentSchema.includes("surplus_adjustment"),"El esquema valida el motivo de sobrante");
-  assert.ok(adjustmentSchema.includes("shortage_adjustment"),"El esquema valida el motivo de faltante");
-  assert.ok(adjustmentSchema.includes("expiration"),"El esquema valida vencimiento");
+  assert.ok(adjustmentSchema.includes('movementType:z.enum(["entry","exit","cost_adjustment"])'),"El esquema restringe los tipos de ajuste");
+  assert.ok(adjustmentSchema.includes("selectedReason?.requiresObservation"),"El esquema exige observación cuando el motivo del catálogo lo requiere");
 
   assert.equal(inventory.includes("Buscar producto o SKU"),false,"El buscador visible de Inventario no expone SKU");
   assert.equal(inventory.includes("item.categoryName"),false,"Inventario no repite la categoría debajo del artículo");
@@ -184,7 +183,8 @@ test("producto e inventario mantienen una sola fuente de verdad",()=>{
   assert.equal(inventoryApi.includes('"inventory/entries"'),false,"El frontend ya no usa el endpoint de entradas");
   assert.ok(inventoryApi.includes("movementType:draft.movementType"),"El ajuste envía el tipo de movimiento");
   assert.ok(inventoryApi.includes("reason:draft.reason"),"El ajuste envía el motivo");
-  assert.ok(inventoryApi.includes("quantity:Number(draft.quantity)"),"El ajuste envía cantidad numérica");
+  assert.ok(inventoryApi.includes('"inventory/adjustment-reasons"'),"Inventario consulta el catálogo de motivos de ajuste");
+  assert.ok(inventoryApi.includes("quantity:isCost?0:Number(draft.quantity)"),"El ajuste envía cantidad numérica (0 en ajuste de costo)");
   assert.ok(inventoryApi.includes("observation:draft.observation.trim()"),"El ajuste envía la observación");
   const availability=read("src/modules/menu/availability/presentation/product-availability-manager.tsx");
   assert.ok(availability.includes('quantityControl==="portions"'));

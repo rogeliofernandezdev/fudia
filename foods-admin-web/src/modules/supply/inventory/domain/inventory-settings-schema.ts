@@ -14,8 +14,8 @@ const schema=z.object({
 const wholeSchema=schema.superRefine((value,context)=>{
   for(const field of ["minimumStock","optimalStock"] as const){
     const amount=Number(value[field]);
-    if(Number.isFinite(amount)&&amount>=0&&!Number.isInteger(amount))context.addIssue({code:"custom",path:[field],message:"Ingresa una cantidad entera para esta unidad."});
+    if(Number.isFinite(amount)&&amount>=0&&!Number.isInteger(amount))context.addIssue({code:"custom",path:[field],message:"Ingresa una cantidad entera."});
   }
 });
-const decimalResolver=zodResolver<InventorySettingsDraft>(schema),wholeResolver=zodResolver<InventorySettingsDraft>(wholeSchema);
-export const inventorySettingsResolver=(countable:boolean)=>countable?wholeResolver:decimalResolver;
+const wholeResolver=zodResolver<InventorySettingsDraft>(wholeSchema);
+export const inventorySettingsResolver=()=>wholeResolver;

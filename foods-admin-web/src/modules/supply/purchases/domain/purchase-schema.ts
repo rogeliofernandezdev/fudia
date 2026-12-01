@@ -70,13 +70,17 @@ const purchaseInventoryCommon={
   unitCountable:z.boolean().optional(),
   unitName:z.string().optional(),
   minimumStock:z.string().trim().refine(value=>{
+    if(value==="")return true;
+    if(!/^[0-9]+$/.test(value))return false;
     const parsed=Number(value);
-    return Number.isFinite(parsed)&&parsed>=0&&parsed<1e11;
-  },"Ingresa un stock mínimo igual o mayor que cero y menor que 100000000000."),
+    return Number.isSafeInteger(parsed)&&parsed>=0&&parsed<1e11;
+  },"Ingresa un stock mínimo entero igual o mayor que cero."),
   optimalStock:z.string().trim().refine(value=>{
+    if(value==="")return true;
+    if(!/^[0-9]+$/.test(value))return false;
     const parsed=Number(value);
-    return Number.isFinite(parsed)&&parsed>=0&&parsed<1e11;
-  },"Ingresa un stock óptimo igual o mayor que cero y menor que 100000000000.").optional(),
+    return Number.isSafeInteger(parsed)&&parsed>=0&&parsed<1e11;
+  },"Ingresa un stock óptimo entero igual o mayor que cero.").optional(),
 };
 const articleName=z.string().trim().min(1,"Ingresa el nombre del artículo.").max(160);
 

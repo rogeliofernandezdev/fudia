@@ -332,6 +332,36 @@ func (r *Stock) CreateEntry(ctx context.Context, s scope, productID *string, inv
 		in.UnitsPerPresentation, in.Note, s.UserID).Scan(&entryID)
 	return entryID, stockError(err)
 }
+func (r *Stock) AdjustmentReasons(ctx context.Context, movementType string) ([]domain.AdjustmentReasonView, error) {
+	rows, err := r.db(ctx).Query(ctx, `
+		SELECT code, movement_type, label, requires_observation
+		FROM inventory_adjustment_reasons
+		WHERE active
+		  AND ($1 = '' OR movement_type = $1)
+		ORDER BY movement_type, sort_order, code`, movementType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []domain.AdjustmentReasonView{}
+	for rows.Next() {
+		var item domain.AdjustmentReasonView
+		if err := rows.Scan(&item.Code, &item.MovementType, &item.Label, &item.RequiresObservation); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+func (r *Stock) AdjustmentReason(ctx context.Context, movementType, code string) (domain.AdjustmentReasonView, error) {
+	var item domain.AdjustmentReasonView
+	err := r.db(ctx).QueryRow(ctx, `
+		SELECT code, movement_type, label, requires_observation
+		FROM inventory_adjustment_reasons
+		WHERE active AND movement_type = $1 AND code = $2`, movementType, code).
+		Scan(&item.Code, &item.MovementType, &item.Label, &item.RequiresObservation)
+	return item, stockError(err)
+}
 func (r *Stock) LockAdjustmentItem(ctx context.Context, s scope, in domain.InventoryAdjustmentInput) (*string, string, string, error) {
 	var productID *string
 	var itemName string
@@ -374,18 +404,18 @@ func (r *Stock) UpdateAdjustmentBalance(ctx context.Context, s scope, in domain.
 		s.OrganizationID, s.LocationID, in.InventoryItemID, stockAfter, newAverage)
 	return tag.RowsAffected(), stockError(err)
 }
-func (r *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.InventoryAdjustmentInput, stockBefore float64, stockAfter float64) (string, time.Time, error) {
+func (r *Stock) CreateAdjustment(ctx context.Context, s scope, in domain.InventoryAdjustmentInput, stockBefore, stockAfter, costBefore, costAfter float64) (string, time.Time, error) {
 	var adjustmentID string
 	var createdAt time.Time
 	err := r.db(ctx).QueryRow(ctx, `
 		INSERT INTO inventory_adjustments(
 			organization_id,location_id,inventory_item_id,movement_type,reason,
-			quantity,stock_before,stock_after,observation,created_by
+			quantity,stock_before,stock_after,cost_before,cost_after,observation,created_by
 		)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		RETURNING id,created_at`,
 		s.OrganizationID, s.LocationID, in.InventoryItemID, in.MovementType, in.Reason,
-		in.Quantity, stockBefore, stockAfter, in.Observation, s.UserID).
+		in.Quantity, stockBefore, stockAfter, costBefore, costAfter, in.Observation, s.UserID).
 		Scan(&adjustmentID, &createdAt)
 	return adjustmentID, createdAt, stockError(err)
 }
@@ -578,7 +608,7 @@ func (r *Stock) Movements(ctx context.Context, s scope, f application.StockFilte
 	rows, err := r.db(ctx).Query(ctx, `
 		SELECT sm.id,sm.inventory_item_id,sm.product_id,COALESCE(p.name,ii.name),
 		       COALESCE(u.name,ii.unit),
-		       sm.movement_type,ia.movement_type,ia.reason,sm.quantity_delta::text,
+		       sm.movement_type,ia.movement_type,ia.reason,iar.label,sm.quantity_delta::text,
 		       COALESCE(ia.stock_before,sm.balance_after-sm.quantity_delta)::text,sm.balance_after::text,
 		       sm.unit_cost::text,sm.value_delta::text,sm.balance_value_after::text,
 		       sm.source_type,sm.source_id,
@@ -622,6 +652,7 @@ func (r *Stock) Movements(ctx context.Context, s scope, f application.StockFilte
 		JOIN inventory_items ii ON ii.id=sm.inventory_item_id AND ii.organization_id=sm.organization_id
 		LEFT JOIN products p ON p.id=sm.product_id AND p.organization_id=sm.organization_id
 		LEFT JOIN inventory_adjustments ia ON ia.id=sm.source_id AND ia.organization_id=sm.organization_id AND sm.source_type='inventory_adjustment'
+		LEFT JOIN inventory_adjustment_reasons iar ON iar.code=ia.reason AND iar.movement_type=ia.movement_type
 		LEFT JOIN inventory_units u ON u.organization_id=ii.organization_id AND u.code=ii.unit
 		LEFT JOIN users u2 ON u2.id=sm.created_by
 		WHERE `+where+`
@@ -635,7 +666,7 @@ func (r *Stock) Movements(ctx context.Context, s scope, f application.StockFilte
 	for rows.Next() {
 		var item domain.InventoryMovementView
 		if err := rows.Scan(
-			&item.ID, &item.InventoryItemID, &item.ProductID, &item.ItemName, &item.UnitName, &item.MovementType, &item.AdjustmentType, &item.Reason,
+			&item.ID, &item.InventoryItemID, &item.ProductID, &item.ItemName, &item.UnitName, &item.MovementType, &item.AdjustmentType, &item.Reason, &item.ReasonLabel,
 			&item.QuantityDelta, &item.BalanceBefore, &item.BalanceAfter, &item.UnitCost, &item.ValueDelta, &item.BalanceValueAfter,
 			&item.SourceType, &item.SourceID, &item.SourceReference, &item.Note, &item.CreatedByName, &item.CreatedAt,
 		); err != nil {

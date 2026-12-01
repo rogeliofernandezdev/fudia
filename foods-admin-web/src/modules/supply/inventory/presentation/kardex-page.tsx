@@ -16,9 +16,18 @@ const movementLabels:Record<StockMovement["movementType"],string>={
  inventory_adjustment:"Ajuste de inventario",supplier_return:"Devolución a proveedor",receipt_correction:"Corrección de recepción",
  transfer_out:"Transferencia salida",transfer_in:"Transferencia entrada",recipe_consumption:"Consumo por receta",recipe_reversal:"Reversa de receta",
 };
-const reasonLabels:Record<string,string>={surplus_adjustment:"Ajuste por sobrante",shortage_adjustment:"Ajuste por faltante",waste:"Merma",expiration:"Vencimiento",other_exit:"Otro motivo de salida"};
-function movementLabel(item:StockMovement){if(item.movementType==="inventory_adjustment")return item.adjustmentType==="exit"?"Ajuste de salida":"Ajuste de entrada";return movementLabels[item.movementType]}
-function traceLabel(item:StockMovement){if(item.reason)return reasonLabels[item.reason]??item.reason;return item.sourceReference||"Sin referencia"}
+function movementLabel(item:StockMovement){
+ if(item.movementType==="inventory_adjustment"){
+  if(item.adjustmentType==="cost_adjustment")return "Ajuste de costo";
+  return item.adjustmentType==="exit"?"Ajuste de salida":"Ajuste de entrada";
+ }
+ return movementLabels[item.movementType];
+}
+function movementTone(item:StockMovement,delta:number){
+ if(item.adjustmentType==="cost_adjustment")return "blue" as const;
+ return delta<0?"orange" as const:"green" as const;
+}
+function traceLabel(item:StockMovement){return item.reasonLabel||item.sourceReference||"Sin referencia"}
 
 export function KardexPage(){
  const{location}=useSession();
@@ -60,12 +69,12 @@ export function KardexPage(){
    :<>
     <DataTable label="Movimientos del Kárdex" containerClassName="inventory-table-wrap" className="kardex-table" scrollbarPosition="top">
       <thead><tr><th>Artículo</th><th>Fecha</th><th>Tipo</th><th>Motivo</th><th>Cantidad</th><th>Stock anterior</th><th>Stock resultante</th><th>Costo u.</th><th>Valor mov.</th><th>Valor saldo</th><th>Usuario</th></tr></thead>
-      <tbody>{items.map((item,index)=>{const delta=Number(item.quantityDelta);return <tr className={index%2?"alternate":""} key={item.id}>
+      <tbody>{items.map((item,index)=>{const delta=Number(item.quantityDelta);const isCost=item.adjustmentType==="cost_adjustment";return <tr className={index%2?"alternate":""} key={item.id}>
        <td className="inventory-product-cell"><span className={"row-icon r"+index%3}><Icon name="stock" size={18}/></span><b>{item.itemName}</b></td>
        <td>{formatRegionalDateTime(item.createdAt,{country:location?.country,timeZone:location?.timezone})}</td>
-       <td><Status tone={delta<0?"orange":"green"}>{movementLabel(item)}</Status></td>
+       <td><Status tone={movementTone(item,delta)}>{movementLabel(item)}</Status></td>
        <td><div className="kardex-reason"><b>{traceLabel(item)}</b>{item.note&&<small>{item.note}</small>}</div></td>
-       <td><b className="inventory-quantity">{delta>0?"+":""}{formatRegionalNumber(delta,location?.country,{maximumFractionDigits:6})} {item.unitName}</b></td>
+       <td><b className="inventory-quantity">{isCost?"—":`${delta>0?"+":""}${formatRegionalNumber(delta,location?.country,{maximumFractionDigits:6})} ${item.unitName}`}</b></td>
        <td>{formatRegionalNumber(Number(item.balanceBefore),location?.country,{maximumFractionDigits:6})} {item.unitName}</td>
        <td>{formatRegionalNumber(Number(item.balanceAfter),location?.country,{maximumFractionDigits:6})} {item.unitName}</td>
        <td>{currency.symbol} {formatRegionalNumber(Number(item.unitCost),location?.country,{minimumFractionDigits:2,maximumFractionDigits:2})} por {item.unitName}</td>
@@ -75,10 +84,10 @@ export function KardexPage(){
       </tr>})}</tbody>
      </DataTable>
     <div className="management-cards kardex-cards">
-     {items.map((item,index)=>{const delta=Number(item.quantityDelta);return <article key={item.id}>
-      <header><span className={"row-icon r"+index%3}><Icon name="stock" size={18}/></span><div><b>{item.itemName}</b><small>{formatRegionalDateTime(item.createdAt,{country:location?.country,timeZone:location?.timezone})}</small></div><Status tone={delta<0?"orange":"green"}>{movementLabel(item)}</Status></header>
+     {items.map((item,index)=>{const delta=Number(item.quantityDelta);const isCost=item.adjustmentType==="cost_adjustment";return <article key={item.id}>
+      <header><span className={"row-icon r"+index%3}><Icon name="stock" size={18}/></span><div><b>{item.itemName}</b><small>{formatRegionalDateTime(item.createdAt,{country:location?.country,timeZone:location?.timezone})}</small></div><Status tone={movementTone(item,delta)}>{movementLabel(item)}</Status></header>
       <dl>
-       <div><dt>Cantidad</dt><dd>{delta>0?"+":""}{formatRegionalNumber(delta,location?.country,{maximumFractionDigits:6})} {item.unitName}</dd></div>
+       <div><dt>Cantidad</dt><dd>{isCost?"—":`${delta>0?"+":""}${formatRegionalNumber(delta,location?.country,{maximumFractionDigits:6})} ${item.unitName}`}</dd></div>
        <div><dt>Stock resultante</dt><dd>{formatRegionalNumber(Number(item.balanceAfter),location?.country,{maximumFractionDigits:6})} {item.unitName}</dd></div>
        <div><dt>Valor mov.</dt><dd>{formatRegionalNumber(Number(item.valueDelta),location?.country,{minimumFractionDigits:2,maximumFractionDigits:2})}</dd></div>
        <div><dt>Valor saldo</dt><dd>{formatRegionalNumber(Number(item.balanceValueAfter),location?.country,{minimumFractionDigits:2,maximumFractionDigits:2})}</dd></div>

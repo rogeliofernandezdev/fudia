@@ -1,6 +1,6 @@
 "use client";
 import {Dialog} from "@/design-system/dialog";
-import {useRef} from "react";
+import {type FormEvent,useRef} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useForm,useWatch} from "react-hook-form";
 import {Button,FormField,InlineNotice,Input,ModalHeader,ModalFooter,ModalForm,ModalBody,FormSection,Select} from "@/design-system";
@@ -29,10 +29,9 @@ export function InventorySettingsDialog({item,units,busy,close,save}:{
 }){
  const submitting=useRef(false);
  const unitOptions=units.some(unit=>unit.code===item.unit)?units:[{id:item.unit,code:item.unit,name:item.unitName,countable:item.unitCountable},...units];
- const countable=(code:string)=>unitOptions.find(unit=>unit.code===code)?.countable??item.unitCountable;
  const{control,register,handleSubmit,setError,formState:{errors,isSubmitting}}=useForm<InventorySettingsDraft>({
   defaultValues:{inventoryItemId:item.inventoryItemId,name:item.name,unit:item.unit,minimumStock:inputQuantity(item.minimumStock),optimalStock:inputQuantity(item.optimalStock)},
-  resolver:(values,context,options)=>inventorySettingsResolver(countable(values.unit??item.unit))(values,context,options),
+  resolver:inventorySettingsResolver(),
   mode:"onSubmit",
   reValidateMode:"onChange",
  });
@@ -51,7 +50,7 @@ export function InventorySettingsDialog({item,units,busy,close,save}:{
  const sharedChange=(unitChanged||name.trim()!==item.name)&&item.otherLocations.length>0;
  const hidden=preview.data?.hiddenPresentations??[];
  const unitNotice=unitChanged&&preview.data?.mode!=="same"&&!(preview.data?.mode==="free"&&preview.data.allowed&&hidden.length===0);
- const quantityInput={step:countable(unit)?"1":"0.001",inputMode:countable(unit)?"numeric" as const:"decimal" as const};
+ const integerInput={type:"text" as const,inputMode:"numeric" as const,pattern:"[0-9]*",autoComplete:"off",onInput:(event:FormEvent<HTMLInputElement>)=>{const clean=event.currentTarget.value.replace(/[^0-9]/g,"");if(clean!==event.currentTarget.value)event.currentTarget.value=clean;}};
 
  async function submit(){
   if(busy||unitBlocked||submitting.current)return;
@@ -81,8 +80,8 @@ export function InventorySettingsDialog({item,units,busy,close,save}:{
       :preview.data&&hidden.length>0?<InlineNotice tone="warning" title="Presentaciones de compra">{hiddenSentence(hidden)}</InlineNotice>
       :null}
      </div>}
-     <FormField label="Stock mínimo" icon="box" className="numeric-value" error={errors.minimumStock?.message}><Input type="number" min="0" {...quantityInput} disabled={locked} {...register("minimumStock")}/></FormField>
-     <FormField label="Stock óptimo" icon="box" className="numeric-value" error={errors.optimalStock?.message}><Input type="number" min="0" {...quantityInput} disabled={locked} {...register("optimalStock")}/></FormField>
+     <FormField label="Stock mínimo" icon="box" className="numeric-value" error={errors.minimumStock?.message}><Input {...integerInput} disabled={locked} {...register("minimumStock")}/></FormField>
+     <FormField label="Stock óptimo" icon="box" className="numeric-value" error={errors.optimalStock?.message}><Input {...integerInput} disabled={locked} {...register("optimalStock")}/></FormField>
      {sharedChange&&<InlineNotice className="span-2" tone="info">También lo usa {item.otherLocations.map(location=>location.name).join(", ")}: el nombre y la unidad cambian en todos sus locales.</InlineNotice>}
     </div></FormSection>
    </ModalBody>

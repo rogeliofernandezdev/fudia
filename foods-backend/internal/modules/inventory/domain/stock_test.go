@@ -23,6 +23,15 @@ func TestAdjustmentQuantityAndCostLimits(t *testing.T) {
 	if out, invalid := NormalizeInventoryAdjustment(exit); invalid != "" || out.UnitCost != nil {
 		t.Fatalf("exit ignores cost: %q %#v", invalid, out.UnitCost)
 	}
+	costAdj := InventoryAdjustmentInput{InventoryItemID: "item-1", MovementType: "cost_adjustment", Reason: "cost_entry_error", Quantity: 5}
+	if _, invalid := NormalizeInventoryAdjustment(costAdj); invalid == "" {
+		t.Fatal("cost adjustment without unitCost must be rejected")
+	}
+	newCost := 9.5
+	costAdj.UnitCost = &newCost
+	if out, invalid := NormalizeInventoryAdjustment(costAdj); invalid != "" || out.Quantity != 0 || out.UnitCost == nil || *out.UnitCost != 9.5 {
+		t.Fatalf("cost adjustment forces zero quantity and keeps cost: %q %#v", invalid, out)
+	}
 }
 
 func TestAdjustmentObservationCountsCharacters(t *testing.T) {
