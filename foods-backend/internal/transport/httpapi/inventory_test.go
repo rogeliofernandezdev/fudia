@@ -123,18 +123,30 @@ func TestNormalizeInventoryAdjustmentValidatesTypeReasonAndQuantity(t *testing.T
 	}
 
 	if _, invalid := normalizeInventoryAdjustment(inventoryAdjustmentInput{
-		InventoryItemID: "item-1", MovementType: "entry", Reason: "waste", Quantity: 1,
+		InventoryItemID: "item-1", MovementType: "entry", Reason: "", Quantity: 1,
 	}); invalid == "" {
-		t.Fatal("expected exit-only reason to be rejected for entry")
+		t.Fatal("expected empty reason to be rejected")
 	}
 	if _, invalid := normalizeInventoryAdjustment(inventoryAdjustmentInput{
-		InventoryItemID: "item-1", MovementType: "exit", Reason: "surplus_adjustment", Quantity: 1,
+		InventoryItemID: "item-1", MovementType: "invalid", Reason: "waste", Quantity: 1,
 	}); invalid == "" {
-		t.Fatal("expected entry-only reason to be rejected for exit")
+		t.Fatal("expected invalid movementType to be rejected")
 	}
 	if _, invalid := normalizeInventoryAdjustment(inventoryAdjustmentInput{
 		InventoryItemID: "item-1", MovementType: "exit", Reason: "waste", Quantity: 0,
 	}); invalid == "" {
 		t.Fatal("expected zero adjustment quantity to be rejected")
+	}
+	costValue := 9.5
+	costNormalized, invalid := normalizeInventoryAdjustment(inventoryAdjustmentInput{
+		InventoryItemID: "item-1", MovementType: "cost_adjustment", Reason: "cost_entry_error", Quantity: 5, UnitCost: &costValue,
+	})
+	if invalid != "" || costNormalized.Quantity != 0 {
+		t.Fatalf("expected valid cost adjustment with zeroed quantity, got invalid=%q qty=%v", invalid, costNormalized.Quantity)
+	}
+	if _, invalid := normalizeInventoryAdjustment(inventoryAdjustmentInput{
+		InventoryItemID: "item-1", MovementType: "cost_adjustment", Reason: "cost_entry_error",
+	}); invalid == "" {
+		t.Fatal("expected cost adjustment without unitCost to be rejected")
 	}
 }
