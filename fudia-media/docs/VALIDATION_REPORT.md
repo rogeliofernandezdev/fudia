@@ -2,6 +2,20 @@
 
 Fecha de inicio: 1 de diciembre de 2026 (America/Lima).
 
+## Actualización del 2 de diciembre: corrección de entrega
+
+El comercial entregado inicialmente fue rechazado por repetir introducción y
+chatbot. Sus controles técnicos no certificaban el contenido. La causa y la
+corrección del render por escenas están en `RENDER_LOOP_FIX.md`. Un MP4 piloto
+de cocina ya muestra la escena correcta; el comercial completo permanece en
+producción hasta revisar fotogramas y narración del archivo codificado final.
+
+La voz seleccionada actualmente es Ryan de Qwen3-TTS local, con estilo animado.
+El acceso y el único pedido de S/ 10 con cobro ficticio ya se verificaron en
+La Rosa Náutica, sede central. `SERVICE_FLOW_STATUS.md` describe el recorrido
+real y los pendientes. Las restricciones y resultados iniciales que siguen
+abajo son históricos y no sustituyen ese estado actualizado.
+
 ## Repositorio
 
 Referencia local: `feat/ui-standard`, commit inicial `94000b19`.

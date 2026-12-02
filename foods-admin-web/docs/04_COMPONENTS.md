@@ -708,21 +708,23 @@ elegidos en otras líneas; en móvil su ancho es fijo para que la tabla no desbo
 El ajuste de entrada pide **Costo unitario** por unidad base. Vacío usa el
 promedio actual (el texto de ayuda lo muestra); si el artículo aún no tiene
 promedio es obligatorio, y el backend repite esa validación. Las salidas no
-muestran el campo. El cuerpo de Transferir usa `grid-auto-rows:max-content`
-para que, al desplazarse, ninguna sección se comprima.
+muestran el campo.
 
-Transferir a otro local (aprobado 2026-11-25, misma estructura con más aire):
-cuerpo con 24 px de relleno y 24 px entre secciones (20/16 en móvil). «Ruta del
-traslado» usa `FormSection appearance="vivid"` (azul) y «Artículos a transferir»
-el mismo título con `IconTile` verde sólido y línea fina bajo la fila del título
-y «Agregar artículo». El origen muestra el icono del local en `cloud-50` y la
-flecha va en un círculo `primary-100` de 32 px. La tabla vive en una ficha con
-borde y radio de tarjeta: cabecera marino de 40 px, celdas de 12 × 14 px,
-«Disponible» a la derecha con la unidad en `ink-500`, la unidad dentro del campo
-de cantidad (`ds-input-shell` de 120 px) y «Quitar artículo» con papelera en rojo
-tenue (`IconButton danger`). «Nota» va sin título de sección. En móvil
-«Disponible» se oculta y baja como ayuda bajo la cantidad, y «Agregar artículo»
-pasa debajo de la tabla, a todo el ancho y en píldora.
+Transferir a otro local (refinado 2026-12-02, alineado a Recepción de compra y
+Registrar ajuste): usa `ModalForm`, `ModalBody` y `ModalFooter` compartidos
+(scroll fino estándar, `inert` al guardar y sin altura en `vh`). Encabezado de
+ruta en hero `cloud-50` con tarjetas `surface` para Origen (`IconTile` azul
+suave) y Local destino, unidos por un puente circular en azul operativo
+(`primary-600`, gira 90° en móvil); cuando no hay otros locales activos muestra
+una ranura vacía y un estado vacío sobrio dentro de la misma paleta, sin
+campos muertos ni mezcla de acentos. «Artículos a transferir» usa encabezado
+tipográfico con contador `primary-50`, ficha `surface` con cabecera clara
+`cloud-50`, stock disponible en `brand-700` (o `Sin stock`), cantidad con
+botón rápido «Máx» y saldo restante en vivo, fila punteada «Agregar artículo»
+y una franja de resumen anclada sobre `ModalFooter` con tarjeta `primary-100`
+(o `danger` si alguna línea excede el disponible). En móvil cada línea organiza
+el buscador y quitar en la primera fila, y «Disponible» junto a «Cantidad»
+debajo.
 
 ### Registrar ajuste
 

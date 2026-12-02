@@ -126,7 +126,7 @@ export function InventoryPage(){
    :detail.data&&<InventorySettingsDialog key={detail.data.inventoryItemId} item={detail.data} units={units.data?.items??[]} busy={settingsSave.isPending} close={closeSettings} save={async draft=>{try{await settingsSave.mutateAsync(draft);}catch(error){if(error&&typeof error==="object"&&"code" in error&&error.code==="inventory_item_name_taken")throw error;}}}/>
   )}
   {transferOpen&&(locations.isLoading?
-   <RemoteModalSkeleton className="inventory-adjustment-modal" label="Cargando transferencia" rows={5} title="Transferir a otro local" close={()=>setTransferOpen(false)}/>
+   <RemoteModalSkeleton className="inventory-transfer-modal" label="Cargando transferencia" rows={5} title="Transferir a otro local" close={()=>setTransferOpen(false)}/>
    :locations.isError?
    <LoadError title="No pudimos cargar los locales" stateTitle="Locales no disponibles" message={locations.error.message} close={()=>setTransferOpen(false)} retry={()=>void locations.refetch()}/>
    :<InventoryTransferDialog locations={locations.data?.items??[]} currentLocationId={location?.id??""} busy={transferSave.isPending} close={()=>setTransferOpen(false)} save={draft=>transferSave.mutate(draft)}/>

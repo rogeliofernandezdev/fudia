@@ -12,20 +12,23 @@ export async function audioDuration(file: string) {
   return duration;
 }
 export async function normalize(input: string, output: string, targetFps?: number) {
-  const measurement = await run(ffmpeg(), ['-hide_banner', '-i', input, '-vn', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']);
+  const media = await probe(input);
+  // Measure the same signal that will be normalized, including the fades.
+  // Fading after normalization changes integrated loudness on short clips.
+  const fades = `afade=t=in:st=0:d=0.3,afade=t=out:st=${Math.max(0, Number(media.format.duration) - .45)}:d=0.45`;
+  const measurement = await run(ffmpeg(), ['-hide_banner', '-i', input, '-vn', '-af', `${fades},loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json`, '-f', 'null', '-']);
   const object = measurement.match(/\{\s*"input_i"[\s\S]*?\}/)?.[0];
   if (!object) throw new Error('loudness_measurement_missing');
   const m = JSON.parse(object) as Record<string, string>;
   for (const key of ['input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset']) if (!Number.isFinite(Number(m[key]))) throw new Error('invalid_loudness_measurement');
   const filter = `loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true:print_format=json`;
-  const media = await probe(input);
   const video = media.streams.find(s => s.codec_type === 'video');
   const [n, d] = (video?.avg_frame_rate ?? '0/1').split('/').map(Number);
   const needsCfr = targetFps !== undefined && Math.abs(n! / d! - targetFps) > .01;
   const videoArgs = needsCfr ? ['-vf', `fps=${targetFps}`, '-fps_mode', 'cfr', '-c:v', 'libx264', '-preset', 'fast', '-crf', '18'] : ['-c:v', 'copy'];
   // Narration starts after .4 s and leaves at least .6 s at the end. These
   // short fades soften only the musical lead-in/tail, preserving spoken words.
-  const finalFilter = `${filter},afade=t=in:st=0:d=0.3,afade=t=out:st=${Math.max(0, Number(media.format.duration) - .45)}:d=0.45`;
+  const finalFilter = `${fades},${filter}`;
   await run(ffmpeg(), ['-y', '-hide_banner', '-i', input, '-map', '0:v:0', '-map', '0:a:0', ...videoArgs, '-af', finalFilter, '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', output]);
 }
 export async function mixMusic(input: string, music: string, output: string) {
