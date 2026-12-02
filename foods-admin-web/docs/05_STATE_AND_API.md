@@ -526,7 +526,10 @@ X/Cancelar confirma el descarte si hubo cambios. El éxito cierra el formulario,
 selecciona el canal creado, limpia filtros e invalida Pedidos, Cocina, POS,
 Dashboard y disponibilidad. No se registran pagos desde este formulario: el cobro
 sigue en POS. Delivery continúa con Por entregar → En camino → Entregado.
-Fuera del salón primero se cobra y luego se entrega (2026-11-14): con saldo
+Cuenta de mesa (2026-12-02): `tableAccount` (service-flow) trata como Salón a
+los pedidos QR (`whatsapp`) con mesa: «Confirmar entrega» con saldo, «Cerrar
+cuenta» y cobro solo con la cuenta cerrada.
+Fuera de una cuenta de mesa primero se cobra y luego se entrega (2026-11-14): con saldo
 pendiente, el detalle muestra solo «Cobrar saldo» y no «Entregar»
 (`nextOrderAction` + `awaitingPayment`); al quedar pagado, «Entregar» pasa a ser
 la acción principal. El backend lo valida con `payment_required_before_delivery`.

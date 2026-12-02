@@ -4,7 +4,7 @@ import {useMutation,useQueryClient} from "@tanstack/react-query";
 import {Button} from "@/design-system";
 import {useSession,useFeedback} from "@/providers";
 import {canManageOrderService} from "../domain/order-actions";
-import {canAddConsumption,canCloseAccount,type TableAccount} from "../domain/service-flow";
+import {canAddConsumption,canCloseAccount,tableAccount,type TableAccount} from "../domain/service-flow";
 import {closeOrderAccount} from "../infrastructure/service-api";
 import {serviceStatusTone} from "./order-meta";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
@@ -35,7 +35,7 @@ export function OrderItemService({order,itemId,lead,hideStatus=false,exclude}:{o
 export function OrderAccountActions({order,onAdd,busy=false}:{order:TableAccount;onAdd?:()=>void;busy?:boolean}){
  const{user,can}=useSession();const mutation=useServiceMutation();
  const manage=can("orders.manage")&&canManageOrderService(order,user?.id)&&!order.completedAt&&order.status!=="cancelado";
- if(order.channel!=="salon"||!manage)return null;
+ if(!tableAccount(order)||!manage)return null;
  return <>
   {onAdd&&canAddConsumption(order)&&<Button kind="secondary" icon="plus" disabled={busy||mutation.isPending} onClick={onAdd}>Agregar productos</Button>}
   {canCloseAccount(order)&&<Button icon="receipt" disabled={busy||mutation.isPending} loading={mutation.isPending} onClick={()=>mutation.mutate({orderId:order.id})}>{mutation.isPending?"Cerrando…":"Cerrar cuenta"}</Button>}

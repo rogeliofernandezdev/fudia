@@ -40,6 +40,14 @@ func ServiceChannel(channel string) string {
 	return NormalizeChannel(channel)
 }
 
+// TableAccount indica si el pedido se atiende como cuenta de mesa: Salón y los
+// pedidos QR (WhatsApp o chat web) asociados a una mesa. Se entrega primero, el
+// cliente pide la cuenta, el mozo la cierra y Caja cobra al final (2026-12-02).
+// Recojo, delivery y mostrador siguen cobrando antes de entregar.
+func TableAccount(channel, tableID string) bool {
+	return channel == "salon" || (channel == "whatsapp" && tableID != "")
+}
+
 // NormalizeChannel conserva compatibilidad de lectura y filtros: Mostrador se
 // atiende como Recojo en local. No reescribe el historial.
 func NormalizeChannel(channel string) string {

@@ -7,7 +7,7 @@ func (r *Orders) LockPaidCompletion(ctx context.Context, s scope, id string) (fl
 	var status string
 	var salon bool
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT o.total::float8,o.status,o.channel='salon'
+		SELECT o.total::float8,o.status,(o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL))
 		FROM orders o
 		WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3
 		FOR UPDATE

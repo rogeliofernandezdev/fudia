@@ -127,7 +127,8 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 		} else if openChannel != "salon" {
 			return result, orderFailure(apperror.Conflict, "table_occupied", "La mesa tiene una comanda abierta gestionada por otro canal.")
 		}
-		if openChannel == "salon" && openBillClosed {
+		// Con la cuenta cerrada no entran rondas, sea Salón o pedido QR de la mesa.
+		if openBillClosed {
 			return result, orderFailure(apperror.Conflict, "order_bill_closed", "La cuenta está por cobrar. No se pueden agregar productos después de cerrarla.")
 		}
 		if _, _, stale, staleErr := a.repo.StaleTableAccount(tx.Context(), s, tableID, domain.TableAccountIdleLimitSeconds); staleErr != nil {

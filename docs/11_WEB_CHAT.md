@@ -179,7 +179,9 @@ un teléfono físico.
 ### Solicitud de cuenta y entrega (2026-11-14)
 
 La solicitud de cuenta exige que el mozo haya entregado todos los productos de
-la mesa, incluidas las rondas adicionales. «Listo» en Cocina no es entrega.
+la mesa, incluidas las rondas adicionales. Desde 2026-12-02 un pedido QR con
+mesa es una cuenta de mesa: el mozo puede entregar sin cobro previo, así que el
+orden es entrega → «Pedir cuenta» → el mozo cierra la cuenta → Caja cobra. «Listo» en Cocina no es entrega.
 foods-backend responde `409 products_not_delivered` antes de registrar la
 solicitud o avisar al personal si queda algo por entregar. El estado del pedido
 publica `canRequestBill`; el chat web lo consulta en sus sondeos y oculta «Pedir

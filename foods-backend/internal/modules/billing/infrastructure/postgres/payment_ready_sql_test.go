@@ -11,7 +11,7 @@ import (
 // decidir lo mismo: si un estado entra en uno, entra en el otro.
 func TestPOSPaymentReadySQLMatchesDomainRule(t *testing.T) {
 	sql := posPaymentReadySQL
-	for _, required := range []string{"o.completed_at IS NULL", "o.channel='mostrador'", "o.channel='salon' AND o.bill_closed_at IS NOT NULL"} {
+	for _, required := range []string{"o.completed_at IS NULL", "o.channel='mostrador'", "(o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.bill_closed_at IS NOT NULL"} {
 		if !strings.Contains(sql, required) {
 			t.Fatalf("falta %q en la regla SQL: %s", required, sql)
 		}

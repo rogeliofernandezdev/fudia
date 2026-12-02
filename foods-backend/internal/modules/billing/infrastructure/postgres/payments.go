@@ -142,7 +142,7 @@ func (r *Payments) LockPaymentOrder(ctx context.Context, s scope, in domain.Paym
 	var channel string
 	var billClosed bool
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT o.code,o.status,o.total::float8,o.completed_at IS NOT NULL,o.channel,o.bill_closed_at IS NOT NULL
+		SELECT o.code,o.status,o.total::float8,o.completed_at IS NOT NULL,(CASE WHEN o.channel='whatsapp' AND o.table_id IS NOT NULL THEN 'salon' ELSE o.channel END),o.bill_closed_at IS NOT NULL
 		FROM orders o
 		WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3
 		FOR UPDATE
@@ -188,7 +188,7 @@ func (r *Payments) LockRefundPayment(ctx context.Context, s scope, id string) (b
 	var salon bool
 	var refunded float64
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT pm.affects_cash,o.code,o.status,p.amount::float8,o.completed_at IS NOT NULL,o.channel='salon',
+		SELECT pm.affects_cash,o.code,o.status,p.amount::float8,o.completed_at IS NOT NULL,(o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)),
 		       COALESCE((SELECT sum(pr.amount) FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id AND pr.location_id=p.location_id),0)::float8
 		FROM payments p
 		JOIN payment_methods pm ON pm.organization_id=p.organization_id AND pm.code=p.method
@@ -225,7 +225,7 @@ func (r *Payments) LockBatchOrder(ctx context.Context, s scope, in domain.Paymen
 	var channel string
 	var billClosed bool
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT o.code,o.status,o.total::float8,o.completed_at IS NOT NULL,o.channel,o.bill_closed_at IS NOT NULL
+		SELECT o.code,o.status,o.total::float8,o.completed_at IS NOT NULL,(CASE WHEN o.channel='whatsapp' AND o.table_id IS NOT NULL THEN 'salon' ELSE o.channel END),o.bill_closed_at IS NOT NULL
 		FROM orders o
 		WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3
 		FOR UPDATE
@@ -269,10 +269,11 @@ func (r *Payments) BatchSaleMovement(ctx context.Context, s scope, shiftID strin
 const posLocationTimezoneSQL = `(SELECT timezone FROM locations WHERE id=$2 AND organization_id=$1)`
 
 // posPaymentReadySQL es la misma regla que domain.PaymentReady en SQL: pedido
-// sin finalizar; salón con la cuenta cerrada; mostrador siempre; los demás
-// canales en «listo», «en_camino» o «entregado». Si cambia una, cambia la otra
+// sin finalizar; cuenta de mesa (Salón o pedido QR con mesa) con la cuenta
+// cerrada; mostrador siempre; los demás canales en «listo», «en_camino» o
+// «entregado». Si cambia una, cambia la otra
 // (payment_readiness_test.go las compara).
-const posPaymentReadySQL = ` AND o.completed_at IS NULL AND (o.channel='mostrador' OR (o.channel='salon' AND o.bill_closed_at IS NOT NULL) OR (o.channel NOT IN ('salon','mostrador') AND o.status IN ('listo','en_camino','entregado')))`
+const posPaymentReadySQL = ` AND o.completed_at IS NULL AND (o.channel='mostrador' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.bill_closed_at IS NOT NULL) OR (o.channel NOT IN ('salon','mostrador') AND NOT (o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.status IN ('listo','en_camino','entregado')))`
 
 func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilter) (application.POSPage, error) {
 	out := application.POSPage{Page: f.Page, PageSize: f.Size}

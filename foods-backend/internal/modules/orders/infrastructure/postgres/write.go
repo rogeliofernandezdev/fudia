@@ -45,7 +45,7 @@ func (r *Orders) LockTable(ctx context.Context, s scope, in domain.OrderInput) (
 }
 func (r *Orders) TableOccupied(ctx context.Context, s scope, in domain.OrderInput) (bool, error) {
 	var occupied bool
-	err := r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM orders WHERE organization_id=$1 AND location_id=$2 AND table_id=$3 AND status<>'cancelado' AND (status<>'entregado' OR (channel='salon' AND completed_at IS NULL)))`, s.OrganizationID, s.LocationID, in.TableID).Scan(&occupied)
+	err := r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM orders WHERE organization_id=$1 AND location_id=$2 AND table_id=$3 AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL)))`, s.OrganizationID, s.LocationID, in.TableID).Scan(&occupied)
 	return occupied, orderError(err)
 }
 func (r *Orders) LockEditableOrder(ctx context.Context, s scope, id string) (string, string, string, error) {

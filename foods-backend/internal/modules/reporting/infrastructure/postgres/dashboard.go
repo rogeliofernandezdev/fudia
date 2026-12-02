@@ -116,7 +116,7 @@ func queueDashboardOperations(batch *pgx.Batch, s scope, canSeeExpected bool) {
 		  SELECT t.name,min(o.created_at) AS since,bool_or(o.bill_closed_at IS NOT NULL) AS bill_requested
 		  FROM tables t
 		  JOIN orders o ON o.organization_id=t.organization_id AND o.location_id=t.location_id AND o.table_id=t.id
-		    AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL))
+		    AND o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))
 		  WHERE t.organization_id=$1 AND t.location_id=$2 AND t.active AND t.service_type='table'
 		  GROUP BY t.id,t.name
 		), cash AS (
@@ -413,7 +413,7 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 		  CASE WHEN paid.orders>0 THEN (paid.total/paid.orders)::text ELSE '0' END,
 		  (SELECT count(*) FROM orders
 		   WHERE organization_id=$1 AND location_id=$2
-		     AND status<>'cancelado' AND (status<>'entregado' OR (channel='salon' AND completed_at IS NULL))),
+		     AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL))),
 		  -- Stock crítico = «Sin stock» + «Stock bajo» de Inventario: mismo mínimo
 		  -- efectivo (el del local si existe, si no el del artículo).
 		  (SELECT count(*)

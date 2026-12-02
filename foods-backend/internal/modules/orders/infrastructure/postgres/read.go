@@ -20,7 +20,7 @@ const listOrderSQL = `CASE WHEN status IN ('entregado','cancelado') THEN 1 ELSE 
 const finishedOrderSQL = ` AND NOT (status='entregado' AND paid_amount+0.00001 >= total)`
 
 func listStatusSQL(parameter string) string {
-	return `(` + parameter + `='' OR (` + parameter + `='abiertos' AND status<>'cancelado' AND (status<>'entregado' OR (channel='salon' AND completed_at IS NULL))) OR status=` + parameter + ` OR (` + parameter + `='listo' AND status='en_camino'))`
+	return `(` + parameter + `='' OR (` + parameter + `='abiertos' AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL))) OR status=` + parameter + ` OR (` + parameter + `='listo' AND status='en_camino'))`
 }
 
 func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (application.Page, error) {
@@ -136,7 +136,7 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		  ON o.table_id=t.id
 		 AND o.organization_id=t.organization_id
 		 AND o.location_id=t.location_id
-		 AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL))
+		 AND o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))
 		LEFT JOIN users waiter ON waiter.id=o.waiter_id AND waiter.organization_id=o.organization_id
 		LEFT JOIN LATERAL (
 		 SELECT r.* FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id AND r.table_id=t.id

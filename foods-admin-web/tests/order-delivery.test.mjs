@@ -47,13 +47,22 @@ test("cocina prepara y delivery despacha",()=>{
 });
 test("fuera del salón primero se cobra y luego se entrega",()=>{
  // Con saldo, «Entregar» no acompaña a «Cobrar saldo»; al quedar pagado aparece como acción principal.
+ // Un pedido QR sin mesa sigue esta regla; con mesa es cuenta de mesa (2026-12-02).
  for(const channel of ["mostrador","recojo","whatsapp"]){
-  assert.equal(nextOrderAction({...ready,channel,remainingAmount:"30"}),null);
-  assert.equal(nextOrderAction({...ready,channel,remainingAmount:"0"}).label,"Entregar");
+  assert.equal(nextOrderAction({...ready,channel,tableId:"",tableName:"",remainingAmount:"30"}),null);
+  assert.equal(nextOrderAction({...ready,channel,tableId:"",tableName:"",remainingAmount:"0"}).label,"Entregar");
  }
  assert.equal(nextOrderAction({...ready,channel:"delivery",status:"en_camino",remainingAmount:"12"}),null);
  assert.equal(nextOrderAction({...ready,channel:"delivery",remainingAmount:"12"}),null,"todo delivery se cobra en caja antes de salir (2026-11-25)");
  assert.equal(nextOrderAction({...ready,remainingAmount:"30"}).label,"Confirmar entrega","el salón entrega antes de cerrar la cuenta");
+});
+test("un pedido QR con mesa sigue la cuenta de mesa: entrega, cuenta y cobro al final",()=>{
+ const qr={...ready,channel:"whatsapp",tableId:"mesa-2",tableName:"Mesa 2",remainingAmount:"30"};
+ assert.equal(nextOrderAction(qr).label,"Confirmar entrega","el mozo entrega antes del cobro");
+ const delivered={...served,channel:"whatsapp",tableId:"mesa-2",tableName:"Mesa 2",remainingAmount:"30",billClosedAt:undefined,completedAt:undefined};
+ assert.equal(canCloseAccount(delivered),true,"entregado todo, el mozo cierra la cuenta");
+ assert.equal(canChargeAccount(delivered),false,"sin cuenta cerrada no se cobra");
+ assert.equal(canChargeAccount({...delivered,billClosedAt:"2026-12-02T10:00:00Z"}),true,"con la cuenta cerrada, Caja cobra");
 });
 test("delivery Fudia: el repartidor recoge y entrega, caja solo cobra",()=>{
  for(const deliveryDispatchStatus of ["searching","unassigned","accepted","picked_up","delivered"]){

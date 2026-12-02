@@ -60,7 +60,7 @@ func (r *Orders) LockQRTableOrder(ctx context.Context, s scope, tableID string) 
 		       )
 		FROM orders o
 		WHERE o.organization_id=$1 AND o.location_id=$2 AND o.table_id=$3
-		  AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL))
+		  AND o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))
 		ORDER BY o.created_at DESC,o.id
 		LIMIT 1
 		FOR UPDATE
@@ -83,7 +83,7 @@ func (r *Orders) StaleTableAccount(ctx context.Context, s scope, tableID string,
 		       ),o.created_at)) AS last_activity
 		FROM orders o
 		WHERE o.organization_id=$1 AND o.location_id=$2 AND o.table_id=$3
-		  AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL))
+		  AND o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))
 		ORDER BY o.created_at DESC,o.id
 		LIMIT 1) a
 	`, s.OrganizationID, s.LocationID, tableID, idleSeconds).Scan(&orderID, &lastActivity, &stale)
@@ -151,7 +151,7 @@ func (r *Orders) OpenTableOrder(ctx context.Context, s scope, tableID string) (d
 		SELECT `+orderColumns+`
 		FROM orders
 		WHERE organization_id=$1 AND location_id=$2 AND table_id=$3
-		  AND status<>'cancelado' AND (status<>'entregado' OR (channel='salon' AND completed_at IS NULL))
+		  AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL))
 		ORDER BY created_at DESC,id
 		LIMIT 1
 	`, s.OrganizationID, s.LocationID, tableID))

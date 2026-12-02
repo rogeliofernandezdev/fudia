@@ -70,7 +70,7 @@ func (r *Orders) AuditConciergeDeliveryCreated(ctx context.Context, s scope, in 
 func (r *Orders) ConciergeOrderActive(ctx context.Context, s scope, conversationID string, orderID string) (bool, error) {
 	var active bool
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL))
+		SELECT o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))
 		FROM orders o
 		WHERE o.id=$3::uuid AND o.organization_id=$1 AND o.location_id=$2
 		  AND (

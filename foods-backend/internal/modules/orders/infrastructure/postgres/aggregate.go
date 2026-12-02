@@ -183,7 +183,7 @@ func (r *Orders) CompleteDeliveredAccount(ctx context.Context, s scope, orderID 
 		SET completed_at=now(),updated_at=now()
 		WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3
 		  AND o.status='entregado' AND o.completed_at IS NULL
- AND (o.channel<>'salon' OR o.bill_closed_at IS NOT NULL)
+ AND (NOT (o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) OR o.bill_closed_at IS NOT NULL)
  AND NOT EXISTS(SELECT 1 FROM order_service_items si WHERE si.order_id=o.id AND si.organization_id=o.organization_id AND si.status<>'entregado')
 		  AND `+netPaidSQL+` >= o.total
 	`, orderID, s.OrganizationID, s.LocationID)

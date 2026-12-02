@@ -62,7 +62,7 @@ func (a *Orders) CloseBill(ctx context.Context, s scope, id string) (domain.Orde
 	if err != nil {
 		return result, err
 	}
-	if o.Channel != "salon" {
+	if !domain.TableAccount(o.Channel, o.TableID) {
 		return result, orderFailure(apperror.Conflict, "table_account_required", "Esta acción corresponde a una cuenta de Salón.")
 	}
 	if o.Status == "nuevo" {
@@ -104,7 +104,7 @@ func (a *Orders) DeliverItem(ctx context.Context, s scope, id string, itemID str
 	if err != nil {
 		return result, err
 	}
-	if o.Channel != "salon" {
+	if !domain.TableAccount(o.Channel, o.TableID) {
 		return result, orderFailure(apperror.Conflict, "table_account_required", "La entrega por producto corresponde a la atención de Salón.")
 	}
 	tag, err := a.repo.DeliverItem(tx.Context(), s, o, itemID)

@@ -40,7 +40,7 @@ func (r *Reservations) CompleteTable(ctx context.Context, s scope, orderID strin
      AND p.location_id=r.location_id AND p.deposit_outcome='applied')))
  AND r.organization_id=o.organization_id AND r.location_id=o.location_id AND r.table_id=o.table_id
  AND r.organization_id=$1 AND r.location_id=$2 AND o.id=$3 AND r.status='seated'
- AND o.completed_at IS NOT NULL AND (o.channel<>'salon' OR o.bill_closed_at IS NOT NULL) AND o.status='entregado' AND o.paid_amount>=o.total
+ AND o.completed_at IS NOT NULL AND (NOT (o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) OR o.bill_closed_at IS NOT NULL) AND o.status='entregado' AND o.paid_amount>=o.total
  RETURNING r.id::text`, s.OrganizationID, s.LocationID, orderID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil

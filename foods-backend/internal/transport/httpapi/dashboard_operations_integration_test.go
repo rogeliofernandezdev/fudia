@@ -220,6 +220,11 @@ func TestDashboardTablesMatchSalonFloorOccupancy(t *testing.T) {
 	order("salon", "confirmado", "3 days", salon)
 	order("whatsapp", "preparando", "5 days", qr)
 	order("whatsapp", "entregado", "9 days", delivered)
+	// Un pedido QR con mesa es una cuenta de mesa (2026-12-02): entregado sin
+	// cobrar sigue ocupando; libera la mesa al finalizar la atención.
+	if _, err := pool.Exec(ctx, `UPDATE orders SET completed_at=now() WHERE table_id=$1`, delivered); err != nil {
+		t.Fatal(err)
+	}
 
 	op := readDashboardTest(t, pool, s).Operations
 	if op.TablesTotal != 4 || op.TablesOccupied != 2 {

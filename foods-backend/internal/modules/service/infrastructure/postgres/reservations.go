@@ -198,7 +198,7 @@ func (r *Reservations) Seat(ctx context.Context, s scope, id, tableID string) (b
 	 ON t.id=COALESCE(NULLIF($4,'')::uuid,r.table_id) AND t.organization_id=r.organization_id AND t.location_id=r.location_id
 	 WHERE r.id=$1 AND r.organization_id=$2 AND r.location_id=$3 AND (
 	 r.guests>t.seats OR EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=$2 AND o.location_id=$3 AND o.table_id=t.id
-	 AND o.status<>'cancelado' AND (o.status<>'entregado' OR (o.channel='salon' AND o.completed_at IS NULL)))
+	 AND o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL)))
 	 OR EXISTS(SELECT 1 FROM reservations other WHERE other.organization_id=$2 AND other.location_id=$3
 	 AND other.table_id=t.id AND other.id<>r.id AND (other.status='seated' OR (other.status IN ('pending','confirmed')
 	 AND other.starts_at+make_interval(mins=>other.tolerance_minutes)>now()

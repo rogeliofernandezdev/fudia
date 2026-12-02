@@ -1,4 +1,5 @@
-type OperationalOrder={channel:string;status:string;paymentStatus?:string;remainingAmount?:string;deliveryDispatchStatus?:string;completedAt?:string;serviceItems?:{status:string}[]};
+import {tableAccount} from "./service-flow";
+type OperationalOrder={channel:string;tableId?:string;tableName?:string;status:string;paymentStatus?:string;remainingAmount?:string;deliveryDispatchStatus?:string;completedAt?:string;serviceItems?:{status:string}[]};
 type OrderAction={status:string;label:string;icon:"receipt"|"truck"|"check"};
 type CancellableOrder={status:string;completedAt?:string;paidAmount?:string;deliveryDispatchStatus?:string;serviceItems?:{destination:string;status:string}[]};
 
@@ -41,12 +42,12 @@ export function nextOrderAction(order:OperationalOrder):OrderAction|null{
   if(order.completedAt)return null;
   // «confirmado» es enviar: la acción usa POST /orders/{id}/send (sendOrder).
   if(hasUnsentItems(order))return{status:"confirmado",label:"Enviar comanda",icon:"receipt"};
-  if(order.channel==="salon"&&order.serviceItems?.some(item=>item.status!=="listo"&&item.status!=="entregado"))return null;
+  if(tableAccount(order)&&order.serviceItems?.some(item=>item.status!=="listo"&&item.status!=="entregado"))return null;
   if(partnerHandlesDelivery(order)&&(order.status==="listo"||order.status==="en_camino"))return null;
   if(order.status==="listo"){
     // Todo delivery se cobra en caja antes de salir (2026-11-25): sin saldo en cero no hay «En camino».
     if(order.channel==="delivery")return awaitingPayment(order)?null:{status:"en_camino",label:"En camino",icon:"truck"};
-    if(order.channel==="salon")return{status:"entregado",label:"Confirmar entrega",icon:"check"};
+    if(tableAccount(order))return{status:"entregado",label:"Confirmar entrega",icon:"check"};
     return awaitingPayment(order)?null:{status:"entregado",label:"Entregar",icon:"check"};
   }
   if(order.status==="en_camino")return awaitingPayment(order)?null:{status:"entregado",label:"Entregar",icon:"check"};

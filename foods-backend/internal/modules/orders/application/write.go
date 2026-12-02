@@ -346,7 +346,7 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 			return result, orderFailure(apperror.Conflict, "cancellation_requires_void", "Ya hay productos preparados o entregados. Esta cuenta requiere un flujo de anulación.")
 		}
 	}
-	releasingTable := current == "entregado" && in.Status == "entregado" && channel == "salon" && tableID != "" && !completed
+	releasingTable := current == "entregado" && in.Status == "entregado" && domain.TableAccount(channel, tableID) && tableID != "" && !completed
 	allowed := releasingTable
 	for _, next := range domain.Transitions[current] {
 		if next == in.Status {
@@ -375,7 +375,8 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 	}
 	// Fuera del salón primero se cobra y luego se entrega (2026-11-14). La
 	// confirmación de la central de Delivery Fudia no pasa por aquí.
-	if in.Status == "entregado" && channel != "salon" && paid+0.00001 < total {
+	// Los pedidos QR con mesa siguen la cuenta de mesa (2026-12-02).
+	if in.Status == "entregado" && !domain.TableAccount(channel, tableID) && paid+0.00001 < total {
 		return result, orderFailure(apperror.Conflict, "payment_required_before_delivery", "Cobra el pedido antes de entregarlo.")
 	}
 	// Todo delivery se cobra en caja antes de salir (2026-11-25): «En camino» exige saldo cero.

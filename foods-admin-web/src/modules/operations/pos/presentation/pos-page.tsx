@@ -1,6 +1,6 @@
 "use client";
 import {DataTable} from "@/design-system/data-table";
-import {canChargeAccount,canCollectOrder} from "../../orders/domain/service-flow";
+import {canChargeAccount,canCollectOrder,tableAccount} from "../../orders/domain/service-flow";
 import {lineServiceState} from "../../orders/presentation/order-meta";
 import {OrderChannel} from "../../orders/presentation/order-channel";
 import {Dialog} from "@/design-system/dialog";
@@ -144,7 +144,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
   // Sin la columna de preparación, el botón deshabilitado explica por qué aún no se puede cobrar.
   function chargeAction(item:POSOrderSummary){
     const ready=canChargeAccount({...item,billClosedAt:item.billClosed?"closed":undefined});
-    const label=!hasCollectionShift?"Necesitas un turno abierto para cobrar":!ready?(item.channel==="salon"?"La cuenta aún no está cerrada para cobrar":"El pedido aún no está listo para cobrar"):`Cobrar ${item.code}`;
+    const label=!hasCollectionShift?"Necesitas un turno abierto para cobrar":!ready?(tableAccount(item)?"La cuenta aún no está cerrada para cobrar":"El pedido aún no está listo para cobrar"):`Cobrar ${item.code}`;
     return <RowActionButton action="charge" label={label} disabled={!hasCollectionShift||!ready} onClick={()=>{setSelectedCash(null);setPaymentOrderId(item.id)}}/>;
   }
 
@@ -270,7 +270,7 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
     if(!data)state={title:"Pedido no disponible",text:"No pudimos encontrar este pedido en el local activo.",retry:retryOrder};
     else if(data.paymentStatus==="paid"||Number(data.remainingAmount)<=0)state={title:"El pedido ya está pagado",text:"No tiene saldo pendiente de cobro.",icon:"circleCheck"};
     else if(data.order.completedAt||data.order.status==="cancelado")state={title:"El pedido está cerrado",text:"No se pueden registrar nuevos cobros.",icon:"lock"};
-    else if(!canChargeAccount(data.order))state=data.order.channel==="salon"?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
+    else if(!canChargeAccount(data.order))state=tableAccount(data.order)?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
     else if(!shiftName&&!shiftOptions.length)state={title:"Necesitas un turno de caja",text:"Abre un turno o únete a una caja para registrar el cobro.",icon:"register",cash:true};
     else if(!methods?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
     else form=<PaymentForm methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;

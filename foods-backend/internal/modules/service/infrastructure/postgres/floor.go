@@ -165,7 +165,7 @@ func (r *Floor) TableOccupied(ctx context.Context, s scope, id string) (bool, er
 			SELECT EXISTS(
 				SELECT 1 FROM orders
 				WHERE organization_id=$1 AND location_id=$2 AND table_id=$3
-				  AND status<>'cancelado' AND (status<>'entregado' OR (channel='salon' AND completed_at IS NULL))
+				  AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL))
 			)
 		`, s.OrganizationID, s.LocationID, id).Scan(&occupied)
 	return occupied, err

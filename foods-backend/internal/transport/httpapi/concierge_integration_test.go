@@ -381,8 +381,53 @@ func TestConciergeQRCodeMenuOrderAndKitchenWorkflow(t *testing.T) {
 	deliverReq = deliverReq.WithContext(context.WithValue(deliverReq.Context(), scopeKey{}, s))
 	deliverRec := httptest.NewRecorder()
 	api.updateOrderStatus(deliverRec, deliverReq)
-	if deliverRec.Code != 409 || !strings.Contains(deliverRec.Body.String(), "payment_required_before_delivery") {
-		t.Fatalf("unpaid QR table order must not release table: %d %s", deliverRec.Code, deliverRec.Body.String())
+	// Un pedido QR con mesa es una cuenta de mesa (2026-12-02): el mozo entrega
+	// antes del cobro y la mesa sigue ocupada con saldo pendiente.
+	if deliverRec.Code != 200 {
+		t.Fatalf("QR table order is delivered before payment: %d %s", deliverRec.Code, deliverRec.Body.String())
+	}
+	var delivered order
+	if err := json.Unmarshal(deliverRec.Body.Bytes(), &delivered); err != nil {
+		t.Fatal(err)
+	}
+	if delivered.Status != "entregado" || delivered.CompletedAt != "" || delivered.PaymentStatus != "pending" {
+		t.Fatalf("delivered QR table order keeps an open balance: %#v", delivered)
+	}
+	tableOpen := func() bool {
+		t.Helper()
+		var open bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM orders WHERE id=$1 AND completed_at IS NULL)`, created.ID).Scan(&open); err != nil {
+			t.Fatal(err)
+		}
+		return open
+	}
+	if !tableOpen() {
+		t.Fatal("unpaid QR table order must keep the table occupied")
+	}
+
+	// Entregado todo, el cliente pide la cuenta desde el chat y se registra una vez.
+	okBill := httptest.NewRequest("POST", "/v1/integrations/concierge/"+qrToken+"/bill", bytes.NewReader([]byte(fmt.Sprintf(`{"conversationId":"conv-session-%d","customerPhone":"51999999999","requestId":"bill-%d-ok"}`, nonce, nonce))))
+	okBill.Header.Set("X-Fudia-Concierge-Key", "concierge-test-key")
+	okBillRec := httptest.NewRecorder()
+	api.Routes().ServeHTTP(okBillRec, okBill)
+	if okBillRec.Code != 200 {
+		t.Fatalf("delivered QR table order allows the bill request: %d %s", okBillRec.Code, okBillRec.Body.String())
+	}
+	if got := billRequests(); got != 1 {
+		t.Fatalf("bill request is recorded once after delivery, got %d", got)
+	}
+
+	// El mozo cierra la cuenta; la mesa sigue abierta hasta que Caja cobre.
+	closeReq := httptest.NewRequest("POST", "/v1/admin/orders/"+created.ID+"/bill/close", nil)
+	closeReq.SetPathValue("id", created.ID)
+	closeReq = closeReq.WithContext(context.WithValue(closeReq.Context(), scopeKey{}, s))
+	closeRec := httptest.NewRecorder()
+	api.closeOrderBill(closeRec, closeReq)
+	if closeRec.Code != 200 {
+		t.Fatalf("waiter closes the QR table bill: %d %s", closeRec.Code, closeRec.Body.String())
+	}
+	if !tableOpen() {
+		t.Fatal("closed but unpaid QR table bill must keep the table occupied")
 	}
 }
 

@@ -359,8 +359,15 @@ evalúan la misma regla bajo bloqueo del pedido. Cerrar cuenta y cobrar exigen
 estado Entregado y ausencia de productos pendientes en todas las rondas.
 No hay reapertura después del cierre ni botón adicional para liberar la mesa.
 
-Fuera del salón (mostrador, recojo, delivery y pedidos de chat) primero se cobra y
-luego se entrega (2026-11-14): `PATCH /orders/{id}/status` a Entregado con saldo
+Cuenta de mesa (2026-12-02): los pedidos QR (canal `whatsapp`, chat web o
+WhatsApp) asociados a una mesa siguen la misma regla que Salón
+(`domain.TableAccount`): el mozo entrega sin cobro previo, el cliente pide la
+cuenta, el mozo la cierra y Caja cobra; la mesa sigue ocupada hasta finalizar.
+Las consultas de cuenta abierta, cobro listo (`posPaymentReadySQL`) y cierre
+usan el mismo criterio. El canal guardado no cambia (reportes «vía WhatsApp»).
+
+Fuera de una cuenta de mesa (mostrador, recojo, delivery y pedidos de chat sin
+mesa) primero se cobra y luego se entrega (2026-11-14): `PATCH /orders/{id}/status` a Entregado con saldo
 pendiente responde 409 `payment_required_before_delivery` («Cobra el pedido antes
 de entregarlo»). La confirmación de la central de Delivery Fudia (panel del
 repartidor) no pasa por esa transición y no se bloquea.

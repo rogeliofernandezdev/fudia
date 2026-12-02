@@ -1,3 +1,4 @@
+import {tableAccount} from "./service-flow";
 import type {Order} from "./types";
 
 export type OrderTimelineStep={
@@ -23,7 +24,7 @@ const serviceLabels:Record<string,string>={
  * estado actual sin inventar una hora que no existe.
  */
 export function orderTimeline(order:Order):OrderTimelineStep[]{
-  const salon=order.channel==="salon";
+  const salon=tableAccount(order);
   const steps:OrderTimelineStep[]=[{key:"registered",label:"Pedido registrado",state:"done",at:order.createdAt}];
   if(order.status==="cancelado")return [...steps,{key:"cancelled",label:"Pedido cancelado",state:"done"}];
   const delivered=order.status==="entregado";
