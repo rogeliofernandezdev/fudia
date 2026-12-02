@@ -15,6 +15,19 @@ export const commercialScenes: SceneSpec[] = [
   scene('11-outro', 'Menos complicaciones.\nMás control.', 'Fudia. La manera inteligente de gestionar tu restaurante. Solicita una demostración.', 7, [], 'outro'),
 ];
 
+export const serviceFlowScenes: SceneSpec[] = [
+  scene('flow-01-intro', 'Un pedido.\nTodo conectado.', '¡Descubre Fudia! Conecta los pedidos de tus clientes, tu cocina y tu caja. ¡Todo en una sola plataforma!', 6, [], 'intro'),
+  scene('flow-02-assistant', 'Una consulta.\nUna respuesta.', 'El cliente abre el chat de su mesa. Consulta al asistente y encuentra lo que quiere pedir.', 8, ['customer-assistant']),
+  scene('flow-03-menu', 'El cliente elige.', 'Abre la carta, elige su plato y lo agrega al pedido. ¡Así de directo!', 10, ['customer-menu']),
+  scene('flow-04-confirm', 'Revisa y confirma.', 'Revisa el producto y el total. Confirma, y el pedido llega al equipo del restaurante.', 10, ['customer-cart', 'customer-confirmed']),
+  scene('flow-05-waiter', 'De la mesa\na cocina.', 'El mozo recibe el pedido de la mesa. Revisa lo solicitado y envía la comanda a cocina.', 9, ['waiter-received', 'waiter-sent']),
+  scene('flow-06-kitchen', 'La preparación\ntiene seguimiento.', 'Cocina recibe la comanda e inicia la preparación. Cuando el plato está listo, actualiza su estado. ¡El equipo sigue conectado!', 12, ['kitchen-received', 'kitchen-preparing', 'kitchen-ready']),
+  scene('flow-07-delivery', 'Listo. Entregado.', 'El mozo lleva el plato a la mesa y confirma la entrega. Cada pedido, con seguimiento.', 9, ['waiter-delivered']),
+  scene('flow-08-bill', 'La cuenta,\nsin perder el hilo.', 'El cliente pide la cuenta desde el chat. El personal revisa el consumo y cierra la cuenta.', 9, ['customer-bill', 'waiter-bill-closed']),
+  scene('flow-09-checkout', 'El mismo pedido.\nEl mismo total.', 'En caja, se revisa el mismo total y se registra el cobro de demostración. Con todo pagado y entregado, la atención termina.', 12, ['checkout-summary', 'checkout-confirmed']),
+  scene('flow-10-outro', 'Menos complicaciones.\nMás control.', 'Fudia. Tu cliente, tu equipo y tu caja, conectados. ¡Menos complicaciones, más control! Solicita una demostración.', 7, [], 'outro'),
+];
+
 export const tutorialTopics = [
   ['overview', 'Introducción general a Fudia', 'Organiza la operación de tu restaurante', ['tables-overview', 'orders-overview', 'kitchen-overview', 'cash-overview']],
   ['tables', 'Mesas y códigos QR', 'Identifica cada atención desde su mesa', ['tables-overview', 'table-qr']],
@@ -79,6 +92,7 @@ const socialScenes = (seconds: number): SceneSpec[] => seconds === 15 ? [
 ] : [commercialScenes[0]!, ...commercialScenes.slice(2, 8).map(s => ({...s, minSeconds: 7})), commercialScenes[10]!];
 
 export const videos: VideoSpec[] = [
+  {id: 'service-flow', name: 'Fudia · Un pedido de principio a fin', group: 'commercial', composition: 'FudiaServiceFlow', format: 'horizontal', scenes: serviceFlowScenes, targetSeconds: 102},
   {id: 'brand-preview', name: 'Prueba de marca · sin narración', group: 'preview', composition: 'FudiaBrandPreview', format: 'horizontal', scenes: [scene('brand', 'Tu restaurante.\nTodo conectado.', '', 7, [], 'intro')]},
   {id: 'commercial', name: 'Fudia · Tu restaurante, todo conectado', group: 'commercial', composition: 'FudiaCommercial', format: 'horizontal', scenes: commercialScenes, targetSeconds: 104},
   ...tutorialTopics.map(([id, title, benefit, captures]) => tutorial(id, title, benefit, captures)),

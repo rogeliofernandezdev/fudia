@@ -1,14 +1,14 @@
 # Fudia Media
 
 Producción audiovisual aislada de Fudia. Node.js 22 + TypeScript, Playwright,
-Remotion, ElevenLabs (Jamie), FFmpeg y FFprobe. No modifica el frontend, el backend
+Remotion, Qwen3-TTS (Ryan), Kokoro o ElevenLabs (Jamie), FFmpeg y FFprobe. No modifica el frontend, el backend
 ni sus dependencias. La rama de referencia encontrada es `feat/ui-standard`.
 
 ## Estado de esta entrega
 
 El sistema técnico está implementado. Los videos comerciales y tutoriales **no se
 declaran terminados** hasta registrar y revisar evidencia del despliegue, generar
-la voz Jamie y completar QA. La composición de marca es una prueba sin narración;
+la narración elegida y completar QA. La composición de marca es una prueba sin narración;
 no representa una demostración funcional. Consultar `docs/VALIDATION_REPORT.md`.
 
 Se encontraron carta y carrito dentro del chat público `/chat/{qr}`. La vertical
@@ -55,12 +55,34 @@ Cocina y un turno de caja abierto con Efectivo disponible. `table-service` exige
 `automation/playwright/fixtures/demo-restaurant.json`; son una especificación de
 preparación, no datos insertados ni un seed ejecutado.
 
+La producción verificada usa La Rosa Náutica, sede central, Mesa 2 y un único
+Aguadito de pollo por S/ 10. Caja demostración Fudia se creó con autorización
+expresa y un turno con fondo inicial cero; se registró un solo cobro ficticio.
+El despliegue marca este pedido del chat como `whatsapp` y lo finaliza al cobrar.
+La configuración `MEDIA_SERVICE_FLOW_MODE=digital-auto-close` adapta guion,
+capturas y orden editorial a ese comportamiento. No afirma una confirmación
+manual de entrega ni solicitud/cierre de cuenta de salón en este canal.
+Consultar `docs/SERVICE_FLOW_STATUS.md` para resultados y limitaciones.
+
+`npm run media:demo:register` prepara exclusivamente una caja cuyo nombre
+indique demostración, con scope y permisos verificados y escrituras habilitadas
+solo después de la autorización correspondiente. No utiliza ni cierra turnos ajenos.
+`FUDIA_DEMO_EXPECTED_TOTAL` comprueba el importe antes de registrar el pedido.
+El cobro verifica la caja elegida, el mismo pedido y el mismo importe; bloquea
+solicitudes fiscales. Las escrituras se deshabilitaron al finalizar esta ejecución.
+
 No existe un endpoint público de reset de demostración en el contrato revisado.
 Por eso no se inventa uno ni se ejecuta SQL contra el despliegue. Una ejecución
 completa deja la atención cerrada, pagada y la mesa libre. Si falla después del
 alta, reconciliar el pedido por UI en la empresa de demostración antes de repetir;
 el manifiesto privado `.cache/runs/` conserva lo necesario. Nunca se reintenta
 automáticamente un flujo con escrituras ni se borran registros del negocio.
+
+`--resume ID_DE_EJECUCION` continúa un pedido ya identificado del mismo local;
+no vuelve a pulsar Confirmar pedido. Una respuesta incierta exige reconciliar
+primero Salón, pedido y pagos. `scripts/finish-recording.ts` verifica el resultado
+final sin nuevas escrituras y captura la venta pagada. La evidencia no se confunde
+con un nuevo pedido ni con una ejecución independiente.
 
 ## Inspección y captura
 
@@ -101,6 +123,90 @@ una ejecución completa; no mezcla etapas persistidas de ejecuciones distintas.
 
 ## Guiones y narración
 
+Voz elegida: **Ryan de Qwen3-TTS, estilo animado**, aprobado mediante muestra.
+La selección y el hash de la muestra están en `manifests/narration-selection.json`.
+
+```dotenv
+NARRATION_PROVIDER=qwen
+QWEN_VOICE=Ryan
+QWEN_TEMPO=1.08
+```
+
+Con el entorno Qwen preparado mediante las instrucciones siguientes:
+
+```powershell
+npm run media:narrate -- --video service-flow
+npm run media:narrate -- --video service-flow --generate
+npm run media:narrate -- --video service-flow --scene flow-06-kitchen --generate
+npm run media:narration:review -- --video service-flow
+```
+
+Se carga el modelo una vez por lote y se conserva cada escena terminada. El hash
+incluye texto, voz, revisión del modelo, motor, semilla, parámetros y tempo.
+Los subtítulos siguen los límites medidos de frases sintetizadas por separado;
+no se inventan tiempos de palabras. FFmpeg acelera un 8 % sin modificar el tono
+y normaliza el volumen. No se necesitan claves ni se consumen créditos externos.
+La introducción reutiliza la toma exacta aprobada. La síntesis verifica los hashes
+del modelo y funciona sin conexión; el entorno excluye credenciales del negocio.
+`media:narration:review` exporta una pista de revisión con las pausas de las
+escenas y sus SRT/VTT. Es solo audio y no certifica la captura del flujo real.
+
+El proveedor local `kokoro` permite narrar sin API key. Configuración:
+
+```dotenv
+NARRATION_PROVIDER=kokoro
+KOKORO_VOICE=em_alex
+KOKORO_SPEED=0.96
+```
+
+Instalación aislada (Python/ONNX en CPU, sin modificar los servicios de Fudia):
+
+```powershell
+uv venv --python 3.12 .cache/kokoro-python
+uv pip install --python .cache/kokoro-python/Scripts/python.exe -r automation/narration/requirements-kokoro.lock.txt
+npm run media:kokoro:setup
+npm run media:narrate -- --video service-flow --generate
+```
+
+La descarga inicial usa los archivos públicos oficiales con SHA-256 verificado.
+Después la síntesis es local. Las voces españolas disponibles son `em_alex`,
+`ef_dora` y `em_santa`. Los audios se guardan por hash de texto, voz, velocidad,
+modelo y versión del motor. Los subtítulos usan tiempos del modelo; cuando sus
+límites fonéticos no coinciden con las palabras, se generan frases por separado
+y se mide su duración real. No se estiman subtítulos con una velocidad de lectura.
+Kokoro reemplaza a Jamie; no se presenta una voz local como si fuera esa voz.
+La procedencia del modelo queda en `manifests/generated/kokoro-provenance.json`.
+
+Para volver a Jamie, usar `NARRATION_PROVIDER=elevenlabs` y configurar su clave.
+
+### Muestra de Ryan con Qwen3-TTS
+
+La prueba local usa `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`, voz Ryan e idioma
+Spanish. Tiene un entorno Python independiente de Kokoro y de los servicios de
+Fudia. El modelo público se descarga una vez, fijando su revisión y verificando
+los hashes de sus archivos.
+
+```powershell
+uv venv --python 3.12 .cache/qwen-python
+uv pip install --python .cache/qwen-python/Scripts/python.exe torch==2.9.1 torchaudio==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python .cache/qwen-python/Scripts/python.exe qwen-tts==0.1.1
+npm run media:qwen:setup
+npm run media:qwen:sample
+npm run media:qwen:sample -- --animated
+```
+
+El resultado está en `output/previews/ryan-qwen3-spanish.mp3`, acompañado del WAV
+original y un manifiesto con texto, revisión, semilla, parámetros y tiempo de
+generación. La muestra permite evaluar la voz antes de elegirla para la narración
+final. La selección del proveedor se configura de manera independiente. El proceso de Qwen recibe
+un entorno sin credenciales de Fudia ni de ElevenLabs.
+
+La variante `--animated` regenera un texto con énfasis y frases más breves,
+conserva Ryan y aplica un tempo 8 % más ágil sin alterar el tono. Se guarda como
+`output/previews/ryan-qwen3-spanish-animated.mp3`, con caché independiente y un
+manifiesto de entrega que registra el procesamiento. El modelo 0.6B no admite
+instrucciones emocionales; no se envían parámetros de estilo que ignoraría.
+
 `src/config/catalog.ts` define la edición: 11 escenas comerciales, 22 tutoriales
 y 9 adaptaciones sociales (15/30/60 segundos × horizontal/vertical/cuadrado).
 `media:setup` exporta guiones por escena y storyboards. Los textos editados en
@@ -118,14 +224,32 @@ npm run media:narrate -- --video commercial --generate
 npm run media:narrate -- --video commercial --scene 01-intro --generate
 ```
 
-La clave de caché considera texto, Jamie, modelo, idioma, formato y configuración
+Con ElevenLabs, la clave de caché considera texto, Jamie, modelo, idioma, formato y configuración
 de voz. FFprobe mide la duración real y ElevenLabs entrega alineación de caracteres
 para subtítulos. Los POST de generación no se reintentan automáticamente ante una
 respuesta incierta para evitar cargos duplicados. Revisar pronunciación de Fudia,
-Yape, Plin, Kárdex, QR y delivery antes de aprobar un audio. No se sustituye Jamie
-por voz local ni se presenta silencio como narración final.
+Yape, Plin, Kárdex, QR y delivery antes de aprobar un audio. Cada recurso identifica
+el proveedor y la voz utilizados; no se presenta silencio como narración final.
 
 ## Composición, render y entrega
+
+La composición `FudiaServiceFlow` (`--video service-flow`) se concentra en un
+solo pedido completo: asistente, carta, confirmación del cliente, envío del mozo,
+preparación, entrega, solicitud de cuenta, cierre y cobro de demostración. Objetivo:
+102 segundos, ajustados a la duración real de la voz seleccionada. No requiere capturas de
+inventario, compras o Fudia Pay para explicar esa atención.
+
+```powershell
+npm run media:narrate -- --video service-flow
+npm run media:narrate -- --video service-flow --generate
+npm run media:render:flow
+npm run media:build -- --video service-flow
+```
+
+`npm run media:music` sintetiza una banda instrumental original sin samples de
+terceros y registra su hash/procedencia. Para usarla, configurar
+`MEDIA_MUSIC_FILE=music/fudia-original-bed.mp3`. La mezcla reduce su volumen
+durante la narración y normaliza el resultado final.
 
 ```powershell
 npm run media:preview
@@ -153,6 +277,12 @@ No recortan un horizontal. Los componentes usan `useCurrentFrame`, interpolacion
 y curvas deterministas; `reducedMotion` permite una variante sin desplazamientos.
 No se recrea la interfaz de Fudia. Los resaltados y cursores solo se añaden sobre
 acciones realmente observadas y documentadas.
+
+Los acercamientos de `manifests/framing.json` recortan la vista de la captura real
+sin recrear su interfaz. Cada encuadre exige el mismo hash de imagen revisada;
+una captura actualizada necesita revisar también su encuadre. Las escenas se
+renderizan por separado y los cambios conservan los demás recursos en caché.
+`MEDIA_RENDER_CONCURRENCY` regula el paralelismo local entre 1 y 8.
 
 Música: colocar el archivo autorizado en `assets/music/`, configurar
 `MEDIA_MUSIC_FILE=music/archivo.ext` y agregar entrada en `manifests/licenses.json`

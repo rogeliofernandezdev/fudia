@@ -3,7 +3,7 @@ import {parseArgs} from 'node:util';
 import {setup} from '../automation/setup';
 import {audit} from '../automation/audit';
 import {validate} from '../automation/validation';
-import {narrate} from '../automation/narration/elevenlabs';
+import {narrate} from '../automation/narration/provider';
 import type {RenderRecord} from '../automation/rendering/render';
 import {timeline} from '../automation/rendering/timeline';
 import {mixMusic, normalize, verifyVideo} from '../automation/postprocessing/ffmpeg';
@@ -14,7 +14,7 @@ import type {Capture} from '../src/config/types';
 import {loadEditorial} from '../automation/editorial';
 
 const {positionals, values} = parseArgs({allowPositionals: true, options: {
-  video: {type: 'string'}, group: {type: 'string'}, scene: {type: 'string'}, flow: {type: 'string'},
+  video: {type: 'string'}, group: {type: 'string'}, scene: {type: 'string'}, flow: {type: 'string'}, resume: {type: 'string'},
   preview: {type: 'boolean'}, force: {type: 'boolean'}, generate: {type: 'boolean'}, online: {type: 'boolean'},
   'without-subtitles': {type: 'boolean'}, capture: {type: 'string'}, sha: {type: 'string'}, reviewer: {type: 'string'},
   'privacy-reviewed': {type: 'boolean'}, 'functional-reviewed': {type: 'boolean'},
@@ -31,7 +31,7 @@ async function postprocess() {
       input = record.file.replace(/\.mp4$/, '-mixed.mp4');
       await mixMusic(record.file, localAsset(record.plan.music), input);
     }
-    await normalize(input, record.finalFile); count++;
+    await normalize(input, record.finalFile, record.plan.fps); count++;
   }
   await save(p('.cache/rendered.json'), records);
   return {postprocessed: count};
@@ -52,10 +52,10 @@ async function main() {
     case 'setup': return setup();
     case 'audit': return audit();
     case 'validate': {
-      const result = await validate(values.online); if (!result.readyForFinal) process.exitCode = 2; return result;
+      const result = await validate(values.online, await selected()); if (!result.readyForFinal) process.exitCode = 2; return result;
     }
     case 'inspect': return (await import('../automation/playwright/inspect')).inspectDeployment();
-    case 'capture': return values.flow === 'table-service' ? (await import('../automation/playwright/flows/table-service')).tableService() : (await import('../automation/playwright/flows/overviews')).captureOverviews(values.scene ?? values.flow, values.force);
+    case 'capture': return values.flow === 'table-service' ? (await import('../automation/playwright/flows/table-service')).tableService(values.resume) : (await import('../automation/playwright/flows/overviews')).captureOverviews(values.scene ?? values.flow, values.force);
     case 'approve': {
       if (!values.capture || !values.sha || !values.reviewer || !values['privacy-reviewed'] || !values['functional-reviewed']) throw new Error('explicit_privacy_and_functional_review_required');
       const records = await json<Capture[]>(capturesFile, []);
@@ -87,7 +87,7 @@ async function main() {
     case 'bundle': return {bundle: await (await import('../automation/rendering/render')).bundleProject()};
     case 'pipeline': {
       await setup(); await audit();
-      const status = await validate(true);
+      const status = await validate(true, await selected());
       if (!status.readyForFinal) {process.exitCode = 2; return status;}
       // Full builds consume no paid API credits unless --generate is explicit.
       await narrate(await selected(), values.scene, values.generate);

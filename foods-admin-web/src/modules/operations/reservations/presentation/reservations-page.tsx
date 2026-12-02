@@ -15,6 +15,7 @@ import {parseReservationDate,reservationResolver} from "../domain/reservation-sc
 import type {Reservation,ReservationDepositDecision,ReservationDraft,ReservationStatus} from "../domain/types";
 import {chargeReservationDeposit,listReservations,refundReservationDeposit,saveReservation,setReservationStatus} from "../infrastructure/reservations-api";
 import {ReservationDepositDialog} from "./reservation-deposit-dialog";
+import {ReservationDetailDialog} from "./reservation-detail-dialog";
 
 const columns=["Cliente","Fecha y hora","Personas","Duración","Mesa","Estado","Acciones"];
 /** Valores del local (Locales) para una reserva nueva: 15 min de tolerancia y sin garantía si la lista aún no los trae. */
@@ -58,6 +59,7 @@ export function ReservationsPage(){
   const[seatTarget,setSeatTarget]=useState<Reservation|null>(null);const[seatTable,setSeatTable]=useState("");
   const[chargeTarget,setChargeTarget]=useState<Reservation|null>(null);
   const[refundTarget,setRefundTarget]=useState<Reservation|null>(null);
+  const[detailTarget,setDetailTarget]=useState<Reservation|null>(null);
   const money=useMoney();
   const list=useQuery({queryKey:["reservations",q,status,page,size],queryFn:()=>listReservations({q,status,page,pageSize:size}),meta:{live:["reservations"],poll:30000}});
   const tables=useQuery({queryKey:["reservation-tables"],queryFn:()=>listTables({q:"",status:"active",page:1,pageSize:100})});
@@ -74,10 +76,11 @@ export function ReservationsPage(){
   const create=()=>setDraft(blankDraft(list.data?{toleranceMinutes:list.data.defaultToleranceMinutes,depositAmount:list.data.defaultDepositAmount}:fallbackDefaults));
   const edit=(item:Reservation)=>setDraft({id:item.id,customerName:item.customerName,customerPhone:item.customerPhone,...localParts(parseReservationDate(item.startsAt)),guests:String(item.guests),durationMinutes:String(item.durationMinutes),toleranceMinutes:String(item.toleranceMinutes),depositEnabled:hasDeposit(item.depositAmount),depositAmount:hasDeposit(item.depositAmount)?item.depositAmount:"",depositLocked:item.depositStatus!=="none"&&item.depositStatus!=="pending",tableId:item.tableId??"",notes:item.notes});
   const items=list.data?.items??[];
+  const activeDetail=detailTarget?(items.find(item=>item.id===detailTarget.id)??detailTarget):null;
   return <><PageHeader title="Reservas" description="Agenda clientes, asigna mesas y controla asistencia por local." action={canManage?<Button icon="plus" onClick={create}>Nueva reserva</Button>:undefined}/>
     <section className="panel management standardized-management">
       <div className="toolbar"><label><Icon name="search" size={18}/><Input value={q} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar cliente, teléfono o mesa..."/></label><Select chip value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">Todos los estados</option>{Object.entries(statusMeta).map(([value,meta])=><option value={value} key={value}>{meta.label}</option>)}</Select></div>
-      {list.isLoading?<TableSkeleton columns={columns} label="Cargando reservas"/>:list.isError?<ErrorState title="No pudimos cargar las reservas" text={list.error.message} onRetry={()=>void list.refetch()} retrying={list.isFetching}/>:!items.length?(q||status?<EmptyState icon="search" title="Sin coincidencias" text="No hay reservas que coincidan con la búsqueda o el estado."/>:<EmptyState icon="clock" title="Aún no hay reservas" text="Registra la primera reserva del local para comenzar." action={canManage?<Button icon="plus" onClick={create}>Nueva reserva</Button>:undefined}/>):<DataTable label="Listado de reservas" containerClassName="hover-scroll" className="reservations-table"><thead><tr>{columns.map(column=><th key={column}>{column}</th>)}</tr></thead><tbody>{items.map((item,i)=>{const meta=statusMeta[item.status];return <tr className={i%2?"alternate":""} key={item.id}><td><span className="row-icon"><Icon name="users"/></span><b>{item.customerName}</b><small>{depositText(item,money)||item.customerPhone||item.notes||"Sin teléfono"}</small></td><td>{date(item.startsAt)}{item.status==="pending"||item.status==="confirmed"?<small>Espera hasta {time(waitUntil(item))}</small>:item.expired?<small>Cancelada automáticamente</small>:null}</td><td>{item.guests}</td><td>{item.durationMinutes} min</td><td>{item.tableName||"Por asignar"}</td><td><Status tone={meta.tone}>{meta.label}</Status></td><td><div className="table-actions">{canManage&&<>
+      {list.isLoading?<TableSkeleton columns={columns} label="Cargando reservas"/>:list.isError?<ErrorState title="No pudimos cargar las reservas" text={list.error.message} onRetry={()=>void list.refetch()} retrying={list.isFetching}/>:!items.length?(q||status?<EmptyState icon="search" title="Sin coincidencias" text="No hay reservas que coincidan con la búsqueda o el estado."/>:<EmptyState icon="clock" title="Aún no hay reservas" text="Registra la primera reserva del local para comenzar." action={canManage?<Button icon="plus" onClick={create}>Nueva reserva</Button>:undefined}/>):<DataTable label="Listado de reservas" containerClassName="hover-scroll" className="reservations-table"><thead><tr>{columns.map(column=><th key={column}>{column}</th>)}</tr></thead><tbody>{items.map((item,i)=>{const meta=statusMeta[item.status];return <tr className={i%2?"alternate":""} key={item.id}><td><span className="row-icon"><Icon name="users"/></span><b>{item.customerName}</b><small>{depositText(item,money)||item.customerPhone||item.notes||"Sin teléfono"}</small></td><td>{date(item.startsAt)}{item.status==="pending"||item.status==="confirmed"?<small>Espera hasta {time(waitUntil(item))}</small>:item.expired?<small>Cancelada automáticamente</small>:null}</td><td>{item.guests}</td><td>{item.durationMinutes} min</td><td>{item.tableName||"Por asignar"}</td><td><Status tone={meta.tone}>{meta.label}</Status></td><td><div className="table-actions"><RowActionButton action="view" onClick={()=>setDetailTarget(item)}/>{canManage&&<>
         {item.status==="pending"&&<IconButton icon="check" label="Confirmar reserva" className="reservation-action-confirm" onClick={()=>setStatusTarget({item,status:"confirmed"})}/>}
         {item.status==="confirmed"&&<IconButton icon="tables" label="Ubicar en mesa" className="reservation-action-seat" onClick={()=>{setSeatTable(item.tableId??"");setSeatTarget(item)}}/>}
         {item.depositStatus==="pending"&&["pending","confirmed"].includes(item.status)&&<IconButton icon="wallet" label="Cobrar garantía" className="reservation-action-deposit" onClick={()=>setChargeTarget(item)}/>}
@@ -100,6 +103,23 @@ export function ReservationsPage(){
         {(tables.data?.items??[]).filter(table=>table.id===seatTarget.tableId||(table.active&&table.seats>=seatTarget.guests)).map(table=><option key={table.id} value={table.id}>{table.name} · {table.seats} personas</option>)}
       </Select></FormField>}
     </ConfirmDialog>
+    {activeDetail&&<ReservationDetailDialog
+      reservation={activeDetail}
+      status={statusMeta[activeDetail.status]}
+      waitUntil={waitUntil(activeDetail)}
+      formatMoney={money}
+      formatDate={date}
+      formatTime={time}
+      actions={canManage?{
+        onConfirm:()=>{setDetailTarget(null);setStatusTarget({item:activeDetail,status:"confirmed"})},
+        onSeat:()=>{setDetailTarget(null);setSeatTable(activeDetail.tableId??"");setSeatTarget(activeDetail)},
+        onChargeDeposit:()=>{setDetailTarget(null);setChargeTarget(activeDetail)},
+        onRefundDeposit:()=>{setDetailTarget(null);setRefundTarget(activeDetail)},
+        onEdit:()=>{setDetailTarget(null);edit(activeDetail)},
+        onCancel:()=>{setDetailTarget(null);setDepositDecision("refund");setStatusTarget({item:activeDetail,status:"cancelled"})},
+      }:undefined}
+      close={()=>setDetailTarget(null)}
+    />}
     {chargeTarget&&<ReservationDepositDialog reservation={chargeTarget} busy={charge.isPending} formatMoney={money} formatDate={date} close={()=>setChargeTarget(null)} save={draft=>charge.mutate({id:chargeTarget.id,draft})}/>}
     <ConfirmDialog open={Boolean(refundTarget)} title="Devolver garantía" description={refundTarget?`Se devuelven ${money(Number(refundTarget.depositAmount))} a ${refundTarget.customerName} desde tu turno de caja.`:""} confirmLabel="Devolver garantía" pending={refund.isPending} onCancel={()=>setRefundTarget(null)} onConfirm={()=>refundTarget&&refund.mutate(refundTarget.id)}/>
   </>;

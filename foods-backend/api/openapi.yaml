@@ -4494,12 +4494,25 @@ components:
         depositStatus: { type: string, enum: [none, pending, paid, applied, retained, refunded], description: "none sin garantía; pending por cobrar; paid cobrada, espera al cliente; applied descontada de su cuenta; retained quedó en el local; refunded devuelta" }
         depositMethodName: { type: string, description: Medio con que se cobró la garantía }
         depositDocument: { type: string, description: "Serie-correlativo de la boleta de una garantía retenida (p. ej. B001-245)" }
+        depositReference: { type: string, description: Número de operación del cobro de garantía }
+        depositPaidAt: { type: string, format: date-time, description: Instante en que se cobró la garantía en Caja }
+        depositRegisterName: { type: string, description: Caja donde se cobró la garantía }
+        depositPaidByName: { type: string, description: Usuario que cobró la garantía }
+        depositRefundedAt: { type: string, format: date-time, description: Instante en que se devolvió la garantía }
         tableId: { type: string, format: uuid }
         tableName: { type: string }
+        tableZone: { type: string, description: Zona de la mesa asignada }
+        tableSeats: { type: integer, minimum: 1, description: Capacidad de la mesa asignada }
         status: { $ref: "#/components/schemas/ReservationStatus" }
         expired: { type: boolean, description: "true si el barrido la pasó a no_show al vencer la tolerancia (no fue un cambio manual)" }
+        expiredAt: { type: string, format: date-time, description: Instante exacto en que venció automáticamente la tolerancia }
+        orderId: { type: string, format: uuid, description: Pedido de salón vinculado a la reserva }
+        orderCode: { type: string, description: "Código del pedido vinculado (p. ej. PED-123)" }
+        orderTotal: { type: string, description: Total del pedido vinculado }
+        createdByName: { type: string, description: Usuario que registró la reserva }
         notes: { type: string }
         createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     ReservationInput:
       type: object
       required: [customerName, startsAt, guests]

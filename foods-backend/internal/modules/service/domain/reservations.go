@@ -18,11 +18,15 @@ type ReservationView struct {
 	ToleranceMinutes int     `json:"toleranceMinutes"`
 	TableID          *string `json:"tableId,omitempty"`
 	TableName        string  `json:"tableName"`
+	TableZone        string  `json:"tableZone,omitempty"`
+	TableSeats       int     `json:"tableSeats,omitempty"`
 	Status           string  `json:"status"`
 	// DepositAmount: garantía de la reserva («0.00» = sin costo, el valor por defecto).
 	DepositAmount string `json:"depositAmount"`
 	// Expired: el barrido la pasó a «No asistió» al vencer la tolerancia.
 	Expired bool `json:"expired"`
+	// ExpiredAt: instante exacto en que venció automáticamente la tolerancia.
+	ExpiredAt string `json:"expiredAt,omitempty"`
 	// DepositStatus: none (sin garantía), pending (por cobrar), paid (cobrada,
 	// espera al cliente), applied (descontada de su cuenta), retained (quedó en
 	// el local) o refunded (devuelta).
@@ -31,8 +35,24 @@ type ReservationView struct {
 	DepositMethodName string `json:"depositMethodName"`
 	// DepositDocument: serie-correlativo de la boleta de una garantía retenida.
 	DepositDocument string `json:"depositDocument"`
-	Notes     string `json:"notes"`
-	CreatedAt string `json:"createdAt"`
+	// DepositReference: número de operación del cobro de garantía.
+	DepositReference string `json:"depositReference,omitempty"`
+	// DepositPaidAt: instante en que se cobró la garantía en Caja.
+	DepositPaidAt string `json:"depositPaidAt,omitempty"`
+	// DepositRegisterName: caja donde se cobró la garantía.
+	DepositRegisterName string `json:"depositRegisterName,omitempty"`
+	// DepositPaidByName: usuario que registró el cobro de la garantía.
+	DepositPaidByName string `json:"depositPaidByName,omitempty"`
+	// DepositRefundedAt: instante en que se devolvió la garantía.
+	DepositRefundedAt string `json:"depositRefundedAt,omitempty"`
+	// OrderID/OrderCode/OrderTotal: cuenta de salón vinculada al ubicar en mesa.
+	OrderID       *string `json:"orderId,omitempty"`
+	OrderCode     string  `json:"orderCode,omitempty"`
+	OrderTotal    string  `json:"orderTotal,omitempty"`
+	CreatedByName string  `json:"createdByName,omitempty"`
+	Notes         string  `json:"notes"`
+	CreatedAt     string  `json:"createdAt"`
+	UpdatedAt     string  `json:"updatedAt,omitempty"`
 }
 type ReservationInput struct {
 	CustomerID      *string `json:"customerId,omitempty"`

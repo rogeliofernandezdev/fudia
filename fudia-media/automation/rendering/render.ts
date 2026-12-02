@@ -1,12 +1,12 @@
 import {bundle} from '@remotion/bundler';
 import {renderMedia, selectComposition, renderStill} from '@remotion/renderer';
 import {chromium} from '@playwright/test';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, rename, writeFile} from 'node:fs/promises';
 import {p, hash, hashFile, save, json, exists, env, run, log} from '../lib';
 import {timeline, timelineCues} from './timeline';
 import {srt, vtt} from '../narration/subtitles';
 import {ffmpeg} from '../postprocessing/ffmpeg';
-import type {Timeline, VideoSpec} from '../../src/config/types';
+import type {Timeline, TimelineScene, VideoSpec} from '../../src/config/types';
 
 export const browserExecutable = () => env('MEDIA_BROWSER_EXECUTABLE') || chromium.executablePath();
 export async function bundleProject() {
@@ -16,6 +16,11 @@ export async function bundleProject() {
   return url;
 }
 export type RenderRecord = {id: string; scene?: string; file: string; finalFile?: string; sha256: string; plan: Timeline; preview: boolean; subtitles: boolean};
+export function sceneCacheKey(scene: TimelineScene, plan: Timeline, sourceHash: string, assetHashes: string[]) {
+  // Chunks always render at local frame zero. Moving an earlier scene must not
+  // invalidate an unchanged later chunk or a shared tutorial outro.
+  return hash(JSON.stringify({scene: {...scene, startFrame: 0}, width: plan.width, height: plan.height, fps: plan.fps, subtitles: plan.subtitles, music: plan.music, reducedMotion: plan.reducedMotion, sourceHash, assetHashes, preview: plan.preview}));
+}
 export async function render(spec: VideoSpec, options: {scene?: string; preview?: boolean; subtitles?: boolean; force?: boolean}) {
   const plan = await timeline(spec, options);
   const browser = browserExecutable();
@@ -23,6 +28,8 @@ export async function render(spec: VideoSpec, options: {scene?: string; preview?
   const composition = await selectComposition({serveUrl, id: spec.composition, inputProps: {plan}, browserExecutable: browser});
   const sourceHash = await hashFile(p('dist/bundle.js'));
   const fps = plan.fps;
+  const concurrency = Number(env('MEDIA_RENDER_CONCURRENCY') || 4);
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) throw new Error('invalid_render_concurrency');
   const folder = options.preview ? 'previews' : spec.group;
   const stem = `${spec.id}${options.scene ? `-${options.scene}` : ''}-${options.subtitles === false ? 'clean' : 'subtitled'}`;
   const output = p('output', folder, `${stem}.mp4`);
@@ -31,13 +38,15 @@ export async function render(spec: VideoSpec, options: {scene?: string; preview?
   const chunks: string[] = [];
   for (const scene of plan.scenes) {
     const assetHashes = scene.narration ? [await hashFile(p('assets', scene.narration.file))] : [];
-    const key = hash(JSON.stringify({scene, width: plan.width, height: plan.height, fps, subtitles: plan.subtitles, music: plan.music, reducedMotion: plan.reducedMotion, sourceHash, assetHashes, preview: plan.preview}));
+    const key = sceneCacheKey(scene, plan, sourceHash, assetHashes);
     const chunk = p('.cache/renders', `${key}.mp4`);
     await mkdir(p('.cache/renders'), {recursive: true});
     if (options.force || !await exists(chunk)) {
       // Music is mixed once after assembly to preserve continuity between cached scenes.
       const localPlan: Timeline = {...plan, music: undefined, scenes: [{...scene, startFrame: 0}], durationInFrames: scene.durationInFrames};
-      await renderMedia({serveUrl, composition: {...composition, durationInFrames: scene.durationInFrames}, codec: 'h264', audioCodec: 'aac', pixelFormat: 'yuv420p', outputLocation: chunk, inputProps: {plan: localPlan}, browserExecutable: browser, concurrency: 2, ...(options.preview ? {scale: .5, crf: 26} : {crf: 18}), enforceAudioTrack: true, logLevel: 'error'});
+      const pendingChunk = chunk.replace(/\.mp4$/, `-${process.pid}.partial.mp4`);
+      await renderMedia({serveUrl, composition: {...composition, durationInFrames: scene.durationInFrames}, codec: 'h264', audioCodec: 'aac', pixelFormat: 'yuv420p', outputLocation: pendingChunk, inputProps: {plan: localPlan}, browserExecutable: browser, concurrency, ...(options.preview ? {scale: .5, crf: 26} : {crf: 18}), enforceAudioTrack: true, logLevel: 'error'});
+      await rename(pendingChunk, chunk);
       log('scene_rendered', {video: spec.id, scene: scene.id});
     } else log('scene_render_cache_hit', {video: spec.id, scene: scene.id});
     chunks.push(chunk);

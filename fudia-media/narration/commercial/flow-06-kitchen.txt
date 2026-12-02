@@ -1,0 +1,1 @@
+Cocina recibe la comanda e inicia la preparación. Cuando el plato está listo, actualiza su estado. ¡El equipo sigue conectado!

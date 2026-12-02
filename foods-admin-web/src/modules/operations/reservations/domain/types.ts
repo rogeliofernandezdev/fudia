@@ -18,9 +18,17 @@ export type Reservation={
   depositMethodName:string;
   /** Serie-correlativo de la boleta de una garantía retenida (p. ej. B001-245). */
   depositDocument:string;
-  tableId?:string|null;tableName:string;status:ReservationStatus;
+  depositReference?:string;
+  depositPaidAt?:string;
+  depositRegisterName?:string;
+  depositPaidByName?:string;
+  depositRefundedAt?:string;
+  tableId?:string|null;tableName:string;tableZone?:string;tableSeats?:number;status:ReservationStatus;
   /** true si el backend la pasó a «No asistió» al vencer la tolerancia. */
-  expired:boolean;notes:string;createdAt:string;
+  expired:boolean;expiredAt?:string;
+  orderId?:string|null;orderCode?:string;orderTotal?:string;
+  createdByName?:string;
+  notes:string;createdAt:string;updatedAt?:string;
 };
 /** depositLocked: la garantía ya se cobró y su importe no se edita. */
 export type ReservationDraft={id?:string;customerName:string;customerPhone:string;date:string;time:string;guests:string;durationMinutes:string;toleranceMinutes:string;depositEnabled:boolean;depositAmount:string;depositLocked?:boolean;tableId:string;notes:string};

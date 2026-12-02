@@ -1,0 +1,29 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Foods backend dev",
+			"type": "shell",
+			"command": "go",
+			"args": [
+				"-C",
+				"foods-backend",
+				"run",
+				"./cmd/api"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Foods admin frontend dev",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/c",
+				"cd /d foods-admin-web && npm.cmd run dev"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

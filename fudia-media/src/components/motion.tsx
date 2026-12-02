@@ -50,8 +50,15 @@ export function AnimatedScreenshot({src, reducedMotion = false}: {src: string; r
   return <Img src={staticFile(src)} style={{width: '100%', display: 'block', transform: `scale(${zoom})`, transformOrigin: '50% 45%'}}/>;
 }
 export function ScreenRecording({src}: {src: string}) {return <OffthreadVideo src={staticFile(src)} muted style={{width: '100%', display: 'block'}}/>;}
+export function FocusedScreenshot({capture, reducedMotion = false}: {capture: Capture; reducedMotion?: boolean}) {
+  const frame = useCurrentFrame(), {durationInFrames} = useVideoConfig();
+  const focus = capture.focus!;
+  const zoom = reducedMotion ? 1 : interpolate(frame, [0, durationInFrames], [1, 1.025], {extrapolateRight: 'clamp'});
+  return <div style={{aspectRatio: `${focus.width}/${focus.height}`, overflow: 'hidden', position: 'relative', background: brand.cloud}}><div style={{position: 'absolute', inset: 0, transform: `scale(${zoom})`}}><Img src={staticFile(capture.file)} style={{position: 'absolute', maxWidth: 'none', width: `${capture.width / focus.width * 100}%`, left: `${-focus.x / focus.width * 100}%`, top: `${-focus.y / focus.height * 100}%`}}/></div></div>;
+}
 export function DeviceScreen({capture, reducedMotion = false}: {capture: Capture; reducedMotion?: boolean}) {
-  const content = capture.recording ? <ScreenRecording src={capture.recording}/> : <AnimatedScreenshot src={capture.file} reducedMotion={reducedMotion}/>;
+  const content = capture.recording ? <ScreenRecording src={capture.recording}/> : capture.focus ? <FocusedScreenshot capture={capture} reducedMotion={reducedMotion}/> : <AnimatedScreenshot src={capture.file} reducedMotion={reducedMotion}/>;
+  if (capture.focus) return <DesktopFrame>{content}</DesktopFrame>;
   return capture.width < capture.height ? <MobileFrame style={{width: '100%'}}>{content}</MobileFrame> : <DesktopFrame>{content}</DesktopFrame>;
 }
 export function SplitScreen({children, vertical = false}: {children: ReactNode; vertical?: boolean}) {
@@ -87,10 +94,10 @@ export function SceneTransition({children, duration, reducedMotion = false}: {ch
   return <AbsoluteFill style={{opacity, transform: `translateY(${reducedMotion ? 0 : (1 - entrance(f, fps)) * 10}px)`}}>{children}</AbsoluteFill>;
 }
 export function Subtitles({cues, offset = .4}: {cues: Cue[]; offset?: number}) {
-  const f = useCurrentFrame(), {fps} = useVideoConfig(), seconds = f / fps - offset;
+  const f = useCurrentFrame(), {fps, width, height} = useVideoConfig(), seconds = f / fps - offset;
   const current = cues.find(cue => seconds >= cue.start && seconds < cue.end);
   if (!current) return null;
-  return <div style={{position: 'absolute', bottom: '7%', width: '86%', left: '7%', display: 'flex', justifyContent: 'center'}}><span style={{padding: '16px 25px', fontSize: 32, lineHeight: 1.4, textAlign: 'center', background: `${brand.deepNavy}f2`, color: brand.white, borderRadius: 14, maxWidth: 1100}}>{current.text}</span></div>;
+  return <div style={{position: 'absolute', bottom: '7%', width: '86%', left: '7%', display: 'flex', justifyContent: 'center'}}><span style={{padding: '16px 25px', fontSize: height > width ? 44 : width === height ? 34 : 32, lineHeight: 1.4, textAlign: 'center', background: `${brand.deepNavy}f2`, color: brand.white, borderRadius: 14, maxWidth: 1100}}>{current.text}</span></div>;
 }
 export const AudioNarration = ({src}: {src: string}) => <Audio src={staticFile(src)}/>;
 export const SoundEffect = ({src}: {src: string}) => <Audio src={staticFile(src)} volume={.14}/>;

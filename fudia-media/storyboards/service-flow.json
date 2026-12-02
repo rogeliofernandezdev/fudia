@@ -1,0 +1,112 @@
+{
+  "id": "service-flow",
+  "title": "Fudia · Un pedido de principio a fin",
+  "status": "real_flow_captured_rendered",
+  "format": "horizontal",
+  "targetSeconds": 102,
+  "flowMode": "digital-auto-close",
+  "scenes": [
+    {
+      "id": "flow-01-intro",
+      "title": "Un pedido.\nTodo conectado.",
+      "text": "¡Descubre Fudia! Conecta los pedidos de tus clientes, tu cocina y tu caja. ¡Todo en una sola plataforma!",
+      "minSeconds": 6,
+      "captures": [],
+      "kind": "intro"
+    },
+    {
+      "id": "flow-02-assistant",
+      "title": "Una consulta.\nUna respuesta.",
+      "text": "El cliente abre el chat de su mesa. Consulta al asistente y encuentra lo que quiere pedir.",
+      "minSeconds": 8,
+      "captures": [
+        "customer-assistant"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-03-menu",
+      "title": "El cliente elige.",
+      "text": "Abre la carta, elige su plato y lo agrega al pedido. ¡Así de directo!",
+      "minSeconds": 10,
+      "captures": [
+        "customer-menu"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-04-confirm",
+      "title": "Revisa y confirma.",
+      "text": "Revisa el producto y el total. Confirma, y el pedido llega al equipo del restaurante.",
+      "minSeconds": 10,
+      "captures": [
+        "customer-cart",
+        "customer-confirmed"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-05-waiter",
+      "title": "De la mesa\na cocina.",
+      "text": "El mozo recibe el pedido de la mesa. Revisa lo solicitado y envía la comanda a cocina.",
+      "minSeconds": 9,
+      "captures": [
+        "waiter-received",
+        "waiter-send-action",
+        "waiter-sent"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-06-kitchen",
+      "title": "La preparación\ntiene seguimiento.",
+      "text": "Cocina recibe la comanda e inicia la preparación. Cuando el plato está listo, actualiza su estado. ¡El equipo sigue conectado!",
+      "minSeconds": 12,
+      "captures": [
+        "kitchen-received",
+        "kitchen-preparing",
+        "kitchen-ready"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-08-bill",
+      "title": "El consumo,\nbajo control.",
+      "text": "Cuando el pedido está listo, caja revisa la cuenta. El producto y el importe se mantienen durante toda la atención.",
+      "minSeconds": 9,
+      "captures": [
+        "checkout-summary"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-09-checkout",
+      "title": "El mismo pedido.\nEl mismo total.",
+      "text": "El cajero registra el cobro de demostración por diez soles. El saldo queda en cero y el pago queda registrado.",
+      "minSeconds": 12,
+      "captures": [
+        "checkout-summary",
+        "checkout-confirmed"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-07-delivery",
+      "title": "Pedido pagado.\nAtención finalizada.",
+      "text": "El pedido queda pagado y finalizado. Del celular del cliente a tu equipo y a caja, todo conectado.",
+      "minSeconds": 9,
+      "captures": [
+        "order-completed"
+      ],
+      "kind": "screen"
+    },
+    {
+      "id": "flow-10-outro",
+      "title": "Menos complicaciones.\nMás control.",
+      "text": "Fudia. Tu cliente, tu equipo y tu caja, conectados. ¡Menos complicaciones, más control! Solicita una demostración.",
+      "minSeconds": 7,
+      "captures": [],
+      "kind": "outro"
+    }
+  ]
+}

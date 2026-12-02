@@ -1,0 +1,1 @@
+El mozo recibe el pedido de la mesa. Revisa lo solicitado y envía la comanda a cocina.

@@ -14,5 +14,6 @@ assets/sound-effects/
 assets/brand/
 manifests/generated/
 *.tsbuildinfo
+__pycache__/
 playwright-report/
 test-results/

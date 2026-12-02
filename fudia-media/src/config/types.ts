@@ -1,12 +1,14 @@
 export type Role = 'admin' | 'waiter' | 'kitchen' | 'cashier' | 'customer';
 export type Format = 'horizontal' | 'vertical' | 'square';
 export type Cue = {text: string; start: number; end: number};
+export type Focus = {x: number; y: number; width: number; height: number};
 export type Capture = {
   id: string; flow: string; scene: string; role: Role; state: string;
   file: string; recording?: string; sha256: string; recordingSha256?: string;
   capturedAt: string; duration: number; width: number; height: number;
   scopeHash: string; sourceCommit: string; flowHash: string; runId: string;
   result: 'passed'; verified: boolean; reviewer?: string;
+  focus?: Focus;
 };
 export type Narration = {
   hash: string; sha256: string; file: string; duration: number; cues: Cue[];

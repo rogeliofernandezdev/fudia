@@ -29,38 +29,77 @@ const reservationStatusSQL = `r.status`
 func reservationColumns() string {
 	return `r.id::text,r.customer_id::text,r.customer_name,r.customer_phone,
 	to_char(r.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),r.guests,r.duration_minutes,r.tolerance_minutes,r.table_id::text,
-	COALESCE((SELECT name FROM tables rt WHERE rt.id=r.table_id AND rt.organization_id=r.organization_id AND rt.location_id=r.location_id),''),
-	r.deposit_amount::text,` + reservationStatusSQL + `,r.expired_at IS NOT NULL,r.notes,to_char(r.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
+	` + reservationTableSQL + `,
+	r.deposit_amount::text,` + reservationStatusSQL + `,r.expired_at IS NOT NULL,COALESCE(to_char(r.expired_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
+	r.notes,to_char(r.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),to_char(r.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
+	COALESCE((SELECT u.full_name FROM users u WHERE u.id=r.created_by AND u.organization_id=r.organization_id),''),
+	` + reservationOrderSQL + `,
 	` + reservationDepositSQL
 }
 
+const reservationTableSQL = `COALESCE((
+	  SELECT json_build_object('name',rt.name,'zone',rt.zone,'seats',rt.seats)
+	  FROM tables rt
+	  WHERE rt.id=r.table_id AND rt.organization_id=r.organization_id AND rt.location_id=r.location_id
+	),'{}'::json)::text`
+
+const reservationOrderSQL = `COALESCE((
+	  SELECT json_build_object('id',o.id::text,'code',o.code,'total',o.total::text)
+	  FROM orders o
+	  WHERE o.id=r.order_id AND o.organization_id=r.organization_id AND o.location_id=r.location_id
+	),'{}'::json)::text`
+
 // reservationDepositSQL resume el cobro de la garantía (payments con
-// reservation_id): estado, medio y, si quedó retenida, su boleta.
+// reservation_id): estado, medio, caja, referencia, fechas y, si quedó retenida, su boleta.
 const reservationDepositSQL = `COALESCE((
 	  SELECT json_build_object(
 	    'status',CASE WHEN p.deposit_outcome IS NOT NULL THEN p.deposit_outcome
 	                  WHEN COALESCE(rf.amount,0)>=p.amount-0.00001 THEN 'refunded' ELSE 'paid' END,
 	    'method',pm.name,
 	    'document',COALESCE((SELECT d.series||'-'||d.number FROM fiscal_documents d
-	      WHERE p.deposit_outcome='retained' AND d.order_id=p.order_id AND d.organization_id=p.organization_id LIMIT 1),''))
+	      WHERE p.deposit_outcome='retained' AND d.order_id=p.order_id AND d.organization_id=p.organization_id LIMIT 1),''),
+	    'reference',COALESCE(p.reference,''),
+	    'paidAt',to_char(p.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
+	    'registerName',COALESCE((SELECT cr.name FROM cash_shifts cs
+	      JOIN cash_registers cr ON cr.id=cs.cash_register_id AND cr.organization_id=cs.organization_id AND cr.location_id=cs.location_id
+	      WHERE cs.id=p.shift_id AND cs.organization_id=p.organization_id AND cs.location_id=p.location_id),''),
+	    'paidByName',COALESCE((SELECT u.full_name FROM users u WHERE u.id=p.created_by AND u.organization_id=p.organization_id),''),
+	    'refundedAt',COALESCE(to_char(rf.refunded_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''))
 	  FROM payments p
 	  JOIN payment_methods pm ON pm.organization_id=p.organization_id AND pm.code=p.method
-	  LEFT JOIN LATERAL (SELECT sum(pr.amount) AS amount FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id) rf ON true
+	  LEFT JOIN LATERAL (SELECT sum(pr.amount) AS amount,max(pr.created_at) AS refunded_at FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id) rf ON true
 	  WHERE p.reservation_id=r.id AND p.organization_id=r.organization_id
 	),'{}'::json)::text`
 
 func scanReservation(row pgx.Row) (domain.ReservationView, error) {
 	var item domain.ReservationView
-	var deposit string
-	err := row.Scan(&item.ID, &item.CustomerID, &item.CustomerName, &item.CustomerPhone, &item.StartsAt, &item.Guests, &item.DurationMinutes, &item.ToleranceMinutes, &item.TableID, &item.TableName, &item.DepositAmount, &item.Status, &item.Expired, &item.Notes, &item.CreatedAt, &deposit)
+	var tableJSON, orderJSON, deposit string
+	err := row.Scan(&item.ID, &item.CustomerID, &item.CustomerName, &item.CustomerPhone, &item.StartsAt, &item.Guests, &item.DurationMinutes, &item.ToleranceMinutes, &item.TableID, &tableJSON, &item.DepositAmount, &item.Status, &item.Expired, &item.ExpiredAt, &item.Notes, &item.CreatedAt, &item.UpdatedAt, &item.CreatedByName, &orderJSON, &deposit)
 	if err != nil {
 		return item, err
 	}
-	var charged struct{ Status, Method, Document string }
+	var table struct {
+		Name, Zone string
+		Seats      int
+	}
+	if err := json.Unmarshal([]byte(tableJSON), &table); err != nil {
+		return item, err
+	}
+	item.TableName, item.TableZone, item.TableSeats = table.Name, table.Zone, table.Seats
+	var linkedOrder struct{ ID, Code, Total string }
+	if err := json.Unmarshal([]byte(orderJSON), &linkedOrder); err != nil {
+		return item, err
+	}
+	if linkedOrder.ID != "" {
+		item.OrderID = &linkedOrder.ID
+		item.OrderCode, item.OrderTotal = linkedOrder.Code, linkedOrder.Total
+	}
+	var charged struct{ Status, Method, Document, Reference, PaidAt, RegisterName, PaidByName, RefundedAt string }
 	if err := json.Unmarshal([]byte(deposit), &charged); err != nil {
 		return item, err
 	}
 	item.DepositStatus, item.DepositMethodName, item.DepositDocument = charged.Status, charged.Method, charged.Document
+	item.DepositReference, item.DepositPaidAt, item.DepositRegisterName, item.DepositPaidByName, item.DepositRefundedAt = charged.Reference, charged.PaidAt, charged.RegisterName, charged.PaidByName, charged.RefundedAt
 	if item.DepositStatus == "" {
 		item.DepositStatus = "none"
 		if amount, _ := strconv.ParseFloat(item.DepositAmount, 64); amount > 0 {
