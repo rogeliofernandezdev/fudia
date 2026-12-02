@@ -1,1 +1,0 @@
-El cliente pide la cuenta desde el chat. El personal revisa el consumo y cierra la cuenta.

@@ -1,1 +1,0 @@
-Caja revisa el total y registra el cobro. Cada pago queda bajo control.

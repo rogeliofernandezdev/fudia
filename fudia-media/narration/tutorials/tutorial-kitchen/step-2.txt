@@ -1,1 +1,0 @@
-Pulsa Iniciar en la comanda. El estado cambia a En preparación y el equipo puede seguir su avance.

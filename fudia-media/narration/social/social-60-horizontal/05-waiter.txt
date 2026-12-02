@@ -1,1 +1,0 @@
-El personal recibe el aviso del nuevo pedido, revisa la mesa y envía la comanda a cocina.

@@ -3,9 +3,9 @@ import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import {LocationMap} from "@/design-system/location-map";
 import "./customers.css";
-import {useRef,useState} from "react";import {useForm} from "react-hook-form";
+import {useRef,useState} from "react";import {useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,ModalHeader,ModalForm,ModalBody,ModalFooter,FormSection,DetailHero,DetailContact,DetailFacts,Tag,type DetailFact} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormDisclosure,FormField,Icon,IconTile,InlineNotice,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,ModalHeader,ModalForm,ModalBody,ModalFooter,FormSection,DetailHero,DetailContact,DetailFacts,Tag,type DetailFact} from "@/design-system";
 import {formatCustomerPhone,hasPurchases,marketingConsentLabel} from "../domain/customer-display";
 import {customerResolver} from "../domain/customer-schema";import type {Address,Customer,CustomerDraft,Option} from "../domain/types";
 import {getCustomer,listCustomers,saveCustomer,setCustomerActive} from "../infrastructure/customers-api";
@@ -36,36 +36,92 @@ function withPrimaryAddress(addresses:Address[]):Address[]{
  return [{...primary,default:true},...addresses.filter((_,n)=>n!==index).map(a=>({...a,default:false}))];
 }
 
+function hasAddressContent(address?:Address){
+ if(!address)return false;
+ return Boolean(address.address.trim()||address.reference.trim()||address.district.trim()||address.city.trim()||address.latitude!=null||address.longitude!=null);
+}
+
 function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:CustomerDraft;documentTypes:Option[];busy:boolean;close:()=>void;save:(v:CustomerDraft)=>void}){
- const{register,watch,setValue,handleSubmit,formState:{errors}}=useForm<CustomerDraft>({defaultValues:{...initial,addresses:withPrimaryAddress(initial.addresses)},resolver:customerResolver,mode:"onSubmit",reValidateMode:"onChange"});
- const address=watch("addresses.0");
+ const primaryAddresses=withPrimaryAddress(initial.addresses);
+ const{control,register,setValue,clearErrors,handleSubmit,formState:{errors,isDirty,isSubmitted}}=useForm<CustomerDraft>({defaultValues:{...initial,addresses:primaryAddresses},resolver:customerResolver,mode:"onSubmit",reValidateMode:"onChange"});
+ const address=useWatch({control,name:"addresses.0"})??blankAddress;
+ const documentType=useWatch({control,name:"documentType"})??"";
  const addressError=errors.addresses?.[0];
- const documentType=watch("documentType");
+ const hasErrors=Object.keys(errors).length>0;
+ const[showAddress,setShowAddress]=useState(()=>hasAddressContent(primaryAddresses[0]));
+ const[confirmDiscard,setConfirmDiscard]=useState(false);
  // El documento define el tipo: RUC es empresa; DNI, CE o pasaporte es persona; sin documento conserva el tipo guardado.
  const isCompany=documentType?documentType==="RUC":initial.customerType==="company";
- const submit=handleSubmit(values=>{values.customerType=isCompany?"company":"person";save(values)});
- return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal customer-modal modal-panel-in" role="dialog" aria-modal="true">
-  <ModalHeader title={initial.id?"Editar cliente":"Nuevo cliente"} onClose={close} busy={busy} closeLabel="Cerrar"/>
-  <ModalForm onSubmit={submit} noValidate><ModalBody>
-   <div className="form-sections-flow"><FormSection icon="user" title="Datos del cliente" bare><div className="form-grid customer-main-grid">
-    <FormField label="Documento"><Select {...register("documentType")}>{documentTypes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select></FormField>
-    <FormField label="Número de documento" error={errors.documentNumber?.message}><Input icon="badge" autoFocus inputMode={documentType==="DNI"||documentType==="RUC"?"numeric":undefined} disabled={!documentType} {...register("documentNumber")} placeholder={documentType==="RUC"?"Ej. 20123456789":documentType?"Ej. 12345678":"No aplica"}/></FormField>
-    <FormField className="customer-field-full" label={isCompany?"Razón social":"Nombre"} error={errors.displayName?.message}><Input maxLength={180} {...register("displayName")} placeholder={isCompany?"Ej. Inversiones Torres S.A.C.":"Ej. María Torres"}/></FormField>
-    <FormField className="customer-field-contact" label="Teléfono" error={errors.phone?.message}><Input icon="phone" type="tel" inputMode="tel" {...register("phone")} placeholder="Ej. 987 654 321"/></FormField>
-    <FormField className="customer-field-contact" label="Correo electrónico" optional error={errors.email?.message}><Input icon="mail" type="email" inputMode="email" {...register("email")} placeholder="cliente@correo.com"/></FormField>
-   </div></FormSection>
-   <FormSection icon="mapPin" tone="teal" title="Dirección de entrega" bare><div className="form-grid customer-address">
-    <div className="span-2 customer-address-map">
-     <LocationMap addressLabel={<span className="form-field-label">Dirección<em>Opcional</em></span>} mapLabel="Mapa de la dirección de entrega" latitude={address?.latitude??null} longitude={address?.longitude??null} address={address?.address??""} onAddressChange={value=>setValue("addresses.0.address",value,{shouldDirty:true,shouldValidate:Boolean(addressError?.address)})} onChange={point=>{setValue("addresses.0.latitude",point.lat,{shouldDirty:true});setValue("addresses.0.longitude",point.lng,{shouldDirty:true})}} onPlaceChange={place=>{setValue("addresses.0.district",place.district,{shouldDirty:true});setValue("addresses.0.city",place.city,{shouldDirty:true})}}/>
-     {addressError?.address?.message&&<small className="field-error" role="alert">{addressError.address.message}</small>}
-    </div>
-    <FormField label="Distrito"><Input readOnly tabIndex={-1} {...register("addresses.0.district")} placeholder="Según la dirección"/></FormField>
-    <FormField label="Ciudad"><Input readOnly tabIndex={-1} {...register("addresses.0.city")} placeholder="Según la dirección"/></FormField>
-    <FormField className="span-2" label="Referencia" optional error={addressError?.reference?.message}><Input {...register("addresses.0.reference")} placeholder="Punto de referencia para el repartidor"/></FormField>
-    <label className="switch-row compact"><input type="checkbox" {...register("vipOverride")}/><span/><b>Marcar como VIP</b></label>
-    <label className="switch-row compact"><input type="checkbox" {...register("marketingConsent")}/><span/><b>Acepta promociones por WhatsApp</b></label>
-   </div></FormSection></div>
-  </ModalBody><ModalFooter><Button action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></ModalForm></Dialog></div>
+ const documentMaxLength=documentType==="DNI"?8:documentType==="RUC"?11:documentType==="CE"?12:30;
+ const addressFilled=hasAddressContent(address);
+ const placeSummary=[address.district.trim(),address.city.trim()].filter(Boolean).join(", ");
+ const addressSummary=placeSummary||(address.latitude!=null&&address.longitude!=null?"Ubicada en el mapa":addressFilled?"Agregada":"Opcional");
+ function requestClose(){
+  if(busy)return;
+  if(isDirty){setConfirmDiscard(true);return}
+  close();
+ }
+ function clearAddress(){
+  setValue("addresses.0.address","",{shouldDirty:true});
+  setValue("addresses.0.district","",{shouldDirty:true});
+  setValue("addresses.0.city","",{shouldDirty:true});
+  setValue("addresses.0.reference","",{shouldDirty:true});
+  setValue("addresses.0.latitude",null,{shouldDirty:true});
+  setValue("addresses.0.longitude",null,{shouldDirty:true});
+  clearErrors("addresses");
+ }
+ const submit=handleSubmit(
+  values=>{values.customerType=isCompany?"company":"person";save(values)},
+  invalid=>{if(invalid.addresses?.[0])setShowAddress(true)},
+ );
+ return <><div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal customer-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="customer-dialog-title" aria-busy={busy||undefined}>
+  <ModalHeader title={initial.id?"Editar cliente":"Nuevo cliente"} titleId="customer-dialog-title" onClose={requestClose} busy={busy} closeLabel="Cerrar"/>
+  <ModalForm onSubmit={submit} noValidate inert={busy}><ModalBody className="customer-form-body">
+   <div className="form-sections-flow customer-form-flow">
+    <FormSection icon="user" title="Datos del cliente" appearance="vivid" bare>
+     <div className="form-grid customer-main-grid">
+      <div className="customer-doc-row">
+       <FormField label="Documento" icon={false}><Select {...register("documentType")}>{documentTypes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select></FormField>
+       <FormField label="Número de documento" error={errors.documentNumber?.message}><Input icon="badge" maxLength={documentMaxLength} inputMode={documentType==="DNI"||documentType==="RUC"?"numeric":undefined} disabled={!documentType} {...register("documentNumber")} placeholder={documentType==="RUC"?"Ej. 20123456789":documentType?"Ej. 12345678":"No aplica"}/></FormField>
+      </div>
+      <FormField className="customer-field-full" label={isCompany?"Razón social":"Nombre"} error={errors.displayName?.message}><Input icon={isCompany?"building":"user"} maxLength={180} {...register("displayName")} placeholder={isCompany?"Ej. Inversiones Torres S.A.C.":"Ej. María Torres"}/></FormField>
+      <FormField className="customer-field-contact" label="Teléfono" error={errors.phone?.message}><Input icon="phone" type="tel" inputMode="tel" {...register("phone")} placeholder="Ej. 987 654 321"/></FormField>
+      <FormField className="customer-field-contact" label="Correo electrónico" optional error={errors.email?.message}><Input icon="mail" type="email" inputMode="email" {...register("email")} placeholder="cliente@correo.com"/></FormField>
+     </div>
+    </FormSection>
+
+    <section className="customer-preferences" aria-label="Preferencias del cliente">
+     <label className="customer-toggle">
+      <input type="checkbox" {...register("vipOverride")}/>
+      <IconTile name="star" tone="warning" size="sm"/>
+      <span className="customer-toggle-copy"><b>Marcar como VIP</b><small>Destaca al cliente en el directorio</small></span>
+      <span className="customer-toggle-track" aria-hidden="true"/>
+     </label>
+     <label className="customer-toggle">
+      <input type="checkbox" {...register("marketingConsent")}/>
+      <IconTile name="whatsapp" tone="digital" size="sm"/>
+      <span className="customer-toggle-copy"><b>Acepta promociones por WhatsApp</b><small>Permite enviar novedades y ofertas</small></span>
+      <span className="customer-toggle-track" aria-hidden="true"/>
+     </label>
+    </section>
+
+    <FormDisclosure className="customer-address-disclosure" title="Dirección de entrega" summary={addressSummary} open={showAddress} onToggle={()=>setShowAddress(open=>!open)}>
+     <div className="customer-address-panel">
+      <div className="customer-address-map">
+       <LocationMap addressLabel="Dirección" mapLabel="Mapa de la dirección de entrega" addressError={addressError?.address?.message} latitude={address.latitude??null} longitude={address.longitude??null} address={address.address??""} onAddressChange={value=>setValue("addresses.0.address",value,{shouldDirty:true,shouldValidate:Boolean(addressError?.address)})} onChange={point=>{setValue("addresses.0.latitude",point.lat,{shouldDirty:true});setValue("addresses.0.longitude",point.lng,{shouldDirty:true})}} onPlaceChange={place=>{setValue("addresses.0.district",place.district,{shouldDirty:true});setValue("addresses.0.city",place.city,{shouldDirty:true})}}/>
+      </div>
+      {(placeSummary||addressFilled)&&<div className="customer-location-bar">
+       {placeSummary?<span className="customer-location-place"><Icon name="mapPin" size={14}/><span>{placeSummary}</span></span>:<span className="customer-location-place is-muted"><Icon name="mapPin" size={14}/><span>Distrito y ciudad se completan al elegir una sugerencia</span></span>}
+       {addressFilled&&<button type="button" className="customer-location-clear" onClick={clearAddress} disabled={busy}>Quitar dirección</button>}
+      </div>}
+      <FormField label="Referencia" error={addressError?.reference?.message}><Input icon="note" {...register("addresses.0.reference")} placeholder="Ej. Frente al parque, timbre 202"/></FormField>
+     </div>
+    </FormDisclosure>
+
+    {isSubmitted&&hasErrors&&<InlineNotice tone="danger">Revisa los campos marcados antes de guardar.</InlineNotice>}
+   </div>
+  </ModalBody><ModalFooter><Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></ModalForm></Dialog></div>
+  <ConfirmDialog open={confirmDiscard} title="¿Descartar los cambios?" description="Los datos que ingresaste no se guardarán." confirmLabel="Descartar" onCancel={()=>setConfirmDiscard(false)} onConfirm={()=>{setConfirmDiscard(false);close()}}/></>;
 }
 function CustomerDetail({customer,channelOptions,loading,error,retry,retrying,close}:{customer?:Customer;channelOptions:Option[];loading:boolean;error?:string;retry:()=>void;retrying:boolean;close:()=>void}){
  const{location}=useSession();const money=useMoney();

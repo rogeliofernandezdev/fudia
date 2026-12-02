@@ -1,1 +1,0 @@
-Con todos los productos entregados, el cliente puede pedir la cuenta desde el chat. El sistema utiliza el consumo real registrado.

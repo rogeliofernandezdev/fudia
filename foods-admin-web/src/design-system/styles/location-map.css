@@ -23,7 +23,7 @@
 .location-map-suggestion-skeleton small{width:72%;height:var(--size-8)}
 .location-map-canvas-shell{position:relative}
 .location-map-canvas{height:var(--size-224);width:100%;overflow:hidden;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-100)}
-.location-map-canvas-skeleton{position:absolute;inset:0;padding:var(--space-5);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:var(--space-3);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-50);pointer-events:none}
+.location-map-canvas-skeleton{position:absolute;inset:0;z-index:var(--z-sticky);padding:var(--space-5);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:var(--space-3);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-50);pointer-events:none}
 .location-map-canvas-skeleton i{min-height:var(--size-74);border-radius:var(--radius-tile)}
 .location-map-canvas-skeleton span{position:absolute;left:50%;top:50%;width:var(--size-34);height:var(--size-34);border-radius:50%;transform:translate(-50%,-50%);background:var(--primary-200);box-shadow:var(--ring-surface)}
 @keyframes location-map-shimmer{to{transform:translateX(100%)}}

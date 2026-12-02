@@ -1,1 +1,0 @@
-Con Fudia, registra salidas con una categoría y un medio de pago. Veamos el flujo en un local de demostración.

@@ -1,1 +1,0 @@
-Revisa el aviso recibido. Verifica el medio, el importe y el remitente. Un aviso detectado todavía no es un pago confirmado en la cuenta.

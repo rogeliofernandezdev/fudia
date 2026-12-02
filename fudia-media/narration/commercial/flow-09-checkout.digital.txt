@@ -1,1 +1,0 @@
-El cajero registra el cobro de demostración por diez soles. El saldo queda en cero y el pago queda registrado.

@@ -1,1 +1,0 @@
-Abre Mi pedido. Revisa los productos, las cantidades y el total. Preparar este resumen todavía no registra un pedido.

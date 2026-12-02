@@ -39,3 +39,6 @@ fudia-pay/app/build/
 # Documentos de Word (entregables locales) y sus temporales «~$…»: nunca se versionan.
 *.docx
 ~$*
+
+# Proyecto local de producción de videos: no forma parte del despliegue ni se versiona.
+fudia-media/

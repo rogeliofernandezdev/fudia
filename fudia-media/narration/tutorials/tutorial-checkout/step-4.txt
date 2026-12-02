@@ -1,1 +1,0 @@
-Comprueba la confirmación del cobro y el saldo. La atención termina cuando la cuenta está cerrada, pagada y entregada.

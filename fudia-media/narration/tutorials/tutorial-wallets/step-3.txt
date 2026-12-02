@@ -1,1 +1,0 @@
-Confirma la asociación después de verificar el aviso. Fudia registra el pago en la cuenta; la aplicación no transfiere los fondos.

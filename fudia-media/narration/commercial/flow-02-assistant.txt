@@ -1,1 +1,0 @@
-El cliente abre el chat de su mesa. Consulta al asistente y encuentra lo que quiere pedir.

@@ -1,1 +1,0 @@
-Con Fudia, registra pedidos con sus datos de entrega. Veamos el flujo en un local de demostración.
