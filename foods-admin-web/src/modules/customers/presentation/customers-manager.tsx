@@ -78,7 +78,7 @@ function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:Custome
   <ModalHeader title={initial.id?"Editar cliente":"Nuevo cliente"} titleId="customer-dialog-title" onClose={requestClose} busy={busy} closeLabel="Cerrar"/>
   <ModalForm onSubmit={submit} noValidate inert={busy}><ModalBody className="customer-form-body">
    <div className="form-sections-flow customer-form-flow">
-    <FormSection icon="user" title="Datos del cliente" appearance="vivid" bare>
+    <FormSection icon="user" title="Datos del cliente" bare>
      <div className="form-grid customer-main-grid">
       <div className="customer-doc-row">
        <FormField label="Documento" icon={false}><Select {...register("documentType")}>{documentTypes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select></FormField>
@@ -93,7 +93,7 @@ function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:Custome
     <section className="customer-preferences" aria-label="Preferencias del cliente">
      <label className="customer-toggle">
       <input type="checkbox" {...register("vipOverride")}/>
-      <IconTile name="star" tone="warning" size="sm"/>
+      <IconTile name="star" tone="primary" size="sm"/>
       <span className="customer-toggle-copy"><b>Marcar como VIP</b><small>Destaca al cliente en el directorio</small></span>
       <span className="customer-toggle-track" aria-hidden="true"/>
      </label>

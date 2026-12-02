@@ -3,10 +3,10 @@ import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import "./reservations.css";
 import {useState} from "react";
-import {useForm,useWatch} from "react-hook-form";
+import {Controller,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Input,MoneyInput,PageHeader,Pagination,RowActionButton,Select,Status,TableSkeleton,Tabs,Textarea,ModalHeader,ModalFooter,ModalForm,ModalBody} from "@/design-system";
-import {useCurrency,useFeedback,useMoney,useSession} from "@/providers";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,InlineNotice,Input,MoneyInput,NumberStepper,PageHeader,Pagination,RowActionButton,Select,Status,TableSkeleton,Tabs,Textarea,ModalHeader,ModalFooter,ModalForm,ModalBody} from "@/design-system";
+import {useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
@@ -125,58 +125,125 @@ export function ReservationsPage(){
   </>;
 }
 
+const durationPresets=[60,90,120];
+function reservationTimeWindow(time:string,durationMinutes:number){
+  const match=/^(\d{2}):(\d{2})$/.exec(time.trim());
+  if(!match||!Number.isFinite(durationMinutes)||durationMinutes<=0)return "";
+  const start=Number(match[1])*60+Number(match[2]);
+  const end=(start+Math.round(durationMinutes))%1440;
+  const pad=(n:number)=>String(n).padStart(2,"0");
+  return `${match[1]}:${match[2]} – ${pad(Math.floor(end/60))}:${pad(end%60)}`;
+}
+function formatShortDate(isoDate:string){
+  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if(!match)return "";
+  const today=localParts(new Date()).date;
+  if(isoDate===today)return "Hoy";
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 function ReservationDialog({value:initial,tables,tablesLoading,tablesError,busy,close,save}:{value:ReservationDraft;tables:Array<{id:string;name:string;seats:number;active:boolean}>;tablesLoading:boolean;tablesError:string;busy:boolean;close:()=>void;save:(v:ReservationDraft,operationKey:string)=>void}){
   // Clave del intento: cubre el alta y también la edición de una reserva existente.
   const[operationKey]=useState(()=>newOperationKey());
+  const[confirmDiscard,setConfirmDiscard]=useState(false);
   const{
-    control,register,handleSubmit,
-    formState:{errors},
+    control,register,setValue,handleSubmit,
+    formState:{errors,isDirty,isSubmitted},
   }=useForm<ReservationDraft>({
     defaultValues:initial,
     resolver:reservationResolver,
     mode:"onSubmit",
     reValidateMode:"onChange",
   });
-  const currency=useCurrency();
-  const guests=Number(useWatch({control,name:"guests"})||0);
-  const depositEnabled=useWatch({control,name:"depositEnabled"});
+  const money=useMoney();
+  const[customerName,dateValue,timeValue,guestsValue,durationValue,tableId]=useWatch({control,name:["customerName","date","time","guests","durationMinutes","tableId"]});
+  const guests=Math.max(1,Number(guestsValue)||1);
+  const durationNum=Number(durationValue)||0;
   const eligibleTables=tables.filter(table=>table.id===initial.tableId||(table.active&&table.seats>=guests));
+  const selectedTable=tables.find(table=>table.id===tableId);
   const tablesHelp=tablesLoading?"Cargando mesas disponibles…":tablesError?"No pudimos cargar las mesas. Puedes guardar sin asignar.":!eligibleTables.length?"No hay mesas activas con capacidad suficiente.":undefined;
+  const depositLabel=initial.depositEnabled?money(Number(initial.depositAmount)):"Sin garantía";
+  const timeWindow=reservationTimeWindow(timeValue??"",durationNum);
+  const shortDate=formatShortDate(dateValue??"");
+  const summaryTitle=[customerName?.trim()||(initial.id?"Reserva":"Nueva reserva"),`${guests} ${guests===1?"persona":"personas"}`].join(" · ");
+  const hasErrors=Object.keys(errors).length>0;
+  function requestClose(){
+    if(busy)return;
+    if(isDirty){setConfirmDiscard(true);return}
+    close();
+  }
 
-  return <div className="modal-backdrop modal-overlay-in" role="presentation">
-    <Dialog onResponseClose={close} className="crud-modal reservation-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="reservation-title" aria-busy={busy}>
-      <ModalHeader title={initial.id?"Editar reserva":"Nueva reserva"} titleId="reservation-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
-      <ModalForm onSubmit={handleSubmit(v=>save(v,operationKey))} noValidate>
-        {/* Opción B aprobada 2026-11-27: sin títulos de sección, grupos por cercanía con línea fina y filas de a dos. */}
-        <ModalBody><div className="form-sections-flow">
+  return <><div className="modal-backdrop modal-overlay-in" role="presentation">
+    <Dialog onResponseClose={close} className="crud-modal reservation-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="reservation-title" aria-busy={busy||undefined}>
+      <ModalHeader title={initial.id?"Editar reserva":"Nueva reserva"} titleId="reservation-title" onClose={requestClose} busy={busy} closeLabel="Cerrar"/>
+      <ModalForm onSubmit={handleSubmit(v=>save(v,operationKey))} noValidate inert={busy}>
+        {/* Formulario corto sin FormSection ni tarjetas por sección (patrón Reajuste/Traslado): cuerpo blanco,
+            grupos por cercanía, controles táctiles (stepper y duraciones rápidas), ficha de política del local y resumen vivo. */}
+        <ModalBody><div className="form-sections-flow reservation-form-flow">
           <section className="form-section"><div className="form-section-grid">
-            <FormField label="Nombre" error={errors.customerName?.message}><Input autoFocus autoComplete="name" maxLength={180} {...register("customerName")} placeholder="Ej. Ana Pérez"/></FormField>
+            <FormField label="Nombre" error={errors.customerName?.message}><Input icon="user" autoComplete="name" maxLength={180} {...register("customerName")} placeholder="Ej. Ana Pérez"/></FormField>
             <FormField label="Teléfono" error={errors.customerPhone?.message}><Input type="tel" inputMode="tel" autoComplete="tel" maxLength={40} {...register("customerPhone")} placeholder="Ej. 999 999 999"/></FormField>
           </div></section>
           <section className="form-section reservation-schedule"><div className="form-section-grid">
             <FormField className="reservation-date" label="Fecha" icon={false} error={errors.date?.message}><Input type="date" {...register("date")}/></FormField>
             <FormField className="reservation-time" label="Hora" icon={false} error={errors.time?.message}><Input type="time" step="300" {...register("time")}/></FormField>
-            <FormField label="Personas" error={errors.guests?.message}><Input type="number" inputMode="numeric" min="1" max="100" {...register("guests")}/></FormField>
-            <FormField label="Mesa" help={tablesHelp}><Select {...register("tableId")}>
+            <FormField as="div" className="reservation-stepper" label="Personas" error={errors.guests?.message}>
+              <Controller control={control} name="guests" render={({field})=><NumberStepper label="Personas" min={1} max={100} value={Math.max(1,Number(field.value)||1)} disabled={busy} onChange={next=>field.onChange(String(next))}/>}/>
+            </FormField>
+            <FormField as="div" label="Duración de la mesa" error={errors.durationMinutes?.message}>
+              <div className="reservation-duration-row">
+                <MoneyInput symbol="min" position="after" aria-label="Duración de la mesa en minutos" aria-invalid={Boolean(errors.durationMinutes)} disabled={busy} {...register("durationMinutes")}/>
+                <div className="reservation-duration-presets" role="group" aria-label="Duraciones frecuentes">
+                  {durationPresets.map(minutes=><button key={minutes} type="button" className={`reservation-preset${durationNum===minutes?" is-active":""}`} disabled={busy} onClick={()=>setValue("durationMinutes",String(minutes),{shouldDirty:true,shouldValidate:isSubmitted})}>{minutes}</button>)}
+                </div>
+              </div>
+            </FormField>
+            <FormField className="span-2" label="Mesa" help={tablesHelp}><Select {...register("tableId")}>
               <option value="">Asignar después</option>
               {eligibleTables.map(table=><option key={table.id} value={table.id}>{table.name} · {table.seats} personas</option>)}
             </Select></FormField>
-            <FormField label="Duración de la mesa" error={errors.durationMinutes?.message}><MoneyInput symbol="min" position="after" {...register("durationMinutes")}/></FormField>
-            <FormField label="Tolerancia de llegada" error={errors.toleranceMinutes?.message}><MoneyInput symbol="min" position="after" {...register("toleranceMinutes")}/></FormField>
           </div></section>
-          <section className="form-section"><div className="form-section-grid">
-            <FormField as="div" label="Garantía"><label className="switch-row compact"><input type="checkbox" disabled={initial.depositLocked} {...register("depositEnabled")}/><span/><b>Cobrar garantía</b></label></FormField>
-            <FormField label="Importe de garantía" help={initial.depositLocked?"Ya se cobró en Caja; el importe no cambia.":undefined} error={errors.depositAmount?.message}><MoneyInput symbol={currency.symbol} position={currency.position} placeholder={depositEnabled?"0.00":"Sin costo"} disabled={!depositEnabled||initial.depositLocked} {...register("depositAmount")}/></FormField>
-          </div></section>
-          <section className="form-section"><div className="form-section-grid">
-            <FormField className="span-2" label="Notas" optional error={errors.notes?.message}><Textarea maxLength={500} rows={3} {...register("notes")} placeholder="Preferencias, ocasión o indicaciones para el equipo"/></FormField>
-          </div></section>
+          <section className="form-section">
+            <div className="reservation-policy-summary" aria-label="Política de reservas del local">
+              <dl className="reservation-policy-snapshot">
+                <div>
+                  <dt><IconTile name="clock" tone="sky" size="sm"/><span>Tolerancia de llegada</span></dt>
+                  <dd>{initial.toleranceMinutes} <small>min</small></dd>
+                </div>
+                <div className={initial.depositEnabled?"is-deposit":"is-no-deposit"}>
+                  <dt><IconTile name="wallet" tone={initial.depositEnabled?"warning":"neutral"} size="sm"/><span>Garantía</span></dt>
+                  <dd>{depositLabel}</dd>
+                </div>
+              </dl>
+              <small className="reservation-policy-caption">Política del local</small>
+            </div>
+            <FormField label="Notas" optional error={errors.notes?.message}><Textarea className="reservation-notes" maxLength={500} rows={2} {...register("notes")} placeholder="Preferencias, ocasión o indicaciones para el equipo"/></FormField>
+          </section>
+          {isSubmitted&&hasErrors&&<InlineNotice tone="danger">Revisa los campos marcados antes de guardar.</InlineNotice>}
         </div></ModalBody>
+        <div className="reservation-live-summary" role="status">
+          <div className="reservation-live-summary-left">
+            <IconTile name="calendar" tone={timeWindow?"primary":"neutral"} appearance={timeWindow?"vivid":"soft"} size="sm"/>
+            <div className="reservation-live-summary-meta">
+              <b>{summaryTitle}</b>
+              <div className="reservation-live-summary-tags">
+                <span>{shortDate||"Sin fecha"}</span>
+                <span className={`reservation-live-pill${selectedTable?" is-brand":""}`}>{selectedTable?`${selectedTable.name} (${selectedTable.seats} pers.)`:"Mesa por asignar"}</span>
+                {initial.depositEnabled&&<span className="reservation-live-pill is-warning">Garantía {depositLabel}</span>}
+              </div>
+            </div>
+          </div>
+          <div className={`reservation-live-summary-card${timeWindow?" is-ready":""}`}>
+            <span>{timeWindow?"Horario":"Sin hora"}</span>
+            <strong>{timeWindow||"--:--"}</strong>
+          </div>
+        </div>
         <ModalFooter>
-          <Button kind="ghost" onClick={close} disabled={busy}>Cancelar</Button>
+          <Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button>
           <Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
         </ModalFooter>
       </ModalForm>
     </Dialog>
-  </div>;
+  </div>
+  <ConfirmDialog open={confirmDiscard} title="¿Descartar los cambios?" description="Los datos que ingresaste no se guardarán." confirmLabel="Descartar" onCancel={()=>setConfirmDiscard(false)} onConfirm={()=>{setConfirmDiscard(false);close()}}/></>;
 }

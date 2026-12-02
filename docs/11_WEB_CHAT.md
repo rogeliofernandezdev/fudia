@@ -21,6 +21,10 @@ el atajo «Carta»; antes llegaban a la vez el logo, la carta en texto y las
 tarjetas, y resultaba redundante y confuso.
 Carta con imágenes reales del catálogo, búsqueda, Agregar, opciones de combos y
 modificadores, carrito y confirmación explícita. No se muestran precios inventados.
+La descripción del producto se guarda con el editor enriquecido del admin
+(«<p>…</p>»): la tarjeta de la carta la muestra con `plainText` y Concierge la
+convierte a texto plano al recibir la carta (`src/domain/text.py`), así ni el
+comensal ni el asistente ven etiquetas (2026-12-02).
 El QR decide mesa, mostrador o pedido del local; nunca lo decide el texto del cliente.
 
 Los pedidos de mesa/mostrador pueden registrarse sin teléfono. En mostrador se

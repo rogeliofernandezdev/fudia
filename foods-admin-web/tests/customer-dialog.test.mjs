@@ -20,15 +20,15 @@ test("Nuevo cliente organiza identidad, preferencias visibles y dirección opcio
   assert.match(dialog,/<ModalForm onSubmit=\{submit\} noValidate inert=\{busy\}>/);
   assert.match(dialog,/title="¿Descartar los cambios\?"/);
 
-  // Cabecera de sección vivid, documento sin icono duplicado, sin autoFocus en táctil e icono semántico en Nombre/Razón social.
-  assert.match(dialog,/<FormSection icon="user" title="Datos del cliente" appearance="vivid" bare>/);
+  // Cabecera de sección suave en primary, documento sin icono duplicado, sin autoFocus en táctil e icono semántico en Nombre/Razón social.
+  assert.match(dialog,/<FormSection icon="user" title="Datos del cliente" bare>/);
   assert.match(dialog,/<FormField label="Documento" icon=\{false\}>/);
   assert.doesNotMatch(dialog,/\bautoFocus\b/);
   assert.match(dialog,/icon=\{isCompany\?"building":"user"\}/);
 
   // Preferencias (VIP y WhatsApp) salen de Dirección de entrega y usan tonos semánticos del sistema.
   assert.match(dialog,/<section className="customer-preferences" aria-label="Preferencias del cliente">/);
-  assert.match(dialog,/<IconTile name="star" tone="warning" size="sm"\/>/);
+  assert.match(dialog,/<IconTile name="star" tone="primary" size="sm"\/>/);
   assert.match(dialog,/<IconTile name="whatsapp" tone="digital" size="sm"\/>/);
 
   // Dirección de entrega es progresiva con FormDisclosure, pasa addressError a LocationMap y permite limpiarla.

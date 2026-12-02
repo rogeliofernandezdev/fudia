@@ -26,17 +26,23 @@ heredado sticky ni márgenes negativos. Cabecera y acciones conservan los estilo
 compartidos. La precarga viene del backend: Perú tiene Efectivo, Tarjeta, Yape y
 Plin; los demás países, Efectivo y Tarjeta.
 
-El modal de Locales muestra «Datos del local» solo en la cabecera. Los campos
-generales comienzan directamente; `LocationMap` aporta su propia etiqueta
-«Dirección del local» y recibe `addressError`, sin otro `FormField` que la
-repita. El bloque fiscal conserva un único rótulo visible «Perfil fiscal» y
-su sección mantiene el nombre accesible «Configuración fiscal».
+El modal de Locales sigue el patrón de *Nuevo cliente*: cuerpo blanco (`surface`)
+con `FormSection` suave en `primary` para «Datos del local» (dos filas 3×2 con
+tercera columna `.78fr` alineada y `Fecha de apertura` con `icon={false}`) y
+«Ubicación» (`LocationMap` con barra `.location-place-bar` de estado y limpieza
+del pin), más tres secciones plegables `FormDisclosure` con resumen vivo a la
+derecha (`Reservas`, `Propinas` con `ChoiceGroup` + toggles táctiles y `Delivery`
+con QR enmarcado). `Reservas` concentra la política global de tolerancia (`min`)
+y garantía del local, evitando pedir esos valores en cada reserva. El estado
+real (`Activo`/`Inactivo`) va en `ModalFooter`.
 
 `GeographicFields` añade departamento, provincia y distrito del catálogo INEI
-remoto en Ubicación y Primer local. Sus tres columnas se apilan desde 600 px,
-con carga, error recuperable y vacío explícitos. Plataforma reutiliza el mismo
-catálogo en Distritos de atención: departamento y provincia filtran la lista y
-cada casilla marca un distrito. Los marcados se conservan al cambiar de provincia. El modal de central usa `ModalForm`, `ModalBody` y `ModalFooter`.
+remoto en Ubicación y Primer local, los tres sin icono interior (`Distrito` con
+`icon={false}`) para mantener simetría visual. Sus tres columnas se apilan desde
+600 px, con carga, error recuperable y vacío explícitos. Plataforma reutiliza el
+mismo catálogo en Distritos de atención: departamento y provincia filtran la
+lista y cada casilla marca un distrito. Los marcados se conservan al cambiar de
+provincia. El modal de central usa `ModalForm`, `ModalBody` y `ModalFooter`.
 Usa `ModalForm` + `ModalBody` + `ModalFooter`: el mapa y sus controles quedan
 dentro del cuerpo desplazable y recortado, separados del pie. El formulario
 no usa el footer sticky heredado que permitía superponer controles del mapa

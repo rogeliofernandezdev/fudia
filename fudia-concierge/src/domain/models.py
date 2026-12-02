@@ -4,8 +4,9 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from src.domain.text import plain_text
 from src.domain.web_chat import WebAction
 from src.domain.whatsapp import RestaurantSelection, VerifiedCustomer, WhatsAppProvider
 
@@ -61,6 +62,12 @@ class MenuItem(BaseModel):
     # Porciones o unidades que quedan hoy; None si el producto no controla cantidad.
     remaining: Decimal | None = None
 
+    @field_validator("description", mode="before")
+    @classmethod
+    def _plain_description(cls, value: str | None) -> str:
+        # El admin guarda la descripción como HTML («<p>…</p>»); aquí solo viaja texto.
+        return plain_text(value)
+
 
 class ReplyImage(BaseModel):
     url: str
@@ -97,6 +104,12 @@ class ComboDetail(BaseModel):
     price: Decimal
     imageUrl: str | None = None
     groups: list[ComboGroup] = Field(default_factory=list)
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _plain_description(cls, value: str | None) -> str:
+        # El admin guarda la descripción como HTML («<p>…</p>»); aquí solo viaja texto.
+        return plain_text(value)
 
 
 class ModifierOption(BaseModel):

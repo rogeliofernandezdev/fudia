@@ -35,39 +35,71 @@
 
 /* Locales › Editar local: pestañas «Datos» y «Dispositivos de pago» bajo la
    cabecera. El formulario se oculta (sin desmontarse) para no perder cambios
-   sin guardar al revisar los dispositivos. */
-.crud-modal.location-dialog>div.location-dialog-tabs{flex:none;overflow:visible;padding:var(--space-3) var(--space-6) var(--space-1);background:var(--surface)}
+   sin guardar al revisar los dispositivos. Cuerpo blanco estándar sin tarjetas
+   envolviendo cada sección; separadores limpios con `.form-section+.form-section`. */
+.crud-modal.location-dialog>div.location-dialog-tabs{flex:none;overflow:visible;padding:var(--space-2-5) var(--space-6);border-bottom:var(--stroke-1) solid var(--line);background:var(--cloud-50)}
 .crud-modal.location-dialog>.modal-form[hidden]{display:none}
-.location-dialog-tabs .ds-tabs{width:100%}
-/* Modal amplio (size-lg, 880 px) con una sola grilla de 3 columnas y sin
-   huecos: Datos en 3×2 (Nombre · Perfil fiscal · Zona horaria / Teléfono ·
-   Horario · Fecha); Ubicación con departamento, provincia y distrito sobre las
-   mismas columnas y el mapa a todo el ancho; Propinas con Funcionamiento en 2
-   columnas y Porcentaje en 1 (desactivadas, Funcionamiento ocupa la fila);
-   Delivery sobre las mismas columnas: QR en la primera y, a su lado y
-   alineadas arriba, las tres acciones apiladas en la segunda. */
+.location-dialog-tabs .ds-tabs{width:fit-content;max-width:100%}
+.location-dialog-body,.location-devices-body{padding:var(--space-5) var(--space-6) var(--space-6);background:var(--surface)}
+.location-form-flow{gap:var(--space-5)}
+.location-section-note{margin:0;color:var(--ink-500);font-size:var(--font-size-label);line-height:var(--line-height-normal)}
+/* Modal amplio (size-lg, 880 px) con el mismo patrón de Nuevo cliente: Datos del local en 3×2
+   (tercera columna .78fr alineada), Ubicación con barra de estado del pin y bloques operativos
+   (Reservas, Propinas, Delivery) como FormDisclosure plegables con resumen vivo a la derecha. */
 .form-grid.location-form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.location-row-identity{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.07fr) minmax(0,.78fr);gap:var(--space-4);align-items:start}
+.location-row-schedule{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.4fr) minmax(0,.78fr);gap:var(--space-4);align-items:start}
+.location-map-stack{display:grid;gap:var(--space-2);min-width:0}
+.location-place-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--space-3);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);background:var(--surface);transition:var(--transition-surface)}
+.location-place-bar.is-located{border-color:var(--brand-200);background:var(--brand-50)}
+.location-place-status{display:inline-flex;align-items:center;gap:var(--space-1-5);min-width:0;color:var(--brand-800);font-size:var(--font-size-label);font-weight:var(--weight-semibold);line-height:var(--line-height-snug)}
+.location-place-status>svg{flex:none;color:var(--brand-600)}
+.location-place-status.is-muted{color:var(--ink-500);font-weight:var(--weight-regular)}
+.location-place-status.is-muted>svg{color:var(--ink-400)}
+.location-place-clear{display:inline-flex;align-items:center;min-height:var(--size-28);padding:0 var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:var(--danger-600);font-size:var(--font-size-label);font-weight:var(--weight-semibold);cursor:pointer;transition:var(--transition-surface),var(--transition-press)}
+.location-place-clear:active:not(:disabled){transform:scale(var(--press-scale))}
+.location-place-clear:disabled{cursor:not-allowed;opacity:var(--opacity-disabled)}
+.location-disclosures{display:grid;gap:var(--space-2-5);padding-top:var(--space-5);border-top:var(--stroke-1) solid var(--line)}
+.location-disclosure{margin-top:0}
+.location-summary-pill{display:inline-flex;align-items:center;padding:var(--space-0-5) var(--space-2-5);border-radius:var(--radius-pill);background:var(--cloud-100);color:var(--ink-600);font-size:var(--font-size-label);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;line-height:var(--line-height-snug)}
+.location-summary-pill.is-primary{background:var(--primary-100);color:var(--primary-700)}
+.location-summary-pill.is-brand{background:var(--brand-100);color:var(--brand-700)}
+.location-summary-pill.is-warning{background:var(--warning-100);color:var(--warning-800)}
+.location-summary-pill.is-digital{background:var(--digital-100);color:var(--digital-700)}
+.location-disclosure-panel{display:grid;gap:var(--space-3-5);padding:var(--space-4);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-25)}
+.location-toggle{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) var(--size-36);align-items:center;gap:var(--space-3);min-height:var(--size-56);padding:var(--space-3) var(--space-3-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--surface);cursor:pointer;transition:var(--transition-surface)}
+.location-toggle>input{position:absolute;opacity:0;width:var(--size-1);height:var(--size-1);margin:0;pointer-events:none}
+.location-toggle-copy{display:grid;gap:var(--space-0-5);min-width:0}
+.location-toggle-copy>b{color:var(--ink-950);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:var(--line-height-snug)}
+.location-toggle-copy>small{color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-regular);line-height:var(--line-height-snug)}
+.location-toggle-track{display:block;width:var(--size-36);height:var(--size-22);padding:var(--space-0-5);border-radius:var(--radius-pill);background:var(--line-strong);transition:background-color var(--duration-fast) var(--easing-out)}
+.location-toggle-track::after{content:"";display:block;width:var(--size-18);height:var(--size-18);border-radius:var(--radius-pill);background:var(--surface);box-shadow:var(--elevation-1);transition:transform var(--duration-base) var(--easing-out)}
+.location-toggle:has(input:checked){border-color:var(--primary-300);background:var(--primary-50)}
+.location-toggle:has(input:checked) .location-toggle-track{background:var(--primary-600)}
+.location-toggle.is-warning:has(input:checked){border-color:var(--warning-200);background:var(--warning-50)}
+.location-toggle.is-warning:has(input:checked) .location-toggle-track{background:var(--warning-500)}
+.location-toggle:has(input:checked) .location-toggle-track::after{transform:translateX(var(--size-14))}
+.location-toggle:has(input:focus-visible){outline:var(--stroke-2) solid var(--primary-600);outline-offset:var(--space-0-5)}
+.location-toggle:has(input:disabled){cursor:not-allowed;opacity:var(--opacity-disabled)}
+.location-reservations-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .location-dialog .geographic-fields-grid{gap:var(--space-4)}
-.location-dialog .tip-settings-form{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--space-4)}
-.location-dialog .tip-settings-form>:first-child{grid-column:span 2}
-.location-dialog .tip-settings-form:not(:has(>:nth-child(3)))>:first-child{grid-column:1/-1}
-.location-dialog .tip-settings-form>:is(.tip-checkbox,.tip-channels,.tip-help){grid-column:1/-1}
-.location-dialog .delivery-link{gap:var(--space-1-5)}
-.location-dialog .delivery-link-content{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:var(--space-4)}
-.location-dialog .delivery-link-preview{justify-content:flex-start;padding-block:0}
-.location-dialog .delivery-link-actions{grid-template-columns:minmax(0,1fr)}
+@media (hover:hover) and (pointer:fine){
+ .location-toggle:hover:not(:has(input:disabled,input:checked)){border-color:var(--primary-200);background:var(--primary-25)}
+ .location-toggle.is-warning:hover:not(:has(input:disabled,input:checked)){border-color:var(--warning-200);background:var(--warning-50)}
+ .location-place-clear:hover:not(:disabled){background:var(--danger-50)}
+}
 /* Tableta: 2 columnas (con 3 el horario se corta); Datos queda en 2×3. */
 @media (600px<width<=760px){
  .form-grid.location-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .location-dialog .tip-settings-form{grid-template-columns:repeat(2,minmax(0,1fr))}
- .location-dialog .tip-settings-form>:first-child{grid-column:auto}
- .location-dialog .delivery-link-content{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .location-row-identity,.location-row-schedule{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .location-row-schedule>:nth-child(2){grid-column:1/-1}
 }
 @media (width<=600px){
  .crud-modal.location-dialog>div.location-dialog-tabs{padding-inline:var(--space-4)}
+ .location-dialog-tabs .ds-tabs{width:100%}
+ .location-dialog-body,.location-devices-body{padding:var(--space-4)}
  .form-grid.location-form-grid{grid-template-columns:minmax(0,1fr)}
- .location-dialog .tip-settings-form{grid-template-columns:minmax(0,1fr)}
- .location-dialog .tip-settings-form>:first-child{grid-column:auto}
- .location-dialog .delivery-link-content{grid-template-columns:minmax(0,1fr)}
- .location-dialog .delivery-link-preview{justify-content:center}
+ .location-row-identity,.location-row-schedule,.location-reservations-grid{grid-template-columns:minmax(0,1fr)}
+ .location-disclosure-panel{padding:var(--space-3)}
+ .location-place-clear{min-height:var(--size-44)}
 }

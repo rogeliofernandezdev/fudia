@@ -2,7 +2,7 @@
 import {useState} from "react";
 import QrImage from "next/image";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,ErrorState,FormSection,Skeleton} from "@/design-system";
+import {Button,ConfirmDialog,ErrorState,FormDisclosure,Skeleton} from "@/design-system";
 import {readCssToken} from "@/design-system/theme";
 import {useFeedback} from "@/providers";
 import {publicConciergePath} from "@/shared/routing/page-routes";
@@ -18,12 +18,7 @@ const loadQRCode=()=>import("qrcode").then(module=>module.default);
  * Fudia son globales (Plataforma); el enlace se genera al instante.
  */
 export function LocationDeliverySection({locationId,locationName,disabled,editable}:{locationId:string;locationName:string;disabled?:boolean;editable:boolean}){
-  return <FormSection icon="motorbike" tone="teal" title="Delivery" bare>
-    <DeliveryLinkPanel locationId={locationId} locationName={locationName} editable={editable} disabled={disabled}/>
-  </FormSection>;
-}
-
-function DeliveryLinkPanel({locationId,locationName,editable,disabled}:{locationId:string;locationName:string;editable:boolean;disabled?:boolean}){
+  const[open,setOpen]=useState(false);
   const{notify}=useFeedback();
   const client=useQueryClient();
   const link=useQuery({queryKey:["delivery-link",locationId],queryFn:()=>getDeliveryLink(locationId),retry:false,refetchOnWindowFocus:false});
@@ -39,11 +34,12 @@ function DeliveryLinkPanel({locationId,locationName,editable,disabled}:{location
     onMutate:()=>hasDeliveryLink(link.data),
     onError:e=>notify({tone:"danger",title:"No se pudo generar el QR",message:e.message}),
   });
+  const active=hasDeliveryLink(link.data);
   const url=hasDeliveryLink(link.data)&&origin?`${origin}${publicConciergePath(link.data.token)}`:"";
   const qr=useQuery({
     queryKey:["delivery-qr",url],
     queryFn:()=>createDeliveryQr(url),
-    enabled:Boolean(url),staleTime:Infinity,retry:false,refetchOnWindowFocus:false,
+    enabled:open&&Boolean(url),staleTime:Infinity,retry:false,refetchOnWindowFocus:false,
   });
   const download=useMutation({
     mutationFn:async()=>{
@@ -57,26 +53,40 @@ function DeliveryLinkPanel({locationId,locationName,editable,disabled}:{location
     onSuccess:()=>notify({tone:"success",title:"Enlace copiado",message:"Pégalo donde tus clientes te encuentran."}),
     onError:()=>notify({tone:"danger",title:"No se pudo copiar",message:"Revisa el permiso de portapapeles de tu navegador y vuelve a intentarlo."}),
   });
-  return <div className="delivery-link">
-    <h4 className="delivery-link-title">QR para hacer pedidos</h4>
-    {link.isLoading?<Skeleton height="var(--control-height)"/>
-    :link.isError?<ErrorState title="No pudimos cargar el QR" text={link.error.message} onRetry={()=>void link.refetch()} retrying={link.isFetching}/>
-    :url?<div className="delivery-link-content">
-      <div className="delivery-link-preview" aria-busy={qr.isFetching}>
-        {qr.isError?<ErrorState title="No pudimos preparar la imagen del QR" text={qr.error.message} onRetry={()=>void qr.refetch()} retrying={qr.isFetching}/>
-        :qr.data?<QrImage className="delivery-link-qr" src={qr.data} width={200} height={200} alt={`QR para pedir delivery o recojo en ${locationName}`} unoptimized/>
-        :<div role="status" aria-label="Preparando imagen del QR"><Skeleton className="delivery-link-qr" width="var(--size-200)" height="var(--size-200)"/></div>}
-      </div>
-      <div className="delivery-link-actions">
-        <Button kind="secondary" icon="download" disabled={disabled||rotate.isPending||download.isPending||!qr.data} loading={download.isPending} onClick={()=>download.mutate()}>{download.isPending?"Descargando QR…":"Descargar QR"}</Button>
-        <Button kind="secondary" icon="link" disabled={disabled||rotate.isPending||copy.isPending} loading={copy.isPending} onClick={()=>copy.mutate()}>{copy.isPending?"Copiando enlace…":"Copiar enlace"}</Button>
-        {editable&&<Button kind="danger-outline" icon="refresh" disabled={disabled||rotate.isPending||download.isPending} onClick={()=>setConfirm(true)}>Regenerar QR</Button>}
+  const summaryText=link.isLoading?"Cargando…":link.isError?"No disponible":active?"QR activo":"Sin QR";
+  const summary=<span className={`delivery-summary-pill${active?" is-digital":""}`}>{summaryText}</span>;
+  return <FormDisclosure className="location-disclosure" title="Delivery" summary={summary} open={open} onToggle={()=>setOpen(v=>!v)}>
+    <div className="delivery-disclosure-panel">
+      <div className="delivery-link">
+        {link.isLoading?<Skeleton height="var(--control-height)"/>
+        :link.isError?<ErrorState title="No pudimos cargar el QR" text={link.error.message} onRetry={()=>void link.refetch()} retrying={link.isFetching}/>
+        :url?<div className="delivery-link-content">
+          <div className="delivery-link-preview" aria-busy={qr.isFetching}>
+            {qr.isError?<ErrorState title="No pudimos preparar la imagen del QR" text={qr.error.message} onRetry={()=>void qr.refetch()} retrying={qr.isFetching}/>
+            :qr.data?<QrImage className="delivery-link-qr" src={qr.data} width={200} height={200} alt={`QR para pedir delivery o recojo en ${locationName}`} unoptimized/>
+            :<div role="status" aria-label="Preparando imagen del QR"><Skeleton className="delivery-link-qr" width="var(--size-200)" height="var(--size-200)"/></div>}
+          </div>
+          <div className="delivery-link-side">
+            <div className="delivery-link-copy">
+              <div className="delivery-link-head"><h4 className="delivery-link-title">QR para hacer pedidos</h4><span className="delivery-channel-badge">Canal digital</span></div>
+              <p className="delivery-link-empty">Tus clientes escanean este código o abren el enlace para pedir delivery o recojo directo a este local.</p>
+            </div>
+            <div className="delivery-link-actions">
+              <Button kind="secondary" icon="download" disabled={disabled||rotate.isPending||download.isPending||!qr.data} loading={download.isPending} onClick={()=>download.mutate()}>{download.isPending?"Descargando QR…":"Descargar QR"}</Button>
+              <Button kind="secondary" icon="link" disabled={disabled||rotate.isPending||copy.isPending} loading={copy.isPending} onClick={()=>copy.mutate()}>{copy.isPending?"Copiando enlace…":"Copiar enlace"}</Button>
+              {editable&&<Button kind="danger-outline" icon="refresh" disabled={disabled||rotate.isPending||download.isPending} onClick={()=>setConfirm(true)}>Regenerar QR</Button>}
+            </div>
+          </div>
+        </div>
+        :editable?<div className="delivery-link-generate">
+          <p className="delivery-link-empty">Genera el QR y el enlace directo para recibir pedidos de delivery o recojo en este local.</p>
+          <Button kind="secondary" icon="qr" disabled={disabled||rotate.isPending} loading={rotate.isPending} onClick={()=>rotate.mutate()}>Generar QR</Button>
+        </div>
+        :<p className="delivery-link-empty">Aún no hay QR de delivery.</p>}
+        <ConfirmDialog open={confirm} title="Regenerar QR" subject={{label:"Local",name:locationName}} description="El QR y el enlace actuales dejarán de abrir el chat del local." tone="danger" confirmLabel="Regenerar QR" pending={rotate.isPending} onCancel={()=>setConfirm(false)} onConfirm={()=>rotate.mutate()}/>
       </div>
     </div>
-    :editable?<Button kind="secondary" icon="qr" disabled={disabled||rotate.isPending} loading={rotate.isPending} onClick={()=>rotate.mutate()}>Generar QR</Button>
-    :<p className="delivery-link-empty">Aún no hay QR de delivery.</p>}
-    <ConfirmDialog open={confirm} title="Regenerar QR" subject={{label:"Local",name:locationName}} description="El QR y el enlace actuales dejarán de abrir el chat del local." tone="danger" confirmLabel="Regenerar QR" pending={rotate.isPending} onCancel={()=>setConfirm(false)} onConfirm={()=>rotate.mutate()}/>
-  </div>;
+  </FormDisclosure>;
 }
 
 async function createDeliveryQr(url:string){

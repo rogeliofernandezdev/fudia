@@ -581,17 +581,25 @@ test("reservas respeta el contrato de formularios y jerarquia del modal",()=>{
   assert.ok(read("src/providers/providers.tsx").includes("<TooltipLayer/>"),"La capa global muestra acciones y ayudas sobre los modales");
   const modalStart=page.indexOf("function ReservationDialog");
   const modal=page.slice(modalStart);
-  // Formulario corto sin títulos de sección (opción B, 2026-11-27): grupos por cercanía y filas de a dos.
-  assert.equal(modal.includes("<FormSection"),false,"La reserva no usa secciones con título: es un formulario corto");
-  assert.ok((modal.match(/<section className="form-section/g)||[]).length===4,"Cuatro grupos sin título: cliente, agenda, garantía y notas");
+  // Formulario corto sin FormSection ni tarjetas por sección (opción B + política centralizada en Locales):
+  assert.equal(modal.includes("<FormSection"),false,"La reserva es un formulario corto: no usa FormSection ni iconos de sección");
+  assert.ok((modal.match(/<section className="form-section/g)||[]).length===3,"Tres grupos por cercanía sobre cuerpo blanco: cliente, agenda y política/notas");
+  assert.match(modal,/label="Nombre"[^>]*><Input icon="user"/,"Nombre usa icono de cliente en vez de lápiz");
+  assert.match(modal,/title="¿Descartar los cambios\?"/,"protege cambios sin guardar");
   assert.equal(/<label>\s*\n/.test(modal)||modal.includes("FieldLabel"),false,"Cada campo usa FormField, sin etiquetas sueltas ni ayudas escondidas en la «i»");
-  const order=["label=\"Nombre\"","label=\"Teléfono\"","label=\"Fecha\"","label=\"Hora\"","label=\"Personas\"","label=\"Mesa\"","label=\"Duración de la mesa\"","label=\"Tolerancia de llegada\"","label=\"Garantía\"","label=\"Importe de garantía\"","label=\"Notas\""].map(label=>modal.indexOf(label));
+  const order=["label=\"Nombre\"","label=\"Teléfono\"","label=\"Fecha\"","label=\"Hora\"","label=\"Personas\"","label=\"Duración de la mesa\"","label=\"Mesa\"","className=\"reservation-policy-summary\"","label=\"Notas\""].map(label=>modal.indexOf(label));
   assert.ok(order.every((index,i)=>index>=0&&(i===0||index>order[i-1])),"Filas de a dos en el orden aprobado");
   assert.match(modal,/label="Fecha" icon=\{false\}[^>]*><Input type="date"/,"La fecha nativa no repite icono propio");
   assert.match(modal,/label="Hora" icon=\{false\}[^>]*><Input type="time"/,"La hora nativa no repite icono propio");
   assert.equal(modal.includes("Luego pasa a «No asistió»."),false,"Sin ayudas sueltas bajo una sola columna");
+  assert.ok(modal.includes("<NumberStepper label=\"Personas\""),"Personas usa NumberStepper táctil");
+  assert.ok(modal.includes("reservation-duration-presets"),"Duración ofrece accesos rápidos en un toque");
   assert.ok(modal.includes('symbol="min" position="after"'),"Los minutos van como sufijo del campo");
-  assert.ok(modal.includes('{...register("depositEnabled")}')&&modal.includes('placeholder={depositEnabled?"0.00":"Sin costo"} disabled={!depositEnabled||initial.depositLocked}'),"La garantía comparte fila con su importe, deshabilitado con «Sin costo» mientras está apagada");
+  assert.doesNotMatch(modal,/register\("toleranceMinutes"\)|register\("depositEnabled"\)|register\("depositAmount"\)/,"Tolerancia y garantía se configuran una sola vez en Locales, no en cada reserva");
+  assert.ok(modal.includes("Política del local"),"La reserva informa la política aplicada en solo lectura");
+  assert.ok(css.includes(".reservation-policy-summary{")&&css.includes("background:var(--cloud-50)"),"Ficha de política del local sobre cloud-50 (patrón Reajuste)");
+  assert.ok(modal.includes('tone="sky"')&&modal.includes('tone={initial.depositEnabled?"warning":"neutral"}'),"Tolerancia (sky) y Garantía (warning/neutral) coinciden con Detalle de reserva");
+  assert.ok(modal.includes('className="reservation-live-summary"')&&css.includes(".reservation-live-summary-card.is-ready{border-color:var(--primary-200);background:var(--primary-100)"),"Franja de resumen en vivo anclada sobre el pie con horario calculado (patrón Traslado)");
   assert.ok(read("src/modules/operations/reservations/presentation/reservations.css").includes(".reservation-modal{width:min(var(--size-720),100%)}"),"Mismo ancho que «Nuevo gasto»");
   assert.ok(css.includes(".reservation-schedule .form-section-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"),"En móvil Fecha y Hora comparten fila");
   assert.ok(page.includes('{busy?"Guardando…":"Guardar"}'),"El CTA usa el texto estandar Guardar");
@@ -611,7 +619,7 @@ test("la garantía de reserva se cobra en Caja y se descuenta en Cobros (maqueta
   assert.ok(page.includes('item.depositStatus==="pending"&&["pending","confirmed"].includes(item.status)')&&page.includes('<IconButton icon="wallet" label="Cobrar garantía"'),"«Cobrar garantía» solo para reservas abiertas con la garantía por cobrar");
   assert.ok(page.includes('(item.status==="seated"||item.status==="attended")&&item.depositStatus==="paid"')&&page.includes('<IconButton icon="undo" label="Devolver garantía"'),"Una reserva en mesa o que asistió con garantía sin descontar puede devolverla");
   assert.ok(page.includes('<Tabs label="Qué hacer con la garantía"')&&page.includes('{value:"refund",label:"Devolver"')&&page.includes('{value:"retain",label:"Retener"'),"Cancelar con garantía cobrada decide entre devolverla o retenerla");
-  assert.ok(page.includes("disabled={initial.depositLocked}"),"Una garantía ya cobrada no cambia de importe al editar");
+  assert.doesNotMatch(page.slice(page.indexOf("function ReservationDialog")),/register\("depositAmount"\)/,"El importe de la garantía viene de la configuración del local y no se edita en la reserva");
   // PostgreSQL manda «+00» sin minutos: «Espera hasta» y Editar leen startsAt con el parser tolerante (2026-11-27).
   assert.equal(page.includes("new Date(item.startsAt)"),false,"startsAt nunca se lee con new Date directo");
   assert.ok(page.includes("parseReservationDate(item.startsAt)"),"Reservas normaliza el desfase horario del API");

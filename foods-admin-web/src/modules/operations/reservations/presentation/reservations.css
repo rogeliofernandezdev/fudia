@@ -16,13 +16,64 @@
   .reservations-table .table-actions button.reservation-action-deposit:hover:not(:disabled){background:var(--warning-200);border-color:var(--warning-500)}
 }
 
-/* Mismo ancho que «Nuevo gasto»: las filas de a dos caben sin desplazarse en escritorio. */
+/* Mismo ancho que «Nuevo gasto»: cuerpo blanco estándar, controles táctiles (stepper y duraciones),
+   ficha de política del local (patrón Reajuste) y franja de resumen en vivo sobre el pie (patrón Traslado). */
 .reservation-modal{width:min(var(--size-720),100%)}
+.reservation-form-flow{padding-top:var(--space-2);gap:var(--space-4)}
+.reservation-stepper .ds-stepper{display:grid;width:100%;grid-template-columns:var(--control-height) minmax(0,1fr) var(--control-height)}
+.reservation-duration-row{display:flex;align-items:center;gap:var(--space-1-5);min-width:0}
+.reservation-duration-row>.money-input{flex:1;min-width:0}
+.reservation-duration-presets{display:inline-flex;flex:none;align-items:center;gap:var(--space-1)}
+.reservation-preset{min-width:var(--size-38);height:var(--control-height);padding:0 var(--space-2);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:var(--ink-600);font-size:var(--font-size-label);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;cursor:pointer;transition:var(--transition-surface),var(--transition-press)}
+.reservation-preset.is-active{border-color:var(--primary-300);background:var(--primary-100);color:var(--primary-700)}
+.reservation-preset:active:not(:disabled){transform:scale(var(--press-scale))}
+.reservation-preset:disabled{cursor:not-allowed;opacity:var(--opacity-disabled)}
+/* Política del local en solo lectura: ficha de dos columnas sobre cloud-50 (patrón Reajuste + Detalle de reserva). */
+.reservation-policy-summary{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--cloud-50)}
+.reservation-policy-snapshot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.reservation-policy-snapshot>div{display:grid;gap:var(--space-1-5);min-width:0;padding:0 var(--space-3-5)}
+.reservation-policy-snapshot>div:first-child{padding-left:0}
+.reservation-policy-snapshot>div:last-child{padding-right:0}
+.reservation-policy-snapshot>div+div{border-left:var(--stroke-1) solid var(--line)}
+.reservation-policy-snapshot dt{display:flex;align-items:center;gap:var(--space-2);color:var(--ink-600);font-size:var(--font-size-label);font-weight:var(--modal-label-weight)}
+.reservation-policy-snapshot dd{margin:0;color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight);overflow-wrap:anywhere}
+.reservation-policy-snapshot>div.is-deposit dd{color:var(--warning-800)}
+.reservation-policy-snapshot>div.is-no-deposit dd{color:var(--ink-600);font-weight:var(--weight-semibold)}
+.reservation-policy-snapshot dd small{color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-semibold)}
+.reservation-policy-caption{color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-medium)}
+.reservation-notes.ds-textarea{min-height:var(--size-72)}
+/* Franja de resumen en vivo anclada sobre el pie (patrón Transferir a otro local). */
+.reservation-live-summary{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-3) var(--space-6);border-top:var(--stroke-1) solid var(--line);background:var(--surface)}
+.reservation-live-summary-left{display:flex;align-items:center;gap:var(--space-3);min-width:0}
+.reservation-live-summary-meta{display:grid;gap:var(--space-1);min-width:0}
+.reservation-live-summary-meta>b{color:var(--ink-950);font-size:var(--font-size-base);font-weight:var(--weight-bold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reservation-live-summary-tags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1-5);color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-medium)}
+.reservation-live-pill{display:inline-flex;align-items:center;padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);background:var(--cloud-100);color:var(--ink-600);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);line-height:var(--line-height-snug)}
+.reservation-live-pill.is-brand{background:var(--brand-100);color:var(--brand-700)}
+.reservation-live-pill.is-warning{background:var(--warning-100);color:var(--warning-800)}
+.reservation-live-summary-card{display:flex;align-items:center;gap:var(--space-2-5);padding:var(--space-2) var(--space-3-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-100);color:var(--ink-600);white-space:nowrap}
+.reservation-live-summary-card.is-ready{border-color:var(--primary-200);background:var(--primary-100);color:var(--primary-700)}
+.reservation-live-summary-card>span{font-size:var(--font-size-label);font-weight:var(--weight-semibold)}
+.reservation-live-summary-card>strong{font-size:var(--font-size-md);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-none)}
+@media (hover:hover) and (pointer:fine){
+  .reservation-preset:hover:not(:disabled):not(.is-active){border-color:var(--primary-200);background:var(--primary-25);color:var(--primary-700)}
+}
 
 /* Fecha y Hora comparten fila también en móvil: son un solo dato. */
 @media (width<=600px){
   .reservation-schedule .form-section-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .reservation-schedule .form-section-grid>:not(.reservation-date):not(.reservation-time){grid-column:1/-1}
+  .reservation-duration-row{flex-wrap:wrap}
+  .reservation-duration-presets{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .reservation-preset{min-height:var(--size-44)}
+  .reservation-policy-summary{padding:var(--space-3) var(--space-3-5)}
+  .reservation-policy-snapshot{grid-template-columns:minmax(0,1fr)}
+  .reservation-policy-snapshot>div{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0}
+  .reservation-policy-snapshot>div:first-child{padding-top:0}
+  .reservation-policy-snapshot>div:last-child{padding-bottom:0}
+  .reservation-policy-snapshot>div+div{border-top:var(--stroke-1) solid var(--line);border-left:0}
+  .reservation-live-summary{flex-direction:column;align-items:stretch;gap:var(--space-2);padding:var(--space-3) var(--space-4)}
+  .reservation-live-summary-card{justify-content:space-between}
 }
 
 /* Cobrar garantía (maqueta aprobada 2026-11-26): el importe es el protagonista en un resumen

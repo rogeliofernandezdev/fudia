@@ -6,6 +6,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {IconAdjustmentsHorizontal,IconCheck,IconChecks,IconChefHat,IconDotsVertical,IconMapPin,IconMenu2,IconNote,IconPlus,IconReceipt,IconRoute,IconSend2,IconShoppingBag,IconTrash,IconX} from "@tabler/icons-react";
 import {Button,Input,ModalBody,ModalFooter,ModalHeader,Skeleton} from "@/design-system";
 import {Dialog} from "@/design-system/dialog";
+import {plainText} from "@/shared/format/plain-text";
 import type {ChatAction,ChatInput,ChatMessage,ChatProduct,ProductOptions} from "../domain/types";
 import {loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
 import {OrderTracking} from "./order-tracking";
@@ -171,7 +172,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
               {/* La clave cambia con la cantidad: la insignia se vuelve a montar y confirma cada «Agregar» con un pequeño rebote. */}
               {added>0&&<span key={added} className="restaurant-chat-food-qty"><span className="sr-only">En tu pedido: </span>{added}×</span>}
             </div>
-            <div className="restaurant-chat-food-copy">{item.categoryName&&<span>{item.categoryName}</span>}<h3>{item.name}</h3>{item.description&&<p>{item.description}</p>}</div>
+            <div className="restaurant-chat-food-copy">{item.categoryName&&<span>{item.categoryName}</span>}<h3>{item.name}</h3>{plainText(item.description)&&<p>{plainText(item.description)}</p>}</div>
             <div className="restaurant-chat-food-foot"><strong>{currency} {Number(item.price).toFixed(2)}</strong>{available?<button type="button" className="restaurant-chat-add" disabled={disabled} aria-label={`${choose?"Elegir opciones de":"Agregar"} ${item.name}`} onClick={()=>add(item)}>{choose?<IconAdjustmentsHorizontal size={18}/>:<IconPlus size={18}/>}{choose?"Elegir":"Agregar"}</button>:<span className="restaurant-chat-food-out">No disponible</span>}</div>
           </article>;
         })}</div>}

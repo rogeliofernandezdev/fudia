@@ -28,7 +28,7 @@ export function GeographicFields({value,onChange,disabled=false,error}:{value:st
     <FormField label="Provincia">{department&&provinces.isPending?<Skeleton height="var(--control-height)"/>:<Select aria-label="Provincia" value={province} disabled={disabled||!department} onChange={event=>choose(event.target.value||department,provinces.data??[])} required>
      <option value="">Seleccionar provincia</option>{provinces.data?.map(area=><option key={area.code} value={area.code}>{area.name}</option>)}
     </Select>}</FormField>
-    <FormField label="Distrito" error={error}>{province&&districts.isPending?<Skeleton height="var(--control-height)"/>:<Select aria-label="Distrito" value={selected.length===6?selected:""} disabled={disabled||!province} onChange={event=>choose(event.target.value||province,districts.data??[])} required>
+    <FormField label="Distrito" icon={false} error={error}>{province&&districts.isPending?<Skeleton height="var(--control-height)"/>:<Select aria-label="Distrito" value={selected.length===6?selected:""} disabled={disabled||!province} onChange={event=>choose(event.target.value||province,districts.data??[])} required>
      <option value="">Seleccionar distrito</option>{districts.data?.map(area=><option key={area.code} value={area.code}>{area.name}</option>)}
     </Select>}</FormField>
    </div>

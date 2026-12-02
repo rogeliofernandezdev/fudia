@@ -541,14 +541,24 @@ de página en `03_LAYOUTS.md`. Resumen:
 
 ### Formularios por secciones
 
+- **Cuerpo blanco y armonía sin contenedores excesivos (2026-12-02):** los
+  modales de formulario usan cuerpo blanco (`surface`) con cabecera marino
+  (`navigation-900`) y pie fijo `cloud-50`. **No se envuelve cada sección en
+  tarjetas con borde ni fondo `cloud-50`** (evita tarjetas dentro de tarjetas):
+  las secciones fluyen sobre el cuerpo blanco separadas con aire y líneas finas
+  `line`. La armonía evita recargar de iconos: los formularios cortos (≈10
+  campos o menos) agrupan por cercanía sin títulos ni iconos de sección; los
+  largos usan `FormSection` suave en azul operativo (`primary`), nunca bloques
+  sólidos de colores distintos compitiendo con la acción principal `Guardar`.
 - **`FormSection icon title tone`** agrupa los campos por tema con un título de
-  14 px / 700 `ink-800` e `IconTile` pequeño; dos columnas en escritorio y una
-  en móvil. Entre secciones hay una línea fina `line`. `bare` conserva la
-  retícula propia del formulario. Contenedores: `form-sections` (con relleno
-  del cuerpo) o `form-sections-flow` (dentro de `ModalBody`).
-- **`FormSection appearance="vivid"`** (aprobado 2026-11-25 para Caja y
-  formularios con tabla): `IconTile` sólido de 32 px (`primary`, `brand` o
-  `danger`), título 16 px / 700 `ink-950`, línea fina `line` bajo el título y
+  14 px / 700 `ink-800` e `IconTile` pequeño en tono suave (`primary` por
+  defecto); dos columnas en escritorio y una en móvil. Entre secciones hay una
+  línea fina `line`. `bare` conserva la retícula propia del formulario.
+  Contenedores: `form-sections` (con relleno del cuerpo) o `form-sections-flow`
+  (dentro de `ModalBody`).
+- **`FormSection appearance="vivid"`** (aprobado 2026-11-25 exclusivamente para
+  Caja y formularios con tabla): `IconTile` sólido de 32 px (`primary`, `brand`
+  o `danger`), título 16 px / 700 `ink-950`, línea fina `line` bajo el título y
   14 px hasta los campos. Una sección con un solo campo no lleva título: la
   etiqueta del campo basta («Observación», «Nota»). Mantiene la altura única de
   control (38 px en escritorio).
@@ -3199,7 +3209,7 @@ se gestiona globalmente (decisión del 2026-11-06):
   - `Status active` («Activo/Inactivo») y una línea que explica el efecto.
   - «Activar Delivery Fudia» (primario) o «Desactivar Delivery Fudia»
     (secundario), con `ConfirmDialog`. Los pedidos ya ofrecidos siguen su curso.
-- **Locales › Editar local › Delivery** (`FormSection` teal, icono `motorbike`).
+- **Locales › Editar local › Delivery** (`FormSection` suave `primary`, icono `motorbike`).
   Solo aparece al editar, porque necesita el id del local. No tiene modo ni
   centrales, porque son globales.
   - Bloque «QR para pedir por WhatsApp»:
@@ -3267,28 +3277,31 @@ mientras el despacho siga en Delivery Fudia.
 - **Campana:** el aviso `reservation_no_show` (2026-11-26, «Reserva cancelada:
   <cliente> no llegó») usa el icono `calendar`, tono `primary`, sonido general y
   lleva a Reservas.
-- **Reservas (opción B aprobada 2026-11-27 sobre maqueta; reemplaza las
-  cuatro secciones del 2026-11-26, que el usuario encontró cargadas y sin
-  simetría):** formulario corto **sin títulos ni iconos de sección**. Los
-  campos se agrupan por cercanía en `section.form-section` sin título (la línea
-  fina entre grupos la pone `.form-section+.form-section`) y siempre en filas de
-  a dos: Nombre | Teléfono; Fecha | Hora (nativos con `icon={false}`: el
-  navegador ya muestra su icono, decisión del 2026-11-26), Personas | Mesa, «Duración de la mesa» | «Tolerancia de
-  llegada» (minutos como sufijo «min» del campo, igual que el «S/» del importe,
-  sin ayudas sueltas); «Garantía» (`switch-row compact` «Cobrar garantía»,
-  apagado = sin costo) | «Importe de garantía» (`MoneyInput` deshabilitado con
-  «Sin costo» mientras esté apagado, como en Locales); Notas (opcional) a todo
-  el ancho. Ancho de 720 px como «Nuevo gasto». Regla general: un formulario
-  corto (≈10 campos o menos) no lleva `FormSection` con título; las secciones
-  con título quedan para formularios largos. En móvil Fecha y Hora comparten
-  fila; el resto ocupa el ancho. Ninguna sección repite el título de la
-  cabecera. Una reserva nueva toma tolerancia y garantía del local. En la tabla,
-  bajo la fecha, las reservas pendientes o confirmadas muestran «Espera hasta
-  <hora>» y las que el sistema venció, «Cancelada automáticamente»; el estado
-  sigue siendo «No asistió» (gris). Locales › editar/nuevo local agrega la
-  sección «Reservas» (solo con el módulo `reservas`) en una fila: «Tolerancia de
-  llegada (min)» | «Garantía» (interruptor «Cobrar garantía», apagado) |
-  «Importe de garantía» (deshabilitado con «Sin costo» mientras esté apagado).
+- **Reservas (opción B aprobada 2026-11-27; rediseño 2026-12-02):**
+  formulario corto sobre cuerpo blanco **sin títulos ni iconos de sección** ni
+  tarjetas por bloque, alineado al patrón de *Registrar ajuste* y *Transferir a
+  otro local*. Los campos se agrupan por cercanía en `section.form-section` sin
+  título (la línea fina entre grupos la pone `.form-section+.form-section`) en
+  filas de a dos: Nombre (`icon="user"`) | Teléfono; Fecha | Hora (nativos con
+  `icon={false}`: el navegador ya muestra su icono), Personas con
+  `NumberStepper` táctil a todo el ancho de su columna | «Duración de la mesa»
+  (`MoneyInput` con sufijo «min» y accesos rápidos `60` / `90` / `120`), Mesa a
+  todo el ancho; ficha de política del local de solo lectura sobre `cloud-50`
+  con divisor vertical (`Tolerancia de llegada` con icono `sky` y `Garantía` con
+  icono `warning` si cobra o `neutral` sin costo, mismos tonos que *Detalle de
+  reserva*) y Notas (opcional) a todo el ancho. Sobre `ModalFooter` vive una
+  franja fija de resumen en vivo (patrón *Traslado*) con icono `calendar`, fecha,
+  píldora `brand` cuando hay mesa asignada, píldora `warning` si aplica garantía
+  y ficha `primary-100` con el rango horario calculado (`HH:MM – HH:MM`).
+  Tolerancia y garantía ya no se ingresan por cada reserva: se configuran una
+  sola vez en **Locales › Editar local › Reservas** y se aplican automáticamente
+  a toda reserva nueva. Ancho de 720 px como «Nuevo gasto». Regla general: un
+  formulario corto (≈10 campos o menos) no lleva `FormSection` con título; las
+  secciones con título quedan para formularios largos. En móvil Fecha y Hora
+  comparten fila; el resto ocupa el ancho. Ninguna sección repite el título de
+  la cabecera. En la tabla, bajo la fecha, las reservas pendientes o confirmadas
+  muestran «Espera hasta <hora>» y las que el sistema venció, «Cancelada
+  automáticamente»; el estado sigue siendo «No asistió» (gris).
 - **Garantía en Caja (aprobado 2026-11-26 sobre maqueta):** en la tabla de Reservas,
   bajo el cliente, la línea secundaria dice el cobro en lugar del teléfono:
   «Garantía S/ 50.00 · por cobrar», «· pagada con Yape», «· descontada»,
@@ -4063,33 +4076,50 @@ detectados»), los dispositivos se vinculan en el formulario de cada local
   Asociar, descartar y la línea de ayuda que invita a asociar solo aparecen con
   `cash.manage` (2026-11-23): quien solo tiene `cash.read` (Auditor,
   Contador) consulta el pago con el ojo, sin acciones que el API le niega.
-- **Locales › Nuevo / Editar local: distribución** (2026-11-19). Modal
-  `size-lg` (880 px; antes `compact` de 480 px dejaba la Ubicación apretada).
-  Una sola grilla de 3 columnas (`location-form-grid`) en todas las secciones y
-  **ninguna fila con huecos** (rechazado: zona horaria o Funcionamiento solos
-  en un tercio, QR centrado en media columna):
-  - **Datos** en 3×2: «Nombre» · «Perfil fiscal» · «Zona horaria» (obligatorios;
-    el perfil va antes de Ubicación porque su país decide si se piden
-    departamento, provincia y distrito) y debajo los opcionales «Teléfono» ·
-    «Horario de atención» · «Fecha de apertura». Ya no hay sección suelta
-    «Configuración fiscal».
-  - **Ubicación**: departamento, provincia y distrito sobre las mismas columnas
-    (separación 16 px, igual que la grilla); dirección y mapa a todo el ancho.
-  - **Propinas**: «Funcionamiento» en 2 columnas y «Porcentaje» en 1; con
-    propinas desactivadas Funcionamiento ocupa la fila. Casillas, tipos de
-    atención y ayuda a todo el ancho.
-  - **Delivery** en orden de lectura, como un campo: etiqueta «QR para hacer
-    pedidos» (6 px sobre el contenido, igual que etiqueta y control), QR de
-    200 px en la primera columna, alineado a la izquierda sin margen propio, y
-    en la segunda columna, alineadas arriba con el QR, «Descargar QR» ·
-    «Copiar enlace» · «Regenerar QR» apiladas, cada una del ancho de la columna
-    (2026-11-19: la fila de acciones debajo del QR dejaba vacío el costado;
-    sigue rechazado: botones flotando centrados junto al QR y «Regenerar» solo
-    en un 2 + 1).
-  Entre 601 y 760 px la grilla pasa a 2 columnas (con 3 el horario se cortaba):
-  Datos en 2×3 y Porcentaje junto a Funcionamiento; el QR y sus acciones
-  siguen lado a lado, una columna cada uno. A ≤600 px todo va en una columna en el orden del DOM, el
-  QR se centra y las acciones se apilan. El skeleton de carga usa el mismo `size-lg`.
+- **Locales › Nuevo / Editar local: distribución** (2026-11-19; rediseñado
+  2026-12-02 con el patrón de *Nuevo cliente*). Modal `size-lg` (880 px) con
+  **cuerpo blanco estándar** (`surface`, sin tarjetas envolviendo las secciones
+  principales), estado real (`Activo`/`Inactivo`) en `ModalFooter` al editar y
+  confirmación de descarte ante cambios sin guardar:
+  - **Pestañas del modal** (`location-dialog-tabs`, al editar): banda fija en
+    `cloud-50` con borde inferior `line` (simétrica al `ModalFooter`) y pista
+    `.ds-tabs` ajustada a su contenido (`width: fit-content`) en escritorio para
+    evitar relleno gris vacío; a ≤600 px ocupa el ancho completo.
+  - **Datos del local** (`FormSection` suave `primary`, icono `store`) en 3×2
+    con proporciones por contenido: fila 1 («Nombre» con icono `store` y sin
+    `autoFocus` · «Perfil fiscal» · «Zona horaria» con `TimezoneSelect` alineado
+    a los bordes, anillo de foco y chevron de `.ds-select`) y fila 2 («Teléfono»
+    · «Horario de atención» con mayor ancho para evitar recortes · «Fecha de
+    apertura» con `icon={false}` para no duplicar el calendario nativo, alineada
+    en la misma tercera columna `.78fr` que «Zona horaria»).
+  - **Ubicación** (`FormSection` suave `brand` — verde restaurante oficial,
+    icono `mapPin`): departamento, provincia y distrito sobre las mismas columnas
+    sin iconos asimétricos (`Distrito` usa `icon={false}`); dirección y mapa a
+    todo el ancho con barra de estado del pin (`.location-place-bar.is-located`
+    en menta suave `brand-50`/`brand-200`/`brand-800` al confirmar pin, como
+    *Nuevo cliente*) y acción «Quitar pin».
+  - **Bloques operativos plegables** (`FormDisclosure` con píldora de resumen
+    vivo a la derecha e interior `cloud-25`, igual que *Dirección de entrega* en
+    *Nuevo cliente*):
+    - **Reservas** (solo con el módulo `reservas`; se abre sola si falla la
+      validación): píldora neutra sin garantía o ámbar suave (`warning-100`/
+      `warning-800`) con garantía; interior con interruptor táctil
+      `.location-toggle.is-warning` («Cobrar garantía» en ámbar, coherente con
+      *Reservas* y *Detalle de reserva*), «Tolerancia de llegada» (`min`) e
+      «Importe de garantía», como política global del local.
+    - **Propinas**: píldora neutra («Desactivadas»), azul (`primary-100`,
+      «Sugerir X%») o verde restaurante (`brand-100`, «Cobrar X%»); interior con
+      `ChoiceGroup` azul operativo, `MoneyInput` con `%`, toggles táctiles con
+      encendido verde restaurante (`brand-600`) y opciones seleccionables de
+      tipos de atención.
+    - **Delivery** (solo al editar): píldora violeta digital (`digital-100`/
+      `digital-700` cuando el QR está activo, exclusivo para canales digitales);
+      interior con QR enmarcado (`digital-200`, `200 px`) a la izquierda,
+      etiqueta «Canal digital» y «Descargar QR» · «Copiar enlace» · «Regenerar
+      QR» a la derecha.
+  Entre 601 y 760 px la grilla principal pasa a 2 columnas (Datos en 2×3). A
+  ≤600 px todo va en una columna en el orden del DOM y el QR se apila sobre sus
+  acciones. El skeleton de carga usa el mismo `size-lg`.
 - **Locales › Editar local › Dispositivos de pago** (2026-11-19; antes era
   una sección de Mi restaurante que no decía a qué local pertenecía cada
   teléfono): el modal del local muestra `Tabs` «Datos» (`store`) y
