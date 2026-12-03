@@ -2289,6 +2289,17 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "409": { description: Código duplicado o configuración operativa inválida }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/payment-methods/order:
+    patch:
+      operationId: reorderPaymentMethods
+      summary: Reordena los medios de pago de la empresa en una sola transacción
+      security: [{ sessionCookie: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [codes], properties: { codes: { type: array, minItems: 1, items: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,39}$" } } } } } } }
+      responses:
+        "204": { description: Orden actualizado }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { description: Uno o más medios no existen }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/admin/payment-methods/{code}:
     parameters:
       - { in: path, name: code, required: true, schema: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,39}$" } }
@@ -4343,7 +4354,7 @@ components:
         currencySymbol: { type: string }
         currencyPosition: { type: string, enum: [before, after] }
         currencyDecimals: { type: integer }
-    PaymentMethodInput: { type: object, required: [name, salesEnabled, expensesEnabled, affectsCash, sortOrder], properties: { code: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,39}$" }, name: { type: string, minLength: 1, maxLength: 80 }, description: { type: string, maxLength: 180 }, salesEnabled: { type: boolean }, expensesEnabled: { type: boolean }, affectsCash: { type: boolean }, sortOrder: { type: integer, minimum: 0, maximum: 9999 } } }
+    PaymentMethodInput: { type: object, required: [name, salesEnabled, expensesEnabled, affectsCash], properties: { code: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,39}$", description: Opcional al crear; si se omite se genera desde el nombre. Inmutable al editar. }, name: { type: string, minLength: 1, maxLength: 80 }, description: { type: string, maxLength: 180 }, salesEnabled: { type: boolean }, expensesEnabled: { type: boolean }, affectsCash: { type: boolean }, sortOrder: { type: integer, minimum: 0, maximum: 9999, description: Opcional; al crear se asigna al final y al editar conserva el orden actual. } } }
     PaymentMethod: { type: object, required: [code, name, description, active, salesEnabled, expensesEnabled, affectsCash, sortOrder], properties: { code: { type: string }, name: { type: string }, description: { type: string }, active: { type: boolean }, salesEnabled: { type: boolean }, expensesEnabled: { type: boolean }, affectsCash: { type: boolean }, sortOrder: { type: integer } } }
     TipSettings:
       type: object

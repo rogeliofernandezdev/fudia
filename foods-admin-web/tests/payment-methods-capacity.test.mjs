@@ -19,7 +19,7 @@ function mount({catalogTotal=4,catalogLimit=4,total=1,items=[item],loading=false
   if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:options=>invalidations.push(options.queryKey)}),useQuery:options=>{queries.push(options);return{data:{items,total,catalogTotal,catalogLimit,page:1,pageSize:20},isLoading:loading,isError:error,error:new Error("Sin conexión")}},useMutation:options=>{mutations.push(options);return{isPending:false,mutate:()=>{}}}};
   if(name==="@/providers/session-context")return{useSession:()=>({can:()=>allowed,organization:{id:"restaurant-a"}})};
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
-  if(name==="@/design-system")return Object.fromEntries(["Button","PageHeader","Pagination","FormField","Input","Select","SearchField","Textarea","Status","RowActionButton","EmptyState","ErrorState","TableSkeleton","FormSection","ModalHeader","ModalForm","ModalBody","ModalFooter"].map(x=>[x,x]));
+  if(name==="@/design-system")return Object.fromEntries(["Button","PageHeader","Pagination","FormField","IconButton","IconTile","InlineNotice","Input","Select","SearchField","Textarea","Status","Tag","RowActionButton","EmptyState","ErrorState","TableSkeleton","FormSection","ModalHeader","ModalForm","ModalBody","ModalFooter"].map(x=>[x,x]));
   if(name==="@/design-system/data-table")return{DataTable:"DataTable"};
   if(name==="@/design-system/dialog")return{Dialog:"Dialog"};
   if(name==="@/design-system/confirm-dialog")return{ConfirmDialog:"ConfirmDialog"};
@@ -56,4 +56,17 @@ test("la capacidad viene del API y no habilita altas durante carga, error o sin 
  const app=mount();app.render();app.mutations[0].onError(new Error("Límite alcanzado por otra sesión"));
  assert.ok(app.invalidations.some(key=>key[0]==="payment-methods-admin"));
  assert.equal(app.queries[0].queryKey[1],"restaurant-a");
+});
+
+test("la tabla reserva Status para Estado y muestra Ventas, Gastos y Caja con el mismo formato limpio y sin abuso de verde",()=>{
+ const raw=readFileSync(file,"utf8");
+ const helpers=raw.slice(raw.indexOf("function Availability"),raw.indexOf("function PaymentMethodDialog"));
+ assert.equal(helpers.includes("<Status"),false,"Ventas, Gastos y Caja no repiten píldoras Status verdes");
+ assert.ok(helpers.includes("payment-method-flag")&&helpers.includes('name={on?"cash":"minus"}'),"Ventas, Gastos y Caja comparten el mismo formato en línea y tamaño de celda");
+ const dialog=raw.slice(raw.indexOf("function PaymentMethodDialog"));
+ assert.ok(dialog.includes('appearance="vivid" title="Datos del medio de pago"')&&dialog.includes('tone="brand" appearance="vivid" title="Dónde se usa"'),"El modal sigue el estándar vivid de secciones diferenciadas");
+ assert.ok(dialog.includes('className="payment-method-toggle-track"')&&dialog.includes('<InlineNotice tone="warning">'),"Dónde se usa emplea tarjetas de interruptor y InlineNotice compartido");
+ assert.equal(dialog.includes("Código interno")||dialog.includes("sortOrder"),false,"El modal no pide código interno ni orden numérico");
+ assert.equal(raw.includes("<code>{item.code}</code>"),false,"La tabla no expone el código interno técnico");
+ assert.ok(raw.includes('icon="chevronUp"')&&raw.includes('icon="chevronDown"'),"La tabla ofrece botones Subir y Bajar para reordenar");
 });

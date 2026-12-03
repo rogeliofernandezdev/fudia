@@ -111,17 +111,21 @@ func (r *Methods) Save(ctx context.Context, org, code string, in domain.PaymentM
 	if updating {
 		row = r.db(ctx).QueryRow(ctx, `
 			UPDATE payment_methods
-			SET name=$3,description=$4,sales_enabled=$5,expenses_enabled=$6,affects_cash=$7,sort_order=$8,updated_at=now()
+			SET name=$3,description=$4,sales_enabled=$5,expenses_enabled=$6,affects_cash=$7,sort_order=COALESCE($8,sort_order),updated_at=now()
 			WHERE organization_id=$1 AND code=$2
 			RETURNING code,name,description,active,sales_enabled,expenses_enabled,affects_cash,sort_order
 		`, org, code, in.Name, in.Description, in.SalesEnabled, in.ExpensesEnabled, in.AffectsCash, in.SortOrder)
 	} else {
+		sortOrder := domain.PaymentMethodOrderStep
+		if in.SortOrder != nil {
+			sortOrder = *in.SortOrder
+		}
 		row = r.db(ctx).QueryRow(ctx, `
 			INSERT INTO payment_methods(
 				organization_id,code,name,description,active,sales_enabled,expenses_enabled,affects_cash,sort_order
 			) VALUES($1,$2,$3,$4,true,$5,$6,$7,$8)
 			RETURNING code,name,description,active,sales_enabled,expenses_enabled,affects_cash,sort_order
-		`, org, code, in.Name, in.Description, in.SalesEnabled, in.ExpensesEnabled, in.AffectsCash, in.SortOrder)
+		`, org, code, in.Name, in.Description, in.SalesEnabled, in.ExpensesEnabled, in.AffectsCash, sortOrder)
 	}
 	v, err := scanPaymentMethod(row)
 	return v, billingError(err)
@@ -149,6 +153,49 @@ func (r *Methods) CatalogCount(ctx context.Context, org string) (int, error) {
 	var count int
 	err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM payment_methods WHERE organization_id=$1`, org).Scan(&count)
 	return count, err
+}
+func (r *Methods) CatalogState(ctx context.Context, org string) ([]string, int, error) {
+	rows, err := r.db(ctx).Query(ctx, `SELECT code,sort_order FROM payment_methods WHERE organization_id=$1`, org)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	codes := []string{}
+	maxOrder := 0
+	for rows.Next() {
+		var code string
+		var order int
+		if err := rows.Scan(&code, &order); err != nil {
+			return nil, 0, err
+		}
+		codes = append(codes, code)
+		if order > maxOrder {
+			maxOrder = order
+		}
+	}
+	return codes, maxOrder, rows.Err()
+}
+func (r *Methods) Reorder(ctx context.Context, org string, codes []string) (bool, error) {
+	if _, err := r.db(ctx).Exec(ctx, `SELECT 1 FROM organizations WHERE id=$1 FOR UPDATE`, org); err != nil {
+		return false, err
+	}
+	var matched int
+	if err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM payment_methods WHERE organization_id=$1 AND code = ANY($2)`, org, codes).Scan(&matched); err != nil {
+		return false, err
+	}
+	if matched != len(codes) {
+		return false, nil
+	}
+	for i, code := range codes {
+		order := (i + 1) * domain.PaymentMethodOrderStep
+		if _, err := r.db(ctx).Exec(ctx, `
+			UPDATE payment_methods SET sort_order=$3,updated_at=now()
+			WHERE organization_id=$1 AND code=$2
+		`, org, code, order); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 func (r *Methods) Continuity(ctx context.Context, org string) (bool, error) {
 	var sales, expenses int

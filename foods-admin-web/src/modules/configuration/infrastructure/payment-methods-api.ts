@@ -13,10 +13,13 @@ export function listPaymentMethods(input:{q?:string;status?:string;page?:number;
 
 export function savePaymentMethod(value:PaymentMethodDraft,editingCode?:string){
  const path=editingCode?"payment-methods/"+encodeURIComponent(editingCode):"payment-methods";
- const payload=editingCode?{...value,code:undefined}:value;
- return apiFetch<PaymentMethod>(path,{method:editingCode?"PATCH":"POST",body:JSON.stringify(payload)});
+ return apiFetch<PaymentMethod>(path,{method:editingCode?"PATCH":"POST",body:JSON.stringify(value)});
 }
 
 export function setPaymentMethodActive(code:string,active:boolean){
  return apiFetch<void>("payment-methods/"+encodeURIComponent(code)+"/status",{method:"PATCH",body:JSON.stringify({active})});
+}
+
+export function reorderPaymentMethods(codes:string[]){
+ return apiFetch<void>("payment-methods/order",{method:"PATCH",body:JSON.stringify({codes})});
 }

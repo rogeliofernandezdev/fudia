@@ -32,7 +32,8 @@ export function ProfileLogoSlot({profile,disabled}:{profile:RestaurantProfileSta
 
 export function ProfileMenuPanel({profile,disabled}:{profile:RestaurantProfileState;disabled:boolean}){
  const{query,value}=profile,max=query.data?.maxMenuPages??0;
- return <OrganizationPanel icon="utensils" tone="digital" title="Carta virtual" className="organization-menu" aside={value&&max?<span className="organization-panel-count">{value.pages.length} de {max}</span>:undefined}>
+ const count=value?.pages.length??0;
+ return <OrganizationPanel icon="utensils" tone="digital" title="Carta virtual" subtitle="Páginas visibles para tus clientes en el asistente y la carta digital" className="organization-menu" aside={value&&max?<span className={`organization-panel-pill organization-panel-count${count>0?" is-digital":" is-digital-soft"}`}>{count} de {max}</span>:undefined}>
   {query.isPending?<div className="organization-menu-loading" role="status" aria-label="Cargando carta virtual">{[0,1,2].map(item=><Skeleton key={item} height="var(--size-210)" radius="var(--radius-tile)"/>)}</div>
   :query.isError||!value?<ErrorState title="No pudimos cargar el logo y la carta" text={query.error?.message??"Intenta nuevamente."} onRetry={()=>void query.refetch()} retrying={query.isFetching}/>
   :<VirtualMenuField pages={value.pages} onChange={pages=>profile.change({...value,pages})} maxPages={max} disabled={disabled} onBusy={profile.setReading}/>}

@@ -1950,7 +1950,17 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   siempre es el predeterminado. El impuesto se define una sola
   vez, en el perfil: nombre y porcentaje general. No hay pestaña ni formulario
   de regímenes ni filas «impuesto + porcentaje»: el comprobante lleva un solo
-  impuesto.
+  impuesto. (2026-12-02) El diálogo **Nuevo / Editar perfil** (`profile-modal`,
+  640 px) agrupa los campos en dos secciones `FormSection` `vivid` diferenciadas
+  con separador superior limpio —**Jurisdicción y moneda** (`mapPin`, azul
+  operativo `primary`, con `Posición del símbolo` como radios con check circular
+  en una línea y ejemplo vivo `S/ 100.00` / `100.00 S/`) e **Impuesto y régimen**
+  (`tax`, verde restaurante `brand`, con `MoneyInput` `%` sin duplicar símbolo y
+  tarjetas de interruptor para *Impuesto incluido en el precio* en `primary` e
+  *IGV reducido MYPE* en `brand`)— y ancla una franja viva **Ejemplo de cobro**
+  (`profile-preview-bar` con icono `navy` `vivid`, lavado `primary-100 → surface`,
+  base + impuesto y total en `primary-100 / primary-700`, con insignia `brand`
+  si aplica MYPE) sobre `ModalFooter`.
 - Si el país del perfil tiene un IGV reducido legal, el formulario del perfil
   muestra un interruptor con su nombre, «IGV reducido MYPE (restaurantes y
   hoteles)». Desmarcado, la descripción dice «Márcalo solo si la empresa está en
@@ -3668,43 +3678,61 @@ comanda.
 
 ## Mi restaurante: identidad y carta virtual
 
-Nombre visible de Empresa; conserva datos legales y permisos. Pocas palabras:
-sin descripciones de sección ni textos de ayuda; las etiquetas se explican
-solas. Dos paneles a todo el ancho (`OrganizationPanel`, que reutiliza el
-encabezado estándar `.panel > header`: `IconTile` pequeño + título de 16 px /
-700) y un pie de guardado que **solo aparece cuando hay cambios**:
+Nombre visible de Empresa; conserva datos legales y permisos (refinado
+2026-12-02 con la tríada oficial de FudIA: azul operativo, violeta digital y
+verde restaurante sobre superficies blancas, siguiendo el patrón «blanco + color
+vivo» del Dashboard). Paneles a todo el ancho (`OrganizationPanel` con borde
+tenue y cabecera en lavado atmosférico `color-mix(..., var(--surface))` de su
+familia, `IconTile` `vivid` de 32 px con icono blanco, título de 16 px / 700 /
+`snug` con `text-wrap: balance`, subtítulo ligero `400` y píldora discreta a la
+derecha) y una barra clara de guardado que **solo aparece cuando hay cambios**:
 
-- **Datos del restaurante** (`building`, `primary`): logo a la izquierda y, a
-  su derecha, una retícula de dos columnas: Nombre comercial | Fecha de
-  fundación (opcional) y Razón social | Identificación fiscal. El logo es un
-  `ImageDropTile` cuadrado con `contain` («Subir logo» + regla de archivos)
-  cuyo lado se calcula con tokens como dos filas de campo (etiqueta + 6 px +
-  `--control-height`) más su separación: empieza con la primera etiqueta y
-  termina al ras del último input (140 px en escritorio; 120 px en móvil, donde
-  se apila). Tocar el recuadro reemplaza el logo; quitarlo es una X de 24 px
-  (área táctil de 44 px) montada sobre la esquina superior derecha, con fondo y
-  borde `danger-500`, X blanca y hover `danger-600`. La zona
-  horaria **no** se edita aquí: es por local (Locales). No se muestra el estado
-  Activa ni una nota sobre Locales y Fiscal: el menú ya los ofrece.
-- **Carta virtual** (`utensils`, `digital`: se muestra en el chatbot), a todo
-  el ancho, con el contador «N de M» a la derecha del encabezado. Galería
-  `auto-fill` de 160 px (dos columnas en móvil): cada página es una ficha con
-  borde `line`, imagen 3:4 en `contain` sobre `cloud-50`, número en píldora
-  `navigation-900`, la X estándar «Quitar página» sobre la esquina superior
-  derecha y una barra inferior centrada con «Mover antes»/«Mover después» de
-  44 px. El
-  último recuadro es un `ImageDropTile` múltiple «Añadir páginas»; también es
-  el estado vacío. PROCESSING/FAILED se muestran con `Status` sobre la imagen.
-  El error de carga del perfil se informa solo aquí, con Reintentar.
+- **Datos del restaurante** (`building`, familia **azul operativo**: borde
+  `primary-200`, cabecera `primary-100 → surface`, `IconTile` `primary` `vivid`;
+  píldora `Logo activo` en `brand-100 / brand-800` con punto `brand-600` solo
+  cuando hay logo): logo a la izquierda en su `ImageDropTile` cuadrado estándar
+  (`contain`, «Subir logo» + regla de archivos), cuyo lado se calcula con tokens
+  como dos filas de campo más su separación para terminar al ras del último
+  input (140 px en escritorio; 120 px en móvil); a su derecha, retícula 2×2 con
+  iconos semánticos diferenciados que iluminan en `primary-600` al enfocar:
+  Nombre comercial (`store`) | Fecha de fundación (`optional`, `icon={false}`
+  para no duplicar el calendario nativo) y Razón social (`building`) |
+  Identificación fiscal (`badge`). Quitar el logo usa la X estándar de 24 px
+  (`danger-500`, área táctil de 44 px). La zona horaria **no** se edita aquí: es
+  por local (Locales).
+- **Carta virtual** (`utensils`, familia **violeta digital**: borde
+  `digital-200`, cabecera `digital-100 → surface`, `IconTile` `digital` `vivid`:
+  se muestra en el chatbot), a todo el ancho, con el contador «N de M» en
+  píldora blanca con borde `digital-200` y cifra `digital-700` en 0, y relleno
+  `digital-100` al tener páginas. Cuando aún no tiene páginas (`is-empty`), el
+  `ImageDropTile` múltiple ocupa todo el ancho con composición horizontal sobre
+  degradado suave `digital-50 → surface`, borde punteado `digital-200` e icono
+  `digital-100 / digital-700` (que pasa a `digital-500` con trazo blanco al
+  hover). Con páginas cargadas pasa a galería `auto-fill` de 160 px (dos
+  columnas en móvil): cada página lleva borde `line`, imagen 3:4 en `contain`
+  sobre `cloud-50`, número en píldora `navigation-900`, la X estándar «Quitar
+  página» y barra inferior sobre `cloud-50` con «Mover antes»/«Mover después»
+  de 44 px.
+- **Recetas** (`cookingPot`, familia **verde restaurante**: borde `brand-200`,
+  cabecera `brand-100 → surface`, `IconTile` `brand` `vivid`, solo con módulos
+  `recetas` e `inventario` y permiso `menu.read`): píldora `Objetivo X %` en
+  `brand-100 / brand-800`, `MoneyInput` con sufijo `%`, accesos rápidos `28%`,
+  `30%`, `35%` (selección en azul operativo `primary-50 / primary-600 /
+  primary-700`, nunca botón verde) y barra comparativa en vivo de **Costo
+  insumos** (`primary-600` / cifra `primary-700`) vs. **Margen bruto**
+  (`brand-600` / cifra `brand-700`).
 
 En móvil Datos del restaurante apila logo y campos en una columna. El pie
-(`panel organization-savebar`) es sticky a 16 px del fondo (8 px en móvil) y
-aparece solo con cambios: «Cambios sin guardar», Cancelar (ghost) y Guardar a la derecha con 10 px de separación; en móvil ambos
-comparten el ancho a 44 px. Guardar persiste primero la empresa y luego la identidad
-(sube imágenes y guarda el perfil); si la identidad falla, los datos legales ya
-quedan guardados. Sin códigos generados ni colores por pantalla.
-El wizard usa los mismos campos; no repite nombre comercial ni indicadores de pasos.
-La fecha de apertura se configura en cada Local. Ver `../../docs/09_RESTAURANT_IDENTITY.md`.
+(`panel organization-savebar`) es sticky en **superficie blanca con lavado
+ámbar suave (`warning-50 → surface`)**, borde `warning-200`, sombra
+`elevation-3`, `IconTile` `warning` `vivid` + «Cambios sin guardar» a la
+izquierda y Cancelar (`action="cancel"`) + Guardar (`primary-600`) a la
+derecha; en móvil ambos botones comparten el ancho a 44 px. Guardar persiste
+primero la empresa y luego la identidad (sube imágenes y guarda el perfil); si
+la identidad falla, los datos legales ya quedan guardados. Sin códigos generados
+ni colores fuera de la paleta. El wizard usa los mismos campos; no repite nombre
+comercial ni indicadores de pasos. La fecha de apertura se configura en cada
+Local. Ver `../../docs/09_RESTAURANT_IDENTITY.md`.
 
 
 ### Existencias en la comanda

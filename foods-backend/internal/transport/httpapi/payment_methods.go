@@ -12,6 +12,7 @@ type PaymentMethodsHandler interface {
 	CreatePaymentMethod(http.ResponseWriter, *http.Request)
 	UpdatePaymentMethod(http.ResponseWriter, *http.Request)
 	UpdatePaymentMethodStatus(http.ResponseWriter, *http.Request)
+	ReorderPaymentMethods(http.ResponseWriter, *http.Request)
 	Options(context.Context, string, string) ([]map[string]string, error)
 }
 
@@ -29,4 +30,7 @@ func (a *API) updatePaymentMethod(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) updatePaymentMethodStatus(w http.ResponseWriter, r *http.Request) {
 	a.handlers.PaymentMethods.UpdatePaymentMethodStatus(w, r)
+}
+func (a *API) reorderPaymentMethods(w http.ResponseWriter, r *http.Request) {
+	a.handlers.PaymentMethods.ReorderPaymentMethods(w, r)
 }

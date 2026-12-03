@@ -56,9 +56,9 @@ export function VirtualMenuField({pages,onChange,maxPages,disabled=false,onBusy}
  async function add(files:File[]){if(await read(files,{count:pages.length,max:maxPages}))onChange([...pages,...files.map(file=>({file}))]);}
  function move(index:number,direction:number){const next=[...pages];[next[index],next[index+direction]]=[next[index+direction],next[index]];onChange(next);}
  return <div className="restaurant-menu">
-  <ol className="restaurant-menu-pages" aria-label="Páginas de la carta virtual">
+  <ol className={pages.length?"restaurant-menu-pages":"restaurant-menu-pages is-empty"} aria-label="Páginas de la carta virtual">
    {pages.map((page,index)=><MenuPage key={page.image?.id??`${page.file?.name}-${index}`} item={page} index={index} total={pages.length} disabled={busy} move={direction=>move(index,direction)} remove={()=>onChange(pages.filter((_,i)=>i!==index))}/>)}
-   {!disabled&&!full&&<li className="restaurant-page-add"><ImageDropTile multiple disabled={busy} label="Añadir páginas de la carta" dropText="Añadir páginas" tapText="Añadir páginas" hint={imageHint} onFiles={files=>void add(files)}/></li>}
+   {!disabled&&!full&&<li className="restaurant-page-add"><ImageDropTile multiple disabled={busy} label="Añadir páginas de la carta" dropText={pages.length?"Añadir páginas":"Arrastra o elige las páginas de tu carta virtual"} tapText="Añadir páginas" hint={imageHint} onFiles={files=>void add(files)}/></li>}
   </ol>
   {disabled&&!pages.length&&<p className="restaurant-menu-copy">Sin páginas.</p>}
   {error&&<p className="field-error" role="alert">{error}</p>}

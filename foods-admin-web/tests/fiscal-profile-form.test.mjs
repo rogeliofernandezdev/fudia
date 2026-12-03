@@ -24,3 +24,11 @@ test("el interruptor de perfil predeterminado solo aparece con más de un perfil
  assert.match(dialog,/\{shared&&<label className="switch-row compact span-2"><input type="checkbox" \{\.\.\.register\("default"\)\}\/><span\/><b>Usar para locales nuevos<\/b><\/label>\}/);
  assert.doesNotMatch(source,/Perfil predeterminado de la empresa|" · Predeterminado"/);
 });
+
+test("Editar perfil agrupa jurisdicción e impuesto y muestra vista previa viva de cobro",()=>{
+ assert.match(dialog,/title="Jurisdicción y moneda"/);
+ assert.match(dialog,/title="Impuesto y régimen"/);
+ assert.match(dialog,/className="profile-position-group"/);
+ assert.match(dialog,/MoneyInput symbol="%" position="after"/);
+ assert.match(dialog,/className="profile-preview-bar"/);
+});

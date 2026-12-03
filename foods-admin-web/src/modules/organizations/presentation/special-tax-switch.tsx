@@ -1,5 +1,5 @@
 "use client";
-import {InlineNotice} from "@/design-system";
+import {IconTile,InlineNotice} from "@/design-system";
 import {formatRegionalCalendarDate,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {fullDate,lastDay,ratePercentLabel,specialTaxStatusOn,type SpecialTaxRegime,type SpecialTaxStatus} from "@/shared/fiscal/special-tax";
 
@@ -17,4 +17,18 @@ function specialTaxToday(status:SpecialTaxStatus,country:string){
  if(!status.rate)return "Sin tasa para hoy";
  return status.rateValidTo?`Hoy factura con ${percentOf(status.rate,country)} hasta el ${formatRegionalCalendarDate(lastDay(status.rateValidTo),country,fullDate)}`:`Hoy factura con ${percentOf(status.rate,country)}`;
 }
-export function SpecialRegimeSwitch({regime,country,general,checked,onChange}:{regime:SpecialTaxRegime;country:string;general:string;checked:boolean;onChange:(on:boolean)=>void}){const status=specialTaxStatusOn(regime,new Date().toLocaleDateString("en-CA"));const notice=checked?specialTaxNotice(status,general,country):null;return <><label className="switch-row compact span-2"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span/><b>{regime.name}<small>{checked?`En el padrón de SUNAT. ${specialTaxToday(status,country)}.`:"Márcalo solo si la empresa está en el padrón MYPE de SUNAT."}</small></b></label>{notice&&<InlineNotice className="span-2" tone={notice.tone} title={notice.title}>{notice.text}</InlineNotice>}</>}
+export function SpecialRegimeSwitch({regime,country,general,checked,onChange,variant="row",disabled=false}:{regime:SpecialTaxRegime;country:string;general:string;checked:boolean;onChange:(on:boolean)=>void;variant?:"row"|"card";disabled?:boolean}){
+ const status=specialTaxStatusOn(regime,new Date().toLocaleDateString("en-CA"));
+ const notice=checked?specialTaxNotice(status,general,country):null;
+ const description=checked?`En el padrón de SUNAT. ${specialTaxToday(status,country)}.`:"Márcalo solo si la empresa está en el padrón MYPE de SUNAT.";
+ if(variant==="card")return <>
+  <label className="profile-toggle is-brand">
+   <input type="checkbox" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/>
+   <IconTile name="contract" tone={checked?"brand":"neutral"} size="sm"/>
+   <span className="profile-toggle-copy"><b>{regime.name}</b><small>{description}</small></span>
+   <span className="profile-toggle-track" aria-hidden="true"/>
+  </label>
+  {notice&&<InlineNotice tone={notice.tone} title={notice.title}>{notice.text}</InlineNotice>}
+ </>;
+ return <><label className="switch-row compact span-2"><input type="checkbox" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/><span/><b>{regime.name}<small>{description}</small></b></label>{notice&&<InlineNotice className="span-2" tone={notice.tone} title={notice.title}>{notice.text}</InlineNotice>}</>;
+}

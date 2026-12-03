@@ -26,13 +26,19 @@ func (w methodWork) Begin(context.Context, unitofwork.Options) (unitofwork.Trans
 
 type methodsStub struct {
 	MethodRepository
-	tx         context.Context
-	continuity bool
-	writes     int
-	active     int
-	catalog    int
-	countError error
-	countCalls int
+	tx          context.Context
+	continuity  bool
+	writes      int
+	active      int
+	catalog     int
+	codes       []string
+	maxOrder    int
+	lastCode    string
+	lastOrder   *int
+	reordered   []string
+	reorderOk   bool
+	countError  error
+	countCalls  int
 }
 
 func (r *methodsStub) CatalogCount(ctx context.Context, org string) (int, error) {
@@ -43,12 +49,33 @@ func (r *methodsStub) CatalogCount(ctx context.Context, org string) (int, error)
 	return r.catalog, r.countError
 }
 
+func (r *methodsStub) CatalogState(ctx context.Context, org string) ([]string, int, error) {
+	if ctx != r.tx {
+		return nil, 0, errors.New("wrong transaction")
+	}
+	return r.codes, r.maxOrder, nil
+}
+
+func (r *methodsStub) Reorder(ctx context.Context, org string, codes []string) (bool, error) {
+	if ctx != r.tx {
+		return false, errors.New("wrong transaction")
+	}
+	r.reordered = append([]string(nil), codes...)
+	return r.reorderOk, nil
+}
+
 func (r *methodsStub) Save(ctx context.Context, org, code string, in domain.PaymentMethodInput, updating bool) (domain.PaymentMethodView, error) {
 	if ctx != r.tx {
 		return domain.PaymentMethodView{}, errors.New("wrong transaction")
 	}
 	r.writes++
-	return domain.PaymentMethodView{Code: code, Name: in.Name, Active: true, SalesEnabled: in.SalesEnabled}, nil
+	r.lastCode = code
+	r.lastOrder = in.SortOrder
+	order := 0
+	if in.SortOrder != nil {
+		order = *in.SortOrder
+	}
+	return domain.PaymentMethodView{Code: code, Name: in.Name, Active: true, SalesEnabled: in.SalesEnabled, SortOrder: order}, nil
 }
 
 func (r *methodsStub) ActiveCount(ctx context.Context, org string) (int, error) {
@@ -148,5 +175,33 @@ func TestMethodsAllowEditingFullCatalogAndFailClosedOnCountError(t *testing.T) {
 	var problem *apperror.Error
 	if !errors.As(err, &problem) || problem.Code != "payment_methods_unavailable" || tx.committed || repo.writes != 0 {
 		t.Fatalf("count failure permitted write: %v", err)
+	}
+}
+
+func TestMethodsAutoGenerateCodeAndOrderAndReorder(t *testing.T) {
+	tx := &methodTx{ctx: context.WithValue(context.Background(), struct{}{}, "transaction")}
+	repo := &methodsStub{tx: tx.ctx, continuity: true, catalog: 2, active: 2, codes: []string{"cash", "credito_empresarial"}, maxOrder: 30}
+	out, err := NewMethods(repo, methodWork{tx}).Save(context.Background(), "org", "", domain.PaymentMethodInput{
+		Name:         "Crédito empresarial",
+		SalesEnabled: true,
+	}, false)
+	if err != nil || !tx.committed {
+		t.Fatalf("auto create failed: %v", err)
+	}
+	if out.Code != "credito_empresarial_2" || out.SortOrder != 40 {
+		t.Fatalf("expected unique slug credito_empresarial_2 and sortOrder 40, got %#v", out)
+	}
+
+	tx = &methodTx{ctx: context.WithValue(context.Background(), struct{}{}, "transaction")}
+	repo = &methodsStub{tx: tx.ctx, reorderOk: true}
+	if err := NewMethods(repo, methodWork{tx}).Reorder(context.Background(), "org", []string{"yape", "cash"}); err != nil || !tx.committed {
+		t.Fatalf("reorder failed: %v", err)
+	}
+	if len(repo.reordered) != 2 || repo.reordered[0] != "yape" || repo.reordered[1] != "cash" {
+		t.Fatalf("unexpected reorder payload: %#v", repo.reordered)
+	}
+
+	if err := NewMethods(nil, nil).Reorder(context.Background(), "org", []string{"cash", "cash"}); err == nil {
+		t.Fatal("duplicate codes in reorder must be rejected")
 	}
 }

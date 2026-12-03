@@ -24,13 +24,13 @@ import {Button,EmptyState,ErrorState,FormDisclosure,FormField,IconTile,InlineNot
 import {RemoteModalSkeleton} from "@/design-system/remote-modal-skeleton";
 import {TimezoneSelect} from "@/design-system/timezone-select";
 import type {Country,Currency,Location,LocationDraft,Organization,Profile,ProfileDraft,ProfilesResponse,SpecialTaxRegime} from "../domain/types";
-import {regimesForCountry} from "@/shared/fiscal/special-tax";
+import {regimesForCountry,specialTaxStatusOn} from "@/shared/fiscal/special-tax";
 import {percentOf,specialTaxNotice,SpecialRegimeSwitch} from "./special-tax-switch";
 import {locationResolver,organizationErrors,profileResolver} from "../domain/organization-schemas";
 import {deactivateLocation,deactivateProfile as removeProfileApi,getOrganization,listLocations,listProfiles,saveLocation,saveProfile as persistProfile,updateOrganization} from "../infrastructure/organizations-api";
 
 const locationColumns=["Local","Contacto","País / moneda","Horario","Estado","Acciones"],profileColumns=["País","Moneda","Impuesto","Locales","Estado","Acciones"];
-function OrganizationFormSkeleton(){return <div className="organization-layout" role="status" aria-busy="true" aria-label="Cargando datos de la empresa"><section className="panel organization-panel organization-identity" aria-hidden="true"><header className="organization-panel-header"><div><Skeleton width="var(--size-28)" height="var(--size-28)" radius="var(--radius-tile)"/><Skeleton width="var(--size-160)" height="var(--size-11)"/></div></header><div className="organization-panel-body"><Skeleton width="var(--size-120)" height="var(--size-120)" radius="var(--radius-tile)"/><div className="form-section-grid">{[0,1,2,3].map(field=><div className="organization-field-skeleton" key={field}><Skeleton width="var(--size-120)" height="var(--size-11)"/><Skeleton height="var(--control-height)"/></div>)}</div></div></section></div>}
+function OrganizationFormSkeleton(){return <div className="organization-layout" role="status" aria-busy="true" aria-label="Cargando datos de la empresa"><section className="panel organization-panel tone-primary organization-identity" aria-hidden="true"><header className="organization-panel-header"><div className="organization-panel-title"><Skeleton width="var(--size-32)" height="var(--size-32)" radius="var(--radius-tile)"/><Skeleton width="var(--size-160)" height="var(--size-11)"/></div></header><div className="organization-panel-body"><Skeleton width="var(--size-120)" height="var(--size-120)" radius="var(--radius-tile)"/><div className="form-section-grid">{[0,1,2,3].map(field=><div className="organization-field-skeleton" key={field}><Skeleton width="var(--size-120)" height="var(--size-11)"/><Skeleton height="var(--control-height)"/></div>)}</div></div></section></div>}
 
 export function CompanySettings(){
  const{notify}=useFeedback();
@@ -57,23 +57,25 @@ export function CompanySettings(){
  function change<K extends keyof Organization>(key:K,value:Organization[K]){setDraft(current=>({...current,[key]:value}))}
  function cancel(){setDraft({});setSubmitted(false);profile.reset();recipePricing.reset()}
  function submit(){if(!canManage||!dirty||save.isPending||profile.reading)return;setSubmitted(true);if(Object.keys(organizationErrors(value)).length||recipePricing.invalid)return;save.mutate()}
+ const hasLogo=Boolean(profile.value?.logo?.file||profile.value?.logo?.image?.url);
+ const recipePercent=recipePricing.value&&!recipePricing.invalid?`${recipePricing.value} %`:"";
  return <><PageHeader title="Mi restaurante" description="Datos, logo y carta virtual."/>
   {query.isLoading?<OrganizationFormSkeleton/>:query.isError?<section className="panel management"><ErrorState title="No pudimos cargar la empresa" text={query.error.message} onRetry={()=>void query.refetch()} retrying={query.isFetching}/></section>:
   <form className="organization-layout" noValidate onSubmit={event=>{event.preventDefault();submit()}}>
-   <OrganizationPanel icon="building" title="Datos del restaurante" className="organization-identity">
+   <OrganizationPanel icon="building" tone="primary" title="Datos del restaurante" subtitle="Identidad comercial y datos legales de la empresa" className="organization-identity" aside={hasLogo?<span className="organization-panel-pill is-brand"><i aria-hidden="true"/>Logo activo</span>:undefined}>
     <ProfileLogoSlot profile={profile} disabled={locked}/>
     <div className="form-section-grid">
-     <FormField label="Nombre comercial" error={errors.tradeName}><Input required readOnly={!canManage} maxLength={180} value={value.tradeName} onChange={event=>change("tradeName",event.target.value)}/></FormField>
-     <FormField label="Fecha de fundación" optional><Input type="date" readOnly={!canManage} disabled={save.isPending||!profile.value} value={profile.value?.foundedOn??""} onChange={event=>profile.value&&profile.change({...profile.value,foundedOn:event.target.value})}/></FormField>
-     <FormField label="Razón social" error={errors.legalName}><Input required readOnly={!canManage} maxLength={180} value={value.legalName} onChange={event=>change("legalName",event.target.value)}/></FormField>
+     <FormField label="Nombre comercial" error={errors.tradeName}><Input icon="store" required readOnly={!canManage} maxLength={180} value={value.tradeName} onChange={event=>change("tradeName",event.target.value)}/></FormField>
+     <FormField label="Fecha de fundación" optional icon={false}><Input type="date" readOnly={!canManage} disabled={save.isPending||!profile.value} value={profile.value?.foundedOn??""} onChange={event=>profile.value&&profile.change({...profile.value,foundedOn:event.target.value})}/></FormField>
+     <FormField label="Razón social" error={errors.legalName}><Input icon="building" required readOnly={!canManage} maxLength={180} value={value.legalName} onChange={event=>change("legalName",event.target.value)}/></FormField>
      <FormField label="Identificación fiscal" error={errors.taxId}><Input icon="badge" required readOnly={!canManage} minLength={6} maxLength={32} value={value.taxId} onChange={event=>change("taxId",event.target.value)}/></FormField>
     </div>
    </OrganizationPanel>
    <ProfileMenuPanel profile={profile} disabled={locked}/>
-   {showRecipePricing&&<OrganizationPanel icon="utensils" title="Recetas"><div className="form-section-grid"><RecipePricingField state={recipePricing} disabled={locked}/></div></OrganizationPanel>}
+   {showRecipePricing&&<OrganizationPanel icon="cookingPot" tone="brand" title="Recetas" subtitle="Referencia global para calcular el precio sugerido" aside={recipePercent?<span className="organization-panel-pill is-brand">Objetivo {recipePercent}</span>:undefined}><div className="form-section-grid"><RecipePricingField state={recipePricing} disabled={locked}/></div></OrganizationPanel>}
    {canManage&&(dirty||save.isPending)&&<footer className="panel organization-savebar">
-    <span><i/>Cambios sin guardar</span>
-    <div><Button kind="ghost" disabled={save.isPending} onClick={cancel}>Cancelar</Button><Button type="submit" icon="check" disabled={save.isPending||profile.reading} loading={save.isPending}>{save.isPending?"Guardando…":"Guardar"}</Button></div>
+    <div className="organization-savebar-status"><IconTile name="alert" tone="warning" appearance="vivid" size="sm"/><div><b>Cambios sin guardar</b><small>Guarda para aplicar los cambios de tu restaurante.</small></div></div>
+    <div className="organization-savebar-actions"><Button action="cancel" disabled={save.isPending} onClick={cancel}>Cancelar</Button><Button type="submit" icon="check" disabled={save.isPending||profile.reading} loading={save.isPending}>{save.isPending?"Guardando…":"Guardar"}</Button></div>
    </footer>}
   </form>}
  </>;
@@ -197,4 +199,78 @@ export function FiscalManager(){const{notify}=useFeedback();const{can}=useSessio
 // Every enrolled profile whose reduced IGV is ending or ended warns on top.
 function SpecialTaxNotices({profiles}:{profiles:Profile[]}){return <>{profiles.map(p=>{const notice=p.active&&p.specialTax?specialTaxNotice(p.specialTax,`${p.taxName} ${percentOf(p.taxRate,p.country)}`,p.country):null;return notice&&<InlineNotice key={p.id} className="special-tax-notice" tone={notice.tone} title={`${p.countryName}: ${notice.title.charAt(0).toLowerCase()}${notice.title.slice(1)}`}>{notice.text}</InlineNotice>})}</>}
 function ProfilesTable({query,page,size,setPage,setSize,edit,create,remove,canManage}:{query:ReturnType<typeof useQuery<ProfilesResponse,Error>>;page:number;size:number;setPage:(n:number)=>void;setSize:(n:number)=>void;edit:(v:(typeof blankProfile)&{id?:string})=>void;create?:()=>void;remove:(p:Profile)=>void;canManage:boolean}){return <section className="panel management catalog-panel">{query.isLoading?<TableSkeleton columns={profileColumns} label="Cargando perfiles fiscales"/>:query.isError?<ErrorState title="No pudimos cargar los perfiles fiscales" text={query.error.message} onRetry={()=>void query.refetch()}/>:!query.data?.items.length?(create?<EmptyState icon="receipt" title="Aún no hay perfiles fiscales" text="Crea una jurisdicción para configurar tus locales." action={<Button icon="plus" onClick={create}>Nuevo perfil</Button>}/>:<EmptyState icon="receipt" title="Sin perfiles fiscales" text="No hay perfiles disponibles para consultar."/>):<DataTable label="Perfiles fiscales" containerClassName="hover-scroll"><thead><tr><th>País</th><th>Moneda</th><th>Impuesto</th><th>Locales</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{query.data.items.map((p,i)=><tr className={i%2?"alternate":""} key={p.id}><td><span className={`row-icon r${i%3}`}><Icon name="receipt" size={18}/></span><b>{p.countryName}</b><small>{p.country}{p.default&&query.data.total>1?" · Para locales nuevos":""}</small></td><td>{p.currency} · {p.currencySymbol}</td><td>{p.taxName} · {percentOf(p.taxRate,p.country)}{p.specialTax&&<small>{p.specialTax.rate?`MYPE: ${percentOf(p.specialTax.rate,p.country)} hoy`:"MYPE: sin tasa hoy"}</small>}</td><td>{p.assignedLocations}</td><td><Status active={p.active}>{p.active?"Activo":"Inactivo"}</Status></td><td><div className="table-actions">{canManage&&<><RowActionButton action="edit" onClick={()=>edit({id:p.id,country:p.country,currency:p.currency,currencyPosition:p.currencyPosition,taxName:p.taxName,taxPercent:String(Number(p.taxRate)*100),taxIncluded:p.taxIncluded,default:p.default,specialTaxRegime:p.specialTaxRegime??""})}/>{p.active&&!p.default&&<RowActionButton action="deactivate" stateLabel={`Estado de ${p.countryName}`} onClick={()=>remove(p)}/>}</>}</div></td></tr>)}</tbody></DataTable>}<Pagination page={page} size={size} total={query.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/></section>}
-function ProfileDialog({value:initial,shared,current,countries:available,currencies,specialRegimes,busy,close,save}:{value:(typeof blankProfile)&{id?:string};shared:boolean;current?:Country;countries:Country[];currencies:Currency[];specialRegimes:SpecialTaxRegime[];busy:boolean;close:()=>void;save:(v:typeof initial)=>void}){const{register,setValue,handleSubmit,control,formState:{errors}}=useForm<typeof initial>({defaultValues:initial,resolver:profileResolver,mode:"onSubmit",reValidateMode:"onChange"});const countries=current?[current,...available]:available;const country=useWatch({control,name:"country"});const currency=useWatch({control,name:"currency"});const currencyName=currencies.find(c=>c.code===currency)?.name;const enrolled=useWatch({control,name:"specialTaxRegime"});const taxName=useWatch({control,name:"taxName"});const taxPercent=useWatch({control,name:"taxPercent"});const countryRegimes=regimesForCountry(specialRegimes,country);const countryField=register("country",{onChange:e=>{const found=countries.find(x=>x.code===e.target.value);if(found)setValue("currency",found.defaultCurrency);setValue("specialTaxRegime","")}});return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal modal-panel-in" role="dialog" aria-modal="true"><ModalHeader title={initial.id?"Editar perfil":"Nuevo perfil"} onClose={close} busy={busy} closeLabel="Cerrar"/><form onSubmit={handleSubmit(v=>save(v))} noValidate><div className="form-grid"><FormField label="País" error={errors.country?.message}><Select {...countryField}>{countries.map(c=><option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</Select></FormField><FormField label="Moneda" help="Según el país." error={errors.currency?.message}><Input readOnly tabIndex={-1} value={currencyName?`${currency} — ${currencyName}`:currency}/></FormField><FormField label="Nombre del impuesto" error={errors.taxName?.message}><Input maxLength={30} {...register("taxName")} placeholder="IGV"/></FormField><FormField label="Porcentaje %" error={errors.taxPercent?.message}><Input type="number" inputMode="decimal" min="0" max="100" step="0.0001" {...register("taxPercent")}/></FormField><FormField label="Posición del símbolo"><Select {...register("currencyPosition")}><option value="before">Antes del monto</option><option value="after">Después del monto</option></Select></FormField><label className="switch-row compact"><input type="checkbox" {...register("taxIncluded")}/><span/><b>Impuesto incluido</b></label>{countryRegimes.map(regime=><SpecialRegimeSwitch key={regime.code} regime={regime} country={country} general={`${taxName} ${taxPercent} %`} checked={enrolled===regime.code} onChange={on=>setValue("specialTaxRegime",on?regime.code:"",{shouldDirty:true})}/>)}{shared&&<label className="switch-row compact span-2"><input type="checkbox" {...register("default")}/><span/><b>Usar para locales nuevos</b></label>}</div><ModalFooter><Button kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></form></Dialog></div>}
+function formatFiscalSample(amount:number,symbol:string,position:"before"|"after",decimals:number){
+ const formatted=amount.toFixed(decimals);
+ return position==="before"?`${symbol} ${formatted}`:`${formatted} ${symbol}`;
+}
+function ProfileDialog({value:initial,shared,current,countries:available,currencies,specialRegimes,busy,close,save}:{value:(typeof blankProfile)&{id?:string};shared:boolean;current?:Country;countries:Country[];currencies:Currency[];specialRegimes:SpecialTaxRegime[];busy:boolean;close:()=>void;save:(v:typeof initial)=>void}){
+ const{register,setValue,handleSubmit,control,formState:{errors}}=useForm<typeof initial>({defaultValues:initial,resolver:profileResolver,mode:"onSubmit",reValidateMode:"onChange"});
+ const countries=current?[current,...available]:available;
+ const[country,currency,currencyPosition,enrolled,taxName,taxPercent,taxIncluded]=useWatch({control,name:["country","currency","currencyPosition","specialTaxRegime","taxName","taxPercent","taxIncluded"]});
+ const currencyInfo=currencies.find(c=>c.code===currency);
+ const currencyName=currencyInfo?.name;
+ const currencySymbol=currencyInfo?.symbol||currency||"S/";
+ const currencyDecimals=currencyInfo?.decimals??2;
+ const countryRegimes=regimesForCountry(specialRegimes,country);
+ const activeRegime=countryRegimes.find(r=>r.code===enrolled);
+ const activeRegimeStatus=activeRegime?specialTaxStatusOn(activeRegime,new Date().toLocaleDateString("en-CA")):null;
+ const parsedPercent=Number(taxPercent);
+ const generalRate=Number.isFinite(parsedPercent)&&parsedPercent>=0&&parsedPercent<=100?parsedPercent/100:0;
+ const effectiveRate=activeRegimeStatus?.rate?Number(activeRegimeStatus.rate):generalRate;
+ const effectiveRateLabel=activeRegimeStatus?.rate?percentOf(activeRegimeStatus.rate,country):`${Number.isFinite(parsedPercent)&&parsedPercent>=0&&parsedPercent<=100?parsedPercent:0}%`;
+ const taxLabel=taxName.trim()||"Impuesto";
+ const sampleTotal=taxIncluded?100:100*(1+effectiveRate);
+ const sampleBase=taxIncluded?100/(1+effectiveRate):100;
+ const sampleTax=sampleTotal-sampleBase;
+ const sampleBefore=formatFiscalSample(100,currencySymbol,"before",currencyDecimals);
+ const sampleAfter=formatFiscalSample(100,currencySymbol,"after",currencyDecimals);
+ const countryField=register("country",{onChange:e=>{const found=countries.find(x=>x.code===e.target.value);if(found)setValue("currency",found.defaultCurrency);setValue("specialTaxRegime","")}});
+ return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal profile-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" aria-busy={busy||undefined}>
+  <ModalHeader title={initial.id?"Editar perfil":"Nuevo perfil"} titleId="profile-dialog-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
+  <ModalForm onSubmit={handleSubmit(v=>save(v))} noValidate inert={busy}>
+   <ModalBody className="profile-dialog-body">
+    <div className="form-sections-flow profile-form-flow">
+     <FormSection icon="mapPin" tone="primary" appearance="vivid" title="Jurisdicción y moneda" bare>
+      <div className="form-grid profile-form-grid">
+       <FormField label="País" error={errors.country?.message}><Select {...countryField}>{countries.map(c=><option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</Select></FormField>
+       <FormField label="Moneda" help="Según el país." error={errors.currency?.message}><Input readOnly tabIndex={-1} value={currencyName?`${currency} — ${currencyName}`:currency}/></FormField>
+       <FormField as="div" className="span-2" label="Posición del símbolo">
+        <div className="profile-position-group" role="radiogroup" aria-label="Posición del símbolo">
+         <label className="profile-position-option"><input type="radio" value="before" {...register("currencyPosition")}/><span className="profile-position-check" aria-hidden="true"><Icon name="check" size={14}/></span><b>Antes del monto</b><span className="profile-position-sample">{sampleBefore}</span></label>
+         <label className="profile-position-option"><input type="radio" value="after" {...register("currencyPosition")}/><span className="profile-position-check" aria-hidden="true"><Icon name="check" size={14}/></span><b>Después del monto</b><span className="profile-position-sample">{sampleAfter}</span></label>
+        </div>
+       </FormField>
+      </div>
+     </FormSection>
+     <FormSection icon="tax" tone="brand" appearance="vivid" title="Impuesto y régimen" bare>
+      <div className="form-grid profile-form-grid">
+       <FormField label="Nombre del impuesto" error={errors.taxName?.message}><Input icon="tax" maxLength={30} {...register("taxName")} placeholder="IGV"/></FormField>
+       <FormField label="Porcentaje" icon={false} error={errors.taxPercent?.message}><MoneyInput symbol="%" position="after" min="0" max="100" step="0.0001" {...register("taxPercent")}/></FormField>
+       <div className="span-2 profile-toggles">
+        <label className="profile-toggle">
+         <input type="checkbox" {...register("taxIncluded")}/>
+         <IconTile name="percent" tone={taxIncluded?"primary":"neutral"} size="sm"/>
+         <span className="profile-toggle-copy"><b>Impuesto incluido en el precio</b><small>{taxIncluded?"Los precios de tu carta ya incluyen el impuesto.":"El impuesto se suma al subtotal al cobrar."}</small></span>
+         <span className="profile-toggle-track" aria-hidden="true"/>
+        </label>
+        {countryRegimes.map(regime=><SpecialRegimeSwitch key={regime.code} variant="card" regime={regime} country={country} general={`${taxName} ${taxPercent} %`} checked={enrolled===regime.code} disabled={busy} onChange={on=>setValue("specialTaxRegime",on?regime.code:"",{shouldDirty:true})}/>)}
+        {shared&&<label className="switch-row compact span-2"><input type="checkbox" {...register("default")}/><span/><b>Usar para locales nuevos</b></label>}
+       </div>
+      </div>
+     </FormSection>
+    </div>
+   </ModalBody>
+   <div className="profile-preview-bar" aria-live="polite">
+    <div className="profile-preview-copy">
+     <IconTile name="receipt" tone="navy" appearance="vivid" size="sm"/>
+     <div>
+      <div className="profile-preview-head"><b>Ejemplo de cobro</b>{activeRegimeStatus?.rate&&<span className="profile-preview-badge">MYPE {effectiveRateLabel}</span>}</div>
+      <small>Base {formatFiscalSample(sampleBase,currencySymbol,currencyPosition,currencyDecimals)} + {taxLabel} ({effectiveRateLabel}) {formatFiscalSample(sampleTax,currencySymbol,currencyPosition,currencyDecimals)}</small>
+     </div>
+    </div>
+    <strong className="profile-preview-total">{formatFiscalSample(sampleTotal,currencySymbol,currencyPosition,currencyDecimals)}</strong>
+   </div>
+   <ModalFooter><Button action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter>
+  </ModalForm>
+ </Dialog></div>;
+}

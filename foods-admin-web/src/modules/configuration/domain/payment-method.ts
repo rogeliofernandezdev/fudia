@@ -10,13 +10,11 @@ export type PaymentMethod={
 };
 
 export type PaymentMethodDraft={
- code:string;
  name:string;
  description:string;
  salesEnabled:boolean;
  expensesEnabled:boolean;
  affectsCash:boolean;
- sortOrder:number;
 };
 
 export type PaymentMethodsResponse={

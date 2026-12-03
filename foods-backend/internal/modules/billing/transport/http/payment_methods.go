@@ -66,3 +66,14 @@ func (h *Methods) UpdatePaymentMethodStatus(w http.ResponseWriter, r *http.Reque
 	err := h.service.SetActive(r.Context(), billingScope(r).OrganizationID, r.PathValue("code"), in.Active)
 	billingResponse(w, 204, nil, err)
 }
+func (h *Methods) ReorderPaymentMethods(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Codes []string `json:"codes"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_payment_method_order", "La lista de orden de medios de pago no es válida.")
+		return
+	}
+	err := h.service.Reorder(r.Context(), billingScope(r).OrganizationID, in.Codes)
+	billingResponse(w, 204, nil, err)
+}

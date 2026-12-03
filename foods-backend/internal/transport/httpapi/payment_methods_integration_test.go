@@ -99,6 +99,71 @@ func TestPaymentMethodAdminLifecycle(t *testing.T) {
 	}
 }
 
+func TestPaymentMethodAutoCodeOrderAndReorder(t *testing.T) {
+	pool := integrationPool(t)
+	s := seedInventoryScope(t, pool)
+	api := New(pool)
+	ctx := context.Background()
+
+	if _, err := pool.Exec(ctx, `DELETE FROM payment_methods WHERE organization_id=$1 AND code='plin'`, s.OrganizationID); err != nil {
+		t.Fatal(err)
+	}
+	createReq := httptest.NewRequest("POST", "/v1/admin/payment-methods", bytes.NewBufferString(`{
+		"name":"Vale corporativo",
+		"description":"Consumo de oficina",
+		"salesEnabled":true,
+		"expensesEnabled":false,
+		"affectsCash":false
+	}`))
+	createReq = createReq.WithContext(context.WithValue(createReq.Context(), scopeKey{}, s))
+	createRec := httptest.NewRecorder()
+	api.createPaymentMethod(createRec, createReq)
+	if createRec.Code != 201 {
+		t.Fatalf("auto create payment method: %d %s", createRec.Code, createRec.Body.String())
+	}
+	var created paymentMethodView
+	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Code != "vale_corporativo" || created.SortOrder != 40 {
+		t.Fatalf("expected auto slug vale_corporativo and sortOrder 40, got %#v", created)
+	}
+
+	updateReq := httptest.NewRequest("PATCH", "/v1/admin/payment-methods/vale_corporativo", bytes.NewBufferString(`{
+		"name":"Vale empresa",
+		"description":"Actualizado",
+		"salesEnabled":true,
+		"expensesEnabled":true,
+		"affectsCash":false
+	}`))
+	updateReq.SetPathValue("code", "vale_corporativo")
+	updateReq = updateReq.WithContext(context.WithValue(updateReq.Context(), scopeKey{}, s))
+	updateRec := httptest.NewRecorder()
+	api.updatePaymentMethod(updateRec, updateReq)
+	if updateRec.Code != 200 {
+		t.Fatalf("update without sortOrder: %d %s", updateRec.Code, updateRec.Body.String())
+	}
+	var updated paymentMethodView
+	if err := json.Unmarshal(updateRec.Body.Bytes(), &updated); err != nil {
+		t.Fatal(err)
+	}
+	if updated.SortOrder != 40 {
+		t.Fatalf("update without sortOrder must preserve order 40, got %d", updated.SortOrder)
+	}
+
+	reorderReq := httptest.NewRequest("PATCH", "/v1/admin/payment-methods/order", bytes.NewBufferString(`{"codes":["vale_corporativo","cash","card","yape"]}`))
+	reorderReq = reorderReq.WithContext(context.WithValue(reorderReq.Context(), scopeKey{}, s))
+	reorderRec := httptest.NewRecorder()
+	api.reorderPaymentMethods(reorderRec, reorderReq)
+	if reorderRec.Code != 204 {
+		t.Fatalf("reorder payment methods: %d %s", reorderRec.Code, reorderRec.Body.String())
+	}
+	var newOrder int
+	if err := pool.QueryRow(ctx, `SELECT sort_order FROM payment_methods WHERE organization_id=$1 AND code='vale_corporativo'`, s.OrganizationID).Scan(&newOrder); err != nil || newOrder != 10 {
+		t.Fatalf("expected vale_corporativo first with sort_order 10, got %d (%v)", newOrder, err)
+	}
+}
+
 func TestPaymentMethodAdminProtectsLastOperationalMethod(t *testing.T) {
 	pool := integrationPool(t)
 	s := seedInventoryScope(t, pool)

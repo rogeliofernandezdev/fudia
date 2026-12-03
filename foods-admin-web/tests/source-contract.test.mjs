@@ -778,11 +778,16 @@ test("empresa y kardex respetan no duplicación y patrón de gestión",()=>{
   assert.equal(company.includes("organization-summary"),false,"Empresa no repite los datos del formulario en una tarjeta resumen");
   const companySettings=company.slice(company.indexOf("export function CompanySettings"),company.indexOf("const blankLocation"));
   assert.ok(companySettings.includes('title="Datos del restaurante"'),"Mi restaurante reúne logo y datos en un solo panel antes de Carta virtual");
+  assert.match(companySettings,/label="Nombre comercial"[^>]*><Input icon="store"/,"Nombre comercial usa icono de local en vez de lápiz");
+  assert.match(companySettings,/label="Fecha de fundación" optional icon=\{false\}><Input type="date"/,"Fecha de fundación no duplica el calendario nativo");
+  assert.match(companySettings,/label="Razón social"[^>]*><Input icon="building"/,"Razón social usa icono de empresa distinto al de identificación fiscal");
   assert.equal(companySettings.includes("TimezoneSelect"),false,"La zona horaria se configura por local, no en Mi restaurante");
   assert.equal(/help="/.test(company.slice(company.indexOf("export function CompanySettings"),company.indexOf("const blankLocation"))),false,"Mi restaurante no agrega textos de ayuda a campos autoexplicativos");
   assert.equal(company.split('organization-savebar"').length-1,1,"Mi restaurante tiene un único pie de guardado para empresa e identidad");
   assert.equal(read("src/modules/organizations/presentation/restaurant-profile-settings.tsx").includes("<Button"),false,"La identidad no agrega un segundo Guardar");
-  assert.ok(companyCss.includes(".organization-savebar"),"Empresa conserva una barra de guardado consistente");
+  assert.ok(companyCss.includes(".organization-savebar")&&companyCss.includes(".organization-panel.tone-primary")&&companyCss.includes(".organization-panel.tone-digital")&&companyCss.includes(".organization-panel.tone-brand"),"Empresa combina la tríada oficial de FudIA en sus paneles y conserva la barra de guardado");
+  const profileCss=readCss("src/modules/organizations/presentation/restaurant-profile.css");
+  assert.ok(profileCss.includes(".restaurant-menu-pages.is-empty{grid-template-columns:minmax(0,1fr)}")&&profileCss.includes("var(--digital-50)"),"Carta virtual vacía usa zona de carga amplia en violeta digital");
   assert.equal(read("src/modules/organizations/presentation/restaurant-profile-fields.tsx").includes('type="file"'),false,"Logo y carta usan ImageDropTile, no el control de archivo nativo");
   for(const path of ["src/modules/menu/products/presentation/product-image-field.tsx","src/modules/organizations/presentation/restaurant-profile-fields.tsx"]){
     const source=read(path);
