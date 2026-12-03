@@ -145,18 +145,22 @@ export function NotificationBell({canOpen=()=>true}:{canOpen?:(href:string)=>boo
   </section>}
   {/* Portal: la barra superior crea su propio contexto y atraparía el `position:fixed` del aviso. */}
   {/* La `key` reinicia entrada y barra de tiempo cuando un aviso nuevo reemplaza al visible. */}
-  {toast&&createPortal(<section key={toast.notice.id} className="notification-toast" aria-label="Aviso nuevo" data-paused={toastPaused} data-leaving={toastLeaving} onMouseEnter={()=>setToastHovered(true)} onMouseLeave={()=>setToastHovered(false)} onFocus={()=>setToastHovered(true)} onBlur={()=>setToastHovered(false)}>
+  {toast&&createPortal(<section key={toast.notice.id} className="notification-toast" aria-label="Aviso nuevo" data-tone={noticeTone(toast.notice.kind)} data-paused={toastPaused} data-leaving={toastLeaving} onMouseEnter={()=>setToastHovered(true)} onMouseLeave={()=>setToastHovered(false)} onFocus={()=>setToastHovered(true)} onBlur={()=>setToastHovered(false)}>
    {/* Todo el aviso abre el detalle, igual que en la lista: sin botón «Ver» redundante. */}
    <button type="button" className="notification-toast-main" onClick={()=>choose(toast.notice)}>
     <IconTile name={noticeIcons[toast.notice.kind]??"bell"} tone={noticeTone(toast.notice.kind)} size="lg"/>
     <span className="notification-toast-copy">
-     <span className="notification-toast-title"><b>{toast.notice.title}</b><time dateTime={toast.notice.createdAt}>{noticeAge(toast.notice.createdAt)}</time></span>
+     <span className="notification-toast-title"><b>{toast.notice.title}</b></span>
      {toast.notice.detail&&<small>{toast.notice.detail}</small>}
-     {toast.more>0&&<em>{`y ${toast.more} ${toast.more===1?"aviso más":"avisos más"}`}</em>}
+     <span className="notification-toast-meta">
+      <time dateTime={toast.notice.createdAt}>{noticeAge(toast.notice.createdAt)}</time>
+      {toast.more>0&&<em>{`+${toast.more} ${toast.more===1?"aviso más":"avisos más"}`}</em>}
+      <Icon name="chevron" size={14} className="notification-toast-arrow"/>
+     </span>
     </span>
    </button>
    <IconButton icon="close" label="Descartar aviso" className="notification-toast-close" onClick={()=>setToastLeaving(true)}/>
-   <span className="notification-toast-timer" aria-hidden="true" style={{animationDuration:`${toastDuration}ms`}}/>
+   <span className="notification-toast-track" aria-hidden="true"><span className="notification-toast-timer" style={{animationDuration:`${toastDuration}ms`}}/></span>
   </section>,document.body)}
   {/* Portal por el mismo motivo: el modal del pago debe cubrir toda la pantalla. Al cerrar vuelve el foco a la campana. */}
   {paymentId&&createPortal(<PayNotificationOpener id={paymentId} onClose={()=>{setPaymentId(null);triggerRef.current?.focus()}}/>,document.body)}

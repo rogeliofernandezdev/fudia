@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,IconButton} from "@/design-system";
+import {Button,Icon,IconButton} from "@/design-system";
 import {useMoney,useSession} from "@/providers";
 import {PayProviderTag} from "./pay-status-tag";
 import {payProviderLabel} from "../domain/pay-status";
@@ -15,6 +15,7 @@ import {usePayAlert} from "./use-pay-alert";
 import {usePayLeader} from "./use-pay-leader";
 
 const NOTICE_DURATION_MS=8000;
+const NOTICE_EXIT_MS=160;
 
 /** Avisos de pagos para el cajero; cambiar de usuario, empresa o local reinicia
  * el feed y sus avisos. Cerrar la tarjeta nunca modifica el pago detectado. */
@@ -85,6 +86,8 @@ function PayNotice({item,onOpen,onClose}:{item:PayNotification;onOpen:(item:PayN
   const [hovered,setHovered]=useState(false);
   const [focused,setFocused]=useState(false);
   const [hidden,setHidden]=useState(false);
+  const [leaving,setLeaving]=useState(false);
+  const paused=hovered||focused||hidden;
   const remaining=useRef(NOTICE_DURATION_MS);
   useEffect(()=>{
     const sync=()=>setHidden(document.hidden);
@@ -92,18 +95,30 @@ function PayNotice({item,onOpen,onClose}:{item:PayNotification;onOpen:(item:PayN
     return()=>document.removeEventListener("visibilitychange",sync);
   },[]);
   useEffect(()=>{
-    if(hovered||focused||hidden)return;
+    if(paused||leaving)return;
     const started=Date.now();
-    const timer=window.setTimeout(()=>onClose(item.id),remaining.current);
+    const timer=window.setTimeout(()=>setLeaving(true),remaining.current);
     return()=>{window.clearTimeout(timer);remaining.current=Math.max(0,remaining.current-(Date.now()-started))};
-  },[item.id,onClose,hovered,focused,hidden]);
+  },[item.id,paused,leaving]);
+  useEffect(()=>{
+    if(!leaving)return;
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer=window.setTimeout(()=>onClose(item.id),reduced?0:NOTICE_EXIT_MS);
+    return()=>window.clearTimeout(timer);
+  },[item.id,leaving,onClose]);
   return <section className="pay-notice" aria-label={`Pago detectado por ${payProviderLabel[item.provider]}`}
+    data-provider={item.provider} data-paused={paused} data-leaving={leaving}
     onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)}
     onFocusCapture={()=>setFocused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setFocused(false)}}>
     <button type="button" className="pay-notice-open" onClick={()=>onOpen(item)}>
-      <PayProviderTag provider={item.provider}/>
-      <span className="pay-notice-main"><strong>{money(item.amount)}</strong><small>{item.senderName||"Sin remitente"}</small><span className="pay-notice-hint">Pago detectado</span></span>
+      <PayProviderTag provider={item.provider} appearance="circle" decorative/>
+      <span className="pay-notice-main">
+        <strong>{money(item.amount)}</strong>
+        <small>{item.senderName||"Sin remitente"}</small>
+        <span className="pay-notice-hint"><span>Asociar a pedido</span><Icon name="chevron" size={14} className="pay-notice-arrow"/></span>
+      </span>
     </button>
-    <IconButton icon="close" label="Cerrar aviso de pago" className="pay-notice-close" onClick={()=>onClose(item.id)}/>
+    <IconButton icon="close" label="Cerrar aviso de pago" className="pay-notice-close" onClick={()=>setLeaving(true)}/>
+    <span className="pay-notice-track" aria-hidden="true"><span className="pay-notice-timer" style={{animationDuration:`${NOTICE_DURATION_MS}ms`}}/></span>
   </section>;
 }

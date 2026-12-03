@@ -82,17 +82,35 @@
  /* Nombre en hasta dos líneas: «Rogelio Fernandez / Aybar» se lee mejor que «Rogelio Fe…». */
  .pay-notification-sender strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--font-size-sm);line-height:var(--line-height-snug)}}
 
-/* Capa global del aviso flotante: por encima de modales y hojas, apilable. */
-.pay-notice-layer{position:fixed;top:calc(var(--size-64) + var(--space-3));right:var(--space-4);z-index:var(--z-tooltip);display:grid;gap:var(--space-2);width:min(var(--size-320),calc(100vw - var(--space-8)))}
-.pay-notice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1);align-items:start;padding:var(--space-1-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-3);color:var(--ink-950);text-align:left}
-.pay-notice-open{display:grid;grid-template-columns:var(--size-56) minmax(0,1fr);align-items:center;gap:var(--space-2);min-width:0;min-height:var(--size-64);padding:var(--space-1);border:0;border-radius:var(--radius-control);background:transparent;text-align:left;transition:var(--transition-surface)}
-.pay-notice-close{width:var(--size-44);height:var(--size-44)}
+/* Capa global del aviso flotante: por encima de modales y hojas, apilable y alineada con la campana. */
+.pay-notice-layer{position:fixed;top:calc(var(--size-64) + var(--space-3));right:var(--space-6);z-index:var(--z-tooltip);display:grid;gap:var(--space-2-5);width:min(var(--size-380),calc(100vw - var(--space-8)))}
+.pay-notice{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-0-5);align-items:start;border:var(--stroke-1) solid var(--line-strong);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-4);color:var(--ink-950);text-align:left;overflow:hidden;transform-origin:top center;transition:var(--transition-surface);animation:pay-notice-in var(--duration-slow) var(--easing-out) both}
+.pay-notice[data-leaving=true]{pointer-events:none;animation:pay-notice-out var(--duration-fast) var(--easing-out) both}
+.pay-notice-open{display:grid;grid-template-columns:var(--size-40) minmax(0,1fr);align-items:center;gap:var(--space-3);min-width:0;min-height:var(--size-64);padding:var(--space-3-5) var(--space-2) var(--space-4) var(--space-3-5);border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;transition:background-color var(--duration-fast) var(--easing-out),var(--transition-press)}
+.pay-notice-open:active{transform:scale(var(--press-scale))}
+.pay-notice-open:focus-visible{outline:0;box-shadow:var(--ring-focus)}
+.pay-notice-close{width:var(--size-36);height:var(--size-36);margin:var(--space-2) var(--space-2) 0 0;border-color:transparent;border-radius:var(--radius-pill);background:transparent;color:var(--ink-500)}
 /* Navegador con el sonido bloqueado: un toque lo habilita (ver use-pay-alert). */
 .pay-sound-gate{justify-self:end;min-height:var(--size-44);box-shadow:var(--elevation-3)}
 .pay-notice-main{display:grid;gap:var(--space-0-5);min-width:0}
-.pay-notice-main small{color:var(--ink-500);font-size:var(--font-size-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pay-notice-hint{color:var(--ink-500);font-size:var(--font-size-xs)}
-@media(hover:hover) and (pointer:fine){.pay-notice-open:hover{background:var(--cloud-50)}}
+.pay-notice-main strong{color:var(--ink-950);font-size:var(--font-size-lg);font-weight:var(--weight-heavy);line-height:var(--line-height-tight);font-variant-numeric:tabular-nums}
+.pay-notice-main small{color:var(--ink-700);font-size:var(--font-size-sm);font-weight:var(--weight-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pay-notice-hint{display:inline-flex;align-items:center;gap:var(--space-1);margin-top:var(--space-0-5);color:var(--primary-700);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
+.pay-notice-arrow{flex:none;color:var(--primary-600);transition:transform var(--duration-fast) var(--easing-out)}
+.pay-notice-track{position:absolute;left:0;right:0;bottom:0;height:var(--size-3);background:var(--cloud-100);pointer-events:none;overflow:hidden}
+.pay-notice-timer{display:block;width:100%;height:100%;background:var(--primary-500);transform-origin:left center;animation:pay-notice-timer linear both}
+.pay-notice[data-provider=yape] .pay-notice-timer{background:var(--wallet-yape)}
+.pay-notice[data-provider=plin] .pay-notice-timer{background:var(--wallet-plin)}
+.pay-notice[data-paused=true] .pay-notice-timer{animation-play-state:paused}
+@keyframes pay-notice-in{from{opacity:0;transform:translateY(calc(var(--size-12) * -1)) scale(var(--press-scale))}}
+@keyframes pay-notice-out{to{opacity:0;transform:translateY(calc(var(--size-8) * -1)) scale(var(--press-scale))}}
+@keyframes pay-notice-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(hover:hover) and (pointer:fine){
+ .pay-notice:hover{border-color:var(--primary-200)}
+ .pay-notice-open:hover{background:var(--cloud-25)}
+ .pay-notice-open:hover .pay-notice-arrow{transform:translateX(var(--space-0-5))}
+ .pay-notice-close:hover{background:var(--cloud-100);color:var(--ink-800)}
+}
 
 /* Consulta del pago y tarea de asociación con un resumen compartido: tarjeta
    suave con logo, monto y estado; los datos van debajo en dos columnas. */
@@ -154,4 +172,5 @@
 .pay-coverage-legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
 .pay-coverage-legend dd{font-size:var(--font-size-base);font-weight:var(--weight-semibold)}
 .pay-coverage-legend>div:last-child{display:grid;justify-items:end}
-@media(max-width:600px){.pay-detail-summary{grid-template-columns:auto minmax(0,1fr);row-gap:var(--space-2)}.pay-detail-summary>.status{grid-column:2;justify-self:start}.pay-detail-sender{grid-column:2;justify-items:start;text-align:left}.pay-selected-order{grid-template-columns:auto minmax(0,1fr)}.pay-selected-order>.status{grid-column:2;justify-self:start}}
+@media(max-width:600px){.pay-detail-summary{grid-template-columns:auto minmax(0,1fr);row-gap:var(--space-2)}.pay-detail-summary>.status{grid-column:2;justify-self:start}.pay-detail-sender{grid-column:2;justify-items:start;text-align:left}.pay-selected-order{grid-template-columns:auto minmax(0,1fr)}.pay-selected-order>.status{grid-column:2;justify-self:start}.pay-notice-layer{top:var(--size-70);left:var(--space-4);right:var(--space-4);width:auto}.pay-notice-close{width:var(--size-44);height:var(--size-44);margin:var(--space-1-5) var(--space-1-5) 0 0}}
+@media(prefers-reduced-motion:reduce){.pay-notice,.pay-notice[data-leaving=true],.pay-notice-open,.pay-notice-arrow{animation:none;transition:none}.pay-notice-track,.pay-notice-timer{display:none}}
