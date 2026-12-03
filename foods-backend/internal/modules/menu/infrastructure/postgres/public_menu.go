@@ -158,7 +158,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			           LEFT JOIN stock_balances rsb
 			             ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id
 			           WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active
-			             AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100)
+			             AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
 			         )
 			       )
 			       AND (

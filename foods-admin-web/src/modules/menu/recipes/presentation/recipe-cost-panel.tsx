@@ -18,7 +18,9 @@ export function calculateRecipeReference(draft:RecipeDraft,source:RecipeCostSour
   const quantity=Number(convertMeasurementQuantity(item.quantity,units.find(unit=>unit.code===item.consumptionUnit),units.find(unit=>unit.code===stock?.unit)));
   if(!stock||stock.averageUnitCost==null||!Number.isFinite(unitCost)||unitCost<=0){missing.push(stock?.name??"un insumo");continue}
   if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(loss)||loss<0||loss>=100){invalid=true;continue}
-  base+=quantity*unitCost;waste+=quantity*unitCost*loss/100;
+  const netCost=quantity*unitCost;
+  const grossCost=netCost/(1-loss/100);
+  base+=netCost;waste+=grossCost-netCost;
  }
  const complete=!invalid&&!missing.length;
  const portionCost=complete?(base+waste)/yieldQuantity:null;

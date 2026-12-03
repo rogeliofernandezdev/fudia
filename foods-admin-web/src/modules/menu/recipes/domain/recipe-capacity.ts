@@ -77,14 +77,16 @@ export function evaluateDraftRecipeCapacity(
   const qtyScaled=parseScaled(baseQuantityText);
   const wasteScaled=parseScaled(item.wastePercent||"0");
   const stockBase=parseScaled(opt.stockQuantity);
-  if(!qtyScaled||qtyScaled<=ZERO||wasteScaled===null||stockBase===null){
+  const hundredScaled=HUNDRED*SCALE;
+  if(!qtyScaled||qtyScaled<=ZERO||wasteScaled===null||wasteScaled>=hundredScaled||stockBase===null){
    return {complete:false,maxPortions:null,limitingIngredient:null,check:()=>null};
   }
-  // perPortion = (qtyScaled / yieldScaled) * (100*SCALE + wasteScaled) / (100*SCALE)
+  // Merma estándar por rendimiento: bruto = neto / (1 - merma/100) = neto * 100 / (100 - merma).
+  // perPortion = (qtyScaled / yieldScaled) * (100*SCALE) / (100*SCALE - wasteScaled)
   // Representado como fracción exacta en unidades base escaladas por SCALE:
   // needOne_base = needOneNum / needOneDen (donde stockBase está escalado por SCALE)
-  const needOneNum=qtyScaled*(HUNDRED*SCALE+wasteScaled);
-  const needOneDen=yieldScaled*HUNDRED*SCALE;
+  const needOneNum=qtyScaled*hundredScaled;
+  const needOneDen=yieldScaled*(hundredScaled-wasteScaled);
   if(needOneNum<=ZERO)continue;
   // floor((stockBase / SCALE) / (needOneNum / needOneDen)) = floor((stockBase * needOneDen) / (SCALE * needOneNum))
   const whole=(stockBase*needOneDen)/(SCALE*needOneNum);

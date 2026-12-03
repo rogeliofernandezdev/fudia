@@ -64,7 +64,7 @@ func TestRecipePricingSettingsPersistForCompanyAndPreserveMenuPrices(t *testing.
 			t.Fatalf("suggested price: %v want %s", got, want)
 		}
 	}
-	checkSuggested(s, "6.29")
+	checkSuggested(s, "6.35")
 	call := func(actor scope, method, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/v1/admin/recipes/pricing-settings", strings.NewReader(body))
 		req = req.WithContext(context.WithValue(ctx, scopeKey{}, actor))
@@ -89,7 +89,7 @@ func TestRecipePricingSettingsPersistForCompanyAndPreserveMenuPrices(t *testing.
 		t.Fatalf("save percentage: %d %s", rec.Code, rec.Body.String())
 	}
 	read(s, 40)
-	checkSuggested(s, "5.5")
+	checkSuggested(s, "5.56")
 	read(other, 35)
 	// The setting belongs to the company even when reading from another location.
 	var locationID string

@@ -827,7 +827,8 @@ omiten en campos y equivalencias. En móvil la cantidad y unidad ocupan una fila
 completa, con Merma y Quitar debajo y áreas táctiles de al menos 44 px. Inventario
 y Kárdex muestran hasta seis decimales solo cuando son necesarios para representar
 consumos pequeños. La autoridad de conversión y precisión permanece en backend.
-«Merma %» usa `Tooltip` con «Porcentaje extra que se descuenta del inventario»:
+«Merma %» usa `Tooltip` explicando que es el porcentaje perdido al limpiar o
+preparar el insumo y que el inventario descuenta `cantidad ÷ (1 − merma %)`:
 en la cabecera de escritorio y junto a la etiqueta de cada fila móvil. La ayuda
 abre con puntero, foco o toque; el campo también publica esa descripción accesible.
 

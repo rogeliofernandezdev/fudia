@@ -556,7 +556,7 @@ Las cantidades base de recetas, saldos, movimientos y snapshots de ajustes
 admiten seis decimales (`numeric(17,6)`), conservando once cifras enteras. El
 consumo agrega necesidades antes de redondear; entradas, recepciones,
 devoluciones y transferencias conservan los restos de receta al actualizar
-saldos. Se mantiene la fórmula de merma existente y la precisión monetaria.
+saldos. La merma aplica la fórmula estándar por rendimiento (`cantidad / (1 - merma / 100)`) y conserva la precisión monetaria.
 La migración no convierte cantidades históricas; las recetas anteriores quedan
 en su unidad base. La reversión se rechaza si descartaría conversiones o precisión.
 

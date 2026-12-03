@@ -104,7 +104,7 @@ func TestRecipeConsumptionUnitsPersistConvertConsumeAndReverse(t *testing.T) {
 	if orderResponse.Code != 201 || json.Unmarshal(orderResponse.Body.Bytes(), &order) != nil {
 		t.Fatalf("order: %d %s", orderResponse.Code, orderResponse.Body.String())
 	}
-	checkBalance("Carne", 0.78)
+	checkBalance("Carne", 0.777778)
 	checkBalance("Aceite", 0.96)
 	checkBalance("Especia", 0.9995)
 	var delta, cost float64

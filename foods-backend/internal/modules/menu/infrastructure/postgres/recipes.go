@@ -237,7 +237,7 @@ func (r *Catalog) Recipes(ctx context.Context, s scope, f application.CatalogFil
 		LEFT JOIN LATERAL (
 		  SELECT count(*) AS item_count,
 		    CASE WHEN count(*)>0 AND bool_and(COALESCE(sb.average_unit_cost,0)>0)
-		    THEN sum(ri.quantity*sb.average_unit_cost*(1+ri.waste_percent/100))/pr.yield_quantity END AS portion_cost
+		    THEN sum(ri.quantity*sb.average_unit_cost/NULLIF(1-ri.waste_percent/100,0))/pr.yield_quantity END AS portion_cost
 		  FROM product_recipe_items ri
 		  LEFT JOIN stock_balances sb ON sb.organization_id=ri.organization_id AND sb.inventory_item_id=ri.inventory_item_id AND sb.location_id=$5
 		  WHERE ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id

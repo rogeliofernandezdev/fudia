@@ -61,8 +61,8 @@ func TestEvaluateRecipeCapacityWithWasteYieldAndMultipleIngredients(t *testing.T
 			Unit:              "kg",
 			ConsumptionUnit:   "g",
 			ConsumptionFactor: "0.001",
-			Quantity:          "0.4", // 400 g for 4 portions = 100 g/portion
-			WastePercent:      "10",  // +10% waste = 110 g/portion -> 500 g / 110 g = 4 portions
+			Quantity:          "0.4", // 400 g for 4 portions = 100 g/portion net
+			WastePercent:      "10",  // 10% waste (yield 90%) = 111.111... g/portion -> 500 g / 111.111 g = 4 portions
 			AvailableStock:    "0.5",
 		},
 		{
@@ -88,6 +88,25 @@ func TestEvaluateRecipeCapacityWithWasteYieldAndMultipleIngredients(t *testing.T
 	shortage := CheckRecipeStockForPortions(3, "4", items)
 	if shortage == nil || shortage.IngredientName != "Papa" || shortage.MaxPortions != 2 || shortage.Required != "600" || shortage.Available != "500" {
 		t.Fatalf("unexpected shortage: %+v", shortage)
+	}
+
+	// 100 g netos con 50% de merma requieren 200 g brutos por porción (100 / (1 - 0.50)).
+	palta := RecipeCapacityIngredient{
+		InventoryItemID:   "item-palta",
+		Name:              "Palta",
+		Unit:              "kg",
+		ConsumptionUnit:   "g",
+		ConsumptionFactor: "0.001",
+		Quantity:          "0.1",
+		WastePercent:      "50",
+		AvailableStock:    "0.5",
+	}
+	paltaCap, ok := EvaluateRecipeCapacity("1", []RecipeCapacityIngredient{palta})
+	if !ok || paltaCap.MaxPortions != 2 {
+		t.Fatalf("500 g with 100 g net at 50%% waste must yield 2 portions (200 g gross each), got %+v ok=%v", paltaCap, ok)
+	}
+	if paltaShortage := CheckRecipeStockForPortions(3, "1", []RecipeCapacityIngredient{palta}); paltaShortage == nil || paltaShortage.Required != "600" {
+		t.Fatalf("3 portions at 50%% waste must require 600 g gross, got %+v", paltaShortage)
 	}
 }
 

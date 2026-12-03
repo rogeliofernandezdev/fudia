@@ -139,9 +139,13 @@ func perPortionBaseRat(yieldRat *big.Rat, quantity, wastePercent string) (*big.R
 	}
 	wasteRat := parseNonNegativeRat(wastePercent)
 	hundred := big.NewRat(100, 1)
-	factor := new(big.Rat).Add(big.NewRat(1, 1), new(big.Rat).Quo(wasteRat, hundred))
+	if wasteRat.Cmp(hundred) >= 0 {
+		return nil, false
+	}
+	// Merma estándar por rendimiento: bruto = neto / (1 - merma/100).
+	netYield := new(big.Rat).Sub(big.NewRat(1, 1), new(big.Rat).Quo(wasteRat, hundred))
 	perPortion := new(big.Rat).Quo(qtyRat, yieldRat)
-	perPortion.Mul(perPortion, factor)
+	perPortion.Quo(perPortion, netYield)
 	if perPortion.Sign() <= 0 {
 		return nil, false
 	}

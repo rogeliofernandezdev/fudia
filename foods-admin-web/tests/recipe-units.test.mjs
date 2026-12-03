@@ -23,20 +23,21 @@ const reference=compile("modules/menu/recipes/presentation/recipe-cost-panel.tsx
  return require(name);
 }).calculateRecipeReference;
 
-test("referencia de receta: costo por porción con merma una sola vez y precio manual intacto",()=>{
+test("referencia de receta: costo por porción con merma por rendimiento y precio manual intacto",()=>{
  const draft={productId:"dish",yieldQuantity:"2",items:[{inventoryItemId:"meat",quantity:"200",consumptionUnit:"g",wastePercent:"10"}]};
  const source={price:"10",items:[{id:"meat",name:"Carne",unit:"kg",averageUnitCost:"20"}]};
  const result=reference(draft,source,units,35,2);
+ const expectedGross=2/0.9;
  assert.equal(result.complete,true);
  assert.ok(Math.abs(result.baseCost-2)<1e-9);
- assert.ok(Math.abs(result.wasteCost-0.2)<1e-9);
- assert.ok(Math.abs(result.portionCost-2.2)<1e-9);
- assert.ok(Math.abs(result.margin-7.8)<1e-9);
- assert.equal(result.suggestedPrice,6.29);
+ assert.ok(Math.abs(result.wasteCost-(expectedGross-2))<1e-9);
+ assert.ok(Math.abs(result.portionCost-expectedGross)<1e-9);
+ assert.ok(Math.abs(result.margin-(10-expectedGross))<1e-9);
+ assert.equal(result.suggestedPrice,6.35);
  assert.equal(source.price,"10");
  const small=reference({...draft,yieldQuantity:"1",items:[{...draft.items[0],quantity:"0.5"}]},{...source,items:[{...source.items[0],averageUnitCost:"100"}]},units,50,2);
- assert.ok(Math.abs(small.portionCost-0.055)<1e-9);
- assert.equal(small.suggestedPrice,0.11);
+ assert.ok(Math.abs(small.portionCost-0.05/0.9)<1e-9);
+ assert.equal(small.suggestedPrice,0.12);
 });
 
 test("referencia de receta: costos desconocidos o porcentajes inválidos no inventan una sugerencia",()=>{

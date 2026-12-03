@@ -58,20 +58,31 @@ test("capacidad de receta: 100 g de carne por plato con 500 g en inventario perm
  assert.equal(shortage.unit,"g");
 });
 
-test("capacidad de receta: considera merma y rendimiento multi-porción",()=>{
+test("capacidad de receta: considera merma por rendimiento y multi-porción",()=>{
  const cap=capacityApi.evaluateDraftRecipeCapacity(
   "2",
   [{inventoryItemId:"carne",quantity:"200",consumptionUnit:"g",wastePercent:"10"}],
   {carne:{label:"Carne",unit:"kg",stockQuantity:"0.5"}},
   units,
  );
- // 200 g / 2 platos = 100 g/plato * 1.10 merma = 110 g/plato -> 500 g / 110 g = 4 platos
+ // 200 g / 2 platos = 100 g netos/plato ÷ (1 - 0.10) = 111.111... g brutos/plato -> 500 g / 111.111... g = 4 platos
  assert.equal(cap.maxPortions,4);
  assert.equal(cap.check(4),null);
  const shortage=cap.check(5);
  assert.ok(shortage);
- assert.equal(shortage.required,"550");
+ assert.equal(shortage.required,"555.556");
  assert.equal(shortage.available,"500");
+
+ // 100 g netos con 50% de merma requieren 200 g brutos/plato -> 500 g alcanzan para 2 platos
+ const palta=capacityApi.evaluateDraftRecipeCapacity(
+  "1",
+  [{inventoryItemId:"palta",quantity:"100",consumptionUnit:"g",wastePercent:"50"}],
+  {palta:{label:"Palta",unit:"kg",stockQuantity:"0.5"}},
+  units,
+ );
+ assert.equal(palta.maxPortions,2);
+ assert.equal(palta.check(2),null);
+ assert.equal(palta.check(3)?.required,"600");
 });
 
 test("Disponibilidad: bloquea subir cupo por encima del stock de insumos y muestra máximo según receta",()=>{

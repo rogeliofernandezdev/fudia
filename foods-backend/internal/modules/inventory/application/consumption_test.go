@@ -155,7 +155,7 @@ func TestRecipeUsageReadsIngredientsOnceAndKeepsMessages(t *testing.T) {
 	if want := [][]string{{"recipe-a", "recipe-b"}}; !reflect.DeepEqual(repo.ingredientReads, want) {
 		t.Fatalf("ingredients must be read in one query, got %v", repo.ingredientReads)
 	}
-	if usage["item-rice"] != 0.6 || usage["item-recipe-a"] != 1.1 || usage["item-recipe-b"] != 2.2 {
+	if usage["item-rice"] != 0.6 || usage["item-recipe-a"] != 1.111111 || usage["item-recipe-b"] != 2.222222 {
 		t.Fatalf("unexpected usage %#v", usage)
 	}
 	if err = stock.ApplyRecipeUsageDelta(context.Background(), scope{}, "order-1", map[string]float64{"item-z": 1, "item-a": -2, "item-zero": 0}); err != nil {

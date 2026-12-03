@@ -221,7 +221,12 @@ func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[st
 		}
 		yield := recipe.Yield
 		for _, x := range ingredients[recipe.ID] {
-			need := products[id] / yield * x.Quantity * (1 + x.WastePercent/100)
+			yieldFactor := 1 - x.WastePercent/100
+			if yieldFactor <= 0 {
+				return nil, stockFailure(apperror.Invalid, "invalid_recipe_waste", "La merma de la receta debe ser menor a 100%.")
+			}
+			// Merma estándar por rendimiento: bruto = neto / (1 - merma/100).
+			need := products[id] / yield * x.Quantity / yieldFactor
 			out[x.ItemID] += need
 		}
 	}

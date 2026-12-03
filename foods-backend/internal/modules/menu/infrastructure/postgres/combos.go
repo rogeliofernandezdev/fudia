@@ -43,7 +43,7 @@ func (r *Catalog) CreateComboOption(ctx context.Context, s scope, id string, gro
  WHERE l.id=$8 AND l.organization_id=p.organization_id AND l.active AND COALESCE(pa.manual_status,'available')<>'sold_out'
  AND (p.quantity_control='none' OR (p.quantity_control='portions' AND COALESCE(pa.portion_quantity,0)-COALESCE(pa.sold_quantity,0)>=COALESCE($6,1))
  OR (p.quantity_control='inventory' AND COALESCE((SELECT sb.quantity FROM inventory_items ii JOIN stock_balances sb ON sb.organization_id=ii.organization_id AND sb.inventory_item_id=ii.id AND sb.location_id=l.id WHERE ii.organization_id=p.organization_id AND ii.product_id=p.id AND ii.active),0)>=COALESCE($6,1)))
- AND (NOT $9 OR NOT EXISTS (SELECT 1 FROM product_recipes pr JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id LEFT JOIN stock_balances rsb ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND COALESCE(rsb.quantity,0) + 0.000000001 < COALESCE($6,1) * (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100))))`, s.OrganizationID, groupID, option.ProductID, normalizedSurcharge(option.Surcharge), optionIndex, option.Quota, id, s.LocationID, recipesEnabled)
+ AND (NOT $9 OR NOT EXISTS (SELECT 1 FROM product_recipes pr JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id LEFT JOIN stock_balances rsb ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND COALESCE(rsb.quantity,0) + 0.000000001 < COALESCE($6,1) * (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0))))`, s.OrganizationID, groupID, option.ProductID, normalizedSurcharge(option.Surcharge), optionIndex, option.Quota, id, s.LocationID, recipesEnabled)
 	return tag.RowsAffected(), menuError(err)
 }
 func (r *Catalog) BusinessDate(ctx context.Context, s scope) (time.Time, error) {
@@ -122,7 +122,7 @@ func (r *Catalog) OrderCombos(ctx context.Context, s scope, f application.Catalo
 				      LEFT JOIN stock_balances rsb
 				        ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id
 				      WHERE pr.organization_id=op.organization_id AND pr.product_id=op.id AND pr.active
-				        AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100)
+				        AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
 				    )
 				  )
 				  AND (

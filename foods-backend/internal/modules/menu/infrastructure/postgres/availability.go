@@ -99,7 +99,7 @@ const comboShortSQL = `
 		            LEFT JOIN stock_balances rsb
 		              ON rsb.organization_id=ri.organization_id AND rsb.location_id=$3 AND rsb.inventory_item_id=ri.inventory_item_id
 		            WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active
-		              AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) * (1 + ri.waste_percent / 100)
+		              AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
 		          )
 		        )
 		    ) < GREATEST(g.min_selections, CASE WHEN g.required THEN 1 ELSE 0 END)`

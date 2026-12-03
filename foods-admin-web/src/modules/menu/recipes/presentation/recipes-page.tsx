@@ -28,7 +28,7 @@ import {
 
 const empty=(productId=""):RecipeDraft=>({productId,yieldQuantity:"1",notes:"",active:true,items:[]});
 const RecipeCostPanel=dynamic(()=>import("./recipe-cost-panel").then(module=>module.RecipeCostPanel),{loading:()=><Skeleton height="var(--size-64)"/>});
-const wasteHint="Porcentaje extra que se descuenta del inventario.";
+const wasteHint="Porcentaje que se pierde al limpiar o preparar el insumo. El inventario descuenta cantidad ÷ (1 − merma %).";
 // El API devuelve números DECIMAL como texto con escala fija («0.0000»);
 // al editar se muestran sin ceros de relleno (0, 0.04, 2) para que el campo
 // no parezca una cifra de precisión. El guardado vuelve a enviar el texto tal cual.
