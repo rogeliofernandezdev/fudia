@@ -1,0 +1,9 @@
+/* Owner: design-system/document-button — identidad de formatos, sin semántica de estado. */
+.document-button[data-format="excel"]{--document-ink:var(--file-excel-ink);--document-tint:var(--file-excel-tint)}
+.document-button[data-format="pdf"]{--document-ink:var(--file-pdf-ink);--document-tint:var(--file-pdf-tint)}
+.button.document-button{color:var(--document-ink);background:var(--surface);border-color:color-mix(in srgb,var(--document-ink) 35%,var(--surface))}
+.button.document-button>span{display:inline-flex;align-items:center;gap:var(--space-2)}
+.document-button img{display:block;flex:none;width:var(--size-20);height:var(--size-20);object-fit:contain}
+@media(hover:hover) and (pointer:fine){
+ .button.document-button:hover:not(:disabled){color:var(--document-ink);background:var(--document-tint);border-color:var(--document-ink)}
+}

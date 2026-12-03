@@ -30,7 +30,24 @@ func sharePercent(part, total float64) float64 {
 func (r *Repository) ReportCapabilities(ctx context.Context, s scope) (domain.ReportCapabilities, error) {
 	tx := database.ExecutorFor(ctx, r.pool)
 	caps := domain.ReportCapabilities{Modules: map[string]bool{}}
-	if err := tx.QueryRow(ctx, `SELECT platform_admin FROM users WHERE id=$1 AND active`, s.UserID).Scan(&caps.PlatformAdmin); err != nil {
+	var permissions, moduleKeys []string
+	// Read current permissions and modules together; never cache authorization.
+	if err := tx.QueryRow(ctx, `
+		SELECT u.platform_admin,
+		  CASE WHEN u.platform_admin THEN ARRAY[]::text[] ELSE ARRAY(
+		    SELECT DISTINCT perm
+		    FROM user_roles ur JOIN roles ro ON ro.id=ur.role_id
+		    JOIN locations l ON l.id=$2 AND l.organization_id=ro.organization_id AND l.active
+		    CROSS JOIN LATERAL unnest(ro.permissions) AS perm
+		    WHERE ur.user_id=u.id AND u.organization_id=ro.organization_id
+		      AND ro.organization_id=$3 AND ro.active
+		      AND (ur.location_id=l.id OR ro.system_key='administrator')
+		  ) END,
+		  CASE WHEN u.platform_admin THEN ARRAY[]::text[] ELSE ARRAY(
+		    SELECT module_key FROM organization_modules WHERE organization_id=$3 AND active
+		  ) END
+		FROM users u WHERE u.id=$1 AND u.active
+	`, s.UserID, s.LocationID, s.OrganizationID).Scan(&caps.PlatformAdmin, &permissions, &moduleKeys); err != nil {
 		return caps, err
 	}
 	if caps.PlatformAdmin {
@@ -44,27 +61,7 @@ func (r *Repository) ReportCapabilities(ctx context.Context, s scope) (domain.Re
 		caps.CustomersRead = true
 		return caps, nil
 	}
-	rows, err := tx.Query(ctx, `
-		SELECT DISTINCT perm
-		FROM user_roles ur
-		JOIN roles ro ON ro.id=ur.role_id
-		JOIN users u ON u.id=ur.user_id AND u.organization_id=ro.organization_id AND u.active
-		JOIN locations l ON l.id=$2 AND l.organization_id=ro.organization_id AND l.active
-		CROSS JOIN LATERAL unnest(ro.permissions) AS perm
-		WHERE ur.user_id=$1
-		  AND ro.organization_id=$3
-		  AND ro.active
-		  AND (ur.location_id=l.id OR ro.system_key='administrator')
-	`, s.UserID, s.LocationID, s.OrganizationID)
-	if err != nil {
-		return caps, err
-	}
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			rows.Close()
-			return caps, err
-		}
+	for _, p := range permissions {
 		switch p {
 		case "*":
 			caps.CashExpectedVisible = true
@@ -93,24 +90,10 @@ func (r *Repository) ReportCapabilities(ctx context.Context, s scope) (domain.Re
 			caps.CustomersRead = true
 		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return caps, err
-	}
-	modRows, err := tx.Query(ctx, `SELECT module_key FROM organization_modules WHERE organization_id=$1 AND active`, s.OrganizationID)
-	if err != nil {
-		return caps, err
-	}
-	for modRows.Next() {
-		var key string
-		if err := modRows.Scan(&key); err != nil {
-			modRows.Close()
-			return caps, err
-		}
+	for _, key := range moduleKeys {
 		caps.Modules[key] = true
 	}
-	modRows.Close()
-	return caps, modRows.Err()
+	return caps, nil
 }
 
 func (r *Repository) ReportMeta(ctx context.Context, s scope, filter domain.ReportFilter) (domain.ReportMeta, error) {
@@ -186,402 +169,37 @@ const reportPaidOrdersSQL = `
 	    o.customer_id,
 	    COALESCE(o.waiter_id,o.created_by) AS staff_id,
 	    pay.last_paid_at
-	  FROM orders o
-	  CROSS JOIN bounds b
+	  FROM (
+	    SELECT p.order_id, max(p.created_at) AS last_paid_at
+	    FROM payments p CROSS JOIN bounds b
+	    WHERE p.organization_id=$1 AND p.location_id=$2 AND p.order_id IS NOT NULL
+	      AND p.created_at >= b.start_at AND p.created_at < b.end_at
+	    GROUP BY p.order_id
+	  ) pay
+	  -- One indexed order lookup per candidate from this period. LIMIT 1 is
+	  -- equivalent to the UUID primary key and keeps the planner from choosing
+	  -- a hash join that scans every historical order for a narrow date range.
 	  JOIN LATERAL (
-	    SELECT max(p.created_at) AS last_paid_at
-	    FROM payments p
-	    WHERE p.order_id=o.id AND p.organization_id=o.organization_id AND p.location_id=o.location_id
-	  ) pay ON true
+	    SELECT id,organization_id,location_id,code,channel,total,delivery_fee,customer_id,waiter_id,created_by,status,paid_amount
+	    FROM orders
+	    WHERE id=pay.order_id AND organization_id=$1 AND location_id=$2
+	    LIMIT 1
+	  ) o ON true
+	  JOIN LATERAL (
+	    SELECT created_at FROM payments latest
+	    WHERE latest.organization_id=$1 AND latest.location_id=$2 AND latest.order_id=o.id
+	    ORDER BY created_at DESC
+	    LIMIT 1
+	  ) last_payment ON true
+	  CROSS JOIN bounds b
 	  WHERE o.organization_id=$1 AND o.location_id=$2
 	    AND o.status<>'cancelado'
 	    AND o.paid_amount >= o.total
-	    AND pay.last_paid_at >= b.start_at AND pay.last_paid_at < b.end_at
+	    -- A later payment means the order was last settled outside this window.
+	    AND last_payment.created_at < b.end_at
 	    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
 	)
 `
-
-func (r *Repository) SalesReport(ctx context.Context, s scope, meta domain.ReportMeta, labels map[string]string) (domain.SalesReport, error) {
-	tx := database.ExecutorFor(ctx, r.pool)
-	out := domain.SalesReport{
-		ByDay:           []domain.SalesDayRow{},
-		ByChannel:       []domain.SalesChannelRow{},
-		ByPaymentMethod: []domain.SalesPaymentMethodRow{},
-	}
-	if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = '8s'`); err != nil {
-		return out, err
-	}
-	// Summary
-	err := tx.QueryRow(ctx, `
-		WITH `+reportWindowBoundsSQL+`,
-		pay AS (
-		  SELECT p.amount,p.order_id
-		  FROM payments p
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE p.organization_id=$1 AND p.location_id=$2 AND p.order_id IS NOT NULL
-		    AND p.created_at >= b.start_at AND p.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		),
-		ref AS (
-		  SELECT pr.amount
-		  FROM payment_refunds pr
-		  JOIN payments p ON p.id=pr.payment_id AND p.organization_id=pr.organization_id AND p.location_id=pr.location_id
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE pr.organization_id=$1 AND pr.location_id=$2 AND p.order_id IS NOT NULL
-		    AND pr.created_at >= b.start_at AND pr.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		),
-		tips AS (
-		  SELECT COALESCE(sum(t.amount),0) AS total
-		  FROM payment_tips t
-		  JOIN orders o ON o.id=t.order_id AND o.organization_id=t.organization_id
-		  CROSS JOIN bounds b
-		  WHERE t.organization_id=$1 AND t.location_id=$2
-		    AND t.created_at >= b.start_at AND t.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		),
-		`+reportPaidOrdersSQL+`
-		SELECT
-		  round(COALESCE((SELECT sum(amount) FROM pay),0) - COALESCE((SELECT sum(amount) FROM ref),0),2)::text,
-		  round(COALESCE((SELECT sum(amount) FROM pay),0),2)::text,
-		  round(COALESCE((SELECT sum(amount) FROM ref),0),2)::text,
-		  round((SELECT total FROM tips),2)::text,
-		  round(COALESCE((SELECT sum(delivery_fee) FROM paid_orders),0),2)::text,
-		  (SELECT count(*)::int FROM paid_orders),
-		  CASE WHEN (SELECT count(*) FROM paid_orders)>0
-		    THEN round((SELECT sum(total) FROM paid_orders)/(SELECT count(*) FROM paid_orders),2)::text
-		    ELSE '0'
-		  END
-	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel).Scan(
-		&out.Summary.SalesNet,
-		&out.Summary.GrossCollected,
-		&out.Summary.RefundsTotal,
-		&out.Summary.TipsTotal,
-		&out.Summary.DeliveryFees,
-		&out.Summary.PaidOrders,
-		&out.Summary.AverageTicket,
-	)
-	if err != nil {
-		return out, err
-	}
-
-	// By day
-	dayRows, err := tx.Query(ctx, `
-		WITH `+reportWindowBoundsSQL+`,
-		days AS (
-		  SELECT d::date AS day
-		  FROM generate_series($3::date,$4::date,interval '1 day') AS d
-		),
-		pay AS (
-		  SELECT (p.created_at AT TIME ZONE b.timezone)::date AS day, sum(p.amount) AS gross
-		  FROM payments p
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE p.organization_id=$1 AND p.location_id=$2 AND p.order_id IS NOT NULL
-		    AND p.created_at >= b.start_at AND p.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  GROUP BY 1
-		),
-		ref AS (
-		  SELECT (pr.created_at AT TIME ZONE b.timezone)::date AS day, sum(pr.amount) AS refunds
-		  FROM payment_refunds pr
-		  JOIN payments p ON p.id=pr.payment_id AND p.organization_id=pr.organization_id AND p.location_id=pr.location_id
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE pr.organization_id=$1 AND pr.location_id=$2 AND p.order_id IS NOT NULL
-		    AND pr.created_at >= b.start_at AND pr.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  GROUP BY 1
-		),
-		tips AS (
-		  SELECT (t.created_at AT TIME ZONE b.timezone)::date AS day, sum(t.amount) AS tips
-		  FROM payment_tips t
-		  JOIN orders o ON o.id=t.order_id AND o.organization_id=t.organization_id
-		  CROSS JOIN bounds b
-		  WHERE t.organization_id=$1 AND t.location_id=$2
-		    AND t.created_at >= b.start_at AND t.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  GROUP BY 1
-		),
-		`+reportPaidOrdersSQL+`,
-		po_day AS (
-		  SELECT (po.last_paid_at AT TIME ZONE b.timezone)::date AS day, count(*)::int AS orders, sum(po.total) AS order_total
-		  FROM paid_orders po CROSS JOIN bounds b
-		  GROUP BY 1
-		)
-		SELECT
-		  to_char(days.day,'YYYY-MM-DD'),
-		  COALESCE(po_day.orders,0),
-		  round(COALESCE(pay.gross,0),2)::text,
-		  round(COALESCE(ref.refunds,0),2)::text,
-		  round(COALESCE(pay.gross,0)-COALESCE(ref.refunds,0),2)::text,
-		  round(COALESCE(tips.tips,0),2)::text,
-		  CASE WHEN COALESCE(po_day.orders,0)>0 THEN round(po_day.order_total/po_day.orders,2)::text ELSE '0' END
-		FROM days
-		LEFT JOIN pay ON pay.day=days.day
-		LEFT JOIN ref ON ref.day=days.day
-		LEFT JOIN tips ON tips.day=days.day
-		LEFT JOIN po_day ON po_day.day=days.day
-		WHERE COALESCE(pay.gross,0)<>0 OR COALESCE(ref.refunds,0)<>0 OR COALESCE(po_day.orders,0)>0 OR COALESCE(tips.tips,0)<>0
-		ORDER BY days.day DESC
-	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)
-	if err != nil {
-		return out, err
-	}
-	for dayRows.Next() {
-		var row domain.SalesDayRow
-		if err := dayRows.Scan(&row.Date, &row.Orders, &row.GrossCollected, &row.Refunds, &row.SalesNet, &row.Tips, &row.AverageTicket); err != nil {
-			dayRows.Close()
-			return out, err
-		}
-		out.ByDay = append(out.ByDay, row)
-	}
-	dayRows.Close()
-	if err := dayRows.Err(); err != nil {
-		return out, err
-	}
-
-	// By channel
-	chRows, err := tx.Query(ctx, `
-		WITH `+reportWindowBoundsSQL+`,
-		moves AS (
-		  SELECT CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END AS channel, p.amount AS net
-		  FROM payments p
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE p.organization_id=$1 AND p.location_id=$2 AND p.order_id IS NOT NULL
-		    AND p.created_at >= b.start_at AND p.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  UNION ALL
-		  SELECT CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END AS channel, -pr.amount AS net
-		  FROM payment_refunds pr
-		  JOIN payments p ON p.id=pr.payment_id AND p.organization_id=pr.organization_id AND p.location_id=pr.location_id
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE pr.organization_id=$1 AND pr.location_id=$2 AND p.order_id IS NOT NULL
-		    AND pr.created_at >= b.start_at AND pr.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		),
-		ch_net AS (
-		  SELECT channel, sum(net) AS net FROM moves GROUP BY 1
-		),
-		`+reportPaidOrdersSQL+`,
-		ch_orders AS (
-		  SELECT channel, count(*)::int AS orders, sum(total) AS total FROM paid_orders GROUP BY 1
-		)
-		SELECT
-		  COALESCE(n.channel,o.channel) AS ch,
-		  COALESCE(o.orders,0),
-		  round(COALESCE(n.net,0),2)::text,
-		  CASE WHEN COALESCE(o.orders,0)>0 THEN round(o.total/o.orders,2)::text ELSE '0' END
-		FROM ch_net n
-		FULL OUTER JOIN ch_orders o ON o.channel=n.channel
-		WHERE COALESCE(n.net,0)<>0 OR COALESCE(o.orders,0)>0
-		ORDER BY COALESCE(n.net,0) DESC, 1
-	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)
-	if err != nil {
-		return out, err
-	}
-	var chTotal float64
-	for chRows.Next() {
-		var row domain.SalesChannelRow
-		if err := chRows.Scan(&row.Value, &row.Orders, &row.SalesNet, &row.AverageTicket); err != nil {
-			chRows.Close()
-			return out, err
-		}
-		if lbl := labels[row.Value]; lbl != "" {
-			row.Label = lbl
-		} else {
-			row.Label = row.Value
-		}
-		if v := parseAmount(row.SalesNet); v > 0 {
-			chTotal += v
-		}
-		out.ByChannel = append(out.ByChannel, row)
-	}
-	chRows.Close()
-	if err := chRows.Err(); err != nil {
-		return out, err
-	}
-	for i := range out.ByChannel {
-		out.ByChannel[i].SharePercent = sharePercent(parseAmount(out.ByChannel[i].SalesNet), chTotal)
-	}
-
-	// By payment method
-	pmRows, err := tx.Query(ctx, `
-		WITH `+reportWindowBoundsSQL+`,
-		pay AS (
-		  SELECT p.method, count(*)::int AS tx_count, sum(p.amount) AS gross
-		  FROM payments p
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE p.organization_id=$1 AND p.location_id=$2 AND p.order_id IS NOT NULL
-		    AND p.created_at >= b.start_at AND p.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  GROUP BY 1
-		),
-		ref AS (
-		  SELECT p.method, sum(pr.amount) AS refunds
-		  FROM payment_refunds pr
-		  JOIN payments p ON p.id=pr.payment_id AND p.organization_id=pr.organization_id AND p.location_id=pr.location_id
-		  JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
-		  CROSS JOIN bounds b
-		  WHERE pr.organization_id=$1 AND pr.location_id=$2 AND p.order_id IS NOT NULL
-		    AND pr.created_at >= b.start_at AND pr.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  GROUP BY 1
-		),
-		tips AS (
-		  SELECT t.method, sum(t.amount) AS tips
-		  FROM payment_tips t
-		  JOIN orders o ON o.id=t.order_id AND o.organization_id=t.organization_id
-		  CROSS JOIN bounds b
-		  WHERE t.organization_id=$1 AND t.location_id=$2
-		    AND t.created_at >= b.start_at AND t.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
-		  GROUP BY 1
-		),
-		codes AS (
-		  SELECT method FROM pay UNION SELECT method FROM ref UNION SELECT method FROM tips
-		)
-		SELECT
-		  c.method,
-		  COALESCE(pm.name,c.method),
-		  COALESCE(pm.affects_cash,c.method='cash'),
-		  COALESCE(pay.tx_count,0),
-		  round(COALESCE(pay.gross,0),2)::text,
-		  round(COALESCE(ref.refunds,0),2)::text,
-		  round(COALESCE(pay.gross,0)-COALESCE(ref.refunds,0),2)::text,
-		  round(COALESCE(tips.tips,0),2)::text
-		FROM codes c
-		LEFT JOIN payment_methods pm ON pm.organization_id=$1 AND pm.code=c.method
-		LEFT JOIN pay ON pay.method=c.method
-		LEFT JOIN ref ON ref.method=c.method
-		LEFT JOIN tips ON tips.method=c.method
-		ORDER BY (COALESCE(pay.gross,0)-COALESCE(ref.refunds,0)) DESC, COALESCE(pm.name,c.method)
-	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)
-	if err != nil {
-		return out, err
-	}
-	var pmTotal float64
-	for pmRows.Next() {
-		var row domain.SalesPaymentMethodRow
-		if err := pmRows.Scan(&row.Code, &row.Name, &row.AffectsCash, &row.Transactions, &row.GrossCollected, &row.Refunds, &row.NetAmount, &row.Tips); err != nil {
-			pmRows.Close()
-			return out, err
-		}
-		if v := parseAmount(row.NetAmount); v > 0 {
-			pmTotal += v
-		}
-		out.ByPaymentMethod = append(out.ByPaymentMethod, row)
-	}
-	pmRows.Close()
-	if err := pmRows.Err(); err != nil {
-		return out, err
-	}
-	for i := range out.ByPaymentMethod {
-		out.ByPaymentMethod[i].SharePercent = sharePercent(parseAmount(out.ByPaymentMethod[i].NetAmount), pmTotal)
-	}
-	return out, nil
-}
-
-func (r *Repository) ProductsReport(ctx context.Context, s scope, meta domain.ReportMeta) (domain.ProductsReport, error) {
-	tx := database.ExecutorFor(ctx, r.pool)
-	out := domain.ProductsReport{
-		Products:   []domain.ProductRankingRow{},
-		Categories: []domain.CategoryRankingRow{},
-	}
-	if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = '8s'`); err != nil {
-		return out, err
-	}
-	prodRows, err := tx.Query(ctx, `
-		WITH `+reportWindowBoundsSQL+`,
-		`+reportPaidOrdersSQL+`
-		SELECT
-		  COALESCE(oi.product_id::text,''),
-		  oi.name,
-		  COALESCE(mc.name,'Sin categoría'),
-		  sum(oi.qty)::text,
-		  round(sum(oi.qty * oi.unit_price),2)::text,
-		  count(DISTINCT oi.order_id)::int,
-		  CASE WHEN sum(oi.qty)>0 THEN round(sum(oi.qty * oi.unit_price)/sum(oi.qty),2)::text ELSE '0' END
-		FROM order_items oi
-		JOIN paid_orders po ON po.id=oi.order_id
-		LEFT JOIN products pr ON pr.id=oi.product_id AND pr.organization_id=oi.organization_id
-		LEFT JOIN menu_categories mc ON mc.id=pr.category_id AND mc.organization_id=pr.organization_id
-		WHERE oi.organization_id=$1
-		GROUP BY COALESCE(oi.product_id::text,''), oi.name, COALESCE(mc.name,'Sin categoría')
-		ORDER BY sum(oi.qty * oi.unit_price) DESC, sum(oi.qty) DESC, oi.name
-		LIMIT 200
-	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)
-	if err != nil {
-		return out, err
-	}
-	var totalRev, totalQty float64
-	for prodRows.Next() {
-		var row domain.ProductRankingRow
-		if err := prodRows.Scan(&row.ProductID, &row.Name, &row.CategoryName, &row.Quantity, &row.Revenue, &row.Orders, &row.AveragePrice); err != nil {
-			prodRows.Close()
-			return out, err
-		}
-		totalRev += parseAmount(row.Revenue)
-		totalQty += parseAmount(row.Quantity)
-		out.Products = append(out.Products, row)
-	}
-	prodRows.Close()
-	if err := prodRows.Err(); err != nil {
-		return out, err
-	}
-	for i := range out.Products {
-		out.Products[i].SharePercent = sharePercent(parseAmount(out.Products[i].Revenue), totalRev)
-	}
-
-	catRows, err := tx.Query(ctx, `
-		WITH `+reportWindowBoundsSQL+`,
-		`+reportPaidOrdersSQL+`
-		SELECT
-		  COALESCE(mc.name,'Sin categoría'),
-		  count(DISTINCT oi.name)::int,
-		  sum(oi.qty)::text,
-		  round(sum(oi.qty * oi.unit_price),2)::text
-		FROM order_items oi
-		JOIN paid_orders po ON po.id=oi.order_id
-		LEFT JOIN products pr ON pr.id=oi.product_id AND pr.organization_id=oi.organization_id
-		LEFT JOIN menu_categories mc ON mc.id=pr.category_id AND mc.organization_id=pr.organization_id
-		WHERE oi.organization_id=$1
-		GROUP BY COALESCE(mc.name,'Sin categoría')
-		ORDER BY sum(oi.qty * oi.unit_price) DESC, 1
-	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)
-	if err != nil {
-		return out, err
-	}
-	var catTotal float64
-	for catRows.Next() {
-		var row domain.CategoryRankingRow
-		if err := catRows.Scan(&row.CategoryName, &row.ProductsCount, &row.Quantity, &row.Revenue); err != nil {
-			catRows.Close()
-			return out, err
-		}
-		catTotal += parseAmount(row.Revenue)
-		out.Categories = append(out.Categories, row)
-	}
-	catRows.Close()
-	if err := catRows.Err(); err != nil {
-		return out, err
-	}
-	for i := range out.Categories {
-		out.Categories[i].SharePercent = sharePercent(parseAmount(out.Categories[i].Revenue), catTotal)
-	}
-	out.Summary = domain.ProductsReportSummary{
-		TotalUnits:         strconv.FormatFloat(math.Round(totalQty*1000)/1000, 'f', -1, 64),
-		TotalRevenue:       strconv.FormatFloat(math.Round(totalRev*100)/100, 'f', 2, 64),
-		DistinctProducts:   len(out.Products),
-		DistinctCategories: len(out.Categories),
-	}
-	return out, nil
-}
 
 func (r *Repository) WaitersReport(ctx context.Context, s scope, meta domain.ReportMeta) (domain.WaitersReport, error) {
 	tx := database.ExecutorFor(ctx, r.pool)

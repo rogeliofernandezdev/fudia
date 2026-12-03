@@ -18,7 +18,7 @@ export function getBusinessReport(
   if (params.channel) query.set("channel", params.channel);
   const qs = query.toString();
   return apiFetch<ReportEnvelope>(
-    `/v1/admin/reports/${encodeURIComponent(reportKey)}${qs ? `?${qs}` : ""}`,
+    `reports/${encodeURIComponent(reportKey)}${qs ? `?${qs}` : ""}`,
     {signal},
   );
 }

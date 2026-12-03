@@ -1,5 +1,17 @@
 # Identidad de billeteras
 
+## Formatos de archivo
+
+Recursos solicitados el 2026-12-03 para `DocumentButton`: identifican el formato
+de exportación, conservando sus proporciones y colores originales.
+
+| Archivo | Procedencia |
+| --- | --- |
+| `excel.svg` | https://res-1.cdn.office.net/files/fabric-cdn-prod_20230815.002/assets/brand-icons/product/svg/excel_24x1.svg |
+| `pdf.svg` | https://commons.wikimedia.org/wiki/File:PDF_file_icon.svg |
+
+## Proveedores de pago
+
 Recursos originales descargados el 2026-11-18 para identificar el proveedor de
 un pago, por solicitud explícita del usuario. No forman parte de la marca de
 Fudia ni se usan como estados, botones o decoración. Conservar sus proporciones

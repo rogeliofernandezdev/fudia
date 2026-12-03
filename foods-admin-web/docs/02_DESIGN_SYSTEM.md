@@ -2003,6 +2003,33 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   tiene IGV reducido. Cambiar de país la desmarca; marcada, la empresa nace
   acogida en su primer perfil fiscal.
 
+## Informes
+
+La pestaña «Clientes y comprobantes» nombra sus dos contenidos directamente;
+el resumen interno se llama «Resumen de comprobantes», evitando «Fiscal»
+como nombre de navegación.
+
+La navegación de informes usa `Tabs` compartido con nombres cortos en
+escritorio. Hasta 1200 px se reemplaza por un `Select` «Informe» con los nombres
+completos y las mismas opciones autorizadas; así todos los informes se pueden
+encontrar sin recorrer tarjetas ni desplazar una tira horizontal en móvil.
+Solo se describe el informe seleccionado. En la vista compacta el selector ya
+identifica el informe y no se repite su título dentro del panel de filtros.
+
+El panel agrupa periodo y canal cuando corresponde. La consulta se realiza al
+entrar o cambiar filtros, sin sondeo, reconexión, actualización al recuperar el
+foco ni botón Actualizar. Los periodos predefinidos (Hoy, Últimos 7 días, Este
+mes y Mes anterior) se eligen en un `Select` y muestran las fechas como texto regional;
+Desde y Hasta aparecen únicamente con «Personalizado», con errores junto a los
+campos y sin consultar ni exportar rangos vacíos, invertidos o mayores a 366 días.
+Excel y Ver PDF son acciones secundarias del informe activo, dentro del panel,
+con texto visible también en móvil. Usan `DocumentButton` (aprobado 2026-12-03):
+logotipos SVG locales en sus colores originales, Excel verde y PDF rojo, con
+texto y borde de la familia del formato. Sus tokens `file-excel-*` y
+`file-pdf-*` son identidades de archivo, sin semántica de éxito o anulación.
+No se agregan colores a los estados ni se
+cambian los indicadores, las tablas o las reglas de acceso del informe.
+
 ## Componentes y estados
 
 - Usuarios y permisos se separan en dos pestañas. Un usuario puede tener varias asignaciones rol–local. El editor de rol separa claramente «Accesos al sistema» (opciones del menú) de «Permisos de acción» (operaciones dentro de cada pantalla); nunca se presentan como un único concepto. El Administrador de plataforma es el único `[*]`: ve todo el catálogo de módulos aunque estén desactivados, en desarrollo o planificados, y es el único que puede habilitar módulos para una empresa. El Administrador de empresa usa permisos explícitos y nunca recibe `*`. Los demás roles predeterminados permiten adaptar accesos y permisos conservando nombre y descripción, y los roles personalizados permiten editar toda su definición. La activación se realiza desde la tabla, nunca dentro del formulario. En móvil (≤600 px) el editor de rol ocupa la pantalla completa como la Comanda, con un solo desplazamiento y pestañas + búsqueda fijas arriba; las pestañas omiten contadores para que «Acciones» no se corte y los checks queden a la vista (detalle en `04_COMPONENTS.md`). En todos los anchos el editor tiene un solo desplazamiento (el del form, sin padding propio del cuerpo); el título de la cabecera fija es el nombre del rol («Cajero», en caja normal como está registrado; «Nuevo rol» al crear) y la línea de contexto dice la acción («EDITAR ROL PREDETERMINADO» / «EDITAR ROL PERSONALIZADO»), así el rol editado sigue visible al desplazar los permisos; el rol predeterminado muestra solo su descripción de lectura con `Status` gris «Protegido» (no campos bloqueados ni aviso); la búsqueda usa placeholders cortos («Buscar opción…», «Buscar permiso…») que caben a 390 px; cada grupo es una fila con línea fina (sin tarjetas anidadas) y conteo «x de y» tabular; lo marcado va en `ink-950` seminegrita con check `primary-600` y lo no marcado en `ink-500`; en escritorio los permisos se ordenan por columnas (`columns:2`, la izquierda se lee de arriba abajo y luego la derecha), nunca en zigzag, con las casillas alineadas al título del grupo; el `Select` «Todos · Asignados · Sin asignar» filtra la vista sin alterar el conteo del grupo.

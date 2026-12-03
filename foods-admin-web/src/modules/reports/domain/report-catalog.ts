@@ -70,7 +70,7 @@ export const reportCatalog: readonly ReportCatalogItem[] = [
   {
     key: "customers_fiscal",
     title: "Clientes y comprobantes",
-    shortTitle: "Clientes y fiscal",
+    shortTitle: "Clientes y comprobantes",
     description: "Clientes frecuentes del periodo y resumen de boletas y facturas.",
     icon: "receipt",
     tone: "digital",
@@ -138,11 +138,9 @@ export interface ReportDateRange {
 
 export const reportPeriodPresets: readonly {value: ReportPeriodPreset; label: string}[] = [
   {value: "today", label: "Hoy"},
-  {value: "yesterday", label: "Ayer"},
   {value: "7d", label: "Últimos 7 días"},
   {value: "month", label: "Este mes"},
   {value: "previousMonth", label: "Mes anterior"},
-  {value: "30d", label: "Últimos 30 días"},
   {value: "custom", label: "Personalizado"},
 ] as const;
 

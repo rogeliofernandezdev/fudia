@@ -1229,7 +1229,7 @@ function CustomersFiscalReportView({report, meta}: {report: CustomersFiscalRepor
       : []),
     ...(report.summary.fiscalAvailable
       ? [
-          {value: "fiscalSummary" as const, label: "Resumen fiscal", shortLabel: "Resumen", icon: "tax" as const, count: report.fiscalByType.length},
+          {value: "fiscalSummary" as const, label: "Resumen de comprobantes", shortLabel: "Resumen", icon: "tax" as const, count: report.fiscalByType.length},
           {value: "fiscalDocs" as const, label: "Comprobantes emitidos", shortLabel: "Comprobantes", icon: "receipt" as const, count: report.fiscalDocuments.length},
         ]
       : []),

@@ -418,10 +418,13 @@ func TestRetentionDeletesOnlyEligibleRows(t *testing.T) {
 	}
 	oldDelivered, oldDeadMail, oldPendingMail, newDelivered := insertMail("delivered", "100 days"), insertMail("dead", "100 days"), insertMail("pending", "100 days"), insertMail("delivered", "1 day")
 
+	operationSequence := 0
 	insertOperation := func(completedAge string) string {
 		t.Helper()
 		var id string
-		key := fmt.Sprintf("%064d", time.Now().UnixNano())
+		// Scope is unique to this fixture; a sequence avoids clock collisions on Windows.
+		operationSequence++
+		key := fmt.Sprintf("%064d", operationSequence)
 		if err := pool.QueryRow(ctx, `INSERT INTO operation_requests(organization_id,location_id,user_id,operation,key_hash,request_hash,result,created_at,completed_at)
 			VALUES($1,$2,$3,'test.retention',$4,$4,CASE WHEN $5<>'' THEN '{}'::jsonb END,now()-interval '400 days',CASE WHEN $5<>'' THEN now()-$5::interval END) RETURNING id`,
 			s.OrganizationID, s.LocationID, s.UserID, key, completedAge).Scan(&id); err != nil {

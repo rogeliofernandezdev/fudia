@@ -35,11 +35,23 @@ func (s *Service) Report(ctx context.Context, scope requestscope.Scope, rawKey, 
 	if s.reports == nil {
 		return out, apperror.New(apperror.Unavailable, "reports_unavailable", "Los informes no están disponibles en este momento.")
 	}
+	release, err := s.acquireReportSlot(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, reportExecutionBudget)
+	defer cancel()
 	tx, err := s.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
 	if err != nil {
 		return out, apperror.New(apperror.Unavailable, "reports_unavailable", "No pudimos iniciar la consulta del informe.")
 	}
-	defer tx.Rollback(ctx)
+	defer func() {
+		// A canceled request must still release its database transaction promptly.
+		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), reportRollbackBudget)
+		defer stop()
+		_ = tx.Rollback(cleanup)
+	}()
 
 	caps, err := s.reports.ReportCapabilities(tx.Context(), scope)
 	if err != nil {

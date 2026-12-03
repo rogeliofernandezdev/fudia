@@ -4,6 +4,9 @@ API oficial en Go. Antes de implementar, leer AGENTS.md y todos los documentos d
 
 Verificación: go test ./..., go vet ./... y go build ./cmd/api.
 
+Consultas de informes, índices y benchmark reproducible:
+[docs/21_REPORT_QUERY_PERFORMANCE.md](docs/21_REPORT_QUERY_PERFORMANCE.md).
+
 Propinas: configuración, cobro, entrega al personal y reporte separado en
 [docs/13_TIPS.md](docs/13_TIPS.md).
 

@@ -104,6 +104,12 @@ dentro de un módulo.
 
 ### Botones
 
+`DocumentButton format="excel" | "pdf"` compone `Button secondary` para
+acciones de archivo: SVG local del formato, etiqueta accesible y texto/borde
+verde para Excel o rojo para PDF. Conserva bloqueo, foco y geometría móvil del
+botón compartido. La identidad vive en `document-button.css` y en los tokens
+`file-excel-*` / `file-pdf-*`; no recolorear estos botones desde cada módulo.
+
 `Button kind`:
 
 `appearance="strong"` conserva la intención y aumenta contraste en el panel de

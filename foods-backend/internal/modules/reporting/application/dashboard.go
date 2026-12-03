@@ -35,14 +35,15 @@ type Authorizer interface {
 	CashExpectedVisible(context.Context, requestscope.Scope) (bool, error)
 }
 type Service struct {
-	repo       Repository
-	reports    ReportsRepository
-	work       unitofwork.Manager
-	authorizer Authorizer
+	repo        Repository
+	reports     ReportsRepository
+	reportSlots chan struct{}
+	work        unitofwork.Manager
+	authorizer  Authorizer
 }
 
 func New(repo Repository, work unitofwork.Manager, authorizer Authorizer) *Service {
-	return &Service{repo: repo, work: work, authorizer: authorizer}
+	return &Service{repo: repo, work: work, authorizer: authorizer, reportSlots: make(chan struct{}, 2)}
 }
 func (s *Service) Dashboard(ctx context.Context, scope requestscope.Scope, key string) (domain.Dashboard, error) {
 	var out domain.Dashboard

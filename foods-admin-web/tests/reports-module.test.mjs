@@ -46,6 +46,10 @@ test("el modulo de informes expone su barrel publico, ruta /reports y carga PDF 
   const view = read("src/modules/reports/presentation/reports-page.tsx");
   assert.ok(view.includes("dynamic(") && view.includes("report-pdf-dialog") && view.includes("ssr: false"));
   assert.equal(view.includes("jspdf"), false, "jsPDF debe cargarse solo al abrir la vista previa PDF");
+
+  const api = read("src/modules/reports/infrastructure/reports-api.ts");
+  assert.ok(api.includes("`reports/${encodeURIComponent(reportKey)}"));
+  assert.equal(api.includes("/v1/admin/"), false, "apiFetch ya antepone /api/admin -> /v1/admin");
 });
 
 test("navegacion y backend mantienen paridad de acceso para la pantalla informes", () => {

@@ -54,6 +54,12 @@ func main() {
 		os.Exit(1)
 	}
 	defer db.Close()
+	reportDB, err := database.NewReportPool(ctx, db)
+	if err != nil {
+		logger.Error("report_pool_unavailable", observability.ErrorAttrs(err)...)
+		os.Exit(1)
+	}
+	defer reportDB.Close()
 	images, closeImages, err := configureProductImages(ctx, db)
 	if err != nil {
 		logger.Error("image_configuration_unavailable", observability.ErrorAttrs(err)...)
@@ -64,7 +70,7 @@ func main() {
 	// PostgreSQL a las pantallas abiertas por SSE.
 	liveHub := realtime.NewHub()
 	go realtime.Listen(ctx, db, liveHub, logger)
-	api, maintenance, reservations, mailingMaintenance := newAPI(db, images, realtime.Events{Hub: liveHub, Done: ctx.Done()}, configurePayPush(ctx, logger))
+	api, maintenance, reservations, mailingMaintenance := newAPI(db, reportDB, images, realtime.Events{Hub: liveHub, Done: ctx.Done()}, configurePayPush(ctx, logger))
 	mux := api.Routes()
 	go sweepDeliveryDispatch(ctx, logger, maintenance)
 	go sweepReservations(ctx, logger, reservations)

@@ -110,7 +110,7 @@ func (m reservationMaintenance) RetainForfeitedDeposits(ctx context.Context) (in
 	return m.deposits.RetainForfeitedDeposits(ctx)
 }
 
-func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Events, payPush paydetectapp.Pusher) (*httpapi.API, *deliveryMaintenance, reservationMaintenance, mailingMaintenance) {
+func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Events, payPush paydetectapp.Pusher) (*httpapi.API, *deliveryMaintenance, reservationMaintenance, mailingMaintenance) {
 	// Composition is the only layer that knows concrete PostgreSQL adapters.
 	// A single unit of work and shared stateless adapters preserve transactions
 	// across Orders, Inventory, Billing and tenant onboarding.
@@ -182,23 +182,25 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).
 			WithOperators(operators, os.Getenv("FOODS_COOKIE_SECURE") == "true"),
-		RestaurantProfile:      orghttp.New(organizations).WithProfiles(profiles),
-		Tips:                   billinghttp.NewTips(tips),
-		SpecialTaxes:           orghttp.NewSpecialTaxes(orgapp.NewSpecialTaxes(taxRepository, audit)),
-		Organizations:          orghttp.New(organizations),
-		EInvoicing:             einvoicingHandler,
-		Subscriptions:          subscriptionhttp.New(subscriptions),
-		Platform:               platformhttp.New(platform),
-		Concierge:              conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }).WithReplayStore(database.NewRequestSignatures(db)),
-		ConciergeUsage:         conciergehttp.NewUsage(conciergeapp.NewUsage(conciergepg.NewUsage(db), conciergepg.New(db), work, audit).WithTableGuard(concierge).WithOrigins(conciergepg.NewUsage(db), platform)),
-		MenuCatalog:            menuhttp.NewCatalog(menu),
-		Payments:               billinghttp.NewPayments(payments),
-		PayDetect:              paydetecthttp.New(payDevices, payDetector, payNotifications).WithWaker(paydetectapp.NewWaker(payRepo, payPush)),
-		Cash:                   billinghttp.NewCash(billingapp.NewCash(paymentsRepo, work).WithTips(tips)),
-		PaymentMethods:         billinghttp.NewMethods(methods),
-		Floor:                  servicehttp.NewFloor(serviceapp.NewFloor(servicepg.NewFloor(db), work, audit)),
-		Reservations:           servicehttp.NewReservations(reservations),
-		Reporting:              reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo).WithReports(reportpg.New(db))),
+		RestaurantProfile: orghttp.New(organizations).WithProfiles(profiles),
+		Tips:              billinghttp.NewTips(tips),
+		SpecialTaxes:      orghttp.NewSpecialTaxes(orgapp.NewSpecialTaxes(taxRepository, audit)),
+		Organizations:     orghttp.New(organizations),
+		EInvoicing:        einvoicingHandler,
+		Subscriptions:     subscriptionhttp.New(subscriptions),
+		Platform:          platformhttp.New(platform),
+		Concierge:         conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }).WithReplayStore(database.NewRequestSignatures(db)),
+		ConciergeUsage:    conciergehttp.NewUsage(conciergeapp.NewUsage(conciergepg.NewUsage(db), conciergepg.New(db), work, audit).WithTableGuard(concierge).WithOrigins(conciergepg.NewUsage(db), platform)),
+		MenuCatalog:       menuhttp.NewCatalog(menu),
+		Payments:          billinghttp.NewPayments(payments),
+		PayDetect:         paydetecthttp.New(payDevices, payDetector, payNotifications).WithWaker(paydetectapp.NewWaker(payRepo, payPush)),
+		Cash:              billinghttp.NewCash(billingapp.NewCash(paymentsRepo, work).WithTips(tips)),
+		PaymentMethods:    billinghttp.NewMethods(methods),
+		Floor:             servicehttp.NewFloor(serviceapp.NewFloor(servicepg.NewFloor(db), work, audit)),
+		Reservations:      servicehttp.NewReservations(reservations),
+		Reporting: reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo)).
+			WithReportService(reportapp.New(nil, database.NewUnitOfWork(reportDB), nil).
+				WithReports(reportpg.New(reportDB)).WithReportConcurrency(int(reportDB.Config().MaxConns))),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
 		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing)),
@@ -243,4 +245,3 @@ func configureProductImages(ctx context.Context, db *pgxpool.Pool) (*menuapp.Pro
 	}
 	return menuapp.NewProductImages(menupg.NewImages(db), store), store.Close, nil
 }
-

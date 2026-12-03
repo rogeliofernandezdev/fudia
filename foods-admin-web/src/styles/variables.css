@@ -28,6 +28,11 @@
 
   /* Neutros: superficie, fondos y líneas */
   --surface: #ffffff;
+  /* Identidad de formatos de exportación, aprobada el 2026-12-03. */
+  --file-excel-ink: #107c41;
+  --file-excel-tint: #edf7f1;
+  --file-pdf-ink: #c71c13;
+  --file-pdf-tint: #fff1f0;
   /* Document chrome: neutral dark viewer approved separately from the FudIA shell. */
   --pdf-viewer-toolbar: #3b3b3b;
   --pdf-viewer-canvas: #262626;

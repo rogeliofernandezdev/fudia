@@ -5,20 +5,20 @@ import dynamic from "next/dynamic";
 import {useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {
-  Button,
   EmptyState,
   ErrorState,
   FormField,
-  Icon,
-  IconTile,
   Input,
   PageHeader,
   Select,
   Skeleton,
   TableSkeleton,
+  Tabs,
 } from "@/design-system";
+import {DocumentButton} from "@/design-system/document-button";
 import {useFeedback, useSession} from "@/providers";
 import {downloadXlsx} from "@/shared/export/xlsx-export";
+import {formatRegionalCalendarDate} from "@/shared/i18n/regional-format";
 import {
   rangeDaysCount,
   reportChannelOptions,
@@ -68,7 +68,11 @@ export function ReportsPage() {
   const invalidOrder = Boolean(range.from && range.to && range.from > range.to);
   const daysCount = rangeDaysCount(range.from, range.to);
   const exceedsRange = daysCount > MAX_RANGE_DAYS;
-  const invalidRange = invalidOrder || exceedsRange;
+  const missingDates = !range.from || !range.to;
+  const invalidRange = missingDates || invalidOrder || exceedsRange;
+  const periodLabel = range.from === range.to
+    ? formatRegionalCalendarDate(range.from, location?.country, {dateStyle: "medium"})
+    : `${formatRegionalCalendarDate(range.from, location?.country, {dateStyle: "medium"})} – ${formatRegionalCalendarDate(range.to, location?.country, {dateStyle: "medium"})}`;
 
   const effectiveChannel: ReportChannelFilter = activeReport?.supportsChannel ? channel : "";
 
@@ -90,7 +94,9 @@ export function ReportsPage() {
       ),
     enabled: Boolean(activeReport && !invalidRange),
     staleTime: 30_000,
+    refetchInterval: false,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const chooseCustomDates = (next: Partial<{from: string; to: string}>) => {
@@ -143,125 +149,83 @@ export function ReportsPage() {
     <div className="reports-page">
       <PageHeader
         title="Informes"
-        description={`Reportes operativos y financieros de ${location?.name ?? "tu local"} listos para Excel y PDF.`}
-        action={
-          <>
-            <Button
-              kind="secondary"
-              icon="download"
-              disabled={!canExport}
-              onClick={handleExportExcel}
-            >
-              Exportar Excel
-            </Button>
-            <Button
-              kind="primary"
-              icon="invoice"
-              disabled={!canExport}
-              onClick={() => setPdfOpen(true)}
-            >
-              Ver PDF
-            </Button>
-          </>
-        }
+        description={`Resultados operativos y financieros de ${location?.name ?? "tu local"}.`}
       />
 
-      <nav className="report-catalog-grid" aria-label="Tipos de informe">
-        {catalog.map((item) => {
-          const active = item.key === activeReport.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              className={`report-catalog-card${active ? " active" : ""}`}
-              aria-pressed={active}
-              onClick={() => setSelectedKey(item.key)}
-            >
-              <IconTile name={item.icon} tone={item.tone} appearance="vivid" size="md"/>
-              <span className="report-catalog-copy">
-                <strong>{item.title}</strong>
-                <span>{item.description}</span>
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+      <div className="report-navigation">
+        <div className="report-desktop-tabs">
+          <Tabs
+            items={catalog.map((item) => ({value: item.key, label: item.shortTitle, icon: item.icon}))}
+            value={activeReport.key}
+            onChange={setSelectedKey}
+            label="Tipos de informe"
+          />
+        </div>
+        <div className="report-compact-selector">
+          <FormField label="Informe" icon={activeReport.icon}>
+            <Select aria-label="Informe" value={activeReport.key} onChange={(event) => setSelectedKey(event.target.value as ReportKey)}>
+              {catalog.map((item) => <option key={item.key} value={item.key}>{item.title}</option>)}
+            </Select>
+          </FormField>
+        </div>
+      </div>
 
       <section className="panel report-filters-panel" aria-label="Filtros del informe">
         <div className="report-filters-head">
-          <div className="report-active-title">
-            <IconTile name={activeReport.icon} tone={activeReport.tone} appearance="vivid" size="sm"/>
-            <div>
-              <h2>{activeReport.title}</h2>
-              <p>{activeReport.description}</p>
-            </div>
+          <div className="report-active-title" aria-live="polite">
+            <h2>{activeReport.title}</h2>
+            <p>{activeReport.description}</p>
           </div>
-          <Button
-            kind="ghost"
-            icon="refresh"
-            loading={reportQuery.isFetching && !reportQuery.isLoading}
-            disabled={invalidRange || reportQuery.isLoading}
-            onClick={() => void reportQuery.refetch()}
-          >
-            {reportQuery.isFetching && !reportQuery.isLoading ? "Actualizando…" : "Actualizar"}
-          </Button>
-        </div>
-
-        <div className="report-periods-row" role="radiogroup" aria-label="Periodo del informe">
-          {reportPeriodPresets.map((option, index) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={preset === option.value}
-              tabIndex={preset === option.value ? 0 : -1}
-              className="filter-pill"
-              onClick={() => {
-                if (option.value === "custom") {
-                  chooseCustomDates({});
-                } else {
-                  setPreset(option.value);
-                }
-              }}
-              onKeyDown={(event) => {
-                const dir =
-                  event.key === "ArrowRight" || event.key === "ArrowDown"
-                    ? 1
-                    : event.key === "ArrowLeft" || event.key === "ArrowUp"
-                      ? -1
-                      : 0;
-                if (!dir && event.key !== "Home" && event.key !== "End") return;
-                event.preventDefault();
-                const next =
-                  event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? reportPeriodPresets.length - 1
-                      : (index + dir + reportPeriodPresets.length) % reportPeriodPresets.length;
-                const chosen = reportPeriodPresets[next].value;
-                if (chosen === "custom") chooseCustomDates({});
-                else setPreset(chosen);
-                event.currentTarget.parentElement
-                  ?.querySelectorAll<HTMLButtonElement>("button")
-                  [next]?.focus();
-              }}
-            >
-              {preset === option.value && (
-                <span className="filter-pill-check" aria-hidden="true">
-                  <Icon name="check" size={14}/>
-                </span>
-              )}
-              {option.label}
-            </button>
-          ))}
+          <div className="report-export-actions">
+            <DocumentButton format="excel" disabled={!canExport} onClick={handleExportExcel}>
+              Exportar Excel
+            </DocumentButton>
+            <DocumentButton format="pdf" disabled={!canExport} onClick={() => setPdfOpen(true)}>
+              Ver PDF
+            </DocumentButton>
+          </div>
         </div>
 
         <div className="report-controls-row">
+          <FormField label="Periodo" icon="calendar">
+            <Select
+              aria-label="Periodo"
+              value={preset}
+              onChange={(event) => {
+                const next = event.target.value as ReportPeriodPreset;
+                if (next === "custom") chooseCustomDates({});
+                else setPreset(next);
+              }}
+            >
+              {reportPeriodPresets.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </Select>
+          </FormField>
+
+          {activeReport.supportsChannel && (
+            <FormField label="Canal">
+              <Select
+                aria-label="Canal"
+                value={channel}
+                onChange={(event) => setChannel(event.target.value as ReportChannelFilter)}
+              >
+                {reportChannelOptions.map((opt) => (
+                  <option key={opt.value || "all"} value={opt.value}>{opt.label}</option>
+                ))}
+              </Select>
+            </FormField>
+          )}
+
+        </div>
+
+        {preset === "custom" ? <div className="report-custom-dates">
           <FormField
             label="Desde"
-            error={invalidOrder ? "No puede ser posterior a Hasta." : undefined}
+            error={!range.from ? "Elige la fecha inicial." : invalidOrder ? "No puede ser posterior a Hasta." : undefined}
           >
             <Input
+              aria-label="Desde"
               type="date"
               value={range.from}
               min="2020-01-01"
@@ -272,9 +236,10 @@ export function ReportsPage() {
 
           <FormField
             label="Hasta"
-            error={exceedsRange ? "El rango máximo permitido es de 366 días." : undefined}
+            error={!range.to ? "Elige la fecha final." : exceedsRange ? "El rango máximo permitido es de 366 días." : undefined}
           >
             <Input
+              aria-label="Hasta"
               type="date"
               value={range.to}
               min={range.from || "2020-01-01"}
@@ -283,21 +248,7 @@ export function ReportsPage() {
             />
           </FormField>
 
-          {activeReport.supportsChannel && (
-            <FormField label="Canal">
-              <Select
-                value={channel}
-                onChange={(event) => setChannel(event.target.value as ReportChannelFilter)}
-              >
-                {reportChannelOptions.map((opt) => (
-                  <option key={opt.value || "all"} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-          )}
-        </div>
+        </div> : <p className="report-period-summary">{periodLabel}</p>}
       </section>
 
       {invalidRange ? null : reportQuery.isLoading ? (

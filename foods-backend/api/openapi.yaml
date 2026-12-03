@@ -1006,7 +1006,7 @@ paths:
     get:
       operationId: getAdminReport
       summary: Consulta un informe operativo o contable del local activo por rango de fechas
-      description: "Exige dashboard.read y valida permisos y módulos activos del plan por tipo de informe (sales, products, waiters, cash, cancellations, inventory, customers_fiscal). El rango máximo por consulta es de 366 días y corre en transacción de solo lectura RepeatableRead."
+      description: "Exige dashboard.read y valida permisos y módulos activos del plan por tipo de informe (sales, products, waiters, cash, cancellations, inventory, customers_fiscal). El rango máximo por consulta es de 366 días y corre en transacción de solo lectura RepeatableRead. La concurrencia está limitada por instancia para proteger las operaciones; espera hasta 250 ms por capacidad y ejecuta hasta 10 s."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: reportKey, in: path, required: true, schema: { type: string, enum: [sales, products, waiters, cash, cancellations, inventory, customers_fiscal] } }
@@ -1018,6 +1018,7 @@ paths:
         "400": { description: invalid_report_filter }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: "reports_busy si la capacidad sigue ocupada; reports_unavailable ante un fallo o límite de ejecución" }
   /v1/admin/subscription:
     get:
       operationId: getOrganizationSubscription
