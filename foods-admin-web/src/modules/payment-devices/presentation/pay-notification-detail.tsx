@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,EmptyState,ErrorState,Icon,IconTile,Modal,ModalBody,ModalFooter,SearchField,Skeleton,Status,Tag,type IconName,type IconTileTone} from "@/design-system";
+import {Button,EmptyState,ErrorState,FormField,Icon,IconTile,Modal,ModalBody,ModalFooter,SearchField,Select,Skeleton,Status,Tag,type IconName,type IconTileTone} from "@/design-system";
 import {DetailFacts} from "@/design-system/detail-view";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
@@ -10,7 +10,7 @@ import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {payProviderLabel,payStatusMeta} from "../domain/pay-status";
 import type {PayNotification,PayOrderRef} from "../domain/types";
 import {PayProviderTag} from "./pay-status-tag";
-import {associatePayNotification,payOrderDetail,paySalesMethods,searchPayOrders} from "../infrastructure/pay-devices-api";
+import {associatePayNotification,payCollectionAccess,payOrderDetail,paySalesMethods,searchPayOrders} from "../infrastructure/pay-devices-api";
 import {usePayCollection} from "./pay-collection-context";
 import {senderMatchesCustomer} from "../domain/sender-match";
 
@@ -51,6 +51,8 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
   // Espera a que termine de escribir: una consulta por búsqueda, no por letra.
   const query=useDebouncedValue(q.trim());
   const [selected,setSelected]=useState<PayOrderRef|null>(null);
+  // Caja del cobro: la del cobro abierto si se asocia ese pedido; si no, la elige el administrador.
+  const [shiftId,setShiftId]=useState("");
   const associationHeading=useRef<HTMLHeadingElement>(null);
   const associating=notification.status==="detected"&&mode==="associate";
   // Cada paso empieza arriba: el desplazamiento de la lista de pedidos no se
@@ -63,6 +65,12 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
   const dateTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"});
 
   const methods=useQuery({queryKey:["pay-sales-methods"],queryFn:paySalesMethods,enabled:associating});
+  // Con varias cajas abiertas el cobro exige elegir una (2026-12-03: sin ella
+  // la asociación fallaba con «Elige una de las cajas abiertas»).
+  const access=useQuery({queryKey:["pay-collection-access"],queryFn:payCollectionAccess,enabled:associating});
+  const shiftOptions=access.data?.canChooseShift?(access.data.shifts??[]):[];
+  const chosenShift=shiftOptions.length===1?shiftOptions[0]!.id:shiftOptions.some(item=>item.id===shiftId)?shiftId:"";
+  const shiftReady=Boolean(access.data)&&!access.isError&&(shiftOptions.length<2||Boolean(chosenShift));
   // El código estable del catálogo identifica al proveedor, aunque se renombre.
   // El logo del resumen ya dice el medio: no se repite en un selector bloqueado.
   const detectedMethod=methods.data?.items.find(item=>item.code===notification.provider);
@@ -89,13 +97,13 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
   const remaining=detail.data?Number(detail.data.remainingAmount):null;
   const over=remaining!==null&&amount>remaining;
   const payable=associating&&Boolean(selected)&&!detail.isFetching&&!detail.isError&&remaining!==null&&remaining>0
-    &&!methods.isFetching&&methodReady;
-  const choose=(order:PayOrderRef)=>{setSelected(order);setView("detail")};
-  const back=()=>{setSelected(null);setView("orders")};
+    &&!methods.isFetching&&methodReady&&shiftReady;
+  const choose=(order:PayOrderRef)=>{setSelected(order);setShiftId(open?.id===order.id?open.shiftId??"":"");setView("detail")};
+  const back=()=>{setSelected(null);setShiftId("");setView("orders")};
   const associate=useMutation({
     mutationFn:()=>{
       if(!payable||!selected)throw new Error("Revisa el pedido antes de confirmar.");
-      return associatePayNotification(notification.id,selected.id,effectiveMethod,over&&remaining!==null?remaining:undefined);
+      return associatePayNotification(notification.id,selected.id,effectiveMethod,over&&remaining!==null?remaining:undefined,chosenShift||undefined);
     },
     onSuccess:(result:PayNotification)=>{
       notify({tone:"success",title:"Pago asociado",message:`${payProviderLabel[result.provider]} · ${money(result.amount)}. El cobro quedó registrado en el pedido.`});
@@ -172,6 +180,8 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
               </div>}
               {remaining===0&&<p className="form-help" role="status">Este pedido ya está pagado. Elige otro pedido para asociar el pago.</p>}
               {over&&remaining!==0&&<p className="form-help" role="status">El pago supera el saldo pendiente en {money(amount-remaining!)}. Se registrará solo el saldo y la diferencia quedará sin aplicar.</p>}
+              {remaining!==null&&remaining>0&&(access.isError?<ErrorState className="pay-detail-state" title="No pudimos cargar las cajas abiertas" text={access.error.message} onRetry={()=>void access.refetch()}/>
+              :shiftOptions.length>1&&<FormField label="Caja para este cobro"><Select value={chosenShift} disabled={associate.isPending} onChange={event=>setShiftId(event.target.value)} required><option value="">Selecciona una caja abierta</option>{shiftOptions.map(option=><option key={option.id} value={option.id}>{option.cashRegisterName} · {option.openedByName}</option>)}</Select></FormField>)}
             </>}
           </div>}
         </>}

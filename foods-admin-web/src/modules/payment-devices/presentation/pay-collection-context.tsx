@@ -4,7 +4,8 @@ import {createContext,useContext,useEffect,useMemo,useState} from "react";
 
 /** El pedido que el cajero está cobrando ahora mismo en el POS: la sugerencia
  * del Escenario A. El aviso flotante la propone, nunca la aplica solo. */
-export type PayOpenCollection={id:string;code:string;pending:string};
+/** `shiftId`: la caja elegida en ese cobro; la asociación la reutiliza. */
+export type PayOpenCollection={id:string;code:string;pending:string;shiftId?:string};
 type PayCollectionValue={open:PayOpenCollection|null;register:(order:PayOpenCollection)=>void;clear:()=>void};
 const PayCollectionContext=createContext<PayCollectionValue>({open:null,register:()=>{},clear:()=>{}});
 
@@ -24,6 +25,6 @@ export function PayCollectionRegistration({order}:{order:PayOpenCollection|null}
     if(!order)return;
     register(order);
     return ()=>clear();
-  },[order?.id,order?.pending,register,clear]);
+  },[order?.id,order?.pending,order?.shiftId,register,clear]);
   return null;
 }

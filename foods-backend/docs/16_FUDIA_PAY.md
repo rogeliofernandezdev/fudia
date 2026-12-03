@@ -47,6 +47,11 @@ registra con el flujo de pagos existente de `billing`.
   la fila completa abre la revisión del saldo y «Asociar pago».
 - La asociación **registra el cobro real** (turno y movimientos) y actualiza
   saldo/estado; parciales y excedentes con sus reglas.
+- Caja del cobro (2026-12-03): con varias cajas abiertas, el administrador
+  debe elegir una, igual que en un cobro manual. Si asocia el pedido del modal
+  de cobro abierto, se usa la caja elegida en ese modal; si no, la revisión
+  muestra «Caja para este cobro». Antes la asociación no enviaba la caja y
+  fallaba con «Elige una de las cajas abiertas para registrar el cobro».
 - Cerrar sin asociar deja el movimiento `detected` (lista y campana), sin
   afectar pedidos. Un movimiento se asocia **una sola vez** (409).
 
@@ -228,7 +233,7 @@ uno ajeno responde 404 `pay_location_not_found`. Los dispositivos piden
 `organizations.read` para listar y `organizations.manage` para vincular y
 revocar.
 | `GET /v1/admin/pay-notifications?status=&provider=` | Pagos detectados |
-| `POST /v1/admin/pay-notifications/{id}/associate` | Asocia y registra el cobro (`{orderId, method, amount?}`); una sola vez (409) |
+| `POST /v1/admin/pay-notifications/{id}/associate` | Asocia y registra el cobro (`{orderId, method, shiftId?}`; `shiftId` solo administrador, obligatorio con varias cajas abiertas); una sola vez (409) |
 | `POST /v1/admin/pay-notifications/{id}/dismiss` | Descarta con traza |
 | `POST /v1/admin/pay-devices/wake` | Push que despierta los teléfonos del local; `{devices,sent}` |
 

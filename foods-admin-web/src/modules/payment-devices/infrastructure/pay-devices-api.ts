@@ -48,12 +48,20 @@ export function listPayNotificationPage(filter:{status:string;provider:string;q:
 }
 
 /** Asociar: registra el cobro real con el flujo de pagos existente y liga la
- * notificación al pedido y al pago creado. */
-export function associatePayNotification(id:string,orderId:string,method:string,amount?:number){
+ * notificación al pedido y al pago creado. `shiftId` es la caja que elige el
+ * administrador cuando hay varias abiertas, igual que en un cobro manual. */
+export function associatePayNotification(id:string,orderId:string,method:string,amount?:number,shiftId?:string){
   return apiFetch<PayNotification>(`pay-notifications/${encodeURIComponent(id)}/associate`,{
     method:"POST",
-    body:JSON.stringify({orderId,method,...(amount?{amount}:{})}),
+    body:JSON.stringify({orderId,method,...(amount?{amount}:{}),...(shiftId?{shiftId}:{})}),
   });
+}
+
+/** Las cajas donde puede registrarse el cobro (la misma consulta de Cobros):
+ * el administrador elige entre las abiertas; el cajero usa su turno. */
+export type PayCollectionShift={id:string;cashRegisterName:string;openedByName:string};
+export function payCollectionAccess(){
+  return apiFetch<{shift:PayCollectionShift|null;shifts?:PayCollectionShift[];canChooseShift?:boolean}>("pos/access");
 }
 
 export function dismissPayNotification(id:string){

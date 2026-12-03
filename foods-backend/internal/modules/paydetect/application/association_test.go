@@ -48,14 +48,14 @@ func TestAssociationKeepsDetectedProviderAndBankReference(t *testing.T) {
 			registerer := &associationRegisterer{}
 			service := NewNotifications(repo).WithOrderLooker(associationOrders{}).WithPaymentRegisterer(registerer)
 			for _, method := range []string{"cash", "card", "wallet", map[string]string{"yape": "plin", "plin": "yape"}[provider]} {
-				if _, err := service.Associate(context.Background(), scope{}, "notification", "order", method, "cashier", time.Now()); err == nil {
+				if _, err := service.Associate(context.Background(), scope{}, "notification", "order", method, "", "cashier", time.Now()); err == nil {
 					t.Fatalf("provider %s accepted method %s", provider, method)
 				}
 				if len(registerer.inputs) != 0 {
 					t.Fatal("a rejected method registered money")
 				}
 			}
-			out, err := service.Associate(context.Background(), scope{}, "notification", "order", provider, "cashier", time.Now())
+			out, err := service.Associate(context.Background(), scope{}, "notification", "order", provider, "", "cashier", time.Now())
 			if err != nil || out.Status != domain.NotificationAssociated || len(registerer.inputs) != 1 {
 				t.Fatalf("association failed: %+v %v", out, err)
 			}
@@ -68,5 +68,19 @@ func TestAssociationKeepsDetectedProviderAndBankReference(t *testing.T) {
 				t.Fatalf("wrong payment: %+v", in)
 			}
 		}
+	}
+}
+
+// Con dos cajas abiertas, la caja que elige el administrador llega al cobro
+// (2026-12-03: sin ella el cobro respondía «Elige una de las cajas abiertas»).
+func TestAssociationPassesTheChosenCashShift(t *testing.T) {
+	repo := &associationRepo{notification: domain.Notification{Provider: domain.ProviderYape, Status: domain.NotificationDetected, Amount: "10.00"}}
+	registerer := &associationRegisterer{}
+	service := NewNotifications(repo).WithOrderLooker(associationOrders{}).WithPaymentRegisterer(registerer)
+	if _, err := service.Associate(context.Background(), scope{}, "notification", "order", domain.ProviderYape, " shift-2 ", "cashier", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if len(registerer.inputs) != 1 || registerer.inputs[0].ShiftID != "shift-2" {
+		t.Fatalf("shift not passed: %+v", registerer.inputs)
 	}
 }

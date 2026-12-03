@@ -23,6 +23,7 @@ func (a *Payments) PayRegister(ctx context.Context, s scope, in billingcontracts
 		Method:    in.Method,
 		Amount:    in.Amount,
 		Reference: in.Reference,
+		ShiftID:   in.ShiftID,
 	}, func(txCtx context.Context, id string) error {
 		return in.Confirm(txCtx, billingcontracts.PayRegisterResult{PaymentID: id})
 	})

@@ -204,7 +204,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       {!orders.isLoading&&!orders.isError&&<Pagination page={page} size={size} total={orders.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/>}
     </section>
 
-    {paymentOrderId&&paymentOrder.data&&<PayCollectionRegistration order={{id:paymentOrderId,code:paymentOrder.data.order.code,pending:paymentOrder.data.remainingAmount}}/>}
+    {paymentOrderId&&paymentOrder.data&&<PayCollectionRegistration order={{id:paymentOrderId,code:paymentOrder.data.order.code,pending:paymentOrder.data.remainingAmount,...(shift?{shiftId:shift.id}:{})}}/>}
     {paymentOrderId&&<POSPaymentEntry
       loading={paymentOrder.isPending||paymentOrder.isFetching}
       error={paymentOrder.error?.message}

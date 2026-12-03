@@ -472,7 +472,7 @@ func (a *Notifications) Get(ctx context.Context, s scope, id string) (domain.Not
 // Associate links a detected payment to an order of the same local. The order
 // is validated through the contracts of the orders module; tenancy is not
 // trusted to the request.
-func (a *Notifications) Associate(ctx context.Context, s scope, id, orderID, method, userID string, now time.Time) (domain.Notification, error) {
+func (a *Notifications) Associate(ctx context.Context, s scope, id, orderID, method, shiftID, userID string, now time.Time) (domain.Notification, error) {
 	orderID = strings.TrimSpace(orderID)
 	method = strings.TrimSpace(method)
 	if orderID == "" {
@@ -521,6 +521,8 @@ func (a *Notifications) Associate(ctx context.Context, s scope, id, orderID, met
 		Method:    notification.Provider,
 		Amount:    amount,
 		Reference: reference,
+		// Con varias cajas abiertas, el administrador elige una, igual que en un cobro manual.
+		ShiftID: strings.TrimSpace(shiftID),
 		Confirm: func(txCtx context.Context, registered billingcontracts.PayRegisterResult) error {
 			var linkErr error
 			notification, linkErr = a.repo.LinkNotification(txCtx, s, id, order.ID, registered.PaymentID, userID, now)

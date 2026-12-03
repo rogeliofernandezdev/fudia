@@ -48,7 +48,8 @@ test("Fudia Pay: los endpoints del dispositivo y de Caja siguen el contrato",()=
   assert.match(api,/apiFetch<PayPairingDraft>\(`\$\{locationDevices\(locationId\)\}\/pairing`,\{method:"POST"\}\)/);
   assert.match(api,/\$\{locationDevices\(locationId\)\}\/\$\{encodeURIComponent\(id\)\}\/revoke/);
   assert.doesNotMatch(api,/renamePayDevice|method:"PATCH"/,"la vinculación es única: no se edita el dispositivo");
-  assert.match(api,/associatePayNotification\(id:string,orderId:string,method:string,amount\?:number\)/,"asociar registra el cobro real y admite el registro parcial");
+  assert.match(api,/associatePayNotification\(id:string,orderId:string,method:string,amount\?:number,shiftId\?:string\)/,"asociar registra el cobro real, admite el registro parcial y la caja elegida");
+  assert.match(api,/\.\.\.\(shiftId\?\{shiftId\}:\{\}\)/,"la caja solo viaja si se eligió");
   assert.match(api,/pos\/orders\?\$\{params\.toString\(\)\}/,"la búsqueda de pedidos usa el listado del POS");
   assert.doesNotMatch(api,/confirmPayNotification/,"la asociación cierra el flujo: no existe confirmación separada");
 });
@@ -68,7 +69,8 @@ test("Fudia Pay: aviso flotante global y modal de detalle con asociación revisa
   assert.match(layer,/PayNotificationDetail notification=\{detail\} mode="associate"/,"el aviso de un pago por revisar abre directo la asociación");
   assert.doesNotMatch(detail,/Asociar a pedido/,"la consulta no repite la acción de asociar: ya existe el botón de enlace");
   assert.doesNotMatch(detail,/setMode\(/,"la intención la decide quien abre el modal");
-  assert.doesNotMatch(detail,/<Select[\s>]/,"el logo ya identifica el medio de pago: sin selector bloqueado");
+  // El único selector es la caja del cobro (2026-12-03); el medio de pago nunca se elige.
+  assert.doesNotMatch(detail.replace(/<FormField label="Caja para este cobro">[\s\S]*?<\/FormField>/,""),/<Select[\s>]/,"el logo ya identifica el medio de pago: sin selector bloqueado");
   assert.match(detail,/className="pay-order-option" aria-label=\{`Revisar \$\{title\}/,"cada fila completa es el área táctil para revisar el pedido");
   assert.match(detail,/Monto exacto/,"marca los pedidos cuyo monto coincide con el pago");
   const css=read("src/modules/payment-devices/presentation/payment-devices.css");
@@ -299,4 +301,16 @@ test("Fudia Pay: con varias pestañas abiertas solo una avisa, la enfocada la re
   assert.match(layer,/usePayDeviceWake\(Boolean\(usePayCollection\(\)\.open\),leader\)/,"solo la líder pide el push");
   assert.match(layer,/if\(announces\)alert\(fresh/,"solo la líder suena y parpadea");
   assert.match(layer,/const askSound=leader&&soundBlocked/);
+});
+
+test("Asociar pago: con varias cajas abiertas usa la caja del cobro abierto o la pide, como el cobro manual",()=>{
+  const detail=read("src/modules/payment-devices/presentation/pay-notification-detail.tsx");
+  const pos=read("src/modules/operations/pos/presentation/pos-page.tsx");
+  const context=read("src/modules/payment-devices/presentation/pay-collection-context.tsx");
+  assert.match(pos,/PayCollectionRegistration order=\{\{[^}]*shiftId:shift\.id/,"el cobro abierto comparte su caja");
+  assert.match(context,/order\?\.shiftId,register,clear/,"cambiar la caja del cobro actualiza la sugerencia");
+  assert.match(detail,/setShiftId\(open\?\.id===order\.id\?open\.shiftId\?\?"":""\)/,"el pedido en cobro llega con su caja");
+  assert.match(detail,/shiftOptions\.length>1&&<FormField label="Caja para este cobro">/,"con varias cajas abiertas se elige una");
+  assert.match(detail,/methodReady&&shiftReady/,"sin caja elegida no se puede asociar");
+  assert.match(detail,/chosenShift\|\|undefined\)/,"la caja elegida viaja en la asociación");
 });

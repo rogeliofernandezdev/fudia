@@ -283,11 +283,12 @@ func (h *Handler) AssociateNotification(w http.ResponseWriter, r *http.Request) 
 	var in struct {
 		OrderID string `json:"orderId"`
 		Method  string `json:"method"`
+		ShiftID string `json:"shiftId"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	notification, err := h.notifications.Associate(r.Context(), scope, r.PathValue("id"), in.OrderID, in.Method, scope.UserID, h.now())
+	notification, err := h.notifications.Associate(r.Context(), scope, r.PathValue("id"), in.OrderID, in.Method, in.ShiftID, scope.UserID, h.now())
 	respond(w, http.StatusOK, notification, err)
 }
 
