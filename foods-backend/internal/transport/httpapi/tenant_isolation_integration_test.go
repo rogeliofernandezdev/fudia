@@ -71,6 +71,7 @@ var isolationRoutes = map[string]string{
 	"POST /v1/admin/fiscal-documents/{id}/retry":                                     "fiscaldoc",
 	"PATCH /v1/admin/payment-methods/{code}":                                         classOwnKey,
 	"PATCH /v1/admin/payment-methods/{code}/status":                                  classOwnKey,
+	"GET /v1/admin/reports/{reportKey}":                                              classOwnKey,
 	"POST /v1/admin/organization/profile/images/{imageId}/complete":                  "image",
 	"GET /v1/admin/organization/profile/images/{imageId}":                            "image",
 	"PATCH /v1/admin/fiscal-profiles/{id}":                                           "fiscalprofile",
@@ -608,6 +609,26 @@ func TestTenantIsolationAcrossOrganizationsAndLocations(t *testing.T) {
 			method, path = isolationPath(pattern, kind, victimA2)
 			assertIsolated(t, "manager A1 -> A2", method, path, manager(method, path, attackBody(method)), victimA2)
 			assertIsolated(t, "waiter A1 -> A2", method, path, waiter(method, path, attackBody(method)), victimA2)
+		}
+	}
+	for _, reportKey := range []string{"sales", "products", "waiters", "cash", "cancellations", "inventory", "customers_fiscal"} {
+		if rec := waiter("GET", "/v1/admin/reports/"+reportKey, nil); rec.Code != 403 {
+			t.Errorf("waiter GET /v1/admin/reports/%s: want 403, got %d %s", reportKey, rec.Code, rec.Body.String())
+		}
+		for label, call := range map[string]func(string, string, any) *httptest.ResponseRecorder{"company admin A": adminA, "manager A1": manager} {
+			rec := call("GET", "/v1/admin/reports/"+reportKey, nil)
+			if rec.Code != 200 {
+				t.Errorf("%s GET /v1/admin/reports/%s: status %d %s", label, reportKey, rec.Code, rec.Body.String())
+				continue
+			}
+			body := strings.ToLower(rec.Body.String())
+			for victimLabel, victim := range map[string]map[string]string{"B": victimB, "A2": victimA2} {
+				for _, kind := range []string{"order", "cashshift", "expense", "purchaseorder", "fiscaldoc"} {
+					if id := victim[kind]; id != "" && strings.Contains(body, strings.ToLower(id)) {
+						t.Errorf("%s GET /v1/admin/reports/%s leaked %s %s (%s)", label, reportKey, victimLabel, kind, id)
+					}
+				}
+			}
 		}
 	}
 	compareSnapshots(t, "company B", beforeB, tenantSnapshot(t, api, b.s.OrganizationID, ""))

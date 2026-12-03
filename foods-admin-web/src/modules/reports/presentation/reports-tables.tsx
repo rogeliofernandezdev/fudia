@@ -1000,15 +1000,22 @@ function InventoryReportView({report, meta}: {report: InventoryReport; meta: Rep
       : []),
   ];
 
-  const stockTone = (status: string) =>
-    status === "out_of_stock" ? "red" : status === "low_stock" ? "orange" : "green";
+  const stockTone = (status: string) => {
+    const normalized = status.toLowerCase();
+    return normalized === "out" || normalized === "out_of_stock"
+      ? "red"
+      : normalized === "low" || normalized === "low_stock"
+        ? "orange"
+        : "green";
+  };
 
   const purchaseTone = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case "received":
         return "green";
       case "approved":
       case "partial":
+      case "partially_received":
         return "blue";
       case "cancelled":
         return "red";
@@ -1229,13 +1236,16 @@ function CustomersFiscalReportView({report, meta}: {report: CustomersFiscalRepor
   ];
 
   const fiscalTone = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case "accepted":
         return "green";
       case "pending":
+      case "sending":
+      case "observed":
         return "orange";
       case "rejected":
       case "error":
+      case "cancelled":
       case "voided":
         return "red";
       default:

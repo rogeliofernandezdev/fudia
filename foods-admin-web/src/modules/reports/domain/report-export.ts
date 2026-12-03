@@ -84,9 +84,11 @@ export function shiftStatusLabel(status: string): string {
 }
 
 export function stockStatusLabel(status: string): string {
-  switch (status) {
+  switch (status.toLowerCase()) {
+    case "out":
     case "out_of_stock":
       return "Sin stock";
+    case "low":
     case "low_stock":
       return "Stock bajo";
     default:
@@ -95,14 +97,16 @@ export function stockStatusLabel(status: string): string {
 }
 
 export function purchaseStatusLabel(status: string): string {
-  switch (status) {
+  switch (status.toLowerCase()) {
     case "draft":
       return "Borrador";
     case "pending":
+    case "pending_approval":
       return "Pendiente";
     case "approved":
       return "Aprobada";
     case "partial":
+    case "partially_received":
       return "Recibida parcial";
     case "received":
       return "Recibida";
@@ -114,15 +118,20 @@ export function purchaseStatusLabel(status: string): string {
 }
 
 export function fiscalStatusLabel(status: string): string {
-  switch (status) {
+  switch (status.toLowerCase()) {
     case "accepted":
       return "Aceptado";
     case "pending":
       return "Pendiente";
+    case "sending":
+      return "Enviando";
+    case "observed":
+      return "Observado";
     case "rejected":
       return "Rechazado";
     case "error":
       return "Con error";
+    case "cancelled":
     case "voided":
       return "Anulado";
     default:
@@ -131,13 +140,16 @@ export function fiscalStatusLabel(status: string): string {
 }
 
 export function customerSegmentLabel(segment: string): string {
-  switch (segment) {
+  switch (segment.toLowerCase()) {
     case "vip":
       return "VIP";
+    case "frequent":
     case "frecuente":
       return "Frecuente";
+    case "recurrent":
     case "recurrente":
       return "Recurrente";
+    case "new":
     case "nuevo":
       return "Nuevo";
     default:
