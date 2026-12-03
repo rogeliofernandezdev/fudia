@@ -35,6 +35,7 @@ type ModuleEntitlement interface {
 }
 type Stock struct {
 	repo         StockRepository
+	batches      PreparationsRepository
 	work         unitofwork.Manager
 	audit        audit.Repository
 	productNames menucontracts.ProductNames
@@ -42,7 +43,11 @@ type Stock struct {
 }
 
 func NewStock(repo StockRepository, work unitofwork.Manager, audit audit.Repository) *Stock {
-	return &Stock{repo: repo, work: work, audit: audit}
+	s := &Stock{repo: repo, work: work, audit: audit}
+	if b, ok := repo.(PreparationsRepository); ok {
+		s.batches = b
+	}
+	return s
 }
 func (a *Stock) WithProductNames(names menucontracts.ProductNames) *Stock {
 	a.productNames = names

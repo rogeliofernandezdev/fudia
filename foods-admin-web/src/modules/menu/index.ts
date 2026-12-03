@@ -6,3 +6,4 @@ export {ProductAvailabilityManager} from "./availability/presentation/product-av
 export {CombosPage} from "./combos/presentation/combos-page";
 
 export {RecipesPage} from "./recipes/presentation/recipes-page";
+export {PreparationsPage} from "./preparations/presentation/preparations-page";

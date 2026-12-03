@@ -86,7 +86,7 @@ export type StockMovement={
   productId:string|null;
   itemName:string;
   unitName:string;
-  movementType:"entry"|"sale"|"sale_reversal"|"sale_adjustment"|"inventory_adjustment"|"supplier_return"|"receipt_correction"|"transfer_out"|"transfer_in"|"recipe_consumption"|"recipe_reversal";
+  movementType:"entry"|"sale"|"sale_reversal"|"sale_adjustment"|"inventory_adjustment"|"supplier_return"|"receipt_correction"|"transfer_out"|"transfer_in"|"recipe_consumption"|"recipe_reversal"|"production"|"production_reversal";
   adjustmentType?:InventoryAdjustmentType|null;
   reason?:InventoryAdjustmentReason|null;
   reasonLabel?:string|null;
@@ -96,7 +96,7 @@ export type StockMovement={
   unitCost:string;
   valueDelta:string;
   balanceValueAfter:string;
-  sourceType:"inventory_entry"|"order"|"inventory_adjustment"|"purchase_receipt"|"purchase_return"|"inventory_transfer";
+  sourceType:"inventory_entry"|"order"|"inventory_adjustment"|"purchase_receipt"|"purchase_return"|"inventory_transfer"|"kitchen_batch";
   sourceId:string;
   sourceReference:string;
   note:string;

@@ -102,6 +102,13 @@ func (a *Catalog) SaveRecipe(ctx context.Context, s scope, productID string, in 
 	if math.IsNaN(in.YieldQuantity) || math.IsInf(in.YieldQuantity, 0) || in.YieldQuantity < 0.001 || in.YieldQuantity >= 1e11 || len(in.Items) == 0 || len(in.Items) > 100 || len(in.Notes) > 500 {
 		return result, menuFailure(apperror.Invalid, "invalid_recipe", "Indica rendimiento e insumos válidos.")
 	}
+	in.ConsumptionMode = strings.TrimSpace(in.ConsumptionMode)
+	if in.ConsumptionMode == "" {
+		in.ConsumptionMode = "on_sale"
+	}
+	if in.ConsumptionMode != "on_sale" && in.ConsumptionMode != "batch" {
+		return result, menuFailure(apperror.Invalid, "invalid_recipe", "El modo de consumo debe ser al vender o por lote preparado.")
+	}
 	in.YieldQuantity = math.Round(in.YieldQuantity*1000) / 1000
 	seen := map[string]bool{}
 	for i := range in.Items {

@@ -623,10 +623,13 @@ func (r *Repository) InventoryReport(ctx context.Context, s scope, meta domain.R
 			PurchasesAvailable: caps.CanReadPurchases(),
 			StockValuation:     "0",
 			WasteValue:         "0",
+			KitchenWasteValue:  "0",
+			KitchenStaffValue:  "0",
 			PurchasesTotal:     "0",
 		},
 		Valuation:           []domain.StockValuationRow{},
 		Adjustments:         []domain.StockAdjustmentRow{},
+		KitchenLosses:       []domain.KitchenLossRow{},
 		PurchasesBySupplier: []domain.SupplierPurchaseRow{},
 		Purchases:           []domain.PurchaseOrderReportRow{},
 	}
@@ -734,6 +737,55 @@ func (r *Repository) InventoryReport(ctx context.Context, s scope, meta domain.R
 		}
 		out.Summary.WasteCount = wasteCount
 		out.Summary.WasteValue = strconv.FormatFloat(math.Round(wasteSum*100)/100, 'f', 2, 64)
+
+		lossRows, err := tx.Query(ctx, `
+			SELECT
+			  kb.product_id::text,
+			  p.name,
+			  count(*)::int,
+			  COALESCE(sum(kb.prepared_portions),0)::int,
+			  COALESCE(sum(kb.sold_portions),0)::int,
+			  COALESCE(sum(kb.waste_portions),0)::int,
+			  round(COALESCE(sum(kb.waste_portions * kb.unit_cost),0),2)::text,
+			  COALESCE(sum(kb.staff_portions),0)::int,
+			  round(COALESCE(sum(kb.staff_portions * kb.unit_cost),0),2)::text,
+			  round(COALESCE(sum((kb.waste_portions + kb.staff_portions) * kb.unit_cost),0),2)::text
+			FROM kitchen_batches kb
+			JOIN products p ON p.id=kb.product_id AND p.organization_id=kb.organization_id
+			WHERE kb.organization_id=$1 AND kb.location_id=$2
+			  AND kb.status='closed'
+			  AND kb.business_date BETWEEN $3::date AND $4::date
+			GROUP BY kb.product_id, p.name
+			ORDER BY COALESCE(sum((kb.waste_portions + kb.staff_portions) * kb.unit_cost),0) DESC, p.name
+			LIMIT 200
+		`, s.OrganizationID, s.LocationID, meta.From, meta.To)
+		if err != nil {
+			return out, err
+		}
+		var kwSum, ksSum float64
+		for lossRows.Next() {
+			var row domain.KitchenLossRow
+			if err := lossRows.Scan(
+				&row.ProductID, &row.ProductName, &row.BatchesCount,
+				&row.PreparedPortions, &row.SoldPortions,
+				&row.WastePortions, &row.WasteValue,
+				&row.StaffPortions, &row.StaffValue, &row.TotalLossValue,
+			); err != nil {
+				lossRows.Close()
+				return out, err
+			}
+			out.Summary.KitchenWastePortions += row.WastePortions
+			out.Summary.KitchenStaffPortions += row.StaffPortions
+			kwSum += parseAmount(row.WasteValue)
+			ksSum += parseAmount(row.StaffValue)
+			out.KitchenLosses = append(out.KitchenLosses, row)
+		}
+		lossRows.Close()
+		if err := lossRows.Err(); err != nil {
+			return out, err
+		}
+		out.Summary.KitchenWasteValue = strconv.FormatFloat(math.Round(kwSum*100)/100, 'f', 2, 64)
+		out.Summary.KitchenStaffValue = strconv.FormatFloat(math.Round(ksSum*100)/100, 'f', 2, 64)
 	}
 
 	if caps.CanReadPurchases() {

@@ -198,6 +198,11 @@ type InventoryStockHandler interface {
 	UpdateInventoryItemStatus(http.ResponseWriter, *http.Request)
 	ListAssignableItems(http.ResponseWriter, *http.Request)
 	AssignInventoryItem(http.ResponseWriter, *http.Request)
+	ListPreparationRecipes(http.ResponseWriter, *http.Request)
+	ListPreparations(http.ResponseWriter, *http.Request)
+	CreatePreparation(http.ResponseWriter, *http.Request)
+	ClosePreparation(http.ResponseWriter, *http.Request)
+	VoidPreparation(http.ResponseWriter, *http.Request)
 }
 type PurchasingHandler interface {
 	ListSuppliers(http.ResponseWriter, *http.Request)

@@ -975,7 +975,7 @@ function CancellationsReportView({report, meta}: {report: CancellationsReport; m
 function InventoryReportView({report, meta}: {report: InventoryReport; meta: ReportMeta}) {
   const f = createReportFormatters(meta);
   const defaultTab = report.summary.inventoryAvailable ? "valuation" : "purchases";
-  const [tab, setTab] = useState<"valuation" | "adjustments" | "purchases">(defaultTab);
+  const [tab, setTab] = useState<"valuation" | "adjustments" | "kitchenLosses" | "purchases">(defaultTab);
   const effectiveTab =
     tab === "purchases" && !report.summary.purchasesAvailable
       ? "valuation"
@@ -983,16 +983,19 @@ function InventoryReportView({report, meta}: {report: InventoryReport; meta: Rep
         ? "purchases"
         : tab;
 
+  const kitchenLosses = report.kitchenLosses ?? [];
   const resetKey = `${meta.from}-${meta.to}-${effectiveTab}`;
   const valuationPage = useClientPagination(report.valuation, resetKey, 10);
   const adjustmentsPage = useClientPagination(report.adjustments, resetKey, 10);
+  const kitchenLossesPage = useClientPagination(kitchenLosses, resetKey, 10);
   const purchasesPage = useClientPagination(report.purchases, resetKey, 10);
 
-  const tabs: TabItem<"valuation" | "adjustments" | "purchases">[] = [
+  const tabs: TabItem<"valuation" | "adjustments" | "kitchenLosses" | "purchases">[] = [
     ...(report.summary.inventoryAvailable
       ? [
           {value: "valuation" as const, label: "Valorización de stock", shortLabel: "Stock", icon: "stock" as const, count: report.valuation.length},
-          {value: "adjustments" as const, label: "Ajustes y mermas", shortLabel: "Mermas", icon: "transfer" as const, count: report.adjustments.length},
+          {value: "adjustments" as const, label: "Ajustes y mermas", shortLabel: "Ajustes", icon: "transfer" as const, count: report.adjustments.length},
+          {value: "kitchenLosses" as const, label: "Pérdidas de cocina", shortLabel: "Cocina", icon: "flame" as const, count: kitchenLosses.length},
         ]
       : []),
     ...(report.summary.purchasesAvailable
@@ -1050,6 +1053,20 @@ function InventoryReportView({report, meta}: {report: InventoryReport; meta: Rep
               label="Ajustes y mermas"
               value={report.summary.wasteCount}
               meta={`Impacto neto: ${f.money(report.summary.wasteValue)}`}
+            />
+            <StatCard
+              icon="flame"
+              tone="danger"
+              label="Merma de cocina"
+              value={f.money(report.summary.kitchenWasteValue ?? "0")}
+              meta={`${report.summary.kitchenWastePortions ?? 0} porciones en lotes cerrados`}
+            />
+            <StatCard
+              icon="users"
+              tone="indigo"
+              label="Consumo de personal"
+              value={f.money(report.summary.kitchenStaffValue ?? "0")}
+              meta={`${report.summary.kitchenStaffPortions ?? 0} porciones en lotes cerrados`}
             />
           </>
         )}
@@ -1163,6 +1180,50 @@ function InventoryReportView({report, meta}: {report: InventoryReport; meta: Rep
                 </tbody>
               </DataTable>
               <Pagination {...adjustmentsPage.pagination}/>
+            </>
+          )
+        )}
+
+        {effectiveTab === "kitchenLosses" && (
+          kitchenLosses.length === 0 ? (
+            <EmptyState
+              icon="circleCheck"
+              title="Sin pérdidas de cocina en el periodo"
+              text="No se registraron mermas ni consumo de personal en lotes cerrados durante este rango."
+            />
+          ) : (
+            <>
+              <DataTable label="Pérdidas de cocina por plato" className="report-data-table">
+                <thead>
+                  <tr>
+                    <th>Plato</th>
+                    <th className="num">Lotes</th>
+                    <th className="num">Preparadas</th>
+                    <th className="num">Vendidas</th>
+                    <th className="num">Merma</th>
+                    <th className="num">Valor merma</th>
+                    <th className="num">Personal</th>
+                    <th className="num">Valor personal</th>
+                    <th className="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {kitchenLossesPage.rows.map((row) => (
+                    <tr key={row.productId}>
+                      <td className="report-primary-cell">{row.productName}</td>
+                      <td className="num">{row.batchesCount}</td>
+                      <td className="num">{row.preparedPortions}</td>
+                      <td className="num">{row.soldPortions}</td>
+                      <td className="num">{row.wastePortions}</td>
+                      <td className="num">{f.money(row.wasteValue)}</td>
+                      <td className="num">{row.staffPortions}</td>
+                      <td className="num">{f.money(row.staffValue)}</td>
+                      <td className="num report-amount-strong">{f.money(row.totalLossValue)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+              <Pagination {...kitchenLossesPage.pagination}/>
             </>
           )
         )}

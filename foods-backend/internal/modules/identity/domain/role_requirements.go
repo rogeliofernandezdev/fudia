@@ -23,6 +23,7 @@ var MenuRequirements = map[string][]string{
 	"disponibilidad": {"menu.read"},
 	"combos":         {"menu.read"},
 	"recetas":        {"menu.read", "inventory.read"},
+	"preparaciones":  {"menu.read", "inventory.read"},
 	"inventario":     {"inventory.read"},
 	"kardex":         {"inventory.read"},
 	"compras":        {"purchases.read"},

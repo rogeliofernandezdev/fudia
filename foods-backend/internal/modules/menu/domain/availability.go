@@ -29,6 +29,9 @@ type AvailabilityItem struct {
 	RecipeMaxPortions *int `json:"recipeMaxPortions"`
 	// RecipeLimitingIngredient nombra el insumo con menor capacidad cuando aplica receta.
 	RecipeLimitingIngredient *string `json:"recipeLimitingIngredient"`
+	// BatchMode indica que el plato se prepara por lotes en cocina y sus porciones salen de lotes abiertos.
+	BatchMode      bool `json:"batchMode"`
+	BatchRemaining *int `json:"batchRemaining"`
 }
 type AvailabilityInput struct {
 	Status          string `json:"status"`
@@ -93,6 +96,8 @@ type AvailabilitySnapshot struct {
 	InventoryQuantity, MinimumStock float64
 	HasRecipe                       bool
 	RecipeCapacity                  *RecipeCapacity
+	BatchMode                       bool
+	BatchRemaining                  int
 }
 
 func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem {
@@ -102,7 +107,12 @@ func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem 
 		raw.ManualStatus = "available"
 	}
 	item.ManualStatus = raw.ManualStatus
-	item.HasRecipe = raw.HasRecipe
+	item.HasRecipe = raw.HasRecipe || raw.BatchMode
+	item.BatchMode = raw.BatchMode
+	if raw.BatchMode {
+		rem := raw.BatchRemaining
+		item.BatchRemaining = &rem
+	}
 	if raw.RecipeCapacity != nil {
 		maxPortions := raw.RecipeCapacity.MaxPortions
 		item.RecipeMaxPortions = &maxPortions
@@ -117,6 +127,18 @@ func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem 
 		item.Status, item.Source = "sold_out", "manual_override"
 	} else if !raw.ScheduleAvailable {
 		item.Status, item.Source = "unavailable", "schedule"
+	} else if raw.BatchMode {
+		item.Source = "batch"
+		remaining := float64(raw.BatchRemaining)
+		if remaining < 0 {
+			remaining = 0
+		}
+		item.Remaining = &remaining
+		if remaining <= 0 {
+			item.Status = "sold_out"
+		} else if remaining <= 3 {
+			item.Status = "low"
+		}
 	} else {
 		switch item.QuantityControl {
 		case "none":

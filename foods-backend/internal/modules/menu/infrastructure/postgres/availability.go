@@ -30,7 +30,9 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 		       AND (p.available_until_time IS NULL OR (now() AT TIME ZONE l.timezone)::time <= p.available_until_time),
 		       EXISTS (SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=p.organization_id),
 		       COALESCE(sb.quantity,0)::float8,ii.unit,COALESCE(ii.minimum_stock,0)::float8,
-		       EXISTS (SELECT 1 FROM product_modifier_groups pmg WHERE pmg.product_id=p.id AND pmg.organization_id=p.organization_id)
+		       EXISTS (SELECT 1 FROM product_modifier_groups pmg WHERE pmg.product_id=p.id AND pmg.organization_id=p.organization_id),
+		       EXISTS (SELECT 1 FROM product_recipes pr WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'),
+		       COALESCE((SELECT sum(kb.remaining_portions) FROM kitchen_batches kb WHERE kb.organization_id=p.organization_id AND kb.location_id=$2 AND kb.product_id=p.id AND kb.status='open'),0)::int
 		FROM products p
 		JOIN locations l ON l.id=$2 AND l.organization_id=p.organization_id AND l.active
 		LEFT JOIN menu_categories c ON c.id=p.category_id AND c.organization_id=p.organization_id
@@ -55,7 +57,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 	for rows.Next() {
 		var raw domain.AvailabilitySnapshot
 		item := &raw.Item
-		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers); err != nil {
+		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &raw.BatchMode, &raw.BatchRemaining); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, raw)
@@ -90,16 +92,30 @@ const comboShortSQL = `
 		          OR (p.quantity_control='portions' AND pa.portion_quantity IS NOT NULL
 		              AND COALESCE(pa.sold_quantity,0) < pa.portion_quantity)
 		          OR (p.quantity_control='inventory' AND COALESCE(sb.quantity,0) > 0)
+		          OR ($5 AND EXISTS (
+		            SELECT 1 FROM product_recipes pr
+		            WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'
+		          ))
 		        )
 		        AND (
 		          NOT $5 OR NOT EXISTS (
 		            SELECT 1
 		            FROM product_recipes pr
-		            JOIN product_recipe_items ri ON ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
-		            LEFT JOIN stock_balances rsb
-		              ON rsb.organization_id=ri.organization_id AND rsb.location_id=$3 AND rsb.inventory_item_id=ri.inventory_item_id
 		            WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active
-		              AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
+		              AND (
+		                (pr.consumption_mode='batch' AND COALESCE((
+		                  SELECT sum(kb.remaining_portions) FROM kitchen_batches kb
+		                  WHERE kb.organization_id=p.organization_id AND kb.location_id=$3 AND kb.product_id=p.id AND kb.status='open'
+		                ),0) <= 0)
+		                OR (pr.consumption_mode='on_sale' AND EXISTS (
+		                  SELECT 1
+		                  FROM product_recipe_items ri
+		                  LEFT JOIN stock_balances rsb
+		                    ON rsb.organization_id=ri.organization_id AND rsb.location_id=$3 AND rsb.inventory_item_id=ri.inventory_item_id
+		                  WHERE ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
+		                    AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
+		                ))
+		              )
 		          )
 		        )
 		    ) < GREATEST(g.min_selections, CASE WHEN g.required THEN 1 ELSE 0 END)`

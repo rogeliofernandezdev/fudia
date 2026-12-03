@@ -618,6 +618,8 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
         {label: "Artículos en stock", value: String(r.summary.stockItemsCount)},
         {label: "Stock crítico", value: `${r.summary.outOfStockCount} sin stock · ${r.summary.lowStockCount} bajos`},
         {label: "Ajustes / mermas", value: `${r.summary.wasteCount} (${f.money(r.summary.wasteValue)})`},
+        {label: "Merma de cocina", value: `${r.summary.kitchenWastePortions ?? 0} porc. (${f.money(r.summary.kitchenWasteValue ?? "0")})`},
+        {label: "Consumo de personal", value: `${r.summary.kitchenStaffPortions ?? 0} porc. (${f.money(r.summary.kitchenStaffValue ?? "0")})`},
       );
     }
     if (r.summary.purchasesAvailable) {
@@ -678,6 +680,35 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
             asNumber(row.quantityDelta),
             asNumber(row.valueDelta),
             row.createdByName,
+          ]),
+        },
+        {
+          title: "Pérdidas de cocina por plato",
+          sheetName: "Pérdidas cocina",
+          headers: ["Plato", "Lotes", "Preparadas", "Vendidas", "Merma porc.", "Merma valor", "Personal porc.", "Personal valor", "Total pérdida"],
+          rightAlignedColumns: [1, 2, 3, 4, 5, 6, 7, 8],
+          emptyText: "No se registraron mermas ni consumo de personal en lotes de cocina en este periodo.",
+          pdfRows: (r.kitchenLosses ?? []).map((row) => [
+            row.productName,
+            String(row.batchesCount),
+            String(row.preparedPortions),
+            String(row.soldPortions),
+            String(row.wastePortions),
+            f.money(row.wasteValue),
+            String(row.staffPortions),
+            f.money(row.staffValue),
+            f.money(row.totalLossValue),
+          ]),
+          xlsxRows: (r.kitchenLosses ?? []).map((row) => [
+            row.productName,
+            row.batchesCount,
+            row.preparedPortions,
+            row.soldPortions,
+            row.wastePortions,
+            asNumber(row.wasteValue),
+            row.staffPortions,
+            asNumber(row.staffValue),
+            asNumber(row.totalLossValue),
           ]),
         },
       );

@@ -245,8 +245,25 @@ export interface InventoryReportSummary {
   stockValuation: string;
   wasteCount: number;
   wasteValue: string;
+  kitchenWastePortions?: number;
+  kitchenWasteValue?: string;
+  kitchenStaffPortions?: number;
+  kitchenStaffValue?: string;
   purchasesCount: number;
   purchasesTotal: string;
+}
+
+export interface KitchenLossRow {
+  productId: string;
+  productName: string;
+  batchesCount: number;
+  preparedPortions: number;
+  soldPortions: number;
+  wastePortions: number;
+  wasteValue: string;
+  staffPortions: number;
+  staffValue: string;
+  totalLossValue: string;
 }
 
 export interface StockValuationRow {
@@ -295,6 +312,7 @@ export interface InventoryReport {
   summary: InventoryReportSummary;
   valuation: StockValuationRow[];
   adjustments: StockAdjustmentRow[];
+  kitchenLosses?: KitchenLossRow[];
   purchasesBySupplier: SupplierPurchaseRow[];
   purchases: PurchaseOrderReportRow[];
 }

@@ -8,7 +8,7 @@ import {useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Skeleton} from "@/design-system/skeleton";
 import {createLookupSelectStyles} from "@/design-system/search-select-styles";
-import {Button,ConfirmDialog,Pagination,SearchField,EmptyState,ErrorState,FieldLabel,Icon,InlineNotice,Input,Select,PageHeader,RowActionButton,Status,Textarea,Tooltip,ModalHeader,ModalFooter,ModalForm} from "@/design-system";
+import {Button,ChoiceGroup,ConfirmDialog,Pagination,SearchField,EmptyState,ErrorState,FieldLabel,Icon,InlineNotice,Input,Select,PageHeader,RowActionButton,Status,Tag,Textarea,Tooltip,ModalHeader,ModalFooter,ModalForm} from "@/design-system";
 import {compatibleMeasurementUnits,convertMeasurementQuantity,suggestedRecipeUnit} from "@/shared/units/measurement-unit";
 import {stockStatus} from "@/shared/stock-status";
 import {useFeedback,useMoney,useSession} from "@/providers";
@@ -22,11 +22,12 @@ import {
  listRecipes,
  listRecipeUnits,
  saveRecipe,
+ type RecipeConsumptionMode,
  type RecipeDraft,
  type RecipeSummary,
 } from "../infrastructure/recipes-api";
 
-const empty=(productId=""):RecipeDraft=>({productId,yieldQuantity:"1",notes:"",active:true,items:[]});
+const empty=(productId=""):RecipeDraft=>({productId,yieldQuantity:"1",consumptionMode:"on_sale",notes:"",active:true,items:[]});
 const RecipeCostPanel=dynamic(()=>import("./recipe-cost-panel").then(module=>module.RecipeCostPanel),{loading:()=><Skeleton height="var(--size-64)"/>});
 const wasteHint="Porcentaje que se pierde al limpiar o preparar el insumo. El inventario descuenta cantidad ÷ (1 − merma %).";
 // El API devuelve números DECIMAL como texto con escala fija («0.0000»);
@@ -102,7 +103,7 @@ export function RecipesPage(){
    setProductOption(null);
    setIngredientOptions({});
    setAttempted(false);
-   for(const key of ["recipes","product-availability","products","order-catalog","combos","dashboard"])void qc.invalidateQueries({queryKey:[key]});
+   for(const key of ["recipes","preparations","preparation-recipes","product-availability","products","order-catalog","combos","dashboard"])void qc.invalidateQueries({queryKey:[key]});
    notify({tone:"success",title:"Receta guardada",message:r.productName+" ya usa la configuración de consumo indicada."});
   },
   onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message}),
@@ -114,6 +115,7 @@ export function RecipesPage(){
    return saveRecipe({
     productId:recipe.productId,
     yieldQuantity:recipe.yieldQuantity,
+    consumptionMode:recipe.consumptionMode??"on_sale",
     notes:recipe.notes,
     active,
     items:recipe.items.map(item=>({
@@ -126,7 +128,7 @@ export function RecipesPage(){
   },
   onSuccess:(_,variables)=>{
    setStatusTarget(null);
-   for(const key of ["recipes","product-availability","products","order-catalog","combos","dashboard"])void qc.invalidateQueries({queryKey:[key]});
+   for(const key of ["recipes","preparations","preparation-recipes","product-availability","products","order-catalog","combos","dashboard"])void qc.invalidateQueries({queryKey:[key]});
    notify({
     tone:"success",
     title:variables.active?"Receta activada":"Receta desactivada",
@@ -162,6 +164,7 @@ export function RecipesPage(){
    setDraft({
     productId:r.productId,
     yieldQuantity:trimDecimal(r.yieldQuantity),
+    consumptionMode:r.consumptionMode??"on_sale",
     notes:r.notes,
     active:r.active,
     items:r.items.map(i=>({inventoryItemId:i.inventoryItemId,quantity:trimDecimal(i.consumptionQuantity??i.quantity),consumptionUnit:i.consumptionUnit??i.unit,wastePercent:trimDecimal(i.wastePercent)})),
@@ -213,7 +216,7 @@ export function RecipesPage(){
  const pendingTodayPortions=selectedAvailability&&selectedAvailability.quantityControl==="portions"&&selectedAvailability.manualStatus!=="sold_out"&&selectedAvailability.portionQuantity!=null
   ?Math.max(0,selectedAvailability.portionQuantity-selectedAvailability.soldQuantity)
   :0;
- const draftCapacity=draft&&draft.active&&draft.items.length>0&&units.length>0
+ const draftCapacity=draft&&draft.active&&draft.consumptionMode!=="batch"&&draft.items.length>0&&units.length>0
   ?evaluateDraftRecipeCapacity(draft.yieldQuantity,draft.items,ingredientOptions,units)
   :null;
  const draftShortage=draftCapacity?.complete&&pendingTodayPortions>0?draftCapacity.check(pendingTodayPortions):null;
@@ -235,7 +238,7 @@ export function RecipesPage(){
     <EmptyState icon="search" title="Sin coincidencias" text="Ningún plato con receta coincide con la búsqueda."/>
    :!items.length?
     <EmptyState icon="cookingPot" title="Aún no hay recetas" text="Configura una receta para descontar insumos automáticamente al vender un plato preparado." action={canManage?<Button icon="plus" onClick={openNew}>Nueva receta</Button>:undefined}/>
-   :<><DataTable label="Listado de recetas" containerClassName="hover-scroll"><thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Precio sugerido</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{items.map((r,i)=><tr className={i%2?"alternate":""} key={r.id}><td><b>{r.productName}</b></td><td>{trimDecimal(r.yieldQuantity)}</td><td>{r.itemCount}</td><td>{r.suggestedPrice!=null?<>{money(r.suggestedPrice)}<small>Sin impuestos</small></>:<span className="recipe-read-only">Costo incompleto</span>}</td><td><Status active={r.active}>{r.active?"Activa":"Inactiva"}</Status></td><td>{canManage?<div className="table-actions"><RowActionButton action="edit" label={loadingId===r.productId?"Cargando receta":"Editar receta"} disabled={loadingId===r.productId||statusChange.isPending} onClick={()=>void edit(r.productId)}/><RowActionButton action={r.active?"deactivate":"activate"} stateLabel={`Estado de ${r.productName}`} label={r.active?"Desactivar receta":"Activar receta"} disabled={statusChange.isPending||loadingId===r.productId} onClick={()=>r.active?setStatusTarget(r):statusChange.mutate({productId:r.productId,active:true})}/></div>:<span className="recipe-read-only">Solo lectura</span>}</td></tr>)}</tbody></DataTable><Pagination page={page} size={size} total={recipes.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/></>}
+   :<><DataTable label="Listado de recetas" containerClassName="hover-scroll"><thead><tr><th>Producto</th><th>Porciones</th><th>Insumos</th><th>Precio sugerido</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{items.map((r,i)=><tr className={i%2?"alternate":""} key={r.id}><td><div className="recipe-product-cell"><b>{r.productName}</b>{r.consumptionMode==="batch"&&<Tag>Por lote</Tag>}</div></td><td>{trimDecimal(r.yieldQuantity)}</td><td>{r.itemCount}</td><td>{r.suggestedPrice!=null?<>{money(r.suggestedPrice)}<small>Sin impuestos</small></>:<span className="recipe-read-only">Costo incompleto</span>}</td><td><Status active={r.active}>{r.active?"Activa":"Inactiva"}</Status></td><td>{canManage?<div className="table-actions"><RowActionButton action="edit" label={loadingId===r.productId?"Cargando receta":"Editar receta"} disabled={loadingId===r.productId||statusChange.isPending} onClick={()=>void edit(r.productId)}/><RowActionButton action={r.active?"deactivate":"activate"} stateLabel={`Estado de ${r.productName}`} label={r.active?"Desactivar receta":"Activar receta"} disabled={statusChange.isPending||loadingId===r.productId} onClick={()=>r.active?setStatusTarget(r):statusChange.mutate({productId:r.productId,active:true})}/></div>:<span className="recipe-read-only">Solo lectura</span>}</td></tr>)}</tbody></DataTable><Pagination page={page} size={size} total={recipes.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/></>}
   </section>
 
   {draft&&<div className="modal-backdrop modal-overlay-in" role="presentation">
@@ -277,6 +280,26 @@ export function RecipesPage(){
         <Input type="number" min="0.001" step="0.001" inputMode="decimal" value={draft.yieldQuantity} aria-invalid={attempted&&Number(draft.yieldQuantity)<=0} onChange={e=>setDraft({...draft,yieldQuantity:e.target.value})}/>
         {attempted&&Number(draft.yieldQuantity)<=0&&<small className="field-error">Debe ser mayor que cero.</small>}
        </label>
+
+       <div className="recipe-mode-field">
+        <span>Consumo de insumos</span>
+        <ChoiceGroup
+         name="recipe-consumption-mode"
+         label="Consumo de insumos"
+         value={draft.consumptionMode}
+         disabled={save.isPending}
+         onChange={e=>setDraft({...draft,consumptionMode:e.target.value as RecipeConsumptionMode})}
+         options={[
+          {value:"on_sale",label:"Al vender (a la carta)",icon:"orders"},
+          {value:"batch",label:"Por lote preparado (Preparaciones)",icon:"flame"},
+         ]}
+        />
+        <small className="recipe-mode-help">
+         {draft.consumptionMode==="batch"
+          ?"Descuenta los insumos al registrar un lote en Preparaciones. Las ventas descuentan porciones del lote sin volver a descontar insumos."
+          :"Descuenta los insumos del inventario automáticamente cada vez que se vende el plato."}
+        </small>
+       </div>
 
        <label className="recipe-notes-field">
         <span>Notas <small>Opcional</small></span>

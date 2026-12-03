@@ -486,6 +486,7 @@ test("las rutas principales componen modulos",()=>{
     "src/app/(admin)/reservations/page.tsx":"@/modules/operations",
     "src/app/(admin)/products/page.tsx":"@/modules/menu",
     "src/app/(admin)/combos/page.tsx":"@/modules/menu",
+    "src/app/(admin)/preparations/page.tsx":"@/modules/menu",
     "src/app/(admin)/customers/page.tsx":"@/modules/customers",
     "src/app/(admin)/locations/page.tsx":"@/modules/organizations",
     "src/app/(admin)/settings/users/page.tsx":"@/modules/identity",

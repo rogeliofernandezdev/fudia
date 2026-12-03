@@ -11,6 +11,10 @@
 .recipe-product-autocomplete.invalid .rs__control,.recipe-ingredient-autocomplete.invalid .rs__control{border-color:var(--danger-600)!important}
 .recipe-product-autocomplete .rs__control--is-disabled,.recipe-ingredient-autocomplete .rs__control--is-disabled{background:var(--cloud-50)}
 .recipe-yield-field{grid-column:2}
+.recipe-mode-field{grid-column:1/-1;min-width:0;display:grid;gap:var(--space-2)}
+.recipe-mode-field>span:first-child{color:var(--ink-700);font-size:var(--font-size-label);font-weight:var(--weight-bold);display:flex;align-items:center;gap:var(--space-1-5)}
+.recipe-mode-help{color:var(--ink-500);font-size:var(--font-size-label);line-height:var(--line-height-snug)}
+.recipe-product-cell{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
 .recipe-notes-field{grid-column:1/-1}
 .recipe-notes-field .ds-textarea{min-height:var(--size-64)}
 .recipe-ingredients{border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);margin-top:var(--space-3-5);overflow:hidden}
@@ -73,7 +77,7 @@
  .recipe-modal{width:100vw;height:100dvh;max-height:none;border:0;border-radius:0}
  .recipe-form-body{padding:var(--space-3) var(--space-4)}
  .recipe-main-fields{grid-template-columns:1fr}
- .recipe-product-field,.recipe-yield-field,.recipe-notes-field{grid-column:auto}
+ .recipe-product-field,.recipe-yield-field,.recipe-mode-field,.recipe-notes-field{grid-column:auto}
  .recipe-notes-field .ds-textarea{min-height:var(--size-76)}
  .recipe-ingredients{border-radius:var(--radius-tile)}
  .recipe-ingredients-toolbar{align-items:stretch;flex-direction:column}

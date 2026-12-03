@@ -357,16 +357,32 @@ type CancellationsReport struct {
 
 // 6. Inventario y compras
 type InventoryReportSummary struct {
-	InventoryAvailable bool   `json:"inventoryAvailable"`
-	PurchasesAvailable bool   `json:"purchasesAvailable"`
-	StockItemsCount    int    `json:"stockItemsCount"`
-	LowStockCount      int    `json:"lowStockCount"`
-	OutOfStockCount    int    `json:"outOfStockCount"`
-	StockValuation     string `json:"stockValuation"`
-	WasteCount         int    `json:"wasteCount"`
-	WasteValue         string `json:"wasteValue"`
-	PurchasesCount     int    `json:"purchasesCount"`
-	PurchasesTotal     string `json:"purchasesTotal"`
+	InventoryAvailable   bool   `json:"inventoryAvailable"`
+	PurchasesAvailable   bool   `json:"purchasesAvailable"`
+	StockItemsCount      int    `json:"stockItemsCount"`
+	LowStockCount        int    `json:"lowStockCount"`
+	OutOfStockCount      int    `json:"outOfStockCount"`
+	StockValuation       string `json:"stockValuation"`
+	WasteCount           int    `json:"wasteCount"`
+	WasteValue           string `json:"wasteValue"`
+	KitchenWastePortions int    `json:"kitchenWastePortions"`
+	KitchenWasteValue    string `json:"kitchenWasteValue"`
+	KitchenStaffPortions int    `json:"kitchenStaffPortions"`
+	KitchenStaffValue    string `json:"kitchenStaffValue"`
+	PurchasesCount       int    `json:"purchasesCount"`
+	PurchasesTotal       string `json:"purchasesTotal"`
+}
+type KitchenLossRow struct {
+	ProductID        string `json:"productId"`
+	ProductName      string `json:"productName"`
+	BatchesCount     int    `json:"batchesCount"`
+	PreparedPortions int    `json:"preparedPortions"`
+	SoldPortions     int    `json:"soldPortions"`
+	WastePortions    int    `json:"wastePortions"`
+	WasteValue       string `json:"wasteValue"`
+	StaffPortions    int    `json:"staffPortions"`
+	StaffValue       string `json:"staffValue"`
+	TotalLossValue   string `json:"totalLossValue"`
 }
 type StockValuationRow struct {
 	ItemID          string `json:"itemId"`
@@ -410,6 +426,7 @@ type InventoryReport struct {
 	Summary             InventoryReportSummary   `json:"summary"`
 	Valuation           []StockValuationRow      `json:"valuation"`
 	Adjustments         []StockAdjustmentRow     `json:"adjustments"`
+	KitchenLosses       []KitchenLossRow         `json:"kitchenLosses"`
 	PurchasesBySupplier []SupplierPurchaseRow    `json:"purchasesBySupplier"`
 	Purchases           []PurchaseOrderReportRow `json:"purchases"`
 }

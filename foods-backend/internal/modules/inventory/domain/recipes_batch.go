@@ -6,10 +6,11 @@ type QuantityProduct struct {
 	Control string
 }
 
-// ActiveRecipe es la receta activa de un producto y su rendimiento.
+// ActiveRecipe es la receta activa de un producto, su rendimiento y su modo de consumo.
 type ActiveRecipe struct {
-	ID    string
-	Yield float64
+	ID              string
+	Yield           float64
+	ConsumptionMode string
 }
 
 // PortionLock es la disponibilidad por porciones de un producto en el día

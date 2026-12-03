@@ -654,6 +654,10 @@ func (r *Stock) Movements(ctx context.Context, s scope, f application.StockFilte
 		             JOIN locations fl ON fl.id=t.from_location_id AND fl.organization_id=t.organization_id
 		             JOIN locations tl ON tl.id=t.to_location_id AND tl.organization_id=t.organization_id
 		             WHERE t.id=sm.source_id AND t.organization_id=sm.organization_id)
+		           WHEN sm.source_type='kitchen_batch' THEN (
+		             SELECT 'Lote · '||p.name FROM kitchen_batches kb
+		             JOIN products p ON p.id=kb.product_id AND p.organization_id=kb.organization_id
+		             WHERE kb.id=sm.source_id AND kb.organization_id=sm.organization_id)
 		         END,'Referencia no disponible'),
 		       sm.note,COALESCE(u2.full_name,'Usuario no disponible'),sm.created_at
 		FROM stock_movements sm

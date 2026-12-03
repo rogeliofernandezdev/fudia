@@ -18,6 +18,8 @@ export type AvailabilityItem={
   hasRecipe?:boolean;
   recipeMaxPortions?:number|null;
   recipeLimitingIngredient?:string|null;
+  batchMode?:boolean;
+  batchRemaining?:number|null;
 };
 /** Motivo de un toque del catálogo cerrado del API. «other» exige detalle. */
 export type AvailabilityReasonOption={value:string;label:string};

@@ -1018,6 +1018,78 @@ paths:
         "400": { description: invalid_report_filter }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/preparations:
+    get:
+      operationId: listKitchenPreparations
+      summary: Lista lotes de preparación del local activo y resumen de sobrantes
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, closed, voided, all], default: open } }
+        - { name: productId, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200": { description: Lotes paginados y resumen operativo }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createKitchenPreparation
+      summary: Registra un lote preparado descontando insumos en el Kárdex y fijando el costo por porción
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, portions]
+              properties:
+                productId: { type: string, format: uuid }
+                portions: { type: integer, minimum: 1 }
+                note: { type: string, maxLength: 240 }
+      responses:
+        "201": { description: Lote creado }
+        "409": { description: Stock insuficiente o receta no configurada por lote }
+  /v1/admin/preparations/recipes:
+    get:
+      operationId: listKitchenPreparationRecipes
+      summary: Recetas activas configuradas en modo lote con capacidad máxima y costo estimado
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Recetas disponibles para preparar por lote }
+  /v1/admin/preparations/{id}/close:
+    post:
+      operationId: closeKitchenPreparation
+      summary: Cierra un lote abierto repartiendo las porciones sobrantes entre merma, consumo de personal y traslado al día siguiente
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [wastePortions, staffPortions, carryOverPortions]
+              properties:
+                wastePortions: { type: integer, minimum: 0 }
+                staffPortions: { type: integer, minimum: 0 }
+                carryOverPortions: { type: integer, minimum: 0 }
+                note: { type: string, maxLength: 240 }
+      responses:
+        "200": { description: Lote cerrado }
+        "404": { description: preparation_not_found }
+        "409": { description: preparation_not_open }
+  /v1/admin/preparations/{id}/void:
+    post:
+      operationId: voidKitchenPreparation
+      summary: Anula un lote abierto sin ventas devolviendo los insumos al Kárdex
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: Lote anulado }
+        "404": { description: preparation_not_found }
+        "409": { description: preparation_has_sales o preparation_not_open }
         "503": { description: "reports_busy si la capacidad sigue ocupada; reports_unavailable ante un fallo o límite de ejecución" }
   /v1/admin/subscription:
     get:

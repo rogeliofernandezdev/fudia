@@ -143,7 +143,7 @@ func (r *Catalog) RecipeCapacities(ctx context.Context, s scope, productIDs []st
 		JOIN inventory_items ii ON ii.id=ri.inventory_item_id AND ii.organization_id=ri.organization_id
 		LEFT JOIN products p ON p.id=ii.product_id AND p.organization_id=ii.organization_id
 		LEFT JOIN stock_balances sb ON sb.organization_id=ri.organization_id AND sb.location_id=$2 AND sb.inventory_item_id=ri.inventory_item_id
-		WHERE pr.organization_id=$1 AND pr.product_id=ANY($3::uuid[]) AND pr.active
+		WHERE pr.organization_id=$1 AND pr.product_id=ANY($3::uuid[]) AND pr.active AND pr.consumption_mode='on_sale'
 		ORDER BY pr.product_id, COALESCE(p.name, ii.name), ri.inventory_item_id`,
 		s.OrganizationID, s.LocationID, productIDs)
 	if err != nil {
@@ -198,13 +198,17 @@ func (r *Catalog) LockRecipeProduct(ctx context.Context, s scope, productID stri
 }
 func (r *Catalog) SaveRecipe(ctx context.Context, s scope, productID string, in domain.RecipeInput) (string, error) {
 	var recipeID string
+	mode := in.ConsumptionMode
+	if mode == "" {
+		mode = "on_sale"
+	}
 	err := r.db(ctx).QueryRow(ctx, `
-		INSERT INTO product_recipes(organization_id,product_id,yield_quantity,notes,active,created_by,updated_by)
-		VALUES($1,$2,$3,$4,$5,$6,$6)
+		INSERT INTO product_recipes(organization_id,product_id,yield_quantity,consumption_mode,notes,active,created_by,updated_by)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$7)
 		ON CONFLICT(organization_id,product_id)
-		DO UPDATE SET yield_quantity=EXCLUDED.yield_quantity,notes=EXCLUDED.notes,active=EXCLUDED.active,updated_by=EXCLUDED.updated_by,updated_at=now()
+		DO UPDATE SET yield_quantity=EXCLUDED.yield_quantity,consumption_mode=EXCLUDED.consumption_mode,notes=EXCLUDED.notes,active=EXCLUDED.active,updated_by=EXCLUDED.updated_by,updated_at=now()
 		RETURNING id
-	`, s.OrganizationID, productID, in.YieldQuantity, strings.TrimSpace(in.Notes), in.Active, s.UserID).Scan(&recipeID)
+	`, s.OrganizationID, productID, in.YieldQuantity, mode, strings.TrimSpace(in.Notes), in.Active, s.UserID).Scan(&recipeID)
 	return recipeID, menuError(err)
 }
 func (r *Catalog) DeleteRecipeIngredients(ctx context.Context, s scope, recipeID string) (int64, error) {
@@ -227,7 +231,7 @@ func (r *Catalog) Recipes(ctx context.Context, s scope, f application.CatalogFil
 		return out, err
 	}
 	rows, err := r.db(ctx).Query(ctx, `
-		SELECT pr.id,pr.product_id,p.name,pr.yield_quantity::text,pr.notes,pr.active,pr.updated_at,
+		SELECT pr.id,pr.product_id,p.name,pr.yield_quantity::text,pr.consumption_mode,pr.notes,pr.active,pr.updated_at,
 		  costing.item_count,
 		  (ceil(costing.portion_cost/(o.recipe_food_cost_percent/100)*power(10,fp.currency_decimals))/power(10,fp.currency_decimals))::text
 		FROM product_recipes pr
@@ -251,7 +255,7 @@ func (r *Catalog) Recipes(ctx context.Context, s scope, f application.CatalogFil
 	defer rows.Close()
 	for rows.Next() {
 		var x domain.RecipeSummary
-		if err = rows.Scan(&x.ID, &x.ProductID, &x.ProductName, &x.YieldQuantity, &x.Notes, &x.Active, &x.UpdatedAt, &x.ItemCount, &x.SuggestedPrice); err != nil {
+		if err = rows.Scan(&x.ID, &x.ProductID, &x.ProductName, &x.YieldQuantity, &x.ConsumptionMode, &x.Notes, &x.Active, &x.UpdatedAt, &x.ItemCount, &x.SuggestedPrice); err != nil {
 			return out, err
 		}
 		out.Items = append(out.Items, x)
@@ -262,10 +266,10 @@ func (r *Catalog) Recipes(ctx context.Context, s scope, f application.CatalogFil
 func (r *Catalog) Recipe(ctx context.Context, s scope, productID string) (domain.RecipeView, error) {
 	var out domain.RecipeView
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT pr.id,pr.product_id,p.name,pr.yield_quantity::text,pr.notes,pr.active,pr.updated_at
+		SELECT pr.id,pr.product_id,p.name,pr.yield_quantity::text,pr.consumption_mode,pr.notes,pr.active,pr.updated_at
 		FROM product_recipes pr JOIN products p ON p.id=pr.product_id AND p.organization_id=pr.organization_id
 		WHERE pr.product_id=$1 AND pr.organization_id=$2
-	`, productID, s.OrganizationID).Scan(&out.ID, &out.ProductID, &out.ProductName, &out.YieldQuantity, &out.Notes, &out.Active, &out.UpdatedAt)
+	`, productID, s.OrganizationID).Scan(&out.ID, &out.ProductID, &out.ProductName, &out.YieldQuantity, &out.ConsumptionMode, &out.Notes, &out.Active, &out.UpdatedAt)
 	if err != nil {
 		return out, menuError(err)
 	}

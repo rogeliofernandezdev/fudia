@@ -63,7 +63,7 @@ func (r *Stock) RecipeModules(ctx context.Context, s scope) (bool, bool, error) 
 	return recipes, inventory, err
 }
 func (r *Stock) ActiveRecipes(ctx context.Context, s scope, productIDs []string) (map[string]domain.ActiveRecipe, error) {
-	rows, err := r.db(ctx).Query(ctx, `SELECT product_id::text,id::text,yield_quantity::float8 FROM product_recipes WHERE organization_id=$1 AND product_id=ANY($2::uuid[]) AND active`, s.OrganizationID, productIDs)
+	rows, err := r.db(ctx).Query(ctx, `SELECT product_id::text,id::text,yield_quantity::float8,consumption_mode FROM product_recipes WHERE organization_id=$1 AND product_id=ANY($2::uuid[]) AND active`, s.OrganizationID, productIDs)
 	if err != nil {
 		return nil, stockError(err)
 	}
@@ -72,7 +72,7 @@ func (r *Stock) ActiveRecipes(ctx context.Context, s scope, productIDs []string)
 	for rows.Next() {
 		var productID string
 		var v domain.ActiveRecipe
-		if err = rows.Scan(&productID, &v.ID, &v.Yield); err != nil {
+		if err = rows.Scan(&productID, &v.ID, &v.Yield, &v.ConsumptionMode); err != nil {
 			return nil, err
 		}
 		out[productID] = v

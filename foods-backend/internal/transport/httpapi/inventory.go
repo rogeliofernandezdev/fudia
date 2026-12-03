@@ -22,3 +22,18 @@ func (a *API) createInventoryAdjustment(w http.ResponseWriter, r *http.Request) 
 func (a *API) listInventoryMovements(w http.ResponseWriter, r *http.Request) {
 	a.handlers.InventoryStock.ListInventoryMovements(w, r)
 }
+func (a *API) listPreparationRecipes(w http.ResponseWriter, r *http.Request) {
+	a.handlers.InventoryStock.ListPreparationRecipes(w, r)
+}
+func (a *API) listPreparations(w http.ResponseWriter, r *http.Request) {
+	a.handlers.InventoryStock.ListPreparations(w, r)
+}
+func (a *API) createPreparation(w http.ResponseWriter, r *http.Request) {
+	a.handlers.InventoryStock.CreatePreparation(w, r)
+}
+func (a *API) closePreparation(w http.ResponseWriter, r *http.Request) {
+	a.handlers.InventoryStock.ClosePreparation(w, r)
+}
+func (a *API) voidPreparation(w http.ResponseWriter, r *http.Request) {
+	a.handlers.InventoryStock.VoidPreparation(w, r)
+}

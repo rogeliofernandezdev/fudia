@@ -18,20 +18,22 @@ type RecipeItemView struct {
 	ConsumptionFactor   string `json:"consumptionFactor"`
 }
 type RecipeView struct {
-	ID            string           `json:"id"`
-	ProductID     string           `json:"productId"`
-	ProductName   string           `json:"productName"`
-	YieldQuantity string           `json:"yieldQuantity"`
-	Notes         string           `json:"notes"`
-	Active        bool             `json:"active"`
-	UpdatedAt     time.Time        `json:"updatedAt"`
-	Items         []RecipeItemView `json:"items"`
+	ID              string           `json:"id"`
+	ProductID       string           `json:"productId"`
+	ProductName     string           `json:"productName"`
+	YieldQuantity   string           `json:"yieldQuantity"`
+	ConsumptionMode string           `json:"consumptionMode"`
+	Notes           string           `json:"notes"`
+	Active          bool             `json:"active"`
+	UpdatedAt       time.Time        `json:"updatedAt"`
+	Items           []RecipeItemView `json:"items"`
 }
 type RecipeInput struct {
-	YieldQuantity float64                 `json:"yieldQuantity"`
-	Notes         string                  `json:"notes"`
-	Active        bool                    `json:"active"`
-	Items         []RecipeIngredientInput `json:"items"`
+	YieldQuantity   float64                 `json:"yieldQuantity"`
+	ConsumptionMode string                  `json:"consumptionMode"`
+	Notes           string                  `json:"notes"`
+	Active          bool                    `json:"active"`
+	Items           []RecipeIngredientInput `json:"items"`
 }
 type RecipeIngredientInput struct {
 	InventoryItemID          string   `json:"inventoryItemId"`
@@ -44,13 +46,14 @@ type RecipeIngredientInput struct {
 	ConsumptionFactor        string   `json:"-"`
 }
 type RecipeSummary struct {
-	ID             string    `json:"id"`
-	ProductID      string    `json:"productId"`
-	ProductName    string    `json:"productName"`
-	YieldQuantity  string    `json:"yieldQuantity"`
-	Notes          string    `json:"notes"`
-	Active         bool      `json:"active"`
-	UpdatedAt      time.Time `json:"updatedAt"`
-	ItemCount      int       `json:"itemCount"`
-	SuggestedPrice *string   `json:"suggestedPrice"`
+	ID              string    `json:"id"`
+	ProductID       string    `json:"productId"`
+	ProductName     string    `json:"productName"`
+	YieldQuantity   string    `json:"yieldQuantity"`
+	ConsumptionMode string    `json:"consumptionMode"`
+	Notes           string    `json:"notes"`
+	Active          bool      `json:"active"`
+	UpdatedAt       time.Time `json:"updatedAt"`
+	ItemCount       int       `json:"itemCount"`
+	SuggestedPrice  *string   `json:"suggestedPrice"`
 }

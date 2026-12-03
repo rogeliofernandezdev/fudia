@@ -44,6 +44,7 @@ var locationScoped = map[string]bool{
 	"location": true, "order": true, "cashshift": true, "cashregister": true, "reservation": true,
 	"table": true, "zone": true, "paynotification": true, "notice": true, "fiscaldoc": true,
 	"expense": true, "purchaseorder": true, "purchasereceipt": true, "payment": true, "handoff": true,
+	"kitchenbatch": true,
 }
 
 // isolationRoutes classifies every route pattern with path values.
@@ -111,6 +112,8 @@ var isolationRoutes = map[string]string{
 	"POST /v1/admin/purchase-receipts/{id}/returns":                                  "purchasereceipt",
 	"GET /v1/admin/recipes/{productId}":                                              "product",
 	"PUT /v1/admin/recipes/{productId}":                                              "product",
+	"POST /v1/admin/preparations/{id}/close":                                         "kitchenbatch",
+	"POST /v1/admin/preparations/{id}/void":                                          "kitchenbatch",
 	"POST /v1/admin/expenses/{id}/void":                                              "expense",
 	"PATCH /v1/admin/expense-categories/{id}":                                        "expensecategory",
 	"PATCH /v1/admin/expense-categories/{id}/status":                                 "expensecategory",
@@ -384,12 +387,16 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	one("comboproduct", `INSERT INTO products(organization_id,name,price,sku,category_id) VALUES($1,$2,30,$3,$4) RETURNING id`, org, "Combo "+isolationMarker, fmt.Sprintf("CMB-%d", nonce), out["category"])
 	one("combo", `INSERT INTO menu_combos(organization_id,product_id) VALUES($1,$2) RETURNING product_id`, org, out["comboproduct"])
 	one("handoff", `INSERT INTO concierge_handoffs(organization_id,location_id,table_id,conversation_id,reason) VALUES($1,$2,$3,$4,$5) RETURNING id`, org, location, out["table"], fmt.Sprintf("conv-%d", nonce), "Ayuda "+isolationMarker)
+	one("recipe", `INSERT INTO product_recipes(organization_id,product_id,yield_quantity,consumption_mode,created_by,updated_by) VALUES($1,$2,1,'batch',$3,$3) RETURNING id`, org, out["product"], user)
+	one("kitchenbatch", `INSERT INTO kitchen_batches(organization_id,location_id,product_id,recipe_id,business_date,prepared_portions,total_cost,unit_cost,note,created_by) VALUES($1,$2,$3,$4,current_date,10,30,3,$5,$6) RETURNING id`, org, location, out["product"], out["recipe"], "Lote "+isolationMarker, user)
 	// Images are signed uploads of a storage provider: an unknown identifier
 	// still proves the route answers without data.
 	out["image"] = randomUUID()
 	t.Cleanup(func() {
 		c := context.Background()
 		for _, q := range []string{
+			`DELETE FROM kitchen_batch_allocations WHERE organization_id=$1`, `DELETE FROM kitchen_batches WHERE organization_id=$1`,
+			`DELETE FROM product_recipes WHERE organization_id=$1`,
 			`DELETE FROM concierge_handoffs WHERE organization_id=$1`, `DELETE FROM menu_combos WHERE organization_id=$1`,
 			`DELETE FROM fiscal_documents WHERE organization_id=$1`, `DELETE FROM pay_notifications WHERE organization_id=$1`,
 			`DELETE FROM pay_devices WHERE organization_id=$1`, `DELETE FROM organization_exchange_rates WHERE organization_id=$1`,

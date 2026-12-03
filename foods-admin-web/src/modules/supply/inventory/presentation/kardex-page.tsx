@@ -15,6 +15,7 @@ const movementLabels:Record<StockMovement["movementType"],string>={
  entry:"Entrada",sale:"Venta",sale_reversal:"Reversa de venta",sale_adjustment:"Ajuste por edición",
  inventory_adjustment:"Ajuste de inventario",supplier_return:"Devolución a proveedor",receipt_correction:"Corrección de recepción",
  transfer_out:"Transferencia salida",transfer_in:"Transferencia entrada",recipe_consumption:"Consumo por receta",recipe_reversal:"Reversa de receta",
+ production:"Preparación",production_reversal:"Anulación de preparación",
 };
 function movementLabel(item:StockMovement){
  if(item.movementType==="inventory_adjustment"){
@@ -52,7 +53,7 @@ export function KardexPage(){
     <div className="kardex-filters">
      <InventoryItemLookup clearable ariaLabel="Filtrar Kárdex por artículo" placeholder="Todos los artículos" value={itemFilter} onChange={item=>{setItemFilter(item);setPage(1)}}/>
      <Select chip value={movementType} onChange={event=>{setMovementType(event.target.value);setPage(1)}} aria-label="Filtrar por tipo de movimiento"><option value="">Todos los movimientos</option>{Object.entries(movementLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select>
-     <Select chip value={sourceType} onChange={event=>{setSourceType(event.target.value);setPage(1)}} aria-label="Filtrar por origen"><option value="">Todos los orígenes</option><option value="purchase_receipt">Recepción de compra</option><option value="purchase_return">Devolución/corrección</option><option value="inventory_transfer">Transferencia</option><option value="order">Pedido / receta</option><option value="inventory_adjustment">Ajuste</option><option value="inventory_entry">Entrada manual</option></Select>
+     <Select chip value={sourceType} onChange={event=>{setSourceType(event.target.value);setPage(1)}} aria-label="Filtrar por origen"><option value="">Todos los orígenes</option><option value="kitchen_batch">Preparación (lote)</option><option value="purchase_receipt">Recepción de compra</option><option value="purchase_return">Devolución/corrección</option><option value="inventory_transfer">Transferencia</option><option value="order">Pedido / receta</option><option value="inventory_adjustment">Ajuste</option><option value="inventory_entry">Entrada manual</option></Select>
      <div className="kardex-range" role="group" aria-label="Periodo">
       <Icon name="calendar" size={16}/>
       <Input type="date" value={from} max={to||undefined} onChange={event=>{setFrom(event.target.value);setPage(1)}} aria-label="Fecha desde"/>

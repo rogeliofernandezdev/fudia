@@ -106,7 +106,8 @@ export function ProductAvailabilityManager(){
     <div className="availability-grid">
      {items.map(item=>{
       const derived=item.source==="schedule"||item.source==="combo_components";
-      const recipeLimited=Boolean(item.hasRecipe&&item.recipeMaxPortions!=null);
+      const batchManaged=Boolean(item.batchMode||item.source==="batch");
+      const recipeLimited=Boolean(!batchManaged&&item.hasRecipe&&item.recipeMaxPortions!=null);
       const pending=update.isPending&&update.variables?.item.productId===item.productId;
       const portionValue=portions[item.productId]??String(item.portionQuantity??0);
       const portionChanged=item.quantityControl==="portions"&&portionValue!==String(item.portionQuantity??0);
@@ -117,11 +118,12 @@ export function ProductAvailabilityManager(){
       const aboveRecipeStock=recipeMaxTotal!==null&&Number.isInteger(portionNumber)&&portionNumber>recipeMaxTotal;
       const portionValid=!belowMinimum&&!aboveRecipeStock;
       const manuallySoldOut=item.manualStatus==="sold_out";
-      const quantityExhausted=(item.source==="portions"||item.source==="inventory"||item.source==="recipe")&&item.status==="sold_out";
+      const quantityExhausted=(item.source==="portions"||item.source==="inventory"||item.source==="recipe"||item.source==="batch")&&item.status==="sold_out";
       const remainingAmount=item.remaining===null?null:formatRegionalNumber(Number(item.remaining),location?.country,{maximumFractionDigits:item.quantityControl==="inventory"?3:0});
       const statusCaption=derived?"Calculado automáticamente":manuallySoldOut?"Agotado manualmente":"";
       const limitingName=item.recipeLimitingIngredient||"insumos";
       const notice=derived?(item.source==="schedule"?"Revisa el horario":"Falta un componente")
+       :batchManaged&&item.status==="sold_out"?"Registra un lote"
        :item.source==="recipe"&&item.status==="sold_out"?`Sin stock de ${limitingName}`
        :item.source==="recipe"&&item.status==="low"?`Limitado por ${limitingName}`
        :item.quantityControl==="portions"&&item.source==="portions"&&item.status==="sold_out"?"Sube el cupo"
@@ -139,7 +141,7 @@ export function ProductAvailabilityManager(){
          ?`Máx. por insumos: ${recipeMaxTotal} (${item.recipeMaxPortions} más · ${limitingName})`
          :`Máx. por insumos: ${item.recipeMaxPortions} (${limitingName})`
       ):null;
-      const showQuotaCell=item.quantityControl!=="none"||recipeLimited;
+      const showQuotaCell=item.quantityControl!=="none"||recipeLimited||batchManaged;
       return <article className={`availability-card status-${item.status}`} aria-label={item.name} key={item.productId}>
        <div className="availability-product">
         <span className="availability-image">{item.imageUrl?<img src={item.imageUrl} alt="" loading="lazy"/>:<Icon name={item.quantityControl==="inventory"?"stock":"dish"} size={24}/>}</span>
@@ -147,12 +149,13 @@ export function ProductAvailabilityManager(){
        </div>
        <div className="availability-cell availability-status-cell" data-label="Disponibilidad"><Status tone={tones[item.status]}>{labels[item.status]}</Status>{notice&&<p className="availability-notice"><Icon name="info" size={14}/>{notice}</p>}{statusCaption&&<small>{statusCaption}</small>}</div>
        {showQuotaCell&&<div className="availability-cell availability-quota-cell" data-label="Cupo de hoy">
-        {item.quantityControl==="portions"?<><div className="availability-quota-editor"><Input aria-label={`Cupo de hoy para ${item.name}. Mínimo ${portionMinimum}${recipeMaxTotal!==null?`. Máximo por insumos ${recipeMaxTotal}`:""}`} aria-invalid={!!quotaError} aria-describedby={quotaError?`quota-error-${item.productId}`:undefined} type="number" min={portionMinimum} max={recipeMaxTotal??undefined} step="1" inputMode="numeric" disabled={!canManage||derived||update.isPending} value={portionValue} onChange={event=>setPortions(value=>({...value,[item.productId]:event.target.value}))}/>{canManage&&portionChanged&&<Button className="availability-quota-save" icon="save" aria-label={`Guardar cupo de ${item.name}`} disabled={derived||update.isPending||!portionValid} onClick={()=>saveQuota(item)}>Guardar</Button>}</div>{quotaError&&<p className="field-error" id={`quota-error-${item.productId}`} role="alert">{quotaError}</p>}{recipeHint&&<small className="availability-recipe-hint">{recipeHint}</small>}</>
+        {batchManaged?<span className="availability-inventory-source"><Icon name="flame" size={18}/><span>Por lotes preparados<small>Las porciones se gestionan desde Preparaciones.</small></span></span>
+        :item.quantityControl==="portions"?<><div className="availability-quota-editor"><Input aria-label={`Cupo de hoy para ${item.name}. Mínimo ${portionMinimum}${recipeMaxTotal!==null?`. Máximo por insumos ${recipeMaxTotal}`:""}`} aria-invalid={!!quotaError} aria-describedby={quotaError?`quota-error-${item.productId}`:undefined} type="number" min={portionMinimum} max={recipeMaxTotal??undefined} step="1" inputMode="numeric" disabled={!canManage||derived||update.isPending} value={portionValue} onChange={event=>setPortions(value=>({...value,[item.productId]:event.target.value}))}/>{canManage&&portionChanged&&<Button className="availability-quota-save" icon="save" aria-label={`Guardar cupo de ${item.name}`} disabled={derived||update.isPending||!portionValid} onClick={()=>saveQuota(item)}>Guardar</Button>}</div>{quotaError&&<p className="field-error" id={`quota-error-${item.productId}`} role="alert">{quotaError}</p>}{recipeHint&&<small className="availability-recipe-hint">{recipeHint}</small>}</>
         :item.quantityControl==="inventory"?<span className="availability-inventory-source"><Icon name="stock" size={18}/><span>Desde Inventario<small>Se actualiza con las entradas y ventas.</small></span></span>
         :<span className="availability-inventory-source"><Icon name="cookingPot" size={18}/><span>Según receta<small>{item.recipeLimitingIngredient?`Limitado por ${item.recipeLimitingIngredient}.`:"Se calcula con el stock de insumos."}</small></span></span>}
        </div>}
        <div className={`availability-cell availability-balance${!showQuotaCell?" availability-unlimited":""}`}>
-        {!showQuotaCell?<><Icon name={derived?"info":"availability"} size={20}/><span>{derived?"Disponibilidad automática":"Sin límite"}{derived&&<small>Según la ficha y sus componentes</small>}</span></>:<><div><small>Vendidas</small><span>{formatRegionalNumber(item.soldQuantity,location?.country)}</span></div><div><small>Restantes</small><strong>{remainingAmount??"Sin dato"}{remainingAmount!==null&&item.quantityControl==="inventory"&&<small>{item.inventoryUnit??"und"}</small>}{remainingAmount!==null&&item.quantityControl==="none"&&recipeLimited&&<small>Según receta</small>}</strong></div></>}
+        {!showQuotaCell?<><Icon name={derived?"info":"availability"} size={20}/><span>{derived?"Disponibilidad automática":"Sin límite"}{derived&&<small>Según la ficha y sus componentes</small>}</span></>:<><div><small>Vendidas</small><span>{formatRegionalNumber(item.soldQuantity,location?.country)}</span></div><div><small>Restantes</small><strong>{remainingAmount??"Sin dato"}{remainingAmount!==null&&item.quantityControl==="inventory"&&<small>{item.inventoryUnit??"und"}</small>}{remainingAmount!==null&&batchManaged&&<small>En lotes</small>}{remainingAmount!==null&&!batchManaged&&item.quantityControl==="none"&&recipeLimited&&<small>Según receta</small>}</strong></div></>}
        </div>
        <div className="availability-actions">
         {canManage&&!derived&&(manuallySoldOut||!quantityExhausted)&&<Button kind={manuallySoldOut?"secondary":"danger-outline"} className={manuallySoldOut?"availability-available-action":"availability-soldout-action"} icon={manuallySoldOut?"refresh":"circleMinus"} aria-label={manuallySoldOut?`Marcar ${item.name} como disponible`:`Marcar ${item.name} como agotado`} disabled={update.isPending} onClick={()=>setManualStatus(item,manuallySoldOut?"available":"sold_out")} loading={pending}>{pending?"Guardando…":manuallySoldOut?"Reactivar":"Agotar hoy"}</Button>}

@@ -31,6 +31,7 @@ var ScreenActions = map[string][]ScreenAction{
 	"disponibilidad": {{"menu.read", "Ver la disponibilidad"}, {"menu.manage", "Agotar y reponer productos"}},
 	"combos":         {{"menu.read", "Ver menús y combos"}, {"menu.manage", "Crear y editar menús y combos"}},
 	"recetas":        {{"menu.read", "Ver recetas"}, {"inventory.read", "Ver insumos del inventario"}, {"recipes.manage", "Crear y editar recetas"}},
+	"preparaciones":  {{"menu.read", "Ver lotes de preparación"}, {"inventory.read", "Ver stock para preparar lotes"}, {"recipes.manage", "Registrar, cerrar y anular lotes de preparación"}},
 	"inventario":     {{"inventory.read", "Ver inventario"}, {"inventory.manage", "Registrar ajustes y editar artículos"}, {"inventory.transfer", "Transferir stock entre locales"}},
 	"kardex":         {{"inventory.read", "Ver movimientos del kárdex"}},
 	"compras":        {{"purchases.read", "Ver compras y proveedores"}, {"purchases.manage", "Crear órdenes y administrar proveedores"}, {"purchases.approve", "Aprobar órdenes de compra"}, {"purchases.receive", "Recibir compras"}},

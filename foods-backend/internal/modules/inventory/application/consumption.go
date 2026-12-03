@@ -53,8 +53,50 @@ func (a *Stock) ApplyOrderQuantityDelta(ctx context.Context, s scope, orderID st
 		return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos validar la cantidad del producto.")
 	}
 
+	batchProducts := map[string]bool{}
+	var positiveBatchIDs, negativeBatchIDs []string
+	if a.batches != nil {
+		if enabled, err := a.recipesEnabled(ctx, s); err != nil {
+			return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos validar las recetas de los productos.")
+		} else if enabled {
+			activeRecipes, err := a.repo.ActiveRecipes(ctx, s, productIDs)
+			if err != nil {
+				return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos validar el modo de preparación de los productos.")
+			}
+			for _, productID := range productIDs {
+				if rec, ok := activeRecipes[productID]; ok && rec.ConsumptionMode == domain.RecipeConsumptionBatch {
+					batchProducts[productID] = true
+					if delta[productID] > 0 {
+						positiveBatchIDs = append(positiveBatchIDs, productID)
+					} else if delta[productID] < 0 {
+						negativeBatchIDs = append(negativeBatchIDs, productID)
+					}
+				}
+			}
+		}
+	}
+
+	var openBatches map[string][]domain.KitchenBatchLock
+	if len(positiveBatchIDs) > 0 {
+		openBatches, err = a.batches.LockOpenBatchesForProducts(ctx, s, positiveBatchIDs)
+		if err != nil {
+			return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos validar los lotes abiertos del local.")
+		}
+	}
+	var allocatedBatches map[string][]domain.KitchenBatchLock
+	var orderAllocations map[string][]domain.BatchOrderAllocation
+	if len(negativeBatchIDs) > 0 {
+		allocatedBatches, orderAllocations, err = a.batches.LockOrderAllocatedBatches(ctx, s, orderID, negativeBatchIDs)
+		if err != nil {
+			return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos reconciliar los lotes del pedido.")
+		}
+	}
+
 	var portionIDs, inventoryIDs []string
 	for _, productID := range productIDs {
+		if batchProducts[productID] {
+			continue
+		}
 		product, ok := locked[productID]
 		if !ok {
 			continue
@@ -92,6 +134,87 @@ func (a *Stock) ApplyOrderQuantityDelta(ctx context.Context, s scope, orderID st
 			return stockFailure(apperror.Conflict, "product_unavailable", "Un producto del pedido ya no existe.")
 		}
 		name, control := product.Name, product.Control
+
+		if batchProducts[productID] {
+			if math.Abs(change-math.Round(change)) > 0.000001 {
+				return stockFailure(apperror.Invalid, "invalid_portion_quantity", name+" solo se vende por porciones enteras.")
+			}
+			step := int(math.Round(change))
+			if step > 0 {
+				list := openBatches[productID]
+				avail := 0
+				for _, b := range list {
+					avail += b.RemainingPortions
+				}
+				if avail < step {
+					return stockFailure(apperror.Conflict, "insufficient_batch_portions", "Solo quedan "+strconv.Itoa(avail)+" porciones preparadas de "+name+". Registra un nuevo lote en Preparaciones.")
+				}
+				remToTake := step
+				for i := range list {
+					if remToTake <= 0 {
+						break
+					}
+					if list[i].RemainingPortions <= 0 {
+						continue
+					}
+					take := remToTake
+					if take > list[i].RemainingPortions {
+						take = list[i].RemainingPortions
+					}
+					nextSold := list[i].SoldPortions + take
+					nextRemaining := list[i].RemainingPortions - take
+					nextStatus := list[i].Status
+					if nextRemaining == 0 {
+						nextStatus = domain.KitchenBatchClosed
+					}
+					if err := a.batches.UpdateBatchSoldPortions(ctx, s, list[i].ID, nextSold, nextStatus); err != nil {
+						return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos descontar las porciones del lote.")
+					}
+					if err := a.batches.RecordBatchAllocation(ctx, s, orderID, productID, list[i].ID, take, list[i].UnitCost); err != nil {
+						return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos registrar el consumo del lote.")
+					}
+					remToTake -= take
+				}
+			} else if step < 0 {
+				toReturn := -step
+				batchMap := map[string]domain.KitchenBatchLock{}
+				for _, b := range allocatedBatches[productID] {
+					batchMap[b.ID] = b
+				}
+				for _, alloc := range orderAllocations[productID] {
+					if toReturn <= 0 {
+						break
+					}
+					b, ok := batchMap[alloc.BatchID]
+					if !ok || b.Status == domain.KitchenBatchVoided {
+						continue
+					}
+					// No reabrir un lote cerrado manualmente con merma, consumo de personal o traslado.
+					if b.Status == domain.KitchenBatchClosed && (b.WastePortions > 0 || b.StaffPortions > 0 || b.CarriedOverPortions > 0) {
+						continue
+					}
+					giveBack := toReturn
+					if giveBack > alloc.Quantity {
+						giveBack = alloc.Quantity
+					}
+					if giveBack > b.SoldPortions {
+						giveBack = b.SoldPortions
+					}
+					if giveBack <= 0 {
+						continue
+					}
+					nextSold := b.SoldPortions - giveBack
+					if err := a.batches.UpdateBatchSoldPortions(ctx, s, b.ID, nextSold, domain.KitchenBatchOpen); err != nil {
+						return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos devolver las porciones al lote.")
+					}
+					if err := a.batches.RecordBatchAllocation(ctx, s, orderID, productID, b.ID, -giveBack, b.UnitCost); err != nil {
+						return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos registrar la devolución al lote.")
+					}
+					toReturn -= giveBack
+				}
+			}
+			continue
+		}
 
 		switch control {
 		case "none":
@@ -205,7 +328,7 @@ func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[st
 	}
 	recipeIDs := make([]string, 0, len(active))
 	for _, id := range ids {
-		if recipe, ok := active[id]; ok {
+		if recipe, ok := active[id]; ok && recipe.ConsumptionMode != domain.RecipeConsumptionBatch {
 			recipeIDs = append(recipeIDs, recipe.ID)
 		}
 	}
@@ -216,7 +339,7 @@ func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[st
 	}
 	for _, id := range ids {
 		recipe, ok := active[id]
-		if !ok {
+		if !ok || recipe.ConsumptionMode == domain.RecipeConsumptionBatch {
 			continue
 		}
 		yield := recipe.Yield

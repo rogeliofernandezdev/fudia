@@ -67,7 +67,7 @@ func PermissionLabel(permission string) string {
 var MenuAccessCatalog = []map[string]any{
 	{"group": "Control", "items": []map[string]string{{"value": "dashboard", "label": "Dashboard"}, {"value": "ventas", "label": "Ventas"}, {"value": "informes", "label": "Informes"}, {"value": "comprobantes", "label": "Comprobantes"}}},
 	{"group": "Operación", "items": []map[string]string{{"value": "pos", "label": "Cobros"}, {"value": "pedidos", "label": "Pedidos"}, {"value": "salon", "label": "Salón"}, {"value": "cocina", "label": "Cocina"}, {"value": "mesas", "label": "Mesas y zonas"}, {"value": "caja", "label": "Caja y turnos"}, {"value": "reservas", "label": "Reservas"}, {"value": "call_center", "label": "Call center"}, {"value": "carta_qr", "label": "Carta digital QR"}, {"value": "kiosco", "label": "Kiosco de autoservicio"}}},
-	{"group": "Carta y producción", "items": []map[string]string{{"value": "productos", "label": "Carta y productos"}, {"value": "disponibilidad", "label": "Disponibilidad"}, {"value": "combos", "label": "Menús y combos"}, {"value": "recetas", "label": "Recetas"}}},
+	{"group": "Carta y producción", "items": []map[string]string{{"value": "productos", "label": "Carta y productos"}, {"value": "disponibilidad", "label": "Disponibilidad"}, {"value": "combos", "label": "Menús y combos"}, {"value": "recetas", "label": "Recetas"}, {"value": "preparaciones", "label": "Preparaciones"}}},
 	{"group": "Abastecimiento", "items": []map[string]string{{"value": "inventario", "label": "Inventario"}, {"value": "kardex", "label": "Kardex"}, {"value": "compras", "label": "Compras"}, {"value": "logistica", "label": "Logística"}}},
 	{"group": "Negocio", "items": []map[string]string{{"value": "clientes", "label": "Clientes"}, {"value": "crm", "label": "CRM y fidelización"}, {"value": "puntos", "label": "Plaza puntos"}, {"value": "ofertas", "label": "Ofertas y descuentos"}, {"value": "personal", "label": "Personal y asistencias"}, {"value": "locales", "label": "Locales"}}},
 	{"group": "Inteligencia", "items": []map[string]string{{"value": "bi", "label": "Restaurant BI"}, {"value": "app_manager", "label": "App manager"}}},
@@ -132,7 +132,7 @@ type OrganizationRoleSeed struct {
 }
 
 var CompanyAdministratorMenuAccess = []string{
-	"dashboard", "ventas", "informes", "comprobantes", "pos", "pedidos", "salon", "mi_restaurante", "medios_pago", "cocina", "mesas", "caja", "reservas", "productos", "disponibilidad", "combos", "recetas",
+	"dashboard", "ventas", "informes", "comprobantes", "pos", "pedidos", "salon", "mi_restaurante", "medios_pago", "cocina", "mesas", "caja", "reservas", "productos", "disponibilidad", "combos", "recetas", "preparaciones",
 	"inventario", "kardex", "compras", "logistica", "clientes", "locales", "fiscal", "usuarios", "call_center", "carta_qr", "kiosco",
 	"crm", "puntos", "ofertas", "personal", "bi", "app_manager", "facturacion",
 	"integraciones",
@@ -147,14 +147,14 @@ var CompanyAdministratorPermissions = []string{
 }
 var DefaultOrganizationRoles = []OrganizationRoleSeed{
 	{Name: "Administrador de empresa", SystemKey: "administrator", Description: "Administra la empresa, sus locales, equipo y operación sin privilegios de plataforma", MenuAccess: CompanyAdministratorMenuAccess, Permissions: CompanyAdministratorPermissions},
-	{Name: "Gerente de local", SystemKey: "location_manager", Description: "Gestiona la operación completa de los locales asignados", MenuAccess: []string{"dashboard", "ventas", "informes", "pos", "pedidos", "salon", "cocina", "mesas", "caja", "reservas", "productos", "disponibilidad", "combos", "recetas", "inventario", "kardex", "compras", "clientes", "locales", "mi_restaurante", "fiscal", "medios_pago", "usuarios"}, Permissions: []string{"dashboard.read", "organizations.read", "organizations.manage", "users.read", "users.manage", "menu.read", "menu.manage", "recipes.manage", "customers.read", "customers.manage", "orders.read", "orders.manage", "kitchen.manage", "tables.read", "tables.manage", "cash.read", "cash.manage", "cash.expected.read", "reservations.read", "reservations.manage", "inventory.read", "inventory.manage", "inventory.transfer", "purchases.read", "purchases.manage", "purchases.approve", "purchases.receive", "expenses.read", "expenses.manage", "expenses.void"}},
+	{Name: "Gerente de local", SystemKey: "location_manager", Description: "Gestiona la operación completa de los locales asignados", MenuAccess: []string{"dashboard", "ventas", "informes", "pos", "pedidos", "salon", "cocina", "mesas", "caja", "reservas", "productos", "disponibilidad", "combos", "recetas", "preparaciones", "inventario", "kardex", "compras", "clientes", "locales", "mi_restaurante", "fiscal", "medios_pago", "usuarios"}, Permissions: []string{"dashboard.read", "organizations.read", "organizations.manage", "users.read", "users.manage", "menu.read", "menu.manage", "recipes.manage", "customers.read", "customers.manage", "orders.read", "orders.manage", "kitchen.manage", "tables.read", "tables.manage", "cash.read", "cash.manage", "cash.expected.read", "reservations.read", "reservations.manage", "inventory.read", "inventory.manage", "inventory.transfer", "purchases.read", "purchases.manage", "purchases.approve", "purchases.receive", "expenses.read", "expenses.manage", "expenses.void"}},
 	{Name: "Supervisor de turno", SystemKey: "shift_supervisor", Description: "Supervisa atención, comandas, mesas, caja y reservas", MenuAccess: []string{"dashboard", "ventas", "informes", "pos", "pedidos", "salon", "cocina", "mesas", "caja", "reservas", "productos", "disponibilidad", "combos", "clientes"}, Permissions: []string{"dashboard.read", "menu.read", "customers.read", "customers.manage", "orders.read", "orders.manage", "kitchen.manage", "tables.read", "tables.manage", "cash.read", "cash.manage", "cash.expected.read", "reservations.read", "reservations.manage"}},
 	// Reservas (2026-11-26): las atiende el Cajero, no el Mesero.
 	{Name: "Cajero", SystemKey: "cashier", Description: "Opera caja, cobros, arqueos y reservas", MenuAccess: []string{"pos", "pedidos", "salon", "mesas", "caja", "reservas", "clientes"}, Permissions: []string{"menu.read", "customers.read", "customers.manage", "orders.read", "orders.manage", "tables.read", "cash.read", "cash.manage", "reservations.read", "reservations.manage"}},
 	{Name: "Mesero", SystemKey: "waiter", Description: "Gestiona mesas, clientes y pedidos", MenuAccess: []string{"pedidos", "salon", "mesas"}, Permissions: []string{"menu.read", "customers.read", "customers.manage", "orders.read", "orders.manage", "tables.read"}},
 	{Name: "Encargado de barra", SystemKey: "bartender", Description: "Prepara las bebidas de Barra", MenuAccess: []string{"cocina"}, Permissions: []string{"menu.read", "orders.read", "bar.manage"}},
 	{Name: "Cocinero", SystemKey: "cook", Description: "Consulta y actualiza comandas de cocina", MenuAccess: []string{"cocina", "disponibilidad"}, Permissions: []string{"menu.read", "orders.read", "kitchen.manage"}},
-	{Name: "Jefe de cocina", SystemKey: "kitchen_manager", Description: "Gestiona comandas, disponibilidad, recetas y producción", MenuAccess: []string{"cocina", "productos", "disponibilidad", "recetas", "inventario"}, Permissions: []string{"menu.read", "menu.manage", "orders.read", "kitchen.manage", "recipes.manage", "inventory.read"}},
+	{Name: "Jefe de cocina", SystemKey: "kitchen_manager", Description: "Gestiona comandas, disponibilidad, recetas y producción", MenuAccess: []string{"cocina", "productos", "disponibilidad", "recetas", "preparaciones", "inventario"}, Permissions: []string{"menu.read", "menu.manage", "orders.read", "kitchen.manage", "recipes.manage", "inventory.read"}},
 	{Name: "Almacenero", SystemKey: "warehouse", Description: "Gestiona inventario, kardex y recepción", MenuAccess: []string{"inventario", "kardex", "compras"}, Permissions: []string{"inventory.read", "inventory.manage", "inventory.transfer", "purchases.read", "purchases.receive"}},
 	{Name: "Comprador", SystemKey: "buyer", Description: "Gestiona proveedores y órdenes de compra", MenuAccess: []string{"inventario", "kardex", "compras"}, Permissions: []string{"inventory.read", "purchases.read", "purchases.manage", "purchases.approve", "purchases.receive"}},
 	// Contador (2026-11-23, antes «Contabilidad»): Ventas y Comprobantes en solo
@@ -227,6 +227,8 @@ func RoleCatalogForModules(modules map[string]bool) EffectiveRoleCatalog {
 			key = "reportes"
 		case "disponibilidad":
 			key = "productos"
+		case "preparaciones":
+			key = "recetas"
 		case "comprobantes":
 			key = "facturacion"
 		case "salon":

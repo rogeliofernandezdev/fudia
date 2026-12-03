@@ -50,6 +50,11 @@ func (a *Catalog) Availability(ctx context.Context, s scope, f CatalogFilter, ex
 	if err != nil {
 		return out, menuFailure(apperror.Unavailable, "availability_unavailable", "No pudimos validar el stock de recetas.")
 	}
+	if !recipesOn {
+		for i := range raw {
+			raw[i].BatchMode = false
+		}
+	}
 	out.Total = total
 	combos := []string{}
 	for _, snapshot := range raw {

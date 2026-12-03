@@ -1,10 +1,11 @@
 import {apiFetch} from "@/shared/api/client";
 import type {MeasurementUnit} from "@/shared/units/measurement-unit";
 
+export type RecipeConsumptionMode="on_sale"|"batch";
 export type RecipeIngredient={id?:string;inventoryItemId:string;name?:string;unit?:string;quantity:string;wastePercent:string;consumptionUnit?:string;consumptionQuantity?:string;consumptionFactor?:string};
-export type Recipe={id:string;productId:string;productName:string;yieldQuantity:string;notes:string;active:boolean;updatedAt:string;items:RecipeIngredient[]};
-export type RecipeSummary={id:string;productId:string;productName:string;yieldQuantity:string;notes:string;active:boolean;updatedAt:string;itemCount:number;suggestedPrice:string|null};
-export type RecipeDraft={productId:string;yieldQuantity:string;notes:string;active:boolean;items:Array<{inventoryItemId:string;quantity:string;wastePercent:string;consumptionUnit?:string}>};
+export type Recipe={id:string;productId:string;productName:string;yieldQuantity:string;consumptionMode:RecipeConsumptionMode;notes:string;active:boolean;updatedAt:string;items:RecipeIngredient[]};
+export type RecipeSummary={id:string;productId:string;productName:string;yieldQuantity:string;consumptionMode:RecipeConsumptionMode;notes:string;active:boolean;updatedAt:string;itemCount:number;suggestedPrice:string|null};
+export type RecipeDraft={productId:string;yieldQuantity:string;consumptionMode:RecipeConsumptionMode;notes:string;active:boolean;items:Array<{inventoryItemId:string;quantity:string;wastePercent:string;consumptionUnit?:string}>};
 
 export type RecipePricingSettings={foodCostPercent:number};
 export function getRecipePricingSettings(){return apiFetch<RecipePricingSettings>("recipes/pricing-settings")}
@@ -19,7 +20,7 @@ export function listRecipes({q="",page=1,pageSize=10}:{q?:string;page?:number;pa
 }
 export function getRecipe(productId:string){return apiFetch<Recipe>(`recipes/${productId}`)}
 export function saveRecipe(draft:RecipeDraft){return apiFetch<{id:string;productId:string;productName:string}>(`recipes/${draft.productId}`,{method:"PUT",body:JSON.stringify({
- yieldQuantity:Number(draft.yieldQuantity),notes:draft.notes.trim(),active:draft.active,
+ yieldQuantity:Number(draft.yieldQuantity),consumptionMode:draft.consumptionMode,notes:draft.notes.trim(),active:draft.active,
  items:draft.items.map(i=>({inventoryItemId:i.inventoryItemId,...(i.consumptionUnit?{consumptionUnit:i.consumptionUnit,consumptionQuantity:Number(i.quantity)}:{quantity:Number(i.quantity)}),wastePercent:Number(i.wastePercent||0)})),
 })})}
 type RecipeProductLookup={items:Array<{id:string;name:string;quantityControl:string}>;total:number;page:number;pageSize:number};
