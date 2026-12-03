@@ -10,7 +10,7 @@
 /* Tablas administrativas de Mesas y Zonas: dimensiones propias, tokens compartidos. */
 .tables-management-table{min-width:var(--size-900)}
 .zones-management-table{min-width:var(--size-540)}
-/* Con la columna «Atención» los campos editables conservan un ancho legible en todo tamaño. */
+/* Los campos editables conservan un ancho legible en todo tamaño. */
 .tables-management-table .ds-input,
 .tables-management-table .ds-select{min-width:var(--size-100)}
 @media (width<=700px){
@@ -21,5 +21,3 @@
 @media (width<=600px),(any-pointer:coarse){
   .qr-cell-btn{height:var(--control-height)}
 }
-/* Casilla «Venta por mostrador» dentro de la fila editable: sin marco de tarjeta, 44 px táctiles. */
-.tables-management-table .table-counter-switch{min-height:var(--control-height);padding:0;border:0;white-space:nowrap}
