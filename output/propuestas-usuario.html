@@ -1,0 +1,183 @@
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+#user-proposals { --up-surface:light-dark(#ffffff,#142238); --up-text:light-dark(#182039,#eef3ff); --up-muted:light-dark(#586581,#b2bfd7); --up-line:light-dark(#dce4f1,#3b4c66); --up-soft:light-dark(#f4f7fd,#1a2b44); --up-accent:#0055ff; --up-header:#072552; font-family:'Plus Jakarta Sans',sans-serif; color:var(--up-text); }
+#user-proposals * { box-sizing:border-box; }
+#user-proposals [hidden] { display:none !important; }
+#user-proposals .up-stage { padding:22px 12px; min-height:770px; display:flex; align-items:flex-start; justify-content:center; }
+#user-proposals .up-dialog { width:100%; max-width:780px; min-height:720px; background:var(--up-surface); border:1px solid var(--up-line); border-radius:18px; overflow:hidden; box-shadow:0 12px 28px #061b3820; display:flex; flex-direction:column; }
+#user-proposals .up-header { background:var(--up-header); color:#fff; padding:19px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+#user-proposals .up-header h2 { color:inherit; font-size:20px; font-weight:700; margin:0; line-height:1.35; letter-spacing:-.4px; }
+#user-proposals .up-icon-button { width:44px; height:44px; padding:0; border:0; background:transparent; color:inherit; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border-radius:8px; }
+#user-proposals button { font:inherit; cursor:var(--cursor-interaction,pointer); }
+#user-proposals button:focus-visible,#user-proposals input:focus-visible,#user-proposals select:focus-visible { outline:3px solid #739fff; outline-offset:3px; }
+#user-proposals .up-form { display:flex; flex-direction:column; flex:1; margin:0; }
+#user-proposals .up-body { padding:26px; display:flex; flex-direction:column; gap:var(--up-gap,26px); flex:1; }
+#user-proposals .up-section { min-width:0; }
+#user-proposals .up-section + .up-section { border-top:1px solid var(--up-line); padding-top:var(--up-gap,26px); }
+#user-proposals h3 { font-size:16px; line-height:1.5; font-weight:700; color:var(--up-text); margin:0 0 16px; }
+#user-proposals .up-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+#user-proposals .up-field { display:flex; flex-direction:column; gap:7px; min-width:0; font-size:12px; font-weight:600; line-height:1.5; }
+#user-proposals .up-full { grid-column:1/-1; }
+#user-proposals input,#user-proposals select { font:400 14px 'Plus Jakarta Sans',sans-serif; color:var(--up-text); width:100%; min-width:0; height:46px; border:1px solid var(--up-line); background:var(--up-surface); border-radius:8px; padding:0 12px; }
+#user-proposals input::placeholder { color:var(--up-muted); opacity:1; }
+#user-proposals .up-help { font-size:12px; font-weight:400; line-height:1.6; color:var(--up-muted); margin:0; }
+#user-proposals .up-password { display:flex; align-items:center; position:relative; }
+#user-proposals .up-password input { padding-right:46px; }
+#user-proposals .up-password button { position:absolute; right:1px; color:var(--up-muted); }
+#user-proposals .up-assignment { padding-bottom:16px; }
+#user-proposals .up-assignment + .up-assignment { padding-top:18px; border-top:1px solid var(--up-line); }
+#user-proposals .up-assignment .up-help { margin-top:10px; }
+#user-proposals .up-secondary,#user-proposals .up-primary,#user-proposals .up-add,#user-proposals .up-remove { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 18px; border:1px solid var(--up-line); border-radius:8px; background:var(--up-surface); color:var(--up-text); font-size:14px; font-weight:600; line-height:1.5; }
+#user-proposals .up-primary { background:var(--up-accent); border-color:var(--up-accent); color:#fff; }
+#user-proposals .up-add { color:light-dark(#0049de,#9ebcff); padding-left:0; padding-right:0; border-color:transparent; background:transparent; }
+#user-proposals .up-remove { border-color:transparent; color:var(--up-muted); font-size:12px; padding:8px 0; background:transparent; }
+#user-proposals .up-footer { display:flex; justify-content:flex-end; gap:10px; padding:18px 24px; background:var(--up-soft); border-top:1px solid var(--up-line); }
+#user-proposals .up-result { color:var(--up-muted); font-size:12px; line-height:1.5; margin:0; }
+#user-proposals .up-result:empty { display:none; }
+#user-proposals .up-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0; padding:0; }
+#user-proposals .up-pane { min-width:0; padding:26px 22px; }
+#user-proposals .up-pane + .up-pane { border-left:1px solid var(--up-line); background:var(--up-soft); }
+#user-proposals .up-pane .up-fields { grid-template-columns:minmax(0,1fr); }
+#user-proposals .up-pane .up-section + .up-section { margin-top:26px; }
+#user-proposals .up-table-labels { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:0 0 8px; font-size:12px; font-weight:600; }
+#user-proposals .up-compact .up-assignment { padding:16px 0; border-top:1px solid var(--up-line); }
+#user-proposals .up-compact .up-section + .up-section { padding-top:24px; }
+#user-proposals .up-closed { min-height:720px; width:100%; display:flex; align-items:center; justify-content:center; }
+#user-proposals i { display:inline-flex; width:18px; height:18px; }
+@media(max-width:600px) {
+ #user-proposals .up-stage { min-height:1000px; padding:14px 6px; }
+ #user-proposals .up-dialog { min-height:960px; border-radius:14px; }
+ #user-proposals .up-header { padding:14px 18px; }
+ #user-proposals .up-body { padding:22px 18px; }
+ #user-proposals .up-fields { grid-template-columns:minmax(0,1fr); gap:16px; }
+ #user-proposals input,#user-proposals select { font-size:16px; }
+ #user-proposals .up-footer { padding:16px 18px; }
+ #user-proposals .up-footer button { flex:1; border-radius:999px; padding:10px 12px; }
+ #user-proposals .up-split { display:flex; padding:0; gap:0; }
+ #user-proposals .up-pane { padding:22px 18px; }
+ #user-proposals .up-pane + .up-pane { border-left:0; border-top:1px solid var(--up-line); }
+ #user-proposals .up-table-labels { display:none; }
+}
+</style>
+<div id="user-proposals">
+ <div class="viz-carousel viz-dotted-background" aria-label="Propuestas de organización del formulario" data-previous-label="Anterior" data-next-label="Siguiente">
+  <section data-variant="Secciones claras" aria-label="Propuesta con tres secciones">
+   <div class="up-stage">
+    <div class="up-dialog" aria-label="Formulario en secciones claras">
+     <header class="up-header"><h2>Nuevo usuario</h2><button type="button" class="up-icon-button up-close" aria-label="Cerrar vista previa"><i data-lucide="x" aria-hidden="true"></i></button></header>
+     <form class="up-form">
+      <div class="up-body">
+       <section class="up-section"><h3>Datos del usuario</h3><div class="up-fields">
+        <label class="up-field">Nombre completo<input name="fullName" placeholder="Ej. Ana Morales" autocomplete="off" required></label>
+        <label class="up-field">Correo electrónico<input name="email" type="email" placeholder="ana@restaurante.pe" autocomplete="off" required><span class="up-help">Será su usuario de acceso.</span></label>
+       </div></section>
+       <section class="up-section"><h3>Credenciales</h3><div class="up-fields"><label class="up-field up-full">Contraseña temporal<span class="up-password"><input name="password" type="password" placeholder="Ingresa una contraseña" minlength="8" autocomplete="new-password" required><button type="button" class="up-icon-button up-eye" aria-label="Mostrar contraseña" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button></span><span class="up-help">Mínimo 8 caracteres.</span></label></div></section>
+       <section class="up-section"><h3>Accesos por local</h3><div class="up-assignments"><div class="up-assignment"><div class="up-fields">
+        <label class="up-field">Local<select name="location"><option>Sede central</option></select></label>
+        <label class="up-field">Rol<select name="role"><option>Administrador de empresa</option></select></label>
+       </div><p class="up-help">Administra la empresa, sus locales, equipo y operación sin privilegios de plataforma.</p></div></div><button type="button" class="up-add"><i data-lucide="plus" aria-hidden="true"></i>Agregar otro acceso</button></section>
+       <p class="up-result" aria-live="polite"></p>
+      </div>
+      <footer class="up-footer"><button type="button" class="up-secondary up-cancel">Cancelar</button><button type="submit" class="up-primary"><i data-lucide="check" aria-hidden="true"></i>Guardar</button></footer>
+     </form>
+    </div>
+   </div>
+  </section>
+  <section data-variant="Dos columnas" aria-label="Propuesta con datos y permisos en columnas" hidden>
+   <div class="up-stage">
+    <div class="up-dialog" aria-label="Formulario en dos columnas">
+     <header class="up-header"><h2>Nuevo usuario</h2><button type="button" class="up-icon-button up-close" aria-label="Cerrar vista previa"><i data-lucide="x" aria-hidden="true"></i></button></header>
+     <form class="up-form">
+      <div class="up-body up-split">
+       <div class="up-pane">
+        <section class="up-section"><h3>Datos del usuario</h3><div class="up-fields">
+         <label class="up-field">Nombre completo<input name="fullName" placeholder="Ej. Ana Morales" autocomplete="off" required></label>
+         <label class="up-field">Correo electrónico<input name="email" type="email" placeholder="ana@restaurante.pe" autocomplete="off" required><span class="up-help">Será su usuario de acceso.</span></label>
+        </div></section>
+        <section class="up-section"><h3>Credenciales</h3><label class="up-field">Contraseña temporal<span class="up-password"><input name="password" type="password" placeholder="Ingresa una contraseña" minlength="8" autocomplete="new-password" required><button type="button" class="up-icon-button up-eye" aria-label="Mostrar contraseña" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button></span><span class="up-help">Mínimo 8 caracteres.</span></label></section>
+       </div>
+       <div class="up-pane"><section class="up-section"><h3>Accesos por local</h3><div class="up-assignments"><div class="up-assignment"><div class="up-fields">
+        <label class="up-field">Local<select name="location"><option>Sede central</option></select></label>
+        <label class="up-field">Rol<select name="role"><option>Administrador de empresa</option></select></label>
+       </div><p class="up-help">Administra la empresa, sus locales, equipo y operación sin privilegios de plataforma.</p></div></div><button type="button" class="up-add"><i data-lucide="plus" aria-hidden="true"></i>Agregar otro acceso</button></section><p class="up-result" aria-live="polite"></p></div>
+      </div>
+      <footer class="up-footer"><button type="button" class="up-secondary up-cancel">Cancelar</button><button type="submit" class="up-primary"><i data-lucide="check" aria-hidden="true"></i>Guardar</button></footer>
+     </form>
+    </div>
+   </div>
+  </section>
+  <section data-variant="Compacta" aria-label="Propuesta compacta con dos secciones" hidden>
+   <div class="up-stage">
+    <div class="up-dialog up-compact" aria-label="Formulario compacto">
+     <header class="up-header"><h2>Nuevo usuario</h2><button type="button" class="up-icon-button up-close" aria-label="Cerrar vista previa"><i data-lucide="x" aria-hidden="true"></i></button></header>
+     <form class="up-form">
+      <div class="up-body">
+       <section class="up-section"><h3>Datos y acceso</h3><div class="up-fields">
+        <label class="up-field up-full">Nombre completo<input name="fullName" placeholder="Ej. Ana Morales" autocomplete="off" required></label>
+        <label class="up-field">Correo electrónico<input name="email" type="email" placeholder="ana@restaurante.pe" autocomplete="off" required><span class="up-help">Será su usuario de acceso.</span></label>
+        <label class="up-field">Contraseña temporal<span class="up-password"><input name="password" type="password" placeholder="Ingresa una contraseña" minlength="8" autocomplete="new-password" required><button type="button" class="up-icon-button up-eye" aria-label="Mostrar contraseña" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button></span><span class="up-help">Mínimo 8 caracteres.</span></label>
+       </div></section>
+       <section class="up-section"><h3>Accesos por local</h3><div class="up-assignments"><div class="up-assignment"><div class="up-fields">
+        <label class="up-field">Local<select name="location"><option>Sede central</option></select></label>
+        <label class="up-field">Rol<select name="role"><option>Administrador de empresa</option></select></label>
+       </div><p class="up-help">Administra la empresa, sus locales, equipo y operación sin privilegios de plataforma.</p></div></div><button type="button" class="up-add"><i data-lucide="plus" aria-hidden="true"></i>Agregar otro acceso</button></section>
+       <p class="up-result" aria-live="polite"></p>
+      </div>
+      <footer class="up-footer"><button type="button" class="up-secondary up-cancel">Cancelar</button><button type="submit" class="up-primary"><i data-lucide="check" aria-hidden="true"></i>Guardar</button></footer>
+     </form>
+    </div>
+   </div>
+  </section>
+ </div>
+</div>
+<script>
+(() => {
+ const root=document.getElementById('user-proposals');
+ root.querySelectorAll('.up-dialog').forEach(dialog=>{
+  const form=dialog.querySelector('form');
+  const list=dialog.querySelector('.up-assignments');
+  const result=dialog.querySelector('.up-result');
+  const original=list.firstElementChild.cloneNode(true);
+  let count=1;
+  dialog.querySelector('.up-add').addEventListener('click',()=>{
+   const row=original.cloneNode(true);
+   count++;
+   row.querySelectorAll('select').forEach((select,index)=>{
+    select.name=`${index?'role':'location'}-${count}`;
+    const placeholder=document.createElement('option');
+    placeholder.value=''; placeholder.textContent=index?'Seleccionar rol':'Seleccionar local';
+    placeholder.selected=true; select.prepend(placeholder); select.required=true;
+   });
+   row.querySelector('.up-help').hidden=true;
+   const remove=document.createElement('button');
+   remove.type='button'; remove.className='up-remove'; remove.textContent='Quitar acceso';
+   remove.addEventListener('click',()=>row.remove()); row.append(remove); list.append(row);
+   row.querySelector('select').focus();
+  });
+  dialog.querySelector('.up-eye').addEventListener('click',event=>{
+   const button=event.currentTarget;
+   const input=button.parentElement.querySelector('input');
+   const showing=input.type==='password'; input.type=showing?'text':'password';
+   button.setAttribute('aria-pressed',String(showing));
+   button.setAttribute('aria-label',showing?'Ocultar contraseña':'Mostrar contraseña');
+  });
+  form.addEventListener('submit',event=>{event.preventDefault();result.textContent='Vista previa: los datos no se han enviado.';});
+  dialog.querySelector('.up-cancel').addEventListener('click',()=>{
+   form.reset(); list.replaceChildren(original.cloneNode(true)); result.textContent='Formulario restablecido.';
+   dialog.querySelector('input[type="text"],input[name="fullName"]').focus();
+  });
+  dialog.querySelector('.up-close').addEventListener('click',()=>{
+   dialog.hidden=true;
+   const closed=document.createElement('div'); closed.className='up-closed';
+   const reopen=document.createElement('button'); reopen.type='button';reopen.className='up-secondary';reopen.textContent='Volver a ver la propuesta';
+   reopen.addEventListener('click',()=>{closed.remove();dialog.hidden=false;dialog.querySelector('input').focus();});
+   closed.append(reopen);dialog.after(closed);reopen.focus();
+  });
+  if(globalThis.Tweak){
+   const state={spacing:26};
+   const tweak=new Tweak({container:dialog,onChange:()=>dialog.style.setProperty('--up-gap',`${state.spacing}px`)});
+   tweak.addSlider(state,'spacing',{label:'Separación entre secciones',min:18,max:34,step:2,unit:'px'});
+  }
+ });
+})();
+</script>

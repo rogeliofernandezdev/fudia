@@ -147,6 +147,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("PATCH /v1/platform/subscription", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.updateOrganizationSubscription))))
 	m.Handle("POST /v1/platform/subscription/payments", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.recordSubscriptionPayment))))
 	m.Handle("GET /v1/admin/dashboard", a.auth(a.requirePermission("dashboard.read", http.HandlerFunc(a.dashboard))))
+	m.Handle("GET /v1/admin/reports/{reportKey}", a.auth(a.requirePermission("dashboard.read", http.HandlerFunc(a.report))))
 	m.Handle("GET /v1/admin/context", a.auth(http.HandlerFunc(a.getContext)))
 	m.Handle("GET /v1/admin/restaurant-setup", a.auth(a.requirePermission("organizations.read", http.HandlerFunc(a.getRestaurantSetup))))
 	m.Handle("PATCH /v1/admin/restaurant-setup", a.auth(a.requirePermission("organizations.manage", http.HandlerFunc(a.updateRestaurantSetup))))

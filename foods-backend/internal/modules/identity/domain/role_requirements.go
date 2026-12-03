@@ -10,6 +10,7 @@ package domain
 var MenuRequirements = map[string][]string{
 	"dashboard":      {"dashboard.read"},
 	"ventas":         {"orders.read"},
+	"informes":       {"dashboard.read"},
 	"comprobantes":   {"orders.read"},
 	"pos":            {"orders.read"},
 	"pedidos":        {"orders.read", "menu.read"},

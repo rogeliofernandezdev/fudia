@@ -36,12 +36,13 @@ type Authorizer interface {
 }
 type Service struct {
 	repo       Repository
+	reports    ReportsRepository
 	work       unitofwork.Manager
 	authorizer Authorizer
 }
 
 func New(repo Repository, work unitofwork.Manager, authorizer Authorizer) *Service {
-	return &Service{repo, work, authorizer}
+	return &Service{repo: repo, work: work, authorizer: authorizer}
 }
 func (s *Service) Dashboard(ctx context.Context, scope requestscope.Scope, key string) (domain.Dashboard, error) {
 	var out domain.Dashboard

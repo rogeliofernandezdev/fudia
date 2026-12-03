@@ -1002,6 +1002,22 @@ paths:
       operationId: getAdminDashboard
       security: [{ sessionCookie: [] }]
       responses: { "200": { description: Señales administrativas, content: { application/json: { schema: { $ref: "#/components/schemas/Dashboard" } } } }, "401": { $ref: "#/components/responses/Unauthorized" } }
+  /v1/admin/reports/{reportKey}:
+    get:
+      operationId: getAdminReport
+      summary: Consulta un informe operativo o contable del local activo por rango de fechas
+      description: "Exige dashboard.read y valida permisos y módulos activos del plan por tipo de informe (sales, products, waiters, cash, cancellations, inventory, customers_fiscal). El rango máximo por consulta es de 366 días y corre en transacción de solo lectura RepeatableRead."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: reportKey, in: path, required: true, schema: { type: string, enum: [sales, products, waiters, cash, cancellations, inventory, customers_fiscal] } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date }, description: "Fecha inicial AAAA-MM-DD en zona horaria del local (por defecto hoy)" }
+        - { name: to, in: query, required: false, schema: { type: string, format: date }, description: "Fecha final AAAA-MM-DD en zona horaria del local (por defecto hoy)" }
+        - { name: channel, in: query, required: false, schema: { type: string, enum: [salon, recojo, delivery, whatsapp] }, description: "Filtro opcional de canal comercial para informes de ventas, productos, mozos y anulaciones" }
+      responses:
+        "200": { description: Informe estructurado con metadatos del local y bloque específico del informe, content: { application/json: { schema: { $ref: "#/components/schemas/BusinessReportEnvelope" } } } }
+        "400": { description: invalid_report_filter }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/admin/subscription:
     get:
       operationId: getOrganizationSubscription
@@ -4076,6 +4092,35 @@ components:
         salesByChannel: { type: array, items: { $ref: "#/components/schemas/DashboardBreakdown" } }
         salesByPaymentMethod: { type: array, items: { $ref: "#/components/schemas/DashboardBreakdown" } }
         salesByCategory: { type: array, items: { $ref: "#/components/schemas/DashboardCategorySale" } }
+    BusinessReportMeta:
+      type: object
+      required: [reportKey, from, to, timezone, country, currency, currencySymbol, currencyPosition, currencyDecimals, organizationName, locationName, generatedAt]
+      properties:
+        reportKey: { type: string, enum: [sales, products, waiters, cash, cancellations, inventory, customers_fiscal] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        channel: { type: string }
+        timezone: { type: string }
+        country: { type: string }
+        currency: { type: string }
+        currencySymbol: { type: string }
+        currencyPosition: { type: string, enum: [prefix, suffix] }
+        currencyDecimals: { type: integer }
+        organizationName: { type: string }
+        locationName: { type: string }
+        generatedAt: { type: string, format: date-time }
+    BusinessReportEnvelope:
+      type: object
+      required: [meta]
+      properties:
+        meta: { $ref: "#/components/schemas/BusinessReportMeta" }
+        sales: { type: object, description: "Bloque presente cuando reportKey=sales" }
+        products: { type: object, description: "Bloque presente cuando reportKey=products" }
+        waiters: { type: object, description: "Bloque presente cuando reportKey=waiters" }
+        cash: { type: object, description: "Bloque presente cuando reportKey=cash" }
+        cancellations: { type: object, description: "Bloque presente cuando reportKey=cancellations" }
+        inventory: { type: object, description: "Bloque presente cuando reportKey=inventory" }
+        customersFiscal: { type: object, description: "Bloque presente cuando reportKey=customers_fiscal" }
     DashboardOperations:
       type: object
       required: [pendingBalance, unpaidOrders, partialOrders, tablesTotal, tablesOccupied, kitchenConfirmed, kitchenPreparing, readyOrders, deliveryPending, deliveryInTransit, activeCashRegisters, openCashShifts, cashBalance, soldOutProducts, tablesBillRequested, tableMinutesAverage, oldestTable]

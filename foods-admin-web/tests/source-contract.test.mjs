@@ -16,7 +16,7 @@ const walk=dir=>readdirSync(join(root,dir)).flatMap(name=>{
 
 test("la arquitectura no usa un contenedor generico de features",()=>{
   assert.equal(existsSync(join(root,"src/components")),false);
-  for(const moduleName of ["auth","configuration","context","customers","dashboard","identity","menu","modules","operations","organizations","platform","sales","supply"]){
+  for(const moduleName of ["auth","configuration","context","customers","dashboard","identity","menu","modules","operations","organizations","platform","reports","sales","supply"]){
     assert.equal(existsSync(join(root,`src/modules/${moduleName}/index.ts`)),true,`falta index publico: ${moduleName}`);
   }
 });
@@ -491,7 +491,8 @@ test("las rutas principales componen modulos",()=>{
     "src/app/(admin)/settings/users/page.tsx":"@/modules/identity",
     "src/app/(admin)/inventory/page.tsx":"@/modules/supply",
     "src/app/(admin)/stock-ledger/page.tsx":"@/modules/supply",
-    "src/app/(admin)/purchases/page.tsx":"@/modules/supply"
+    "src/app/(admin)/purchases/page.tsx":"@/modules/supply",
+    "src/app/(admin)/reports/page.tsx":"@/modules/reports"
   };
   for(const [p,dependency] of Object.entries(expected))assert.ok(read(p).includes(dependency),p);
 });

@@ -19,3 +19,14 @@ func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	shared.WriteJSON(w, 200, out)
 }
+
+func (h *Handler) Report(w http.ResponseWriter, r *http.Request) {
+	s, _ := requestscope.From(r.Context())
+	q := r.URL.Query()
+	out, err := h.service.Report(r.Context(), s, r.PathValue("reportKey"), q.Get("from"), q.Get("to"), q.Get("channel"))
+	if err != nil {
+		shared.WriteError(w, err)
+		return
+	}
+	shared.WriteJSON(w, 200, out)
+}

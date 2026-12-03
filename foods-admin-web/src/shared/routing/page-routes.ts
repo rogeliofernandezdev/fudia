@@ -2,6 +2,7 @@ export const pageRoutes={
   home:"/",
   dashboard:"/dashboard",
   sales:"/sales",
+  reports:"/reports",
   pos:"/pos",
   orders:"/orders",
   diningRoom:"/dining-room",
@@ -55,6 +56,7 @@ export const pageRoutes={
 
 export const legacyPageAliases=[
   {legacy:"/ventas",canonical:pageRoutes.sales},
+  {legacy:"/informes",canonical:pageRoutes.reports},
   {legacy:"/pedidos",canonical:pageRoutes.orders},
   {legacy:"/salon",canonical:pageRoutes.diningRoom},
   {legacy:"/cocina",canonical:pageRoutes.kitchen},
@@ -104,6 +106,7 @@ export const legacyPageRedirects=[
   // Costos y gastos es la pestaña «Gastos» de Caja desde el 2026-11-22.
   {legacy:"/expenses",canonical:"/cash?tab=expenses"},
   {legacy:"/costos",canonical:"/cash?tab=expenses"},
+  {legacy:"/reportes",canonical:pageRoutes.reports},
 ] as const;
 
 export function companySettingsPath(organizationId:string){

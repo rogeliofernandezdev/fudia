@@ -198,7 +198,7 @@ func newAPI(db *pgxpool.Pool, images *menuapp.ProductImages, live realtime.Event
 		PaymentMethods:         billinghttp.NewMethods(methods),
 		Floor:                  servicehttp.NewFloor(serviceapp.NewFloor(servicepg.NewFloor(db), work, audit)),
 		Reservations:           servicehttp.NewReservations(reservations),
-		Reporting:              reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo)),
+		Reporting:              reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo).WithReports(reportpg.New(db))),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
 		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing)),

@@ -21,7 +21,7 @@ const files=walk(root).map(path=>({path:relative(root,path).replaceAll("\\","/")
 const heavy=[
   {library:/from "mapbox-gl"/,owners:[]},
   {library:/from "@tiptap\//,owners:["design-system/rich-text-editor.tsx"]},
-  {library:/from "jspdf(-autotable)?"/,owners:["modules/operations/cash/infrastructure/cash-report-pdf.ts","shared/ticket/ticket-80mm.ts"]},
+  {library:/from "jspdf(-autotable)?"/,owners:["modules/operations/cash/infrastructure/cash-report-pdf.ts","modules/reports/infrastructure/report-pdf.ts","shared/ticket/ticket-80mm.ts"]},
 ];
 
 test("carga diferida: Mapbox, TipTap y jsPDF nunca entran en el JS inicial de una ruta (FE-11)",()=>{
@@ -34,10 +34,11 @@ test("carga diferida: Mapbox, TipTap y jsPDF nunca entran en el JS inicial de un
   }
   assert.match(read("modules/menu/products/presentation/catalog-manager.tsx"),/dynamic\(\(\)=>import\("\.\/product-dialog"\)/,"el editor de texto llega con el diálogo del producto");
   assert.match(read("modules/operations/cash/presentation/cash-report-dialog.tsx"),/import\("\.\.\/infrastructure\/cash-report-pdf"\)/);
+  assert.match(read("modules/reports/presentation/report-pdf-dialog.tsx"),/import\("\.\.\/infrastructure\/report-pdf"\)/);
   assert.match(read("modules/sales/presentation/payment-ticket-dialog.tsx"),/import\("\.\.\/infrastructure\/payment-ticket-pdf"\)/);
   assert.match(read("modules/einvoicing/presentation/fiscal-print-dialog.tsx"),/import\("\.\.\/infrastructure\/fiscal-printout-pdf"\)/);
   // Los constructores de PDF solo se importan con import() desde sus diálogos.
-  for(const builder of ["cash-report-pdf","payment-ticket-pdf","fiscal-printout-pdf"]){
+  for(const builder of ["cash-report-pdf","report-pdf","payment-ticket-pdf","fiscal-printout-pdf"]){
     const statics=files.filter(({path,source})=>!path.endsWith(`${builder}.ts`)&&new RegExp(`from "[^"]*${builder}"`).test(source.replace(/import type [^;]*;/g,""))).map(({path})=>path);
     assert.deepEqual(statics,[],`${builder} no se importa de forma estática`);
   }
@@ -61,6 +62,7 @@ test("peticiones: la paginación en el navegador queda solo para listas acotadas
     "modules/delivery/presentation/failed-deliveries.tsx",
     "modules/platform/presentation/platform-concierge-usage.tsx",
     "modules/platform/presentation/platform-subscription-page.tsx",
+    "modules/reports/presentation/reports-tables.tsx",
   ]);
 });
 

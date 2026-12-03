@@ -6,7 +6,7 @@ import "./roles-table.css";
 import "./role-editor.css";
 import {useState,useMemo} from "react";import {useFieldArray,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,InlineNotice,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Textarea,ModalHeader,ModalForm,ModalBody,ModalFooter,FormSection,IconTile} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormDisclosure,FormField,Icon,IconButton,InlineNotice,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Textarea,ModalHeader,ModalForm,ModalBody,ModalFooter,FormSection,IconTile} from "@/design-system";
 import {RoleActionTree,permissionSectionTone} from "./role-action-tree";
 import {filterPermissionSections,permissionSections} from "./permission-navigation";
 import {effectivePermissions,requiredPermissions} from "../domain/role-requirements";
@@ -84,32 +84,41 @@ function UserScopeError({title,message,retry,close}:{title:string;message:string
 }
 
 function UserDialog({value:initial,active,roles,locations,scope,busy,close,save}:{value:UserDraft;active?:boolean;roles:Role[];locations:Location[];scope:AccessScope["locations"];busy:boolean;close:()=>void;save:(v:UserDraft)=>void}){
- const{register,control,setValue,handleSubmit,formState:{errors,isDirty,isSubmitted}}=useForm<UserDraft>({defaultValues:initial,resolver:userResolver,mode:"onSubmit",reValidateMode:"onChange"});
+ const editing=Boolean(initial.id);
+ const{register,control,setValue,clearErrors,handleSubmit,formState:{errors,isDirty,isSubmitted}}=useForm<UserDraft>({defaultValues:initial,resolver:userResolver,mode:"onSubmit",reValidateMode:"onChange"});
  const assignments=useFieldArray({control,name:"assignments"});
  const rows=useWatch({control,name:"assignments"});
+ const passwordValue=useWatch({control,name:"password"})??"";
  const[showPassword,setShowPassword]=useState(false);
+ const[showPasswordSection,setShowPasswordSection]=useState(false);
  const[confirmDiscard,setConfirmDiscard]=useState(false);
  // Roles que se pueden asignar en el local elegido: nunca más permisos que los propios.
  const rolesFor=(locationId:string)=>{const allowed=scope.find(l=>l.id===locationId)?.assignableRoleIds;return allowed?roles.filter(r=>allowed.includes(r.id)):[]};
  const hasErrors=Object.keys(errors).length>0;
  const removable=assignments.fields.length>1;
+ const usedPairs=new Set((rows??[]).map(row=>`${row.roleId}@${row.locationId}`));
+ const nextAvailablePair=(()=>{
+  for(const location of locations){
+   for(const role of rolesFor(location.id)){
+    if(!usedPairs.has(`${role.id}@${location.id}`))return {roleId:role.id,locationId:location.id};
+   }
+  }
+  return null;
+ })();
  function requestClose(){
   if(busy)return;
   if(isDirty){setConfirmDiscard(true);return}
   close();
  }
  function addAssignment(){
-  const used=new Set((rows??[]).map(row=>`${row.roleId}@${row.locationId}`));
-  for(const location of locations){
-   for(const role of rolesFor(location.id)){
-    if(!used.has(`${role.id}@${location.id}`)){
-     assignments.append({roleId:role.id,locationId:location.id});
-     return;
-    }
-   }
-  }
+  if(nextAvailablePair){assignments.append(nextAvailablePair);return}
   const fallbackLocation=locations[0]?.id??"";
   assignments.append({roleId:rolesFor(fallbackLocation)[0]?.id??"",locationId:fallbackLocation});
+ }
+ function clearPassword(){
+  setValue("password","",{shouldDirty:true});
+  clearErrors("password");
+  setShowPassword(false);
  }
  function handleLocationChange(index:number,nextLocationId:string){
   const allowed=rolesFor(nextLocationId);
@@ -118,56 +127,77 @@ function UserDialog({value:initial,active,roles,locations,scope,busy,close,save}
    setValue(`assignments.${index}.roleId`,allowed[0]?.id??"",{shouldDirty:true,shouldValidate:isSubmitted});
   }
  }
- const submit=handleSubmit(values=>save(values));
+ const submit=handleSubmit(
+  values=>save(values),
+  invalid=>{if(editing&&invalid.password)setShowPasswordSection(true)},
+ );
+ const passwordControl=<span className="ds-input-shell has-leading-icon access-password-shell">
+  <Icon name="lock" size={16}/>
+  <input className="ds-input" type={showPassword?"text":"password"} autoComplete="new-password" placeholder={editing?"Ingresa la nueva contraseña":"Ingresa una contraseña"} aria-invalid={Boolean(errors.password)||undefined} {...register("password")}/>
+  <button type="button" className="access-password-toggle" aria-label={showPassword?"Ocultar contraseña":"Mostrar contraseña"} aria-pressed={showPassword} disabled={busy} onClick={()=>setShowPassword(visible=>!visible)}>
+   <Icon name={showPassword?"eyeOff":"eye"} size={16}/>
+  </button>
+ </span>;
  return <><div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal access-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" aria-busy={busy||undefined}>
   <ModalHeader title={initial.id?"Editar usuario":"Nuevo usuario"} titleId="user-dialog-title" onClose={requestClose} busy={busy} closeLabel="Cerrar"/>
   <ModalForm onSubmit={submit} noValidate inert={busy}>
    <ModalBody className="access-modal-body">
     <div className="form-sections-flow access-form-flow">
-     <FormSection icon="user" tone="primary" title="Datos de acceso" bare>
-      <div className="form-grid">
-       <FormField className="span-2" label="Nombre completo" error={errors.fullName?.message}>
+     <FormSection icon="user" tone="primary" appearance="vivid" title="Datos de acceso" bare>
+      <div className="form-grid access-form-grid">
+       <FormField className={editing?"":"span-2"} label="Nombre completo" error={errors.fullName?.message}>
         <Input icon="user" maxLength={180} placeholder="Ej. Ana Morales" {...register("fullName")}/>
        </FormField>
-       <FormField label="Correo electrónico" help="Será su usuario de acceso." error={errors.email?.message}>
+       <FormField label="Correo electrónico" help={editing?undefined:"Será su usuario de acceso."} error={errors.email?.message}>
         <Input icon="mail" type="email" inputMode="email" autoComplete="off" placeholder="ana@restaurante.pe" {...register("email")}/>
        </FormField>
-       <FormField label={initial.id?"Nueva contraseña":"Contraseña temporal"} optional={Boolean(initial.id)} help={initial.id?"Déjala vacía para conservar la actual.":"Mínimo 8 caracteres."} error={errors.password?.message}>
-        <span className="ds-input-shell has-leading-icon access-password-shell">
-         <Icon name="lock" size={16}/>
-         <input className="ds-input" type={showPassword?"text":"password"} autoComplete="new-password" placeholder={initial.id?"Sin cambios":"Mínimo 8 caracteres"} aria-invalid={Boolean(errors.password)||undefined} {...register("password")}/>
-         <button type="button" className="access-password-toggle" aria-label={showPassword?"Ocultar contraseña":"Mostrar contraseña"} aria-pressed={showPassword} disabled={busy} onClick={()=>setShowPassword(visible=>!visible)}>
-          <Icon name={showPassword?"eyeOff":"eye"} size={16}/>
-         </button>
-        </span>
-       </FormField>
+       {!editing&&<FormField label="Contraseña temporal" help="Mínimo 8 caracteres." error={errors.password?.message}>
+        {passwordControl}
+       </FormField>}
       </div>
+      {editing&&<FormDisclosure className="access-password-disclosure" title="Cambiar contraseña" summary={<span className={`access-summary-pill${passwordValue?" is-primary":""}`}>{passwordValue?"Se actualizará":"Opcional"}</span>} open={showPasswordSection} onToggle={()=>setShowPasswordSection(open=>!open)}>
+       <div className="access-password-panel">
+        <FormField label="Nueva contraseña" help="Mínimo 8 caracteres. El usuario ingresará con esta clave." error={errors.password?.message}>
+         {passwordControl}
+        </FormField>
+        {passwordValue&&<div className="access-password-actions">
+         <button type="button" className="access-password-clear" disabled={busy} onClick={clearPassword}>Mantener contraseña actual</button>
+        </div>}
+       </div>
+      </FormDisclosure>}
      </FormSection>
 
-     <section className="form-section access-assignments-section">
+     <section className="form-section is-vivid access-assignments-section">
       <div className="access-section-head">
-       <h3 className="form-section-title"><IconTile name="key" tone="primary" size="sm"/>Roles por local</h3>
-       <Button kind="secondary" icon="plus" disabled={busy||!locations.length} onClick={addAssignment}>Agregar acceso</Button>
+       <h3 className="form-section-title"><IconTile name="key" tone="brand" appearance="vivid" size="sm"/>Roles por local</h3>
+       <Button kind="secondary" icon="plus" disabled={busy||!locations.length||!nextAvailablePair} title={!nextAvailablePair&&locations.length?"Todos los accesos disponibles ya están asignados":undefined} onClick={addAssignment}>Agregar acceso</Button>
       </div>
       {!locations.length&&<InlineNotice tone="warning">No administras locales activos para asignar accesos.</InlineNotice>}
       {errors.assignments?.root?.message&&<InlineNotice tone="danger">{errors.assignments.root.message}</InlineNotice>}
       <div className="assignment-list">
        {assignments.fields.map((field,i)=>{
+        const locationId=rows?.[i]?.locationId??field.locationId;
+        const roleId=rows?.[i]?.roleId??field.roleId;
+        const availableRoles=rolesFor(locationId);
+        const selectedRole=availableRoles.find(r=>r.id===roleId);
         const locationField=register(`assignments.${i}.locationId`,{onChange:event=>handleLocationChange(i,event.target.value)});
-        return <div className={`assignment-row${removable?" is-removable":""}`} key={field.id}>
-         <FormField label="Rol" error={errors.assignments?.[i]?.roleId?.message}>
-          <Select {...register(`assignments.${i}.roleId`)}>
-           <option value="">Seleccionar</option>
-           {rolesFor(rows?.[i]?.locationId??field.locationId).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
-          </Select>
-         </FormField>
-         <FormField label="Local" error={errors.assignments?.[i]?.locationId?.message}>
-          <Select {...locationField}>
-           <option value="">Seleccionar</option>
-           {locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
-          </Select>
-         </FormField>
-         {removable&&<RowActionButton className="assignment-remove" action="remove" label="Quitar acceso" onClick={()=>assignments.remove(i)}/>}
+        return <div className="assignment-item" key={field.id}>
+         <div className={`assignment-row${removable?" is-removable":""}`}>
+          <FormField label="Rol" error={errors.assignments?.[i]?.roleId?.message}>
+           <Select {...register(`assignments.${i}.roleId`)}>
+            <option value="">Seleccionar</option>
+            {availableRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+           </Select>
+          </FormField>
+          <FormField label="Local" error={errors.assignments?.[i]?.locationId?.message}>
+           <Select {...locationField}>
+            <option value="">Seleccionar</option>
+            {locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+           </Select>
+          </FormField>
+          {removable&&<RowActionButton className="assignment-remove" action="remove" label="Quitar acceso" onClick={()=>assignments.remove(i)}/>}
+         </div>
+         {selectedRole?.description&&<p className="assignment-role-summary">{selectedRole.description}</p>}
         </div>;
        })}
       </div>
@@ -176,7 +206,7 @@ function UserDialog({value:initial,active,roles,locations,scope,busy,close,save}
      {isSubmitted&&hasErrors&&<InlineNotice tone="danger">Revisa los campos marcados antes de guardar.</InlineNotice>}
     </div>
    </ModalBody>
-   <ModalFooter status={initial.id&&typeof active==="boolean"?<Status active={active}>{active?"Activo":"Inactivo"}</Status>:undefined}>
+   <ModalFooter status={editing&&typeof active==="boolean"?<Status active={active}>{active?"Activo":"Inactivo"}</Status>:undefined}>
     <Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button>
     <Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
    </ModalFooter>

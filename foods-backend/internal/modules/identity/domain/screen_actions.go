@@ -18,6 +18,7 @@ type ScreenAction struct {
 var ScreenActions = map[string][]ScreenAction{
 	"dashboard":      {{"dashboard.read", "Ver el dashboard"}},
 	"ventas":         {{"orders.read", "Ver ventas y reimprimir comprobantes"}},
+	"informes":       {{"dashboard.read", "Ver y exportar informes"}},
 	"comprobantes":   {{"orders.read", "Ver y descargar comprobantes"}, {"orders.manage", "Reenviar comprobantes a SUNAT"}},
 	"pos":            {{"orders.read", "Ver pedidos por cobrar"}, {"cash.manage", "Cobrar, devolver y cerrar pedidos"}},
 	"pedidos":        {{"orders.read", "Ver pedidos y su detalle"}, {"menu.read", "Ver la carta al tomar pedidos"}, {"orders.manage", "Crear, editar, cancelar y avanzar pedidos"}, {"cash.manage", "Cobrar el saldo de un pedido"}},
