@@ -32,15 +32,16 @@ transacción bancaria: es una alerta detectada que el cajero confirma.
 ## Compilar y probar
 
 ```bash
-./gradlew :app:testDebugUnitTest    # pruebas unitarias
-./gradlew :app:assembleDebug        # APK de depuración (backend de desarrollo)
-./gradlew :app:assembleDebug -PfoodsApiUrl=https://tu-backend/   # URL explícita
-./gradlew :app:assembleRelease -PfoodsApiUrl=https://produccion/ # APK de producción
+./gradlew :app:testDebugUnitTest -PfoodsApiUrl=https://tu-api-real/
+./gradlew :app:lintDebug :app:assembleDebug -PfoodsApiUrl=https://tu-api-real/
+./gradlew :app:assembleRelease -PfoodsApiUrl=https://tu-api-de-produccion/
 ```
 
-Las variantes apuntan por defecto: `debug` al backend de desarrollo y
-`release` al de producción; los valores exactos se ajustan en
-`app/build.gradle.kts` (placeholders con tus URLs de Cloud Run).
+La URL HTTPS real es obligatoria al compilar ambas variantes. Sin
+`foodsApiUrl`, o con los antiguos servidores de ejemplo, la generación del APK
+se detiene con un error de configuración. Se evita así un APK que lee el QR
+correcto pero recibe un 404 ajeno a Fudia. La URL se obtiene del despliegue del
+backend y debe corresponder al mismo entorno que la web que genera el QR.
 
 El APK se instala directamente en el Android del local
 (`adb install -r app/build/outputs/apk/debug/app-debug.apk`).
@@ -152,6 +153,15 @@ La bienvenida muestra una sola acción por estado: «Vincular restaurante» (azu
 48 dp) con la instrucción de Caja debajo; con el escáner abierto, solo el
 escáner y «Volver»; sin permiso de cámara, «Conceder cámara»; al vincular,
 «Continuar».
+
+La pantalla de escaneo (2026-12-03) conserva la cabecera compartida y muestra
+solo «Escanea el QR», el visor con esquinas blancas y «Volver». La ruta al QR
+se consulta al pulsar «¿Dónde encuentro el QR?», sin instrucciones repetidas ni
+franja permanente dentro del visor. Los estados de apertura y vinculación
+aparecen sobre la cámara; un error muestra su mensaje y «Volver a escanear»,
+que rearma la lectura sin salir. Durante el canje se pausa la cámara y se
+bloquea «Volver»; al salir o pasar a segundo plano se libera la cámara. No
+cambia Inicio ni la bienvenida.
 
 Al leer el QR, la app avisa el escaneo (`POST /v1/mobile/pair/scan`, con el
 modelo del teléfono) y luego canjea el código: así Caja muestra «Vinculando…»

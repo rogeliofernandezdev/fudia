@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -16,23 +15,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,30 +37,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fudia.pay.core.design.FudiaCloud
 import com.fudia.pay.core.design.FudiaGreen
-import com.fudia.pay.core.design.FudiaPrimary
+import com.fudia.pay.core.design.FudiaCloud
 import com.fudia.pay.core.design.FudiaHeader
 import com.fudia.pay.core.design.FudiaTheme
 import com.fudia.pay.core.network.FudiaPayApi
 import com.fudia.pay.core.network.SessionResponse
 import com.fudia.pay.core.security.DeviceCredentials
 import com.fudia.pay.features.pairing.PairingViewModel
+import com.fudia.pay.features.pairing.PairingScanner
 import com.fudia.pay.features.notifications.ListenerHealth
 import com.fudia.pay.features.notifications.ListenerStatus
 import com.fudia.pay.features.settings.HomeScreen
 import com.fudia.pay.features.sync.PushTokens
 import com.fudia.pay.features.sync.SyncScheduler
 import com.fudia.pay.features.sync.WakeAlarm
-import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -166,6 +157,7 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (scanning && !state.done) Modifier.background(FudiaCloud) else Modifier)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
@@ -179,7 +171,7 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
                     onClick = { scanning = true },
                 ) { Text("Vincular restaurante") }
             }
-            if (!state.done) {
+            if (!state.done && !scanning) {
                 Text(
                     "En tu computadora, abre Locales › Editar local › Dispositivos de pago › «Vincular dispositivo» y apunta la cámara al QR que muestra.",
                     style = MaterialTheme.typography.bodySmall,
@@ -203,32 +195,12 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
                     }
                 }
             } else if (scanning) {
-                // Escáner incrustado, con nuestra identidad y nuestras instrucciones.
-                Text("Escanea el QR de vinculación", style = MaterialTheme.typography.titleMedium)
-                val barcodeView = remember {
-                    DecoratedBarcodeView(context).apply {
-                        barcodeView.decoderFactory = com.journeyapps.barcodescanner.DefaultDecoderFactory(listOf(com.google.zxing.BarcodeFormat.QR_CODE))
-                    }
-                }
-                DisposableEffect(state.pairing) {
-                    if (!state.pairing) {
-                        barcodeView.decodeSingle(object : com.journeyapps.barcodescanner.BarcodeCallback {
-                            override fun barcodeResult(result: com.journeyapps.barcodescanner.BarcodeResult) {
-                                viewModel.pair(result.text)
-                            }
-                            override fun possibleResultPoints(resultPoints: List<com.google.zxing.ResultPoint>) {}
-                        })
-                        barcodeView.resume()
-                    } else barcodeView.pause()
-                    onDispose { barcodeView.pause() }
-                }
-                AndroidView(
-                    factory = { barcodeView },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(Color(0xFF041A40), RoundedCornerShape(14.dp)),
+                PairingScanner(
+                    state = state,
+                    onScan = viewModel::pair,
+                    onRetry = viewModel::retryScan,
+                    onBack = { viewModel.retryScan(); scanning = false },
                 )
-                if (state.pairing) Text("Vinculando dispositivo…", style = MaterialTheme.typography.bodyMedium)
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { scanning = false }) { Text("Volver") }
             }
         }
     }

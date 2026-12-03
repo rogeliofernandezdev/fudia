@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,6 +8,10 @@ plugins {
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
 }
+
+// El origen se entrega al compilar: nunca generar un APK con un servidor de ejemplo.
+val foodsApiUrl = providers.gradleProperty("foodsApiUrl").orNull
+    ?.trim()?.trimEnd('/')?.plus("/").orEmpty()
 
 android {
     namespace = "com.fudia.pay"
@@ -31,20 +37,15 @@ android {
         buildConfigField("String", "FCM_SENDER_ID", fcm("fcmSenderId"))
     }
 
-    // El backend por variante: la URL se inyecta al compilar con
-    // -PfoodsApiUrl=https://… ; sin ella, debug usa el entorno de desarrollo y
-    // release el de producción. Nunca se configura en la pantalla del
-    // restaurante ni se fija fuera de aquí.
+    // Cada APK requiere el origen explícito del entorno correspondiente.
     buildTypes {
         debug {
-            buildConfigField("String", "FOODS_API_URL",
-                "\"${project.findProperty("foodsApiUrl") ?: "https://foods-backend-dev.a.run.app/"}\"")
+            buildConfigField("String", "FOODS_API_URL", "\"$foodsApiUrl\"")
         }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "FOODS_API_URL",
-                "\"${project.findProperty("foodsApiUrl") ?: "https://foods-backend.a.run.app/"}\"")
+            buildConfigField("String", "FOODS_API_URL", "\"$foodsApiUrl\"")
         }
     }
     buildFeatures {
@@ -54,6 +55,17 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+tasks.matching { it.name == "generateDebugBuildConfig" || it.name == "generateReleaseBuildConfig" }.configureEach {
+    doFirst {
+        val origin = runCatching { URI(foodsApiUrl) }.getOrNull()
+        require(origin != null && origin.scheme == "https" && !origin.host.isNullOrBlank() &&
+            origin.userInfo == null && origin.query == null && origin.fragment == null &&
+            origin.host !in setOf("foods-backend-dev.a.run.app", "foods-backend.a.run.app")) {
+            "Configura el servidor real con -PfoodsApiUrl=https://tu-api/. No se permite compilar con una URL vacía o de ejemplo."
+        }
     }
 }
 

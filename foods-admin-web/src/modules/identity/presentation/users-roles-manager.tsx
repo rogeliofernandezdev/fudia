@@ -6,7 +6,7 @@ import "./roles-table.css";
 import "./role-editor.css";
 import {useState,useMemo} from "react";import {useFieldArray,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Textarea,ModalHeader,ModalFooter,FormSection,IconTile} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,InlineNotice,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Textarea,ModalHeader,ModalForm,ModalBody,ModalFooter,FormSection,IconTile} from "@/design-system";
 import {RoleActionTree,permissionSectionTone} from "./role-action-tree";
 import {filterPermissionSections,permissionSections} from "./permission-navigation";
 import {effectivePermissions,requiredPermissions} from "../domain/role-requirements";
@@ -14,6 +14,7 @@ import {roleResolver,userResolver} from "../domain/access-schema";import type {A
 import {getPermissionCatalog,listLocations,listRoles,listUsers,saveRole as persistRole,saveUser as persistUser,setRoleActive,setUserActive} from "../infrastructure/identity-api";
 import {useFeedback} from "@/providers/feedback-provider";
 import {useSession} from "@/providers/session-context";
+import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {useSubscriptionCapacity} from "../application/use-subscription-capacity";
 import {useAccessScope} from "../application/use-access-scope";
 
@@ -28,8 +29,8 @@ function useEffectiveRoleCatalog(){
 }
 
 export function UsersRolesManager(){
- const qc=useQueryClient();const{notify}=useFeedback();const{can,organization}=useSession();const canManage=can("users.manage");const[tab,setTab]=useState<"users"|"roles">("users");const[q,setQ]=useState("");const[page,setPage]=useState(1);const[size,setSize]=useState(10);const[userDraft,setUserDraft]=useState<UserDraft|null>(null);const[roleDraft,setRoleDraft]=useState<RoleDraft|null>(null);const[userTarget,setUserTarget]=useState<User|null>(null);const[roleTarget,setRoleTarget]=useState<Role|null>(null);
- const users=useQuery({queryKey:["users",organization?.id,q,page,size],queryFn:()=>listUsers(q,page,size)});
+ const qc=useQueryClient();const{notify}=useFeedback();const{can,organization}=useSession();const canManage=can("users.manage");const[tab,setTab]=useState<"users"|"roles">("users");const[q,setQ]=useState("");const debouncedQ=useDebouncedValue(q);const[page,setPage]=useState(1);const[size,setSize]=useState(10);const[userDraft,setUserDraft]=useState<UserDraft|null>(null);const[editingUserActive,setEditingUserActive]=useState<boolean|undefined>(undefined);const[roleDraft,setRoleDraft]=useState<RoleDraft|null>(null);const[userTarget,setUserTarget]=useState<User|null>(null);const[roleTarget,setRoleTarget]=useState<Role|null>(null);
+ const users=useQuery({queryKey:["users",organization?.id,debouncedQ,page,size],queryFn:()=>listUsers(debouncedQ,page,size)});
  const session=useSession();const planScope=[session.organization?.id,session.user?.platformAdmin,session.modules];
  const roles=useQuery({queryKey:["roles",...planScope],queryFn:listRoles});
  const locations=useQuery({queryKey:["locations","user-options",organization?.id],queryFn:listLocations});
@@ -37,22 +38,28 @@ export function UsersRolesManager(){
  // Solo se ofrecen los locales y roles que el usuario administra; el backend lo vuelve a validar.
  const scope=useAccessScope();
  const scopeLocations=(scope.data?.locations??[]).filter(l=>l.active&&l.manageUsers);
- const saveUser=useMutation({mutationFn:(v:UserDraft)=>persistUser(v),onSuccess:()=>{setUserDraft(null);notify({tone:"success",title:"Usuario guardado",message:"El acceso y sus asignaciones quedaron actualizados."});void qc.invalidateQueries({queryKey:["users"]});void qc.invalidateQueries({queryKey:["roles"]});void qc.invalidateQueries({queryKey:["session-context"]});void qc.invalidateQueries({queryKey:["available-locations"]});void qc.invalidateQueries({queryKey:["access-scope"]});void qc.invalidateQueries({queryKey:["my-profile"]});void qc.invalidateQueries({queryKey:["organization-subscription"]})},onError:e=>{void qc.invalidateQueries({queryKey:["organization-subscription"]});notify({tone:"danger",title:"No se pudo guardar",message:e.message});}});
+ const saveUser=useMutation({mutationFn:(v:UserDraft)=>persistUser(v),onSuccess:()=>{setUserDraft(null);setEditingUserActive(undefined);notify({tone:"success",title:"Usuario guardado",message:"El acceso y sus asignaciones quedaron actualizados."});void qc.invalidateQueries({queryKey:["users"]});void qc.invalidateQueries({queryKey:["roles"]});void qc.invalidateQueries({queryKey:["session-context"]});void qc.invalidateQueries({queryKey:["available-locations"]});void qc.invalidateQueries({queryKey:["access-scope"]});void qc.invalidateQueries({queryKey:["my-profile"]});void qc.invalidateQueries({queryKey:["organization-subscription"]})},onError:e=>{void qc.invalidateQueries({queryKey:["organization-subscription"]});notify({tone:"danger",title:"No se pudo guardar",message:e.message});}});
  const saveRole=useMutation({mutationFn:(v:RoleDraft)=>persistRole(v),onSuccess:()=>{setRoleDraft(null);void qc.invalidateQueries({queryKey:["roles"]});void qc.invalidateQueries({queryKey:["session-context"]});void qc.invalidateQueries({queryKey:["available-locations"]});void qc.invalidateQueries({queryKey:["access-scope"]});void qc.invalidateQueries({queryKey:["my-profile"]});notify({tone:"success",title:"Rol guardado",message:"Los permisos del rol quedaron configurados."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
  const userStatus=useMutation({mutationFn:(v:User)=>setUserActive(v.id,!v.active),onSuccess:()=>{setUserTarget(null);notify({tone:"success",title:"Estado actualizado",message:"El acceso del usuario fue actualizado."});void qc.invalidateQueries({queryKey:["users"]});void qc.invalidateQueries({queryKey:["session-context"]});void qc.invalidateQueries({queryKey:["available-locations"]});void qc.invalidateQueries({queryKey:["access-scope"]});void qc.invalidateQueries({queryKey:["my-profile"]});void qc.invalidateQueries({queryKey:["organization-subscription"]})},onError:e=>{void qc.invalidateQueries({queryKey:["organization-subscription"]});notify({tone:"danger",title:"No se pudo actualizar",message:e.message});}});
  const roleStatus=useMutation({mutationFn:(v:Role)=>setRoleActive(v.id,!v.active),onSuccess:()=>{setRoleTarget(null);void qc.invalidateQueries({queryKey:["roles"]});void qc.invalidateQueries({queryKey:["session-context"]});void qc.invalidateQueries({queryKey:["available-locations"]});void qc.invalidateQueries({queryKey:["access-scope"]});void qc.invalidateQueries({queryKey:["my-profile"]});notify({tone:"success",title:"Estado actualizado",message:"El rol fue actualizado."})},onError:e=>notify({tone:"danger",title:"No se pudo actualizar",message:e.message})});
  const userItems=users.data?.items??[];const roleItems=roles.data?.items??[];
  const capacity=useSubscriptionCapacity("users");
  const usersBlocked=!canManage||capacity.blocked||saveUser.isPending||userStatus.isPending;
+ const maxUsers=capacity.subscription.data?.plan.maxUsers;
+ const activeUsersUsage=capacity.subscription.data?.usage.users;
+ const showQuota=Boolean(capacity.canRead&&capacity.subscription.data&&maxUsers!=null&&activeUsersUsage!=null);
+ const quotaReached=Boolean(showQuota&&maxUsers!=null&&activeUsersUsage!=null&&activeUsersUsage>=maxUsers);
  function create(){
   if(!canManage)return;
   if(tab==="roles"){setRoleDraft({...blankRole});return;}
-  if(!usersBlocked){const first=scopeLocations[0];setUserDraft({...blankUser,assignments:[{roleId:first?.assignableRoleIds[0]??"",locationId:first?.id??""}]});}
+  if(!usersBlocked){const first=scopeLocations[0];setEditingUserActive(undefined);setUserDraft({...blankUser,assignments:[{roleId:first?.assignableRoleIds[0]??"",locationId:first?.id??""}]});}
  }
- const editUser=(u:User)=>setUserDraft({id:u.id,fullName:u.fullName,email:u.email,password:"",assignments:u.assignments.map(a=>({roleId:a.roleId,locationId:a.locationId}))});
+ const editUser=(u:User)=>{setEditingUserActive(u.active);setUserDraft({id:u.id,fullName:u.fullName,email:u.email,password:"",assignments:u.assignments.map(a=>({roleId:a.roleId,locationId:a.locationId}))});};
+ const closeUserDialog=()=>{setUserDraft(null);setEditingUserActive(undefined);};
  const userActions=(u:User)=>canManage&&!u.platformAdmin&&u.manageable!==false&&<><RowActionButton action="edit" onClick={()=>editUser(u)}/><RowActionButton action={u.active?"deactivate":"activate"} stateLabel={`Estado de ${u.fullName}`} disabled={!u.active&&usersBlocked} title={!u.active?capacity.reason||undefined:undefined} onClick={()=>{if(u.active||!usersBlocked)setUserTarget(u)}}/></>;
+ const renderAssignments=(u:User)=>u.assignments.length?<div className="assignment-chips">{u.assignments.map((a,n)=><span className="assignment-chip" key={`${a.roleId}-${a.locationId}-${n}`}><span className="assignment-role">{a.roleName}</span>{a.locationName&&<><span className="assignment-sep" aria-hidden="true">·</span><span className="assignment-location">{a.locationName}</span></>}</span>)}</div>:<span className="assignment-empty">Sin accesos asignados</span>;
  return <><PageHeader title="Usuarios y roles" description={tab==="users"&&capacity.reason?capacity.reason:"Administra accesos, roles y alcance por local."}/><TabsBar action={<>{canManage&&<Button icon="plus" disabled={tab==="users"&&usersBlocked} title={tab==="users"?capacity.reason||undefined:undefined} onClick={create}>{tab==="users"?"Nuevo usuario":"Nuevo rol"}</Button>}{tab==="users"&&canManage&&capacity.canRead&&capacity.subscription.isError&&<Button kind="secondary" icon="refresh" onClick={()=>capacity.subscription.refetch()}>Reintentar</Button>}</>}><Tabs label="Usuarios y roles" value={tab} onChange={setTab} items={[{value:"users",label:"Usuarios",icon:"users",count:users.data?.total??0},{value:"roles",label:"Roles",icon:"lock",count:roles.data?.total??0}]}/></TabsBar>
- {tab==="users"?<section className="panel management standardized-management access-panel"><div className="toolbar"><SearchField value={q} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar por nombre o correo..." label="Buscar usuarios"/></div>{users.isLoading||capacity.canRead&&capacity.subscription.isLoading?<TableSkeleton columns={userColumns} label="Cargando usuarios"/>:users.isError?<ErrorState title="No pudimos cargar los usuarios" text={users.error.message} onRetry={()=>void users.refetch()}/>:!userItems.length?(q.trim()?<EmptyState icon="search" title="Sin coincidencias" text="Ningún usuario coincide con la búsqueda."/>:<EmptyState icon="users" title="Aún no hay usuarios" text="Registra el primer usuario para asignarle roles por local." action={canManage?<Button icon="plus" disabled={usersBlocked} title={capacity.reason||undefined} onClick={create}>Nuevo usuario</Button>:undefined}/>):<><DataTable label="Usuarios del local" containerClassName="hover-scroll"><thead><tr>{userColumns.map(column=><th key={column}>{column}</th>)}</tr></thead><tbody>{userItems.map((u,i)=><tr className={i%2?"alternate":""} key={u.id}><td><span className={`row-icon r${i%3}`}><Icon name="users"/></span><b>{u.fullName}</b><small>{u.email}</small></td><td><div className="assignment-chips">{u.assignments.map((a,n)=><span key={`${a.roleId}-${a.locationId}-${n}`}>{a.roleName}<small>{a.locationName}</small></span>)}</div></td><td><Status active={u.active}>{u.active?"Activo":"Inactivo"}</Status></td><td><div className="table-actions">{userActions(u)}</div></td></tr>)}</tbody></DataTable><div className="management-cards">{userItems.map(u=><article key={u.id}><header><span className="row-icon"><Icon name="users"/></span><div><b>{u.fullName}</b><small>{u.email}</small></div><Status active={u.active}>{u.active?"Activo":"Inactivo"}</Status></header><p>{u.assignments.map(a=>`${a.roleName} · ${a.locationName}`).join(", ")}</p><footer>{userActions(u)}</footer></article>)}</div></>}<Pagination page={page} size={size} total={users.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/></section>:<RolesTable items={roleItems} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} loading={roles.isLoading} error={roles.error?.message} retry={()=>void roles.refetch()} canManage={canManage} create={create} edit={setRoleDraft} changeStatus={setRoleTarget}/>} {userDraft&&(roles.isLoading||locations.isLoading||scope.isLoading?<RemoteModalSkeleton className="access-modal" label="Cargando accesos del usuario" title={userDraft.id?"Editar usuario":"Nuevo usuario"} close={()=>setUserDraft(null)}/>:scope.isError?<UserScopeError title={userDraft.id?"Editar usuario":"Nuevo usuario"} message={scope.error.message} retry={()=>void scope.refetch()} close={()=>setUserDraft(null)}/>:<UserDialog value={userDraft} roles={roleItems.filter(r=>r.active)} locations={(locations.data?.items??[]).filter(l=>l.active&&scopeLocations.some(s=>s.id===l.id))} scope={scopeLocations} busy={saveUser.isPending} close={()=>setUserDraft(null)} save={v=>saveUser.mutate(v)}/>)} {roleDraft&&(permissions.isLoading?<RemoteModalSkeleton className="role-editor-modal" label="Cargando permisos del rol" rows={8} title={roleDraft.name?.trim()||"Nuevo rol"} close={()=>setRoleDraft(null)}/>:<RoleDialog value={roleDraft} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} busy={saveRole.isPending} close={()=>setRoleDraft(null)} save={v=>saveRole.mutate(v)}/>)}<ConfirmDialog open={Boolean(userTarget)} title={userTarget?.active?"Desactivar usuario":"Activar usuario"} subject={userTarget?{label:"Usuario",name:userTarget.fullName}:undefined} description={userTarget?.active?"El usuario perderá acceso, pero se conservará su historial.":capacity.blocked?capacity.reason||"Comprobando el límite de usuarios…":"El usuario recuperará el acceso asignado."} tone={userTarget?.active?"danger":"success"} confirmLabel={userTarget?.active?"Desactivar":"Activar"} pending={userStatus.isPending} confirmDisabled={Boolean(userTarget&&!userTarget.active&&usersBlocked)} onCancel={()=>setUserTarget(null)} onConfirm={()=>userTarget&&(userTarget.active||!usersBlocked)&&userStatus.mutate(userTarget)}/><ConfirmDialog open={Boolean(roleTarget)} title={roleTarget?.active?"Desactivar rol":"Activar rol"} subject={roleTarget?{label:"Rol",name:roleTarget.name}:undefined} description="El cambio afecta las nuevas validaciones de acceso de sus usuarios." tone={roleTarget?.active?"danger":"success"} confirmLabel={roleTarget?.active?"Desactivar":"Activar"} pending={roleStatus.isPending} onCancel={()=>setRoleTarget(null)} onConfirm={()=>roleTarget&&roleStatus.mutate(roleTarget)}/></>;
+ {tab==="users"?<section className="panel management standardized-management access-panel"><div className="toolbar"><SearchField value={q} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar por nombre o correo…" label="Buscar usuarios"/>{q.trim()&&<Button kind="secondary" icon="close" onClick={()=>{setQ("");setPage(1)}}>Limpiar</Button>}{showQuota&&<span className={`access-quota${quotaReached?" is-reached":""}`} title={capacity.reason||undefined}><Icon name="users" size={14}/><span>{activeUsersUsage} de {maxUsers} activos</span></span>}</div>{users.isLoading||capacity.canRead&&capacity.subscription.isLoading?<TableSkeleton columns={userColumns} label="Cargando usuarios"/>:users.isError?<ErrorState title="No pudimos cargar los usuarios" text={users.error.message} onRetry={()=>void users.refetch()} retrying={users.isFetching}/>:!userItems.length?(q.trim()?<EmptyState icon="search" title="Sin coincidencias" text="Ningún usuario coincide con la búsqueda." action={<Button kind="secondary" icon="close" onClick={()=>{setQ("");setPage(1)}}>Limpiar búsqueda</Button>}/>:<EmptyState icon="users" title="Aún no hay usuarios" text="Registra el primer usuario para asignarle roles por local." action={canManage?<Button icon="plus" disabled={usersBlocked} title={capacity.reason||undefined} onClick={create}>Nuevo usuario</Button>:undefined}/>):<><DataTable label="Usuarios del local" containerClassName="hover-scroll"><thead><tr>{userColumns.map(column=><th key={column}>{column}</th>)}</tr></thead><tbody>{userItems.map((u,i)=><tr className={i%2?"alternate":""} key={u.id}><td><span className={`row-icon r${i%3}`}><Icon name="users"/></span><b>{u.fullName}</b><small>{u.email}</small></td><td>{renderAssignments(u)}</td><td><Status active={u.active}>{u.active?"Activo":"Inactivo"}</Status></td><td><div className="table-actions">{userActions(u)}</div></td></tr>)}</tbody></DataTable><div className="management-cards">{userItems.map(u=><article key={u.id}><header><span className="row-icon"><Icon name="users"/></span><div><b>{u.fullName}</b><small>{u.email}</small></div><Status active={u.active}>{u.active?"Activo":"Inactivo"}</Status></header>{renderAssignments(u)}<footer>{userActions(u)}</footer></article>)}</div></>}<Pagination page={page} size={size} total={users.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/></section>:<RolesTable items={roleItems} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} loading={roles.isLoading} error={roles.error?.message} retry={()=>void roles.refetch()} canManage={canManage} create={create} edit={setRoleDraft} changeStatus={setRoleTarget}/>} {userDraft&&(roles.isLoading||locations.isLoading||scope.isLoading?<RemoteModalSkeleton className="access-modal" label="Cargando accesos del usuario" title={userDraft.id?"Editar usuario":"Nuevo usuario"} close={closeUserDialog}/>:scope.isError?<UserScopeError title={userDraft.id?"Editar usuario":"Nuevo usuario"} message={scope.error.message} retry={()=>void scope.refetch()} close={closeUserDialog}/>:<UserDialog value={userDraft} active={editingUserActive} roles={roleItems.filter(r=>r.active)} locations={(locations.data?.items??[]).filter(l=>l.active&&scopeLocations.some(s=>s.id===l.id))} scope={scopeLocations} busy={saveUser.isPending} close={closeUserDialog} save={v=>saveUser.mutate(v)}/>)} {roleDraft&&(permissions.isLoading?<RemoteModalSkeleton className="role-editor-modal" label="Cargando permisos del rol" rows={8} title={roleDraft.name?.trim()||"Nuevo rol"} close={()=>setRoleDraft(null)}/>:<RoleDialog value={roleDraft} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} busy={saveRole.isPending} close={()=>setRoleDraft(null)} save={v=>saveRole.mutate(v)}/>)}<ConfirmDialog open={Boolean(userTarget)} title={userTarget?.active?"Desactivar usuario":"Activar usuario"} subject={userTarget?{label:"Usuario",name:userTarget.fullName}:undefined} description={userTarget?.active?"El usuario perderá acceso, pero se conservará su historial.":capacity.blocked?capacity.reason||"Comprobando el límite de usuarios…":"El usuario recuperará el acceso asignado."} tone={userTarget?.active?"danger":"success"} confirmLabel={userTarget?.active?"Desactivar":"Activar"} pending={userStatus.isPending} confirmDisabled={Boolean(userTarget&&!userTarget.active&&usersBlocked)} onCancel={()=>setUserTarget(null)} onConfirm={()=>userTarget&&(userTarget.active||!usersBlocked)&&userStatus.mutate(userTarget)}/><ConfirmDialog open={Boolean(roleTarget)} title={roleTarget?.active?"Desactivar rol":"Activar rol"} subject={roleTarget?{label:"Rol",name:roleTarget.name}:undefined} description="El cambio afecta las nuevas validaciones de acceso de sus usuarios." tone={roleTarget?.active?"danger":"success"} confirmLabel={roleTarget?.active?"Desactivar":"Activar"} pending={roleStatus.isPending} onCancel={()=>setRoleTarget(null)} onConfirm={()=>roleTarget&&roleStatus.mutate(roleTarget)}/></>;
 }
 
 function RolesTable({items,menuGroups,groups,loading,error,retry,canManage,create,edit,changeStatus}:{items:Role[];menuGroups:PermissionGroup[];groups:PermissionGroup[];loading:boolean;error?:string;retry:()=>void;canManage:boolean;create:()=>void;edit:(v:RoleDraft)=>void;changeStatus:(v:Role)=>void}){
@@ -76,13 +83,106 @@ function UserScopeError({title,message,retry,close}:{title:string;message:string
  return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal access-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="user-scope-error-title"><ModalHeader title={title} titleId="user-scope-error-title" onClose={close} closeLabel="Cerrar"/><ErrorState title="No pudimos cargar los locales que administras" text={message} onRetry={retry}/></Dialog></div>;
 }
 
-function UserDialog({value:initial,roles,locations,scope,busy,close,save}:{value:UserDraft;roles:Role[];locations:Location[];scope:AccessScope["locations"];busy:boolean;close:()=>void;save:(v:UserDraft)=>void}){
- const{register,control,handleSubmit,formState:{errors}}=useForm<UserDraft>({defaultValues:initial,resolver:userResolver,mode:"onSubmit",reValidateMode:"onChange"});
+function UserDialog({value:initial,active,roles,locations,scope,busy,close,save}:{value:UserDraft;active?:boolean;roles:Role[];locations:Location[];scope:AccessScope["locations"];busy:boolean;close:()=>void;save:(v:UserDraft)=>void}){
+ const{register,control,setValue,handleSubmit,formState:{errors,isDirty,isSubmitted}}=useForm<UserDraft>({defaultValues:initial,resolver:userResolver,mode:"onSubmit",reValidateMode:"onChange"});
  const assignments=useFieldArray({control,name:"assignments"});
  const rows=useWatch({control,name:"assignments"});
+ const[showPassword,setShowPassword]=useState(false);
+ const[confirmDiscard,setConfirmDiscard]=useState(false);
  // Roles que se pueden asignar en el local elegido: nunca más permisos que los propios.
  const rolesFor=(locationId:string)=>{const allowed=scope.find(l=>l.id===locationId)?.assignableRoleIds;return allowed?roles.filter(r=>allowed.includes(r.id)):[]};
- return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal access-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title"><ModalHeader title={initial.id?"Editar usuario":"Nuevo usuario"} titleId="user-dialog-title" onClose={close} busy={busy} closeLabel="Cerrar"/><form onSubmit={handleSubmit(values=>save(values))} noValidate><div className="access-form"><FormSection icon="user" title="Datos de acceso" bare><div className="form-grid"><FormField label="Nombre completo" error={errors.fullName?.message}><Input autoFocus maxLength={180} {...register("fullName")}/></FormField><FormField label="Correo electrónico" help="Será su usuario de acceso." error={errors.email?.message}><Input icon="mail" type="email" inputMode="email" autoComplete="off" {...register("email")}/></FormField><FormField className="span-2" label={initial.id?"Nueva contraseña":"Contraseña temporal"} optional={Boolean(initial.id)} help="Mínimo 8 caracteres." error={errors.password?.message}><Input type="password" autoComplete="new-password" {...register("password")}/></FormField></div></FormSection><section><div className="access-section-title"><h3 className="form-section-title"><IconTile name="key" tone="digital" size="sm"/>Roles por local</h3><Button kind="ghost" icon="plus" onClick={()=>assignments.append({roleId:rolesFor(locations[0]?.id??"")[0]?.id??"",locationId:locations[0]?.id??""})}>Agregar acceso</Button></div>{errors.assignments?.root?.message&&<small className="field-error" role="alert">{errors.assignments.root.message}</small>}{assignments.fields.map((field,i)=><div className="assignment-row" key={field.id}><FormField label="Rol" error={errors.assignments?.[i]?.roleId?.message}><Select {...register(`assignments.${i}.roleId`)}><option value="">Seleccionar</option>{rolesFor(rows?.[i]?.locationId??field.locationId).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</Select></FormField><FormField label="Local" error={errors.assignments?.[i]?.locationId?.message}><Select {...register(`assignments.${i}.locationId`)}><option value="">Seleccionar</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</Select></FormField><RowActionButton action="remove" disabled={assignments.fields.length===1} onClick={()=>assignments.remove(i)}/></div>)}</section></div><ModalFooter><Button kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></form></Dialog></div>
+ const hasErrors=Object.keys(errors).length>0;
+ const removable=assignments.fields.length>1;
+ function requestClose(){
+  if(busy)return;
+  if(isDirty){setConfirmDiscard(true);return}
+  close();
+ }
+ function addAssignment(){
+  const used=new Set((rows??[]).map(row=>`${row.roleId}@${row.locationId}`));
+  for(const location of locations){
+   for(const role of rolesFor(location.id)){
+    if(!used.has(`${role.id}@${location.id}`)){
+     assignments.append({roleId:role.id,locationId:location.id});
+     return;
+    }
+   }
+  }
+  const fallbackLocation=locations[0]?.id??"";
+  assignments.append({roleId:rolesFor(fallbackLocation)[0]?.id??"",locationId:fallbackLocation});
+ }
+ function handleLocationChange(index:number,nextLocationId:string){
+  const allowed=rolesFor(nextLocationId);
+  const currentRoleId=rows?.[index]?.roleId??"";
+  if(currentRoleId&&!allowed.some(role=>role.id===currentRoleId)){
+   setValue(`assignments.${index}.roleId`,allowed[0]?.id??"",{shouldDirty:true,shouldValidate:isSubmitted});
+  }
+ }
+ const submit=handleSubmit(values=>save(values));
+ return <><div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal access-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" aria-busy={busy||undefined}>
+  <ModalHeader title={initial.id?"Editar usuario":"Nuevo usuario"} titleId="user-dialog-title" onClose={requestClose} busy={busy} closeLabel="Cerrar"/>
+  <ModalForm onSubmit={submit} noValidate inert={busy}>
+   <ModalBody className="access-modal-body">
+    <div className="form-sections-flow access-form-flow">
+     <FormSection icon="user" tone="primary" title="Datos de acceso" bare>
+      <div className="form-grid">
+       <FormField className="span-2" label="Nombre completo" error={errors.fullName?.message}>
+        <Input icon="user" maxLength={180} placeholder="Ej. Ana Morales" {...register("fullName")}/>
+       </FormField>
+       <FormField label="Correo electrónico" help="Será su usuario de acceso." error={errors.email?.message}>
+        <Input icon="mail" type="email" inputMode="email" autoComplete="off" placeholder="ana@restaurante.pe" {...register("email")}/>
+       </FormField>
+       <FormField label={initial.id?"Nueva contraseña":"Contraseña temporal"} optional={Boolean(initial.id)} help={initial.id?"Déjala vacía para conservar la actual.":"Mínimo 8 caracteres."} error={errors.password?.message}>
+        <span className="ds-input-shell has-leading-icon access-password-shell">
+         <Icon name="lock" size={16}/>
+         <input className="ds-input" type={showPassword?"text":"password"} autoComplete="new-password" placeholder={initial.id?"Sin cambios":"Mínimo 8 caracteres"} aria-invalid={Boolean(errors.password)||undefined} {...register("password")}/>
+         <button type="button" className="access-password-toggle" aria-label={showPassword?"Ocultar contraseña":"Mostrar contraseña"} aria-pressed={showPassword} disabled={busy} onClick={()=>setShowPassword(visible=>!visible)}>
+          <Icon name={showPassword?"eyeOff":"eye"} size={16}/>
+         </button>
+        </span>
+       </FormField>
+      </div>
+     </FormSection>
+
+     <section className="form-section access-assignments-section">
+      <div className="access-section-head">
+       <h3 className="form-section-title"><IconTile name="key" tone="primary" size="sm"/>Roles por local</h3>
+       <Button kind="secondary" icon="plus" disabled={busy||!locations.length} onClick={addAssignment}>Agregar acceso</Button>
+      </div>
+      {!locations.length&&<InlineNotice tone="warning">No administras locales activos para asignar accesos.</InlineNotice>}
+      {errors.assignments?.root?.message&&<InlineNotice tone="danger">{errors.assignments.root.message}</InlineNotice>}
+      <div className="assignment-list">
+       {assignments.fields.map((field,i)=>{
+        const locationField=register(`assignments.${i}.locationId`,{onChange:event=>handleLocationChange(i,event.target.value)});
+        return <div className={`assignment-row${removable?" is-removable":""}`} key={field.id}>
+         <FormField label="Rol" error={errors.assignments?.[i]?.roleId?.message}>
+          <Select {...register(`assignments.${i}.roleId`)}>
+           <option value="">Seleccionar</option>
+           {rolesFor(rows?.[i]?.locationId??field.locationId).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+          </Select>
+         </FormField>
+         <FormField label="Local" error={errors.assignments?.[i]?.locationId?.message}>
+          <Select {...locationField}>
+           <option value="">Seleccionar</option>
+           {locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+          </Select>
+         </FormField>
+         {removable&&<RowActionButton className="assignment-remove" action="remove" label="Quitar acceso" onClick={()=>assignments.remove(i)}/>}
+        </div>;
+       })}
+      </div>
+     </section>
+
+     {isSubmitted&&hasErrors&&<InlineNotice tone="danger">Revisa los campos marcados antes de guardar.</InlineNotice>}
+    </div>
+   </ModalBody>
+   <ModalFooter status={initial.id&&typeof active==="boolean"?<Status active={active}>{active?"Activo":"Inactivo"}</Status>:undefined}>
+    <Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button>
+    <Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
+   </ModalFooter>
+  </ModalForm>
+ </Dialog></div>
+ <ConfirmDialog open={confirmDiscard} title="¿Descartar los cambios?" description="Los datos que ingresaste no se guardarán." confirmLabel="Descartar" onCancel={()=>setConfirmDiscard(false)} onConfirm={()=>{setConfirmDiscard(false);close()}}/></>;
 }
 
 function RoleDialog({value:initial,menuGroups,groups,busy,close,save}:{value:RoleDraft;menuGroups:PermissionGroup[];groups:PermissionGroup[];busy:boolean;close:()=>void;save:(v:RoleDraft)=>void}){

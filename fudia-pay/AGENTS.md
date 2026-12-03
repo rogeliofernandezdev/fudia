@@ -42,5 +42,7 @@ las revise y confirme. Sin ventas, inventario, carta, administración ni cobros.
     (`ANDROID|IOS`); la versión iOS no existe y no debe asumirse que la captura
     de notificaciones podrá replicarse en ella.
 13. Antes de cerrar un cambio: `gradlew :app:testDebugUnitTest` y, si hay
-    dispositivo o emulador disponible, `gradlew :app:assembleDebug`.
+    dispositivo o emulador disponible, `gradlew :app:assembleDebug`. Ambos
+    requieren `-PfoodsApiUrl=https://tu-api-real/`, del mismo entorno que la
+    web que genera el QR. No usar servidores de ejemplo; ver README.
 14. Preparación para iOS: backend y contratos primero; no desarrollar la app.

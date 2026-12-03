@@ -35,11 +35,15 @@ class PairingViewModel @Inject constructor(
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
 
+    fun retryScan() {
+        if (!_state.value.pairing && !_state.value.done) _state.value = State()
+    }
+
     fun pair(code: String) {
         val clean = code.trim()
         if (_state.value.pairing) return
         if (!Regex("^[a-f0-9]{32}$").matches(clean)) {
-            _state.value = State(error = "El QR no contiene un código de vinculación válido.")
+            _state.value = State(error = "Este QR no es de vinculación. Usa el de «Vincular dispositivo» en tu local.")
             return
         }
         _state.value = State(pairing = true)
