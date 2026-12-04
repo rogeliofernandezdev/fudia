@@ -1017,9 +1017,15 @@ de la foto: «Quedan N» o «Pocas unidades» en `warning-50`/`warning-800`, y �
 «Fuera de horario» en `danger-50`/`danger-700`; la tarjeta agotada atenúa foto y precio.
 Debajo, nombre en seminegrita, descripción de Carta y productos en `ink-500` acotada a
 2 líneas (los menús muestran «N elecciones») y un pie con el precio en negrita y la acción.
-La rejilla usa columnas de 208 px mínimo en escritorio y de 160 px desde 900 px (2
-columnas en 390–427 px). El pie se apila por container query cuando la tarjeta mide menos
-de 15 rem: precio arriba y acción a todo el ancho, siempre con áreas de 44 px. Las
+La rejilla usa columnas de 176 px mínimo en escritorio (tarjetas angostas y verticales, no
+cuadradas: unas 5 por fila en una pantalla de 1536 px) y de 160 px desde 900 px (2
+columnas en 390–427 px). En escritorio precio y acción van en una fila, como la
+referencia: «+ Agregar» y el contador son compactos (36 px de alto, círculos de 28 px) y
+un `::after` extiende su área táctil a 44 px; si un precio largo no cabe, la acción baja
+alineada a la derecha. En móvil se mantiene la misma estructura: cuando la tarjeta mide
+menos de 12,5 rem (2 columnas en 390–427 px), por container query el padding baja a 10 px,
+el precio a 14 px y píldora y contador a 32 px (círculos de 24 px, texto 12 px), sin
+apilar; el área táctil sigue en 44 px. Las
 tarjetas de una misma fila comparten altura y el pie queda alineado abajo.
 La cantidad se acota a las existencias informadas por la carta (`remaining`: porciones
 del día o inventario físico) más lo ya reservado por el pedido guardado que se edita;

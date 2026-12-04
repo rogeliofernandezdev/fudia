@@ -43,7 +43,7 @@
 .cmd-list-scroll{flex:1 1 auto;min-height:0;padding:var(--space-4) var(--space-6) var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--cloud-25)}
 /* Carta en tarjetas verticales (2026-12-04, opción D): foto arriba a sangre, nombre, descripción
    de 2 líneas y pie con precio y acción. El pie se apila cuando la tarjeta es angosta (container query). */
-.cmd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--size-208)),1fr));align-items:stretch;gap:var(--space-3);margin:0;padding:0;list-style:none}
+.cmd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--size-176)),1fr));align-items:stretch;gap:var(--space-3);margin:0;padding:0;list-style:none}
 .cmd-list>li:not(.cmd-item){min-width:0;display:flex}
 .cmd-list+.cmd-list{margin-top:var(--space-3)}
 .cmd-item{container-type:inline-size;width:100%;min-width:0;display:flex;flex-direction:column;padding:0;overflow:hidden;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);color:var(--ink-950);text-align:left}
@@ -64,19 +64,33 @@
 .cmd-item-copy{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-3)}
 .cmd-item-copy>strong{min-width:0;font-size:var(--font-size-base);font-weight:var(--weight-semibold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
 .cmd-item-description{display:-webkit-box;margin:0;overflow:hidden;color:var(--ink-500);font-size:var(--font-size-xs);font-weight:var(--weight-medium);line-height:var(--line-height-snug);-webkit-line-clamp:2;-webkit-box-orient:vertical;line-clamp:2}
-.cmd-item-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-top:auto;padding-top:var(--space-2)}
+.cmd-item-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);margin-top:auto;padding-top:var(--space-2)}
 .cmd-item-price{min-width:0;color:var(--ink-950);font-size:var(--font-size-base);font-weight:var(--weight-bold);line-height:var(--size-20);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmd-item.unavailable .cmd-item-price,.cmd-item:disabled .cmd-item-price{color:var(--ink-500)}
-.cmd-item-action{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1-5);height:var(--size-44);padding:0 var(--space-4);border:0;border-radius:var(--radius-pill);background:var(--primary-600);color:var(--surface);font:inherit;font-size:var(--font-size-sm);font-weight:var(--weight-semibold);white-space:nowrap;cursor:pointer;touch-action:manipulation}
+/* Precio y acción en una fila (2026-12-04): píldora y contador compactos de 36 px; ::after extiende el área táctil a 44 px. */
+.cmd-item-action{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);height:var(--size-36);margin-inline-start:auto;padding:0 var(--space-3);border:0;border-radius:var(--radius-pill);background:var(--primary-600);color:var(--surface);font:inherit;font-size:var(--font-size-sm);font-weight:var(--weight-semibold);white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.cmd-item-action::after{content:"";position:absolute;inset:calc((var(--size-44) - var(--size-36)) / -2) 0}
+.cmd-item-foot>.ds-stepper{margin-inline-start:auto;grid-template-columns:var(--size-36) minmax(var(--size-20),auto) var(--size-36);height:var(--size-36)}
+.cmd-item-foot>.ds-stepper>.ds-stepper-button{position:relative;padding:var(--space-1)}
+.cmd-item-foot>.ds-stepper>.ds-stepper-button::after{content:"";position:absolute;inset:calc((var(--size-44) - var(--size-36)) / -2)}
 .cmd-item-action.choose{background:var(--primary-100);color:var(--primary-700)}
 .cmd-item-combo .cmd-item-action.choose{background:var(--digital-100);color:var(--digital-700)}
 .cmd-item-count{display:grid;place-items:center;min-width:var(--size-20);height:var(--size-20);padding:0 var(--space-1);border-radius:var(--radius-pill);background:var(--surface);font-size:var(--font-size-xs);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-none)}
 .cmd-item-action:disabled,.cmd-item:disabled .cmd-item-action{background:var(--cloud-100);color:var(--ink-400);cursor:not-allowed}
 .cmd-item-action:active:not(:disabled){background-color:var(--primary-700)}
 .cmd-item-action.choose:active:not(:disabled){background-color:var(--primary-200)}
-@container (width<15rem){
-  .cmd-item-foot{flex-direction:column;align-items:stretch}
-  .cmd-item-foot>.ds-stepper{grid-template-columns:var(--size-44) minmax(var(--size-24),1fr) var(--size-44)}
+/* Tarjetas angostas (móvil, 2 columnas): misma fila precio + acción, en tamaño compacto (32 px, círculos de 24 px);
+   el ::after mantiene el área táctil de 44 px. */
+@container (width<12.5rem){
+  .cmd-item-copy{padding:var(--space-2-5)}
+  .cmd-item-foot{gap:var(--space-1-5)}
+  .cmd-item-price{font-size:var(--font-size-sm)}
+  .cmd-item-action{height:var(--size-32);padding:0 var(--space-2-5);gap:var(--space-0-5);font-size:var(--font-size-xs)}
+  .cmd-item-action>svg{width:var(--size-14);height:var(--size-14)}
+  .cmd-item-action::after{inset:calc((var(--size-44) - var(--size-32)) / -2) 0}
+  .cmd-item-foot>.ds-stepper{grid-template-columns:var(--size-32) minmax(var(--size-16),auto) var(--size-32);height:var(--size-32)}
+  .cmd-item-foot>.ds-stepper>.ds-stepper-button::after{inset:calc((var(--size-44) - var(--size-32)) / -2)}
+  .cmd-item-foot>.ds-stepper>.ds-stepper-value{font-size:var(--font-size-sm)}
 }
 .cmd-list-sentinel{height:var(--size-1)}
 .cmd-load-more{display:flex;margin:var(--space-4) auto 0}
