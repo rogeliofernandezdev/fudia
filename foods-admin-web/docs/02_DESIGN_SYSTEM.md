@@ -2014,6 +2014,13 @@ el aviso compartido explica que el margen cubre solo ventas con costo conocido.
 Merma y consumo del personal se informan aparte. No se introducen colores de
 estado ni variantes locales nuevas.
 
+Los indicadores de Rentabilidad concentran sus acentos en ventas (`primary`),
+margen conocido no negativo (`brand`) y ventas sin costo registrado (`warning`
+solo cuando existen líneas sin costo). Costo registrado, devoluciones y merma
+usan `neutral`. El margen desconocido también es neutro y el negativo usa
+`danger`. Se reutilizan los tonos suaves de `IconTile`, con cifras oscuras;
+no se tiñen tarjetas completas ni se modifican los estados de pedidos o pagos.
+
 Los nombres largos de producto se envuelven dentro de 240 px en escritorio y
 160 px en móvil; la primera columna no debe ocultar las cifras al desplazar
 la tabla. En móvil, los campos con icono de Informes reservan una envoltura

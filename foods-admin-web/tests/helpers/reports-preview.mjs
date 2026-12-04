@@ -35,7 +35,8 @@ await build({stdin:{contents:`import React from 'react';import {createRoot} from
 const cssFiles=(await readdir(resolve(root,".next/static/css"))).filter(file=>file.endsWith('.css'));
 const css=(await Promise.all(cssFiles.map(file=>readFile(resolve(root,".next/static/css",file),'utf8')))).join('\n').replaceAll('.report-','.report-previous-')+'\n'+await readFile(resolve(root,'src/modules/reports/presentation/reports.css'),'utf8');
 const media=await readdir(resolve(root,".next/static/media"));
-const font=media.find(file=>file.endsWith('.woff2')&&css.includes(file));
+const latinFace=css.match(/@font-face\{[^}]*font-family:Plus Jakarta Sans;[^}]*unicode-range:u\+00[^}]*\}/i)?.[0];
+const font=latinFace?.match(/\/([^/()]+\.woff2)/)?.[1]??media.find(file=>file.endsWith('.woff2')&&css.includes(file));
 const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/bundle.js'){res.setHeader('content-type','text/javascript');res.end(await readFile(resolve(output,'bundle.js')));return}

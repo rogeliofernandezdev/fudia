@@ -20,9 +20,9 @@ export function ProfitabilityReportView({report, meta}: {report: ProfitabilityRe
   return <div className="report-content-stack">
     <div className="report-kpi-grid">
       <StatCard icon="sales" tone="primary" label="Ventas de productos" value={f.money(s.salesNet)} meta="Después de devoluciones · sin delivery ni propinas"/>
-      <StatCard icon="stock" tone="teal" label="Costo registrado" value={s.costedLines ? f.money(s.recordedCost) : "—"} meta="Costo guardado al registrar cada producto"/>
-      <StatCard icon="sales" tone="brand" label="Margen con costo conocido" value={f.money(s.grossMargin)} meta={s.marginPercent == null ? "Sin base suficiente para calcular el porcentaje" : `${percent(s.marginPercent)} sobre las ventas con costo`}/>
-      <StatCard icon="dish" tone="indigo" label="Ventas sin costo" value={f.money(s.uncostedSales)} meta={`${s.uncostedLines} ${s.uncostedLines === 1 ? "línea" : "líneas"} sin costo histórico completo`}/>
+      <StatCard icon="stock" tone="neutral" label="Costo registrado" value={s.costedLines ? f.money(s.recordedCost) : "—"} meta="Costo guardado al registrar cada producto"/>
+      <StatCard icon="sales" tone={s.grossMargin == null ? "neutral" : Number(s.grossMargin) < 0 ? "danger" : "brand"} label="Margen con costo conocido" value={f.money(s.grossMargin)} meta={s.marginPercent == null ? "Sin base suficiente para calcular el porcentaje" : `${percent(s.marginPercent)} sobre las ventas con costo`}/>
+      <StatCard icon="dish" tone={s.uncostedLines > 0 ? "warning" : "neutral"} label="Ventas sin costo" value={f.money(s.uncostedSales)} meta={`${s.uncostedLines} ${s.uncostedLines === 1 ? "línea" : "líneas"} sin costo histórico completo`}/>
     </div>
 
     {s.uncostedLines > 0 && <InlineNotice tone="warning" title="El margen cubre solo las ventas con costo conocido">
@@ -49,11 +49,8 @@ export function ProfitabilityReportView({report, meta}: {report: ProfitabilityRe
     </section>
 
     <div className="report-split-grid">
-      <StatCard icon="undo" tone="teal" label="Devoluciones de productos" value={f.money(s.refunds)} meta="Reducen las ventas en la fecha de devolución"/>
-      <StatCard icon="stock" tone="indigo" label="Merma de preparaciones" value={f.money(s.wasteCost)} meta={`Consumo del personal: ${f.money(s.staffCost)} · lotes cerrados en el periodo`}/>
+      <StatCard icon="undo" tone="neutral" label="Devoluciones de productos" value={f.money(s.refunds)} meta="Reducen las ventas en la fecha de devolución"/>
+      <StatCard icon="stock" tone="neutral" label="Merma de preparaciones" value={f.money(s.wasteCost)} meta={`Consumo del personal: ${f.money(s.staffCost)} · lotes cerrados en el periodo`}/>
     </div>
-    <InlineNotice title="Cómo leer este informe">
-      La venta se cuenta al completar el cobro del pedido. Los importes conservan los impuestos del precio de venta; el margen descuenta el costo de productos y no representa utilidad neta. Las devoluciones de dinero no revierten ese costo. Mermas y consumo del personal se muestran aparte, sin descontarlos nuevamente del margen.
-    </InlineNotice>
   </div>;
 }
