@@ -144,7 +144,8 @@ La vertical de **Gastos** está cerrada para su alcance actual:
 
 **Importante:** desde el 2026-11-22 el módulo `costos` se llama **Gastos**
 (categoría Operación, pestaña «Gastos» de Caja) y cubre solo los gastos. El
-costeo y la rentabilidad siguen pendientes (ver P1).
+costeo completo sigue pendiente; Informes incorpora rentabilidad comercial
+por local con costos históricos (ver P1).
 
 ---
 
@@ -154,7 +155,7 @@ costeo y la rentabilidad siguen pendientes (ver P1).
 
 | Módulo | Clave | Estado | Observación |
 | --- | --- | --- | --- |
-| Reportes | `reportes` | 🟢 Ready / activable | Existe como módulo activo del MVP. Requiere auditoría de cierre y deberá incorporar resultados de costeo/rentabilidad. |
+| Reportes | `reportes` | 🟢 Ready / activable | Incluye rentabilidad comercial por local con costos históricos (P1). Auditoría de cierre pendiente. |
 
 ### Operación
 
@@ -327,6 +328,17 @@ cada cobro se elige Sin comprobante, Boleta o Factura. Detalle en
 
 ### P1 — Costeo real y rentabilidad
 
+Implementación 2026-12-03: **Informes → Rentabilidad**, por el local activo de
+la barra superior, sin otro selector de local ni consolidado de empresa.
+Incluye ventas de productos, costos históricos por línea, margen con costo
+conocido, ventas sin costo, productos/categorías y pérdidas de lotes aparte;
+exporta Excel y PDF. La migración 000178 registra costos al crear las líneas,
+sin reconstruir ventas antiguas con costos actuales. Acceso por permisos de
+ventas/inventario y módulos efectivos de Reportes, Recetas e Inventario.
+Definiciones y límites en
+[`foods-backend/docs/22_PROFITABILITY_REPORT.md`](../foods-backend/docs/22_PROFITABILITY_REPORT.md).
+Esta entrega no cierra el costeo teórico vs. real ni la utilidad neta contable.
+
 Costeo y rentabilidad (hoy `costos` cubre solo Gastos):
 
 - costo de insumos;
@@ -340,8 +352,8 @@ Costeo y rentabilidad (hoy `costos` cubre solo Gastos):
 - gastos operativos ya implementados;
 - rentabilidad por producto, categoría, local y periodo.
 
-Falta decidir si el costeo amplía el módulo `costos` (Gastos) o es un módulo
-propio de Inteligencia.
+El análisis de rentabilidad vive en Informes. `costos` conserva el alcance de
+Gastos; no se crea otro módulo comercial para este reporte.
 
 ### P2 — Reportes consolidados
 

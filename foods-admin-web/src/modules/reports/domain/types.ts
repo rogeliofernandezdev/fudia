@@ -1,4 +1,5 @@
 export type ReportKey =
+  | "profitability"
   | "sales"
   | "products"
   | "waiters"
@@ -377,6 +378,7 @@ export interface CustomersFiscalReport {
 }
 
 export interface ReportEnvelope {
+  profitability?: ProfitabilityReport;
   meta: ReportMeta;
   sales?: SalesReport;
   products?: ProductsReport;
@@ -385,4 +387,23 @@ export interface ReportEnvelope {
   cancellations?: CancellationsReport;
   inventory?: InventoryReport;
   customersFiscal?: CustomersFiscalReport;
+}
+
+export interface ProfitabilityRow {
+  name: string;
+  categoryName: string;
+  quantity: string;
+  salesNet: string;
+  refunds: string;
+  costedSales: string;
+  recordedCost: string;
+  grossMargin: string | null;
+  marginPercent: number | null;
+  uncostedSales: string;
+  uncostedLines: number;
+}
+export interface ProfitabilityReport {
+  summary: Omit<ProfitabilityRow, "name" | "categoryName" | "quantity"> & {productCount: number; costedLines: number; wasteCost: string; staffCost: string};
+  products: ProfitabilityRow[];
+  categories: ProfitabilityRow[];
 }

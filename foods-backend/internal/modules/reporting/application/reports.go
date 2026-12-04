@@ -10,6 +10,7 @@ import (
 )
 
 type ReportsRepository interface {
+	ProfitabilityReport(context.Context, requestscope.Scope, domain.ReportMeta) (domain.ProfitabilityReport, error)
 	ReportCapabilities(context.Context, requestscope.Scope) (domain.ReportCapabilities, error)
 	ReportMeta(context.Context, requestscope.Scope, domain.ReportFilter) (domain.ReportMeta, error)
 	SalesReport(context.Context, requestscope.Scope, domain.ReportMeta, map[string]string) (domain.SalesReport, error)
@@ -73,6 +74,12 @@ func (s *Service) Report(ctx context.Context, scope requestscope.Scope, rawKey, 
 	}
 
 	switch filter.Key {
+	case domain.ReportProfitability:
+		report, err := s.reports.ProfitabilityReport(tx.Context(), scope, meta)
+		if err != nil {
+			return out, apperror.New(apperror.Unavailable, "reports_unavailable", "No pudimos generar el informe de rentabilidad.")
+		}
+		out.Profitability = &report
 	case domain.ReportSales:
 		report, err := s.reports.SalesReport(tx.Context(), scope, meta, labels)
 		if err != nil {

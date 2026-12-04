@@ -1006,10 +1006,10 @@ paths:
     get:
       operationId: getAdminReport
       summary: Consulta un informe operativo o contable del local activo por rango de fechas
-      description: "Exige dashboard.read y valida permisos y módulos activos del plan por tipo de informe (sales, products, waiters, cash, cancellations, inventory, customers_fiscal). El rango máximo por consulta es de 366 días y corre en transacción de solo lectura RepeatableRead. La concurrencia está limitada por instancia para proteger las operaciones; espera hasta 250 ms por capacidad y ejecuta hasta 10 s."
+      description: "Exige dashboard.read y valida permisos y módulos activos del plan por tipo de informe (sales, profitability, products, waiters, cash, cancellations, inventory, customers_fiscal). El rango máximo por consulta es de 366 días y corre en transacción de solo lectura RepeatableRead. La concurrencia está limitada por instancia para proteger las operaciones; espera hasta 250 ms por capacidad y ejecuta hasta 10 s."
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: reportKey, in: path, required: true, schema: { type: string, enum: [sales, products, waiters, cash, cancellations, inventory, customers_fiscal] } }
+        - { name: reportKey, in: path, required: true, schema: { type: string, enum: [sales, profitability, products, waiters, cash, cancellations, inventory, customers_fiscal] } }
         - { name: from, in: query, required: false, schema: { type: string, format: date }, description: "Fecha inicial AAAA-MM-DD en zona horaria del local (por defecto hoy)" }
         - { name: to, in: query, required: false, schema: { type: string, format: date }, description: "Fecha final AAAA-MM-DD en zona horaria del local (por defecto hoy)" }
         - { name: channel, in: query, required: false, schema: { type: string, enum: [salon, recojo, delivery, whatsapp] }, description: "Filtro opcional de canal comercial para informes de ventas, productos, mozos y anulaciones" }
@@ -4165,11 +4165,50 @@ components:
         salesByChannel: { type: array, items: { $ref: "#/components/schemas/DashboardBreakdown" } }
         salesByPaymentMethod: { type: array, items: { $ref: "#/components/schemas/DashboardBreakdown" } }
         salesByCategory: { type: array, items: { $ref: "#/components/schemas/DashboardCategorySale" } }
+    ProfitabilityRow:
+      type: object
+      required: [name, categoryName, quantity, salesNet, refunds, costedSales, recordedCost, grossMargin, marginPercent, uncostedSales, uncostedLines]
+      properties:
+        name: { type: string }
+        categoryName: { type: string }
+        quantity: { type: string }
+        salesNet: { type: string, description: Venta de productos menos devoluciones; conserva los impuestos del precio y excluye delivery y propinas }
+        refunds: { type: string }
+        costedSales: { type: string, description: Venta neta con costo histórico completo }
+        recordedCost: { type: string }
+        grossMargin: { type: [string, 'null'], description: Ventas con costo menos costo registrado; null cuando no hay costos completos }
+        marginPercent: { type: [number, 'null'], description: Margen dividido entre ventas con costo; null si la base no es positiva }
+        uncostedSales: { type: string }
+        uncostedLines: { type: integer, minimum: 0 }
+    ProfitabilitySummary:
+      type: object
+      required: [productCount, salesNet, refunds, costedSales, recordedCost, grossMargin, marginPercent, uncostedSales, uncostedLines, costedLines, wasteCost, staffCost]
+      properties:
+        salesNet: { type: string }
+        refunds: { type: string }
+        costedSales: { type: string }
+        recordedCost: { type: string }
+        grossMargin: { type: [string, 'null'] }
+        marginPercent: { type: [number, 'null'] }
+        uncostedSales: { type: string }
+        uncostedLines: { type: integer, minimum: 0 }
+        productCount: { type: integer, minimum: 0, description: Total de productos; ranking limitado a 200 y totales completos }
+        costedLines: { type: integer, minimum: 0 }
+        wasteCost: { type: string, description: Merma de lotes cerrados en el periodo; informativa y separada del margen }
+        staffCost: { type: string, description: Consumo del personal de lotes cerrados en el periodo }
+    ProfitabilityReport:
+      type: object
+      description: "Rentabilidad comercial del local de sesión. Exige reportes, recetas e inventario y permisos orders.read e inventory.read, además de dashboard.read. Reconoce productos al primer cobro completo y devoluciones en su propia fecha, sin revertir costos por devolver dinero. Excluye pedidos cancelados. Usa costos capturados transaccionalmente por línea (migración 178); no revaloriza ventas antiguas ni supone costo cero. No es utilidad neta ni descuenta gastos o impuestos; mermas de lotes se informan aparte. No admite filtro de canal."
+      required: [summary, products, categories]
+      properties:
+        summary: { $ref: "#/components/schemas/ProfitabilitySummary" }
+        products: { type: array, items: { $ref: "#/components/schemas/ProfitabilityRow" } }
+        categories: { type: array, items: { $ref: "#/components/schemas/ProfitabilityRow" } }
     BusinessReportMeta:
       type: object
       required: [reportKey, from, to, timezone, country, currency, currencySymbol, currencyPosition, currencyDecimals, organizationName, locationName, generatedAt]
       properties:
-        reportKey: { type: string, enum: [sales, products, waiters, cash, cancellations, inventory, customers_fiscal] }
+        reportKey: { type: string, enum: [sales, profitability, products, waiters, cash, cancellations, inventory, customers_fiscal] }
         from: { type: string, format: date }
         to: { type: string, format: date }
         channel: { type: string }
@@ -4187,6 +4226,7 @@ components:
       required: [meta]
       properties:
         meta: { $ref: "#/components/schemas/BusinessReportMeta" }
+        profitability: { $ref: "#/components/schemas/ProfitabilityReport" }
         sales: { type: object, description: "Bloque presente cuando reportKey=sales" }
         products: { type: object, description: "Bloque presente cuando reportKey=products" }
         waiters: { type: object, description: "Bloque presente cuando reportKey=waiters" }

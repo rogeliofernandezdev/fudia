@@ -211,6 +211,9 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 	if quantityErr := a.stock.ApplyRecipeUsageDelta(tx.Context(), s, o.ID, recipeUsage); quantityErr != nil {
 		return result, quantityErr
 	}
+	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, o.ID); costErr != nil {
+		return result, costErr
+	}
 	_, err = a.repo.AddOrderTotal(tx.Context(), s, o, added)
 	if err == nil {
 		err = a.repo.SyncServiceStatus(tx.Context(), s, o.ID)

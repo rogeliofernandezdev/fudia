@@ -1,5 +1,6 @@
 "use client";
 
+import {ProfitabilityReportView} from "./profitability-report";
 import {useState} from "react";
 import {
   DataTable,
@@ -106,6 +107,8 @@ function BreakdownCard({
 export function ReportBody({envelope}: {envelope: ReportEnvelope}) {
   const {meta} = envelope;
   switch (meta.reportKey) {
+    case "profitability":
+      return envelope.profitability ? <ProfitabilityReportView report={envelope.profitability} meta={meta}/> : null;
     case "sales":
       return envelope.sales ? <SalesReportView report={envelope.sales} meta={meta}/> : null;
     case "products":

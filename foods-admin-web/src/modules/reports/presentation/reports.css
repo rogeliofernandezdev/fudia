@@ -57,6 +57,7 @@
 .report-stacked-cell{display:grid;gap:var(--space-0-5);min-width:0}
 .report-stacked-cell>strong{color:var(--ink-950);font-size:var(--font-size-sm);font-weight:var(--table-primary-weight)}
 .report-stacked-cell>span{color:var(--ink-500);font-size:var(--font-size-xs)}
+.report-profitability-product{max-width:var(--size-240);white-space:normal;overflow-wrap:anywhere}
 .report-empty-panel{padding:var(--space-6) var(--space-5)}
 
 @media(max-width:1200px){
@@ -70,6 +71,9 @@
 }
 
 @media(max-width:600px){
+ /* Los campos con icono reservan 2 px de borde; su control interior conserva 44 px. */
+ .reports-page .ds-input-shell{--control-height:calc(var(--size-44) + var(--size-2))}
+ .report-profitability-product{max-width:var(--size-160)}
  .report-filters-panel{padding:var(--space-3-5) var(--space-4)}
  .report-controls-row>.form-field{flex:1 1 100%}
  .report-custom-dates{grid-template-columns:minmax(0,1fr)}

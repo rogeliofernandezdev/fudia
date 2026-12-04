@@ -1,0 +1,2 @@
+DROP INDEX order_items_profitability_created_idx;
+DROP TABLE order_item_cost_snapshots;

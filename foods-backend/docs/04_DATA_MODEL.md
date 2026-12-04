@@ -1,5 +1,12 @@
 # Modelo de datos
 
+Costos históricos de ventas (migración 000178):
+`order_item_cost_snapshots` referencia una línea del pedido y su empresa/local,
+guarda categoría, costo total nullable y fecha de captura. Se escribe después
+del consumo en la transacción del pedido; no reconstruye costos anteriores.
+Definición de reconocimiento y acceso:
+[`22_PROFITABILITY_REPORT.md`](22_PROFITABILITY_REPORT.md).
+
 Toda entidad persistida usa id uuid PRIMARY KEY DEFAULT gen_random_uuid().
 PostgreSQL genera el identificador. Toda entidad de negocio lleva organization_id;
 las operaciones de local llevan también location_id.

@@ -107,6 +107,9 @@ func (a *Orders) appendConciergeDelivery(ctx context.Context, s scope, in Concie
 	if err = a.stock.ApplyRecipeUsageDelta(tx.Context(), s, o.ID, recipeUsage); err != nil {
 		return result, err
 	}
+	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, o.ID); costErr != nil {
+		return result, costErr
+	}
 	if _, err = a.repo.AddOrderTotal(tx.Context(), s, o, added); err != nil {
 		return result, err
 	}

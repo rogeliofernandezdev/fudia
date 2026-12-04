@@ -71,11 +71,12 @@ test("navegacion y backend mantienen paridad de acceso para la pantalla informes
   assert.ok(actionsGo.includes('"informes":'));
 });
 
-test("catalogo de informes cubre los 7 reportes y respeta permisos y modulos activos", () => {
-  assert.equal(reportCatalog.length, 7);
+test("catalogo de informes cubre los 8 reportes y respeta permisos y modulos activos", () => {
+  assert.equal(reportCatalog.length, 8);
   const allKeys = reportCatalog.map((item) => item.key);
   assert.deepEqual(allKeys, [
     "sales",
+    "profitability",
     "products",
     "waiters",
     "cash",
@@ -89,7 +90,7 @@ test("catalogo de informes cubre los 7 reportes y respeta permisos y modulos act
     modules: {},
     can: () => false,
   });
-  assert.equal(admin.length, 7);
+  assert.equal(admin.length, 8);
 
   const basicSalesOnly = visibleReportCatalog({
     platformAdmin: false,
@@ -204,4 +205,22 @@ test("exportacion de caja oculta esperado y diferencia en cierre ciego y respeta
   const serialized = JSON.stringify(sheets);
   assert.equal(serialized.includes("CAJ-"), false);
   assert.equal(serialized.includes("OC-"), false);
+});
+
+
+test("rentabilidad protege costos y conserva nulos en Excel y PDF", () => {
+  const access = {platformAdmin: false, modules: {reportes: true, recetas: true, inventario: true}, can: p => ["orders.read", "inventory.read"].includes(p)};
+  assert.equal(canAccessReport("profitability", access), true);
+  assert.equal(canAccessReport("profitability", {...access, can: p => p === "orders.read"}), false);
+  assert.equal(canAccessReport("profitability", {...access, modules: {reportes: true, recetas: true}}), false);
+  const row = {name: "Lomo saltado", categoryName: "Platos", quantity: "2", salesNet: "80", refunds: "0", costedSales: "0", recordedCost: "0", grossMargin: null, marginPercent: null, uncostedSales: "80", uncostedLines: 1};
+  const envelope = {meta: {reportKey: "profitability", from: "2026-12-01", to: "2026-12-03", timezone: "America/Lima", country: "PE", currency: "PEN", currencySymbol: "S/", currencyPosition: "prefix", currencyDecimals: 2, organizationName: "Restaurante de prueba", locationName: "Local Centro", generatedAt: "2026-12-03T18:00:00Z"}, profitability: {summary: {...row, costedLines: 0, wasteCost: "12", staffCost: "6"}, products: [row], categories: []}};
+  const spec = buildReportExportSpec(envelope);
+  assert.equal(spec.title, "Rentabilidad");
+  assert.equal(spec.sections[0].pdfRows[0][7], "—");
+  assert.equal(spec.sections[0].xlsxRows[0][7], null);
+  assert.equal(spec.sections[0].xlsxRows[0][8], null);
+  assert.equal(spec.sections[0].xlsxRows[0][9], 80);
+  assert.equal(buildReportXlsxSheets(envelope)[0].rows.some(row => row[0] === "Local" && row[1] === "Local Centro"), true);
+  assert.equal(spec.notes.some(note => note.includes("no es utilidad neta")), true);
 });

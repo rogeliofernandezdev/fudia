@@ -62,6 +62,7 @@ func stockFailure(kind apperror.Kind, code, message string) error {
 }
 
 type StockRepository interface {
+	CaptureOrderCosts(context.Context, scope, string, bool) error
 	ItemAdminRepository
 	LockItemName(context.Context, scope, string, string) (domain.InventoryNameTarget, error)
 	RenameItem(context.Context, scope, string, string) (int64, error)

@@ -11,16 +11,16 @@ import (
 )
 
 type stubReportsRepo struct {
-	ctx        context.Context
-	caps       domain.ReportCapabilities
-	capsErr    error
-	meta       domain.ReportMeta
-	metaErr    error
-	called     domain.ReportKey
-	seenCaps   domain.ReportCapabilities
-	reportErr  error
-	salesData  domain.SalesReport
-	cashData   domain.CashReport
+	ctx       context.Context
+	caps      domain.ReportCapabilities
+	capsErr   error
+	meta      domain.ReportMeta
+	metaErr   error
+	called    domain.ReportKey
+	seenCaps  domain.ReportCapabilities
+	reportErr error
+	salesData domain.SalesReport
+	cashData  domain.CashReport
 }
 
 func (r *stubReportsRepo) ReportCapabilities(ctx context.Context, _ requestscope.Scope) (domain.ReportCapabilities, error) {
@@ -177,5 +177,35 @@ func TestReportCapabilitiesMatrix(t *testing.T) {
 	}
 	if !fiscalOnly.CanOpen(domain.ReportCustomersFiscal) || !fiscalOnly.CanReadFiscal() || fiscalOnly.CanReadCustomers() {
 		t.Fatal("unexpected fiscal-only capabilities")
+	}
+}
+
+func (r *stubReportsRepo) ProfitabilityReport(_ context.Context, _ requestscope.Scope, _ domain.ReportMeta) (domain.ProfitabilityReport, error) {
+	r.called = domain.ReportProfitability
+	return domain.ProfitabilityReport{}, r.reportErr
+}
+
+func TestProfitabilityRequiresSalesAndCostAccess(t *testing.T) {
+	caps := domain.ReportCapabilities{OrdersRead: true, InventoryRead: true, Modules: map[string]bool{"reportes": true, "recetas": true, "inventario": true}}
+	if !caps.CanOpen(domain.ReportProfitability) {
+		t.Fatal("full access denied")
+	}
+	caps.InventoryRead = false
+	if caps.CanOpen(domain.ReportProfitability) {
+		t.Fatal("sales-only user can read costs")
+	}
+	caps.InventoryRead = true
+	caps.Modules["recetas"] = false
+	if caps.CanOpen(domain.ReportProfitability) {
+		t.Fatal("missing recipes module allowed")
+	}
+	tx := &reportTx{ctx: context.Background()}
+	repo := &stubReportsRepo{caps: domain.ReportCapabilities{PlatformAdmin: true}}
+	out, err := New(nil, &reportWork{tx: tx}, nil).WithReports(repo).Report(context.Background(), requestscope.Scope{}, "profitability", "2026-12-01", "2026-12-03", "")
+	if err != nil || out.Profitability == nil || repo.called != domain.ReportProfitability {
+		t.Fatalf("report: %+v %v", out, err)
+	}
+	if _, problem := domain.ParseReportFilter("profitability", "2026-12-01", "2026-12-03", "salon"); problem == "" {
+		t.Fatal("profitability accepted a channel while losses are local-wide")
 	}
 }

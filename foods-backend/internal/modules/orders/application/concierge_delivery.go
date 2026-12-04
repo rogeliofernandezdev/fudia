@@ -162,6 +162,9 @@ func (a *Orders) submitWithoutTable(ctx context.Context, s scope, in ConciergeDe
 	if quantityErr := a.stock.ApplyRecipeUsageDelta(tx.Context(), s, created.ID, recipeUsage); quantityErr != nil {
 		return result, quantityErr
 	}
+	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, created.ID); costErr != nil {
+		return result, costErr
+	}
 	// Igual que un pedido manual enviado a cocina: los productos quedan
 	// pendientes de preparación por destino (Cocina/Barra/Sin preparación).
 	if err = a.repo.SyncServiceStatus(tx.Context(), s, created.ID); err != nil {

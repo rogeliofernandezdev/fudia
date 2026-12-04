@@ -183,6 +183,9 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 		if quantityErr := a.stock.ApplyRecipeUsageDelta(tx.Context(), s, openOrderID, recipeUsage); quantityErr != nil {
 			return result, quantityErr
 		}
+		if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, openOrderID); costErr != nil {
+			return result, costErr
+		}
 		nextSubtotal := openSubtotal + addedSubtotal
 		nextTotal := nextSubtotal + openDeliveryFee
 		if _, err = a.repo.UpdateQRSubtotal(tx.Context(), s, openOrderID, nextSubtotal, nextTotal); err != nil {
@@ -265,6 +268,9 @@ func (a *Orders) SubmitTable(ctx context.Context, s scope, tableID string, token
 	}
 	if quantityErr := a.stock.ApplyRecipeUsageDelta(tx.Context(), s, out.ID, recipeUsage); quantityErr != nil {
 		return result, quantityErr
+	}
+	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, out.ID); costErr != nil {
+		return result, costErr
 	}
 	if _, err = a.repo.SaveQRCreateRequest(tx.Context(), s, tableID, in, out, roundID); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar la idempotencia del pedido.")

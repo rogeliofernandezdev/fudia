@@ -62,6 +62,7 @@ test("peticiones: la paginación en el navegador queda solo para listas acotadas
     "modules/delivery/presentation/failed-deliveries.tsx",
     "modules/platform/presentation/platform-concierge-usage.tsx",
     "modules/platform/presentation/platform-subscription-page.tsx",
+    "modules/reports/presentation/profitability-report.tsx",
     "modules/reports/presentation/reports-tables.tsx",
   ]);
 });

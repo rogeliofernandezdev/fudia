@@ -1,5 +1,24 @@
 # Pruebas
 
+## Informes → Rentabilidad: verificación local del 2026-12-03
+
+Pasaron las 939 pruebas de la suite completa, 21 pruebas dirigidas,
+typecheck y build de producción. Lint terminó con cero errores y siete
+advertencias preexistentes; el lint de los archivos del alcance quedó limpio.
+
+La muestra aislada `tests/helpers/reports-preview.mjs` y el recorrido
+`tests/helpers/reports-qa.mjs` verificaron a 390 y 1440 px: datos, categorías,
+cambio del local superior, rango inválido, vacío, error, carga, costo desconocido
+y nombres largos. Todos los controles móviles habilitados conservaron al menos
+44 × 44 px; los recursos cargaron sin errores JavaScript ni desborde del
+documento y la última columna numérica siguió accesible con nombres largos.
+Se inspeccionaron las 12 capturas de ambos anchos y la revisión visual quedó
+aprobada.
+
+La muestra usa los componentes reales de Informes con datos aislados, sin
+API ni base del negocio. Esta revisión no sustituye la prueba en un teléfono
+físico ni declara cerrado el módulo Reportes.
+
 ## Humo E2E con navegador, API y PostgreSQL locales
 
 `npm run test:e2e` ejecuta `scripts/e2e-local.mjs`: crea PostgreSQL 16

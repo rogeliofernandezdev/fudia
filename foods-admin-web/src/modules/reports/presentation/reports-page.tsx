@@ -252,7 +252,7 @@ export function ReportsPage() {
       </section>
 
       {invalidRange ? null : reportQuery.isLoading ? (
-        <ReportSkeleton/>
+        <ReportSkeleton reportKey={activeReport.key}/>
       ) : reportQuery.isError ? (
         <section className="panel report-empty-panel">
           <ErrorState
@@ -273,7 +273,7 @@ export function ReportsPage() {
   );
 }
 
-function ReportSkeleton() {
+function ReportSkeleton({reportKey}: {reportKey: ReportKey}) {
   return (
     <div className="report-content-stack" role="status" aria-busy="true" aria-label="Cargando informe">
       <div className="report-kpi-grid">
@@ -286,7 +286,7 @@ function ReportSkeleton() {
         ))}
       </div>
       <section className="panel report-table-panel">
-        <TableSkeleton rows={6} columns={["Referencia", "Detalle", "Cantidad", "Importe", "Participación"]}/>
+        <TableSkeleton rows={6} columns={reportKey === "profitability" ? ["Producto", "Unidades", "Venta neta", "Costo registrado", "Margen conocido", "Margen %", "Sin costo"] : ["Referencia", "Detalle", "Cantidad", "Importe", "Participación"]}/>
       </section>
     </div>
   );

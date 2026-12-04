@@ -2005,6 +2005,20 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
 
 ## Informes
 
+«Rentabilidad» reutiliza los filtros, indicadores, pestañas internas, tabla y
+exportaciones de Informes. Todos sus datos corresponden al local elegido en la
+barra superior; no añade otro selector de local. El filtro es únicamente el
+periodo. Producto y categoría comparten la misma tabla paginada. Los costos y
+márgenes desconocidos se muestran con «—» y la etiqueta «Costo incompleto»;
+el aviso compartido explica que el margen cubre solo ventas con costo conocido.
+Merma y consumo del personal se informan aparte. No se introducen colores de
+estado ni variantes locales nuevas.
+
+Los nombres largos de producto se envuelven dentro de 240 px en escritorio y
+160 px en móvil; la primera columna no debe ocultar las cifras al desplazar
+la tabla. En móvil, los campos con icono de Informes reservan una envoltura
+de 46 px mediante tokens existentes para conservar 44 px de control interior.
+
 La pestaña «Clientes y comprobantes» nombra sus dos contenidos directamente;
 el resumen interno se llama «Resumen de comprobantes», evitando «Fiscal»
 como nombre de navegación.

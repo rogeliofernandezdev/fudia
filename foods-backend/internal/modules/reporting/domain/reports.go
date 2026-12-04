@@ -9,6 +9,7 @@ type ReportKey string
 
 const (
 	ReportSales           ReportKey = "sales"
+	ReportProfitability   ReportKey = "profitability"
 	ReportProducts        ReportKey = "products"
 	ReportWaiters         ReportKey = "waiters"
 	ReportCash            ReportKey = "cash"
@@ -21,7 +22,7 @@ const MaxReportRangeDays = 366
 
 func ParseReportKey(raw string) (ReportKey, bool) {
 	switch ReportKey(strings.TrimSpace(raw)) {
-	case ReportSales, ReportProducts, ReportWaiters, ReportCash, ReportCancellations, ReportInventory, ReportCustomersFiscal:
+	case ReportProfitability, ReportSales, ReportProducts, ReportWaiters, ReportCash, ReportCancellations, ReportInventory, ReportCustomersFiscal:
 		return ReportKey(strings.TrimSpace(raw)), true
 	default:
 		return "", false
@@ -63,6 +64,9 @@ func ParseReportFilter(rawKey, rawFrom, rawTo, rawChannel string) (ReportFilter,
 		}
 	}
 	channel := strings.TrimSpace(rawChannel)
+	if key == ReportProfitability && channel != "" {
+		return ReportFilter{}, "El informe de rentabilidad abarca todos los canales del local activo."
+	}
 	switch channel {
 	case "", "salon", "recojo", "delivery", "whatsapp":
 	default:
@@ -96,6 +100,8 @@ func (c ReportCapabilities) CanOpen(key ReportKey) bool {
 		return true
 	}
 	switch key {
+	case ReportProfitability:
+		return c.OrdersRead && c.InventoryRead && c.HasModule("reportes") && c.HasModule("recetas") && c.HasModule("inventario")
 	case ReportSales:
 		return c.HasModule("reportes")
 	case ReportProducts:
@@ -146,6 +152,7 @@ type ReportMeta struct {
 }
 
 type ReportEnvelope struct {
+	Profitability   *ProfitabilityReport   `json:"profitability,omitempty"`
 	Meta            ReportMeta             `json:"meta"`
 	Sales           *SalesReport           `json:"sales,omitempty"`
 	Products        *ProductsReport        `json:"products,omitempty"`
@@ -485,4 +492,38 @@ type CustomersFiscalReport struct {
 	TopCustomers    []TopCustomerRow          `json:"topCustomers"`
 	FiscalByType    []FiscalTypeRow           `json:"fiscalByType"`
 	FiscalDocuments []FiscalDocumentReportRow `json:"fiscalDocuments"`
+}
+
+// Unknown historical costs do not count as zero and are excluded from margin.
+type ProfitabilityRow struct {
+	Name          string   `json:"name"`
+	CategoryName  string   `json:"categoryName"`
+	Quantity      string   `json:"quantity"`
+	SalesNet      string   `json:"salesNet"`
+	Refunds       string   `json:"refunds"`
+	CostedSales   string   `json:"costedSales"`
+	RecordedCost  string   `json:"recordedCost"`
+	GrossMargin   *string  `json:"grossMargin"`
+	MarginPercent *float64 `json:"marginPercent"`
+	UncostedSales string   `json:"uncostedSales"`
+	UncostedLines int      `json:"uncostedLines"`
+}
+type ProfitabilitySummary struct {
+	ProductCount  int      `json:"productCount"`
+	SalesNet      string   `json:"salesNet"`
+	Refunds       string   `json:"refunds"`
+	CostedSales   string   `json:"costedSales"`
+	RecordedCost  string   `json:"recordedCost"`
+	GrossMargin   *string  `json:"grossMargin"`
+	MarginPercent *float64 `json:"marginPercent"`
+	UncostedSales string   `json:"uncostedSales"`
+	UncostedLines int      `json:"uncostedLines"`
+	CostedLines   int      `json:"costedLines"`
+	WasteCost     string   `json:"wasteCost"`
+	StaffCost     string   `json:"staffCost"`
+}
+type ProfitabilityReport struct {
+	Summary    ProfitabilitySummary `json:"summary"`
+	Products   []ProfitabilityRow   `json:"products"`
+	Categories []ProfitabilityRow   `json:"categories"`
 }

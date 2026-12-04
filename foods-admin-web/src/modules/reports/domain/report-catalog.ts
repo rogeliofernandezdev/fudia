@@ -23,6 +23,15 @@ export const reportCatalog: readonly ReportCatalogItem[] = [
     supportsChannel: true,
   },
   {
+    key: "profitability",
+    title: "Rentabilidad",
+    shortTitle: "Rentabilidad",
+    description: "Ventas, costos históricos y margen por producto y categoría del local activo.",
+    icon: "sales",
+    tone: "brand",
+    supportsChannel: false,
+  },
+  {
     key: "products",
     title: "Productos y categorías",
     shortTitle: "Productos",
@@ -92,6 +101,8 @@ export function canAccessReport(key: ReportKey, access: ReportAccessSnapshot): b
   if (access.platformAdmin) return true;
   const hasModule = (moduleKey: string) => Boolean(access.modules[moduleKey]);
   switch (key) {
+    case "profitability":
+      return hasModule("reportes") && hasModule("recetas") && hasModule("inventario") && access.can("orders.read") && access.can("inventory.read");
     case "sales":
       return hasModule("reportes");
     case "products":

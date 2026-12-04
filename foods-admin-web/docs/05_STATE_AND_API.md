@@ -1,5 +1,13 @@
 # Estado e integración
 
+Informes incorpora `GET /reports/profitability`, con empresa/local de sesión
+y periodo, sin selector duplicado de local. Requiere `reportes`, `recetas` e
+`inventario`, `dashboard.read`, `orders.read` e `inventory.read`; el backend
+revalida ese acceso.
+Los tipos, márgenes nulos, cobertura de costos y exportaciones se documentan en
+`../../foods-backend/docs/22_PROFITABILITY_REPORT.md`. Comparte la consulta a
+demanda y la clave por empresa/local de los demás informes.
+
 Recetas consulta `GET /recipes/pricing-settings`: el costo objetivo de insumos es
 general para la empresa, con valor inicial 35 %. Se edita en Mi restaurante y
 se guarda con sus acciones Guardar/Cancelar mediante `PUT` al mismo recurso,

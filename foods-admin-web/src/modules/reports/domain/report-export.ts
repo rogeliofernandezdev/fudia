@@ -185,6 +185,37 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
   const filenameBase = `informe-${slug(catalog.shortTitle)}-${slug(meta.locationName)}-${meta.from}-${meta.to}`;
   const notes: string[] = [];
 
+  if (meta.reportKey === "profitability" && envelope.profitability) {
+    const r = envelope.profitability;
+    notes.push("Ventas reconocidas al completar el cobro; devoluciones en su fecha. No incluye pedidos cancelados, delivery ni propinas.");
+    notes.push("Los importes conservan los impuestos del precio. Margen sobre ventas con costo conocido; no es utilidad neta. Las devoluciones de dinero no revierten costos.");
+    notes.push("Sin costo histórico completo no se calcula margen. Mermas y consumo del personal se muestran aparte, sin descontarlos nuevamente.");
+    if (r.summary.productCount > r.products.length) notes.push(`Ranking limitado a ${r.products.length} productos; totales y categorías incluyen todos los productos.`);
+    const percent = (value: number | null) => value == null ? "—" : f.percent(value);
+    const sections: ReportExportSection[] = [
+      {title: "Por producto", sheetName: "Productos", rows: r.products},
+      {title: "Por categoría", sheetName: "Categorías", rows: r.categories},
+    ].map(({title, sheetName, rows}) => ({
+      title, sheetName,
+      headers: ["Producto / categoría", "Categoría", "Unidades", "Venta neta", "Devoluciones", "Ventas con costo", "Costo registrado", "Margen conocido", "Margen %", "Ventas sin costo", "Líneas sin costo"],
+      rightAlignedColumns: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+      emptyText: "Sin ventas de productos en el periodo.",
+      pdfRows: rows.map(row => [row.name, row.categoryName, f.qty(row.quantity), f.money(row.salesNet), f.money(row.refunds), f.money(row.costedSales), row.grossMargin == null ? "—" : f.money(row.recordedCost), f.money(row.grossMargin), percent(row.marginPercent), f.money(row.uncostedSales), String(row.uncostedLines)]),
+      xlsxRows: rows.map(row => [row.name, row.categoryName, asNumber(row.quantity), asNumber(row.salesNet), asNumber(row.refunds), asNumber(row.costedSales), row.grossMargin == null ? null : asNumber(row.recordedCost), row.grossMargin == null ? null : asNumber(row.grossMargin), row.marginPercent, asNumber(row.uncostedSales), row.uncostedLines]),
+    }));
+    return {title: catalog.title, filenameBase, periodLabel, channelLabel, notes, sections, kpis: [
+      {label: "Ventas de productos", value: f.money(r.summary.salesNet)},
+      {label: "Ventas con costo conocido", value: f.money(r.summary.costedSales)},
+      {label: "Costo registrado", value: r.summary.costedLines ? f.money(r.summary.recordedCost) : "—"},
+      {label: "Margen con costo conocido", value: f.money(r.summary.grossMargin)},
+      {label: "Margen %", value: percent(r.summary.marginPercent)},
+      {label: "Ventas sin costo", value: f.money(r.summary.uncostedSales)},
+      {label: "Devoluciones de productos", value: f.money(r.summary.refunds)},
+      {label: "Merma de preparaciones", value: f.money(r.summary.wasteCost)},
+      {label: "Consumo del personal", value: f.money(r.summary.staffCost)},
+    ]};
+  }
+
   if (meta.reportKey === "sales" && envelope.sales) {
     const r = envelope.sales;
     return {

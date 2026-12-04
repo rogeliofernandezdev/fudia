@@ -106,6 +106,9 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	if quantityErr := a.stock.ApplyRecipeUsageDelta(tx.Context(), s, o.ID, recipeUsage); quantityErr != nil {
 		return result, quantityErr
 	}
+	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, o.ID); costErr != nil {
+		return result, costErr
+	}
 	if in.SendToKitchen {
 		if err = a.repo.SyncServiceStatus(tx.Context(), s, o.ID); err != nil {
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar la preparación.")
@@ -233,7 +236,18 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 	if preparationErr != nil {
 		return result, preparationErr
 	}
-	if quantityErr := a.stock.ApplyOrderQuantityDelta(tx.Context(), s, id, domain.QuantityUsageDelta(previousUsage, domain.PreparedQuantityUsage(prepared)), "sale_adjustment"); quantityErr != nil {
+	nextUsage := domain.PreparedQuantityUsage(prepared)
+	costProducts := make(map[string]float64, len(previousUsage)+len(nextUsage))
+	for productID := range previousUsage {
+		costProducts[productID] = 0
+	}
+	for productID := range nextUsage {
+		costProducts[productID] = 0
+	}
+	if err := a.stock.LockOrderCostProducts(tx.Context(), s, costProducts); err != nil {
+		return result, err
+	}
+	if quantityErr := a.stock.ApplyOrderQuantityDelta(tx.Context(), s, id, domain.QuantityUsageDelta(previousUsage, nextUsage), "sale_adjustment"); quantityErr != nil {
 		return result, quantityErr
 	}
 	nextRecipeUsage, recipeErr := a.stock.DesiredRecipeUsage(tx.Context(), s, domain.PreparedRecipeProductUsage(prepared))
@@ -254,6 +268,9 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 	}
 	if err = a.repo.InsertItems(tx.Context(), s, id, "", prepared); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar los productos del pedido.")
+	}
+	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, id); costErr != nil {
+		return result, costErr
 	}
 
 	o, err := a.repo.Record(tx.Context(), s, id)
@@ -469,6 +486,8 @@ type OrderStatusInput struct {
 	Status string `json:"status"`
 }
 type OrderStock interface {
+	LockOrderCostProducts(context.Context, scope, map[string]float64) error
+	CaptureOrderCosts(context.Context, scope, string) error
 	ApplyOrderQuantityDelta(context.Context, scope, string, map[string]float64, string) error
 	DesiredRecipeUsage(context.Context, scope, map[string]float64) (map[string]float64, error)
 	NetRecipeUsage(context.Context, scope, string) (map[string]float64, error)

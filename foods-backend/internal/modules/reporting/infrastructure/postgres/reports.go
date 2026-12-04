@@ -44,7 +44,11 @@ func (r *Repository) ReportCapabilities(ctx context.Context, s scope) (domain.Re
 		      AND (ur.location_id=l.id OR ro.system_key='administrator')
 		  ) END,
 		  CASE WHEN u.platform_admin THEN ARRAY[]::text[] ELSE ARRAY(
-		    SELECT module_key FROM organization_modules WHERE organization_id=$3 AND active
+		    SELECT m.module_key FROM organization_modules m
+        LEFT JOIN organization_subscriptions sub ON sub.organization_id=m.organization_id
+        LEFT JOIN subscription_plans pl ON pl.id=sub.plan_id
+        WHERE m.organization_id=$3 AND m.active
+          AND (sub.organization_id IS NULL OR (sub.status<>'cancelled' AND m.module_key=ANY(pl.module_keys)))
 		  ) END
 		FROM users u WHERE u.id=$1 AND u.active
 	`, s.UserID, s.LocationID, s.OrganizationID).Scan(&caps.PlatformAdmin, &permissions, &moduleKeys); err != nil {
