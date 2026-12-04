@@ -72,8 +72,6 @@
 .cmd-item-action::after{content:"";position:absolute;inset:calc((var(--size-44) - var(--size-36)) / -2) 0}
 .cmd-item-foot>.ds-stepper{margin-inline-start:auto;grid-template-columns:var(--size-36) minmax(var(--size-20),auto) var(--size-36);height:var(--size-36)}
 .cmd-item-foot>.ds-stepper>.ds-stepper-button{position:relative;padding:var(--space-1)}
-/* Quitar en gris: el rojo junto al «+» azul chocaba; el hover conserva el tinte de borrar. */
-:is(.cmd-item-foot,.cmd-line)>.ds-stepper>.ds-stepper-button.danger{color:var(--ink-400)}
 .cmd-item-foot>.ds-stepper>.ds-stepper-button::after{content:"";position:absolute;inset:calc((var(--size-44) - var(--size-36)) / -2)}
 .cmd-item-action.choose{background:var(--primary-100);color:var(--primary-700)}
 .cmd-item-combo .cmd-item-action.choose{background:var(--digital-100);color:var(--digital-700)}

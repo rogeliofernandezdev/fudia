@@ -1014,8 +1014,7 @@ Productos y combos usan tarjetas verticales (2026-12-04, opción D): blancas, bo
 perder identidad. La barra de la carta no lleva título ni icono («Carta del
 restaurante» se quitó el 2026-12-04): empieza en el buscador, con fondo `primary-100`, y
 la separa del fondo una línea `primary-200`. El pie de la comanda usa `primary-100`. El
-botón de quitar de los steppers de la carta y de la comanda va en `ink-400` (no rojo),
-y conserva el tinte `danger-50` al pasar el puntero. La foto propia
+botón de quitar (papelera) de los steppers sigue en rojo. La foto propia
 ocupa la parte superior a sangre en proporción 4:3 (`object-fit: cover`), con icono del
 sistema sobre `primary-100` (`digital-100` en menús) como alternativa, sin imágenes
 inventadas. El estado de disponibilidad va como etiqueta en la esquina superior izquierda
