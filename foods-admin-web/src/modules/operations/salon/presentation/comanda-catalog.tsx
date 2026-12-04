@@ -3,7 +3,7 @@
 
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type RefObject} from "react";
 import {useInfiniteQuery,useQuery} from "@tanstack/react-query";
-import {Button,EmptyState,ErrorState,Icon,Modal,ModalBody,ModalFooter,SearchField,Skeleton} from "@/design-system";
+import {Button,EmptyState,ErrorState,Icon,Modal,ModalBody,ModalFooter,NumberStepper,SearchField,Skeleton} from "@/design-system";
 import {Tooltip} from "@/design-system/tooltip";
 import {useMoney} from "@/providers";
 import {plainText} from "@/shared/format/plain-text";
@@ -34,13 +34,17 @@ function categoryTone(id:string){
 
 // Páginas cargadas de la carta (infinite query); 1 mientras no hay datos.
 const loadedPageCount=(data:unknown)=>(data as {pages?:unknown[]}|undefined)?.pages?.length??1;
-export function ComandaCatalog({qtyByProduct,reservedByProduct={},availabilityByProduct={},onAvailability,onPick,onConfigureCombo,disabled=false}:{
+export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProduct={},availabilityByProduct={},onAvailability,onPick,onSetQty,onConfigureCombo,disabled=false}:{
   qtyByProduct:Record<string,number>;
+  /** Cantidad de la línea simple de cada plato (sin opciones ni menús): alimenta el contador de la tarjeta. */
+  lineQtyByProduct?:Record<string,number>;
   reservedByProduct?:Record<string,number>;
   availabilityByProduct?:Record<string,CatalogProduct>;
   /** Informa las existencias cargadas para acotar también las líneas del resumen. */
   onAvailability?:(items:CatalogProduct[])=>void;
   onPick:(p:CatalogProduct)=>void;
+  /** Cambia la cantidad de la línea simple desde la tarjeta; 0 la quita. */
+  onSetQty?:(p:CatalogProduct,qty:number)=>void;
   onConfigureCombo?:(comboId:string)=>void;
   disabled?:boolean;
 }){
@@ -157,7 +161,7 @@ export function ComandaCatalog({qtyByProduct,reservedByProduct={},availabilityBy
           <ErrorState title="No pudimos cargar la carta" text={salonCatalog.error.message} onRetry={()=>salonCatalog.refetch()} retrying={salonCatalog.isFetching}/>
         ):salonItems.length?(
           <ul className="cmd-list">
-            {salonItems.map(p=><MenuItem key={p.id} p={availabilityByProduct[p.id]??p} qty={qtyByProduct[p.id]??0} reserved={reservedByProduct[p.id]??0} money={money} onPick={onPick} disabled={disabled}/>)}
+            {salonItems.map(p=><MenuItem key={p.id} p={availabilityByProduct[p.id]??p} qty={qtyByProduct[p.id]??0} lineQty={lineQtyByProduct[p.id]??0} reserved={reservedByProduct[p.id]??0} money={money} onPick={onPick} onSetQty={onSetQty} disabled={disabled}/>)}
           </ul>
         ):(
           <EmptyState icon={searching?"search":"dish"} title={searching?"Sin coincidencias":"Aún no hay platos"} text={searching?"Ningún plato coincide con la búsqueda.":"Activa productos en Carta y productos para venderlos aquí."}/>
@@ -173,9 +177,9 @@ export function ComandaCatalog({qtyByProduct,reservedByProduct={},availabilityBy
 function CategoryFilters({categories,category,loading,error,retrying,onRetry,onChange,trackRef,expanded=false,onExpand,onDismiss}:{categories:{id:string;name:string}[];category:string;loading:boolean;error:boolean;retrying:boolean;onRetry:()=>void;onChange:(id:string)=>void;trackRef?:RefObject<HTMLDivElement|null>;expanded?:boolean;onExpand?:()=>void;onDismiss?:()=>void}){
   return <><nav className="cmd-category-nav" aria-label="Filtrar la carta">
     <div className="cmd-chips" ref={trackRef} role="group" aria-label="Categorías de productos">
-      <button type="button" className="cmd-chip cmd-tone-indigo" aria-pressed={category===""} onClick={()=>onChange("")}>{category===""&&<span className="cmd-chip-check" aria-hidden="true"><Icon name="check" size={14}/></span>}Todo</button>
-      <button type="button" className="cmd-chip cmd-chip-combos cmd-tone-violet" aria-pressed={category===COMBOS} onClick={()=>onChange(COMBOS)}>{category===COMBOS?<span className="cmd-chip-check" aria-hidden="true"><Icon name="check" size={14}/></span>:<Icon name="combo" size={18}/>}Menús y combos</button>
-      {loading?<span className="cmd-category-loading" role="status" aria-label="Cargando categorías"><Skeleton width="var(--size-88)" height="var(--control-height)"/><Skeleton width="var(--size-88)" height="var(--control-height)"/></span>:categories.map(item=><button type="button" key={item.id} className={"cmd-chip cmd-tone-"+categoryTone(item.id)} aria-pressed={category===item.id} onClick={()=>onChange(item.id)}>{category===item.id&&<span className="cmd-chip-check" aria-hidden="true"><Icon name="check" size={14}/></span>} {item.name}</button>)}
+      <button type="button" className="cmd-chip" aria-pressed={category===""} onClick={()=>onChange("")}>Todo</button>
+      <button type="button" className="cmd-chip cmd-chip-combos" aria-pressed={category===COMBOS} onClick={()=>onChange(COMBOS)}><Icon name="combo" size={18}/>Menús y combos</button>
+      {loading?<span className="cmd-category-loading" role="status" aria-label="Cargando categorías"><Skeleton width="var(--size-88)" height="var(--control-height)"/><Skeleton width="var(--size-88)" height="var(--control-height)"/></span>:categories.map(item=><button type="button" key={item.id} className="cmd-chip" aria-pressed={category===item.id} onClick={()=>onChange(item.id)}>{item.name}</button>)}
     </div>
     <Button kind="secondary" className="cmd-category-all" icon="menu" aria-label="Ver todas las categorías" aria-haspopup="dialog" aria-expanded={expanded} onClick={onExpand}><span>Categorías</span></Button>
     {error&&<div className="cmd-category-error" role="alert"><span>No pudimos cargar las categorías.</span><Button kind="ghost" onClick={onRetry} loading={retrying}>Reintentar</Button></div>}
@@ -407,14 +411,14 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
 function ComboItem({combo,qty,money,onConfigure,disabled=false}:{combo:ComboSummary;qty:number;money:Money;onConfigure:()=>void;disabled?:boolean}){
   return(
     <li>
-      <button type="button" className={"cmd-item cmd-item-combo"+(qty>0?" picked":"")} disabled={disabled} onClick={onConfigure} aria-label={`Elegir opciones de ${combo.name}`}>
-        <span className="cmd-item-visual" aria-hidden="true"><Icon name="combo" size={24}/>{combo.imageUrl&&<img className="cmd-item-thumb" src={combo.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</span>
+      <button type="button" className={"cmd-item cmd-item-combo"+(qty>0?" picked":"")} disabled={disabled} onClick={onConfigure} aria-label={`Elegir opciones de ${combo.name}${qty>0?`, llevas ${qty}`:""}`}>
+        <span className="cmd-item-visual" aria-hidden="true"><Icon name="combo" size={32}/>{combo.imageUrl&&<img className="cmd-item-thumb" src={combo.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</span>
         <span className="cmd-item-copy">
           <strong>{combo.name}</strong>
-          <span className="cmd-item-bottom">
-          <span className="cmd-item-offer"><span className="cmd-item-price">desde {money(combo.price)}</span>
-            <small>{combo.groupCount} {combo.groupCount===1?"elección":"elecciones"}</small></span>
-          <span className="cmd-item-add" aria-hidden="true">{qty>0?<b>{qty}</b>:<Icon name="chevron" size={16}/>}</span>
+          <small className="cmd-item-description">{combo.groupCount} {combo.groupCount===1?"elección":"elecciones"}</small>
+          <span className="cmd-item-foot">
+            <span className="cmd-item-price">desde {money(combo.price)}</span>
+            <span className="cmd-item-action choose" aria-hidden="true"><Icon name="checklist" size={18}/>Elegir{qty>0&&<b className="cmd-item-count">{qty}</b>}</span>
           </span>
         </span>
       </button>
@@ -422,7 +426,12 @@ function ComboItem({combo,qty,money,onConfigure,disabled=false}:{combo:ComboSumm
   );
 }
 
-function MenuItem({p,qty,reserved=0,money,onPick,disabled=false}:{p:CatalogProduct;qty:number;reserved?:number;money:Money;onPick:(p:CatalogProduct)=>void;disabled?:boolean}){
+/**
+ * Tarjeta vertical del plato: foto arriba, nombre, descripción breve, precio y acción.
+ * «+ Agregar» pasa a contador cuando el plato simple ya tiene línea propia en la comanda;
+ * los platos con opciones siempre abren su hoja con «Elegir».
+ */
+function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=false}:{p:CatalogProduct;qty:number;lineQty?:number;reserved?:number;money:Money;onPick:(p:CatalogProduct)=>void;onSetQty?:(p:CatalogProduct,qty:number)=>void;disabled?:boolean}){
   const availability=p.availabilityStatus??"available";
   const unavailable=availability==="sold_out"||availability==="unavailable";
   const stockMax=typeof p.remaining==="number"&&Number.isFinite(p.remaining)?Math.max(0,Math.floor(p.remaining+reserved)):undefined;
@@ -430,25 +439,36 @@ function MenuItem({p,qty,reserved=0,money,onPick,disabled=false}:{p:CatalogProdu
   const label=unavailable?`${p.name}, no disponible`:p.hasModifiers?`Elegir opciones de ${p.name}${qty>0?`, llevas ${qty}`:""}`:qty>0?`Agregar otro ${p.name}, llevas ${qty}`:`Agregar ${p.name}`;
   const description=plainText(p.description);
   const allergens=p.allergens??[];
-  const visual=<><Icon name="dish" size={24}/>{p.imageUrl&&<img className="cmd-item-thumb" src={p.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</>;
+  const stepper=!p.hasModifiers&&lineQty>0&&Boolean(onSetQty);
+  const badge=availability==="low"?{tone:"low",text:p.remaining!==null&&p.remaining!==undefined?`Quedan ${p.remaining}`:"Pocas unidades"}
+    :availability==="sold_out"?{tone:"blocked",text:"Agotado"}
+    :availability==="unavailable"?{tone:"blocked",text:"Fuera de horario"}:null;
+  const visual=<><Icon name="dish" size={32}/>{p.imageUrl&&<img className="cmd-item-thumb" src={p.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</>;
   return(
     <li>
       <article className={"cmd-item"+(qty>0?" picked":"")+(unavailable?" unavailable":"")} aria-label={p.name}>
-        {description||allergens.length?(
-          <Tooltip className="cmd-item-visual" label={`Ver descripción y alérgenos de ${p.name}`} content={<ProductDetails description={description} allergens={allergens}/>}>{visual}</Tooltip>
-        ):(
-          <span className="cmd-item-visual" aria-hidden="true">{visual}</span>
-        )}
+        <div className="cmd-item-media">
+          {description||allergens.length?(
+            <Tooltip className="cmd-item-visual" label={`Ver descripción y alérgenos de ${p.name}`} content={<ProductDetails description={description} allergens={allergens}/>}>{visual}</Tooltip>
+          ):(
+            <span className="cmd-item-visual" aria-hidden="true">{visual}</span>
+          )}
+          {badge&&<small className={"cmd-item-badge "+badge.tone}>{badge.text}</small>}
+        </div>
         <div className="cmd-item-copy">
           <strong>{p.name}</strong>
-          <div className="cmd-item-bottom">
-          <span className="cmd-item-offer"><span className="cmd-item-price">{money(p.price)}</span>
-          {p.hasModifiers&&!unavailable&&availability!=="low"&&<small>Con opciones</small>}
-          {availability==="low"&&<small className="low">{p.remaining!==null&&p.remaining!==undefined?`Quedan ${p.remaining}`:"Pocas unidades"}</small>}
-          {availability==="sold_out"&&<small className="blocked">Agotado</small>}
-          {availability==="unavailable"&&<small className="blocked">Fuera de horario</small>}
-          </span>
-        <button type="button" className="cmd-item-add" disabled={disabled||unavailable||atLimit} aria-label={label} onClick={()=>onPick(p)}><Icon name={unavailable?"circleSlash":"plus"} size={18}/></button>
+          {description&&<p className="cmd-item-description">{description}</p>}
+          <div className="cmd-item-foot">
+            <span className="cmd-item-price">{money(p.price)}</span>
+            {stepper?(
+              // Sin tope informado no hay máximo; con tope, el + solo suma lo que queda por vender.
+              // Agotado o fuera de horario bloquea aumentar, pero deja reducir o quitar lo elegido.
+              <NumberStepper appearance="soft" value={lineQty} min={1} max={unavailable?lineQty:stockMax===undefined?undefined:lineQty+Math.max(0,stockMax-qty)} label={p.name} disabled={disabled} onChange={next=>onSetQty?.(p,next)} onRemove={()=>onSetQty?.(p,0)}/>
+            ):(
+              <button type="button" className={"cmd-item-action"+(p.hasModifiers?" choose":"")} disabled={disabled||unavailable||atLimit} aria-label={label} onClick={()=>onPick(p)}>
+                <Icon name={p.hasModifiers?"checklist":"plus"} size={18}/>{p.hasModifiers?"Elegir":"Agregar"}{p.hasModifiers&&qty>0&&<b className="cmd-item-count">{qty}</b>}
+              </button>
+            )}
           </div>
         </div>
       </article>
@@ -464,15 +484,18 @@ function ProductDetails({description,allergens}:{description:string;allergens:st
   </>;
 }
 
-/** Filas en carga con la misma geometría que la carta. */
+/** Tarjetas en carga con la misma geometría vertical que la carta. */
 function MenuRows({n}:{n:number}){
   return(
     <ul className="cmd-list" aria-hidden="true">
       {Array.from({length:n},(_,i)=>(
         <li className="cmd-item cmd-item-skeleton" key={i}>
-          <Skeleton className="cmd-item-visual" width="var(--size-80)" height="var(--size-80)"/>
-          <span className="cmd-item-copy"><Skeleton width={i%3===0?"72%":"58%"} height="var(--size-12)"/><Skeleton width="34%" height="var(--size-9)"/></span>
-          <Skeleton width="var(--size-32)" height="var(--size-32)" radius="var(--radius-pill)"/>
+          <Skeleton className="cmd-item-visual" width="100%" height="auto" radius="0"/>
+          <span className="cmd-item-copy">
+            <Skeleton width={i%3===0?"72%":"58%"} height="var(--size-14)"/>
+            <Skeleton width="88%" height="var(--size-12)"/>
+            <span className="cmd-item-foot"><Skeleton width="var(--size-56)" height="var(--size-14)"/><Skeleton width="var(--size-104)" height="var(--size-44)" radius="var(--radius-pill)"/></span>
+          </span>
         </li>
       ))}
     </ul>

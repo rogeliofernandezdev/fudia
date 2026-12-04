@@ -44,6 +44,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const dirty=!sameDraft(v,initial);
   const freeTables=allTables.filter(t=>(!t.order&&(!t.reservation||t.reservation.status==="seated"))||t.id===v.tableId);
   const selTable=allTables.find(t=>t.id===v.tableId);
+  const lineQtyByProduct=Object.fromEntries(v.lines.filter(line=>line.itemType==="product"&&!line.modifiers?.length).map(line=>[line.productId,line.qty]));
   const qtyByProduct=v.lines.reduce<Record<string,number>>((acc,line)=>{acc[line.productId]=(acc[line.productId]??0)+line.qty;if(line.itemType==="combo")for(const selection of line.selections)acc[selection.productId]=(acc[selection.productId]??0)+line.qty;return acc},{});
   // Tope por existencias: lo que la carta informa como disponible más lo ya reservado por este pedido guardado.
   // Productos sin control (remaining null) no tienen tope; el backend valida de nuevo al guardar.
@@ -124,6 +125,15 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
     });
   };
   const removeLine=(i:number)=>{if(locked())return;const removed=v.lines[i];setV(prev=>({...prev,lines:prev.lines.filter((_,n)=>n!==i)}));if(removed)setAnnouncement(`${removed.name} quitado de la comanda.`)};
+  // Contador de la tarjeta: solo la línea simple del plato (sin opciones ni menús); subir pasa por tap para validar existencias.
+  const setProductQty=(p:CatalogProduct,qty:number)=>{
+    const i=v.lines.findIndex(l=>l.itemType==="product"&&l.productId===p.id&&!l.modifiers?.length);
+    const line=v.lines[i];
+    if(!line)return;
+    if(qty<=0)removeLine(i);
+    else if(qty>line.qty)tap(p);
+    else setQty(i,qty);
+  };
   const toggleNote=(key:string)=>setOpenNotes(prev=>prev.includes(key)?prev.filter(item=>item!==key):[...prev,key]);
   const editProduct=(line:LineDraft)=>{
     if(locked())return;
@@ -215,7 +225,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
 
       <div className="cmd-body">
         <section className="cmd-pane" aria-label="Carta del restaurante">
-          <ComandaCatalog qtyByProduct={qtyByProduct} reservedByProduct={reserved} availabilityByProduct={availability} onAvailability={recordCatalogAvailability} onPick={tap} onConfigureCombo={configureCombo} disabled={busy||selectedAvailability.isError}/>
+          <ComandaCatalog qtyByProduct={qtyByProduct} lineQtyByProduct={lineQtyByProduct} onSetQty={setProductQty} reservedByProduct={reserved} availabilityByProduct={availability} onAvailability={recordCatalogAvailability} onPick={tap} onConfigureCombo={configureCombo} disabled={busy||selectedAvailability.isError}/>
         </section>
 
         <aside className={"cmd-summary"+(sheetOpen?" open":"")} aria-label="Resumen de la comanda">
@@ -254,14 +264,21 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
                   const limit=stock.max;
                   const blocked=stock.pending||stock.blocked||selectedAvailability.isError||(l.itemType==="combo"&&selectedCombos.isError);
                   const lineMax=stock.pending||selectedAvailability.isError||(l.itemType==="combo"&&selectedCombos.isError)?l.qty:limit===undefined?undefined:Math.max(l.qty,limit);
+                  // Sin opciones ni elecciones, Nota sube bajo el importe; con ellas, las acciones siguen al bloque que editan.
+                  const inlineControls=l.itemType!=="combo"&&!configurable;
+                  const controls=(l.itemType==="combo"||configurable||!noteOpen)&&<div className="cmd-line-controls">
+                    {l.itemType==="combo"&&<button type="button" className="cmd-text-button" disabled={busy} onClick={()=>editCombo(l)}><Icon name="edit" size={16}/>Cambiar</button>}
+                    {configurable&&<button type="button" className="cmd-text-button" disabled={busy} onClick={()=>editProduct(l)} aria-label={`Cambiar opciones de ${l.name}`}><Icon name="edit" size={16}/>Cambiar</button>}
+                    {!noteOpen&&<button type="button" className="cmd-text-button" disabled={busy} onClick={()=>toggleNote(l.lineKey)} aria-label={`Agregar nota a ${l.name}`}><Icon name="note" size={16}/>Nota</button>}
+                  </div>;
                   return(
                     <li className={"cmd-line"+(l.itemType==="combo"?" combo":"")} key={l.lineKey}>
                       <span className="cmd-line-visual" aria-hidden="true"><Icon name={l.itemType==="combo"?"combo":"dish"} size={24}/>{l.imageUrl&&<img className="cmd-item-thumb" src={l.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</span>
                       <div className="cmd-line-head">
                         <strong>{l.name}</strong>
                         <em>{money(l.qty*l.unitPrice)}</em>
-                        {l.qty>1&&<small className="cmd-line-unit">{money(l.unitPrice)} c/u</small>}
                         {blocked?<small className="cmd-line-limit">{selectedAvailability.isError?"No pudimos actualizar la disponibilidad":stock.pending?"Verificando disponibilidad…":"No disponible para agregar"}</small>:lineMax!==undefined&&l.qty>=lineMax&&<small className="cmd-line-limit">Máximo disponible: {limit}</small>}
+                        {inlineControls&&controls}
                       </div>
                       <NumberStepper appearance="soft" value={l.qty} min={1} max={lineMax} label={l.name} disabled={busy} onChange={qty=>{if(lineMax!==undefined&&limit!==undefined&&qty>lineMax){warnStock(l.name,limit);return}setQty(i,qty)}} onRemove={()=>removeLine(i)}/>
                       {l.itemType==="combo"&&<ul className="cmd-line-selections" aria-label="Elecciones del menú">
@@ -270,11 +287,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
                       {configurable&&<ul className="cmd-line-selections" aria-label="Opciones del plato">
                         {(l.modifiers??[]).map(modifier=><li key={modifier.groupId+modifier.optionId}><b>{modifier.groupName}</b> {modifier.name}{modifier.surcharge>0?` (+ ${money(modifier.surcharge)})`:""}</li>)}
                       </ul>}
-                      {(l.itemType==="combo"||configurable||!noteOpen)&&<div className="cmd-line-controls">
-                        {l.itemType==="combo"&&<button type="button" className="cmd-text-button" disabled={busy} onClick={()=>editCombo(l)}><Icon name="edit" size={16}/>Cambiar</button>}
-                        {configurable&&<button type="button" className="cmd-text-button" disabled={busy} onClick={()=>editProduct(l)} aria-label={`Cambiar opciones de ${l.name}`}><Icon name="edit" size={16}/>Cambiar</button>}
-                        {!noteOpen&&<button type="button" className="cmd-text-button" disabled={busy} onClick={()=>toggleNote(l.lineKey)} aria-label={`Agregar nota a ${l.name}`}><Icon name="note" size={16}/>Nota</button>}
-                      </div>}
+                      {!inlineControls&&controls}
                       {noteOpen&&<Input disabled={busy} maxLength={240} className="cmd-line-note" value={l.note} autoFocus={!l.note} onChange={e=>patchLine(i,{note:e.target.value})} placeholder="Ej. sin ají, término medio" aria-label={"Nota para "+l.name}/>}
                     </li>
                   );

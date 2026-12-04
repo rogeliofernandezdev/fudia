@@ -94,6 +94,14 @@
 .salon-zones{
   min-width:0;
 }
+/* Las zonas conservan la píldora tintada con check; la Comanda pasó a chips con contorno (2026-12-04). */
+.salon-zones .cmd-chip{border-color:transparent;background:var(--primary-100);color:var(--primary-700)}
+.salon-zones .cmd-chip[aria-pressed=true]{border-color:transparent;box-shadow:none;background:var(--primary-200);color:var(--primary-800)}
+.salon-zones .cmd-chip-check{display:grid;place-items:center;flex:none;width:var(--size-18);height:var(--size-18);border-radius:var(--radius-pill);background:var(--primary-800);color:var(--surface)}
+.salon-zones .cmd-chip-check>svg{stroke-width:2.4}
+@media (hover:hover) and (pointer:fine){
+  .salon-zones .cmd-chip:hover:not([aria-pressed=true]){border-color:transparent;color:var(--primary-700);box-shadow:var(--ring-outline-primary)}
+}
 
 /* ── Floor grid ── */
 /* Como máximo cuatro mesas por fila: más columnas recargan el tablero. */

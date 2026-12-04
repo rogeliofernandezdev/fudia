@@ -49,22 +49,38 @@ test("categorías conservan carga, error recuperable y menús aun cuando el cat�
  assert.ok(error.some(node=>node.props.role==="alert"));error.find(node=>node.type==="Button"&&node.props.children==="Reintentar").props.onClick();assert.equal(retries,1);
  assert.equal(error.filter(node=>node.type==="button").length,2);
 });
-test("la carta conserva un único + aunque el producto ya esté agregado; foto rota deja visible el icono",()=>{
- const money=value=>`S/ ${value}`;const picks=[];
- const p={id:"p",name:"Plato de prueba",price:"18",imageUrl:"/broken-image"};
+test("tarjeta vertical: «+ Agregar» pasa a contador en la línea simple; con opciones pide «Elegir»; foto rota deja el icono",()=>{
+ const money=value=>`S/ ${value}`;const picks=[];const changes=[];
+ const p={id:"p",name:"Plato de prueba",price:"18",imageUrl:"/broken-image",description:"Plato del día con guarnición."};
+ const text=view=>view.flatMap(node=>[node.props.children].flat()).filter(child=>typeof child==="string").join(" ");
  const view=nodes(exports.MenuItem({p,qty:2,money,onPick:item=>picks.push(item)}));
  assert.ok(view.some(node=>node.props.className==="cmd-item-price"&&node.props.children==="S/ 18"));
+ assert.ok(view.some(node=>node.props.className==="cmd-item-description"&&node.props.children==="Plato del día con guarnición."),"la descripción se lee en la tarjeta");
  assert.ok(view.some(node=>node.type==="Icon"&&node.props.name==="dish"));
  const image={hidden:false};view.find(node=>node.type==="img").props.onError({currentTarget:image});assert.equal(image.hidden,true);
  assert.match(view.find(node=>node.type==="article").props.className,/picked/);
- assert.equal(view.some(node=>node.type==="NumberStepper"),false);
+ assert.equal(view.some(node=>node.type==="NumberStepper"),false,"sin línea simple no hay contador");
  const buttons=view.filter(node=>node.type==="button");assert.equal(buttons.length,1);
- assert.equal(buttons[0].props.children.props.name,"plus");buttons[0].props.onClick();buttons[0].props.onClick();assert.deepEqual(picks,[p,p]);
+ assert.match(text(buttons),/Agregar/);buttons[0].props.onClick();buttons[0].props.onClick();assert.deepEqual(picks,[p,p]);
+ const counting=nodes(exports.MenuItem({p:{...p,remaining:5},qty:3,lineQty:2,money,onPick:()=>{},onSetQty:(item,qty)=>changes.push([item.id,qty])}));
+ const stepper=counting.find(node=>node.type==="NumberStepper");
+ assert.ok(stepper,"la línea simple muestra el contador en la tarjeta");
+ assert.equal(counting.filter(node=>node.type==="button").length,0,"el contador reemplaza a «+ Agregar»");
+ assert.equal(stepper.props.value,2);assert.equal(stepper.props.min,1);assert.equal(stepper.props.max,4,"el + solo suma lo que queda por vender");
+ stepper.props.onChange(3);stepper.props.onChange(1);stepper.props.onRemove();assert.deepEqual(changes,[["p",3],["p",1],["p",0]]);
+ const free=nodes(exports.MenuItem({p,qty:2,lineQty:2,money,onPick:()=>{},onSetQty:()=>{}})).find(node=>node.type==="NumberStepper");assert.equal(free.props.max,undefined,"sin control no se inventa un máximo");
+ const soldOut=nodes(exports.MenuItem({p:{...p,availabilityStatus:"sold_out"},qty:2,lineQty:2,money,onPick:()=>{},onSetQty:()=>{}}));
+ assert.equal(soldOut.find(node=>node.type==="NumberStepper").props.max,2,"agotado bloquea aumentar y deja reducir");
+ assert.ok(soldOut.some(node=>node.props.className==="cmd-item-badge blocked"&&node.props.children==="Agotado"));
  for(const availabilityStatus of ["sold_out","unavailable"]){
   const props={p:{...p,availabilityStatus},money,onPick:()=>{}};
   assert.equal(nodes(exports.MenuItem({...props,qty:0})).find(node=>node.type==="button").props.disabled,true);
   const selected=nodes(exports.MenuItem({...props,qty:2})).find(node=>node.type==="button");assert.equal(selected.props.disabled,true);
  }
+ const options=nodes(exports.MenuItem({p:{...p,hasModifiers:true},qty:2,lineQty:0,money,onPick:()=>{},onSetQty:()=>{}}));
+ assert.equal(options.some(node=>node.type==="NumberStepper"),false,"con opciones no se resta desde la carta");
+ const choose=options.find(node=>node.type==="button");assert.match(choose.props.className,/choose/);assert.match(text(options.filter(node=>node.type==="button")),/Elegir/);
+ assert.ok(options.some(node=>node.props.className==="cmd-item-count"&&node.props.children===2));
  let configured=0;const combo=nodes(exports.ComboItem({combo:{id:"combo",name:"Menú",price:"25",groupCount:2},qty:0,money,onConfigure:()=>configured++}));combo.find(node=>node.type==="button").props.onClick();assert.equal(configured,1);
 });
 test("categorías y carta se deslizan sin barras visibles; el resumen muestra barra fina solo en desktop",()=>{
@@ -75,7 +91,7 @@ test("categorías y carta se deslizan sin barras visibles; el resumen muestra ba
  assert.ok(css.nodes.some(node=>node.selectors?.includes(".cmd-chips::-webkit-scrollbar")));
  for(const selector of [".cmd-list-scroll",".cmd-summary-scroll"]){const rule=css.nodes.find(node=>node.selector===selector);assert.equal(rule.nodes.find(node=>node.prop==="scrollbar-width").value,"none");assert.equal(rule.nodes.find(node=>node.prop==="overflow-y").value,"auto");}
  const desktop=css.nodes.find(node=>node.type==="atrule"&&node.params==="(width>900px)");const summaryDesktop=desktop.nodes.find(node=>node.selector===".cmd-summary-scroll");assert.equal(summaryDesktop.nodes.find(node=>node.prop==="scrollbar-width").value,"thin");assert.equal(desktop.nodes.some(node=>node.selector===".cmd-list-scroll"),false);
- const selected=css.nodes.find(node=>node.selector===".cmd-chip[aria-pressed=true]");assert.equal(selected.nodes.find(node=>node.prop==="background").value,"var(--primary-200)");
+ const selected=css.nodes.find(node=>node.selector===".cmd-chip[aria-pressed=true]");assert.equal(selected.nodes.find(node=>node.prop==="background").value,"var(--primary-50)");assert.equal(selected.nodes.find(node=>node.prop==="border-color").value,"var(--primary-600)");
  assert.match(source,/queryFn:listOrderCategories/);
 });
 
@@ -93,7 +109,7 @@ test("carta: el + respeta el máximo real, las reservas y cero existencias",()=>
  assert.equal(uncontrolled.props.disabled,false);
 });
 
-test("cada categoría conserva su acento al renombrar o reordenar; selección incluye una marca",()=>{
+test("chips con contorno: todos neutros, la selección solo cambia contorno y texto; la lista completa conserva su acento por UUID",()=>{
  assert.equal(exports.categoryTone(""),"indigo");assert.equal(exports.categoryTone("__combos"),"violet");
  const original=new Map(categories.map(item=>[item.id,exports.categoryTone(item.id)]));
  assert.equal(new Set(original.values()).size,4);
@@ -101,24 +117,23 @@ test("cada categoría conserva su acento al renombrar o reordenar; selección in
  for(const item of reordered)assert.equal(exports.categoryTone(item.id),original.get(item.id));
  for(const category of ["","__combos",...categories.map(item=>item.id)]){
   const view=nodes(exports.CategoryFilters({...base,category,categories:reordered,expanded:true}));
-  const selected=view.find(node=>node.type==="button"&&node.props.className?.startsWith("cmd-chip ")&&node.props["aria-pressed"]);
-  assert.ok(selected.props.className.includes(`cmd-tone-${exports.categoryTone(category)}`));
-  assert.ok(nodes(selected).some(node=>node.type==="Icon"&&node.props.name==="check"));
+  const chips=view.filter(node=>node.type==="button"&&node.props.className?.startsWith("cmd-chip"));
+  assert.ok(chips.every(node=>!node.props.className.includes("cmd-tone-")),"los chips no se recolorean por categoría");
+  const selected=chips.filter(node=>node.props["aria-pressed"]);assert.equal(selected.length,1);
+  assert.equal(nodes(selected[0]).some(node=>node.type==="Icon"&&node.props.name==="check"),false,"sin marca: como la referencia aprobada");
   for(const option of view.filter(node=>node.props.className==="cmd-category-option"))assert.ok(nodes(option).some(node=>node.props.className==="cmd-category-dot"&&node.props["aria-hidden"]));
  }
 });
 
-test("acentos de categorías cumplen contraste AA en fondos suaves y seleccionados",()=>{
+test("chips de categoría cumplen contraste AA en reposo y seleccionados",()=>{
  const css=postcss.parse(read("src/modules/operations/styles/salon-comanda.css"));
  const declarations=selector=>Object.fromEntries(css.nodes.find(node=>node.selector===selector).nodes.filter(node=>node.type==="decl").map(node=>[node.prop,node.value]));
  function luminance(value){const hex=resolveTokens(value).replace("#","");return [0,2,4].map(index=>parseInt(hex.slice(index,index+2),16)/255).map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4).reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);}
  function contrast(foreground,background){const values=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);return (values[0]+.05)/(values[1]+.05);}
- for(const tone of ["indigo","sky","violet","teal"]){
-  const base=declarations(tone==="indigo"?".cmd-chip":`.cmd-chip.cmd-tone-${tone}`);
-  const selected=declarations(tone==="indigo"?".cmd-chip[aria-pressed=true]":`.cmd-chip.cmd-tone-${tone}[aria-pressed=true]`);
-  assert.ok(contrast(base.color,base.background)>=4.5,`${tone}: fondo tenue`);
-  assert.ok(contrast(selected.color,selected.background)>=4.5,`${tone}: selección`);
- }
+ const rest=declarations(".cmd-chip"),selected=declarations(".cmd-chip[aria-pressed=true]");
+ assert.ok(contrast(rest.color,rest.background)>=4.5,"reposo");
+ assert.ok(contrast(selected.color,selected.background)>=4.5,"selección");
+ assert.ok(contrast(selected["border-color"],selected.background)>=3,"el contorno seleccionado se distingue");
 });
 test("la foto o el icono del plato abre la descripción y los alérgenos; sin datos no hay tooltip vacío",()=>{
  const money=value=>`S/ ${value}`;

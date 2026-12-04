@@ -992,6 +992,12 @@ sin barra visible; se conserva el desplazamiento nativo y el foco de teclado.
 botón persistente «Categorías» abre la lista completa (incluidos menús y combos),
 sin depender de descubrir el gesto de deslizar. Elegir una opción cierra esa
 lista, limpia la búsqueda y muestra la categoría seleccionada en la tira.
+Chips de categoría (2026-12-04, opción A): píldoras blancas de 44 px con contorno
+`line-strong` y texto `ink-800`, iguales para todas las categorías (sin tono por
+categoría). La seleccionada lleva contorno `primary-600` de 1,5 px, fondo `primary-50`
+y texto `primary-700`, sin marca de check; hover con puntero fino pasa el contorno a
+`primary-300`. «Menús y combos» conserva su icono. La lista completa de «Categorías»
+mantiene su punto de color estable por UUID.
 En móvil los controles tienen áreas táctiles de 44 px; la lista conserva espacio
 de lectura también en altura reducida, donde se omite su encabezado auxiliar.
 
@@ -1002,16 +1008,19 @@ sin separadores «·» ni píldoras (para no confundirse con los chips de catego
 En móvil (≤600 px) la línea ocupa todo el ancho: el primer dato (zona) queda a la
 izquierda y los siguientes (personas, cliente) se alinean a la derecha.
 
-Productos y combos usan tarjetas blancas con borde tenue, radio de 14 px y
-separación de 12 px sobre fondo `cloud-25`. La foto propia de 80 px queda a la
-izquierda, con icono del sistema como alternativa, sin imágenes inventadas.
-Nombre en seminegrita, precio en negrita y disponibilidad forman un único bloque
-compacto de lectura junto a la foto, con separaciones de 4 px. Se reserva la línea
-de disponibilidad aun cuando no haya aviso para alinear nombre y precio entre
-productos equivalentes. El control de cantidad se alinea con la fila del precio,
-sin repartir el texto en filas estiradas. Las tarjetas de una misma fila comparten
-altura, tanto disponibles como agotadas. La composición funciona
-desde 390 px, sin truncar nombres ni reducir las áreas táctiles.
+Productos y combos usan tarjetas verticales (2026-12-04, opción D): blancas, borde
+tenue, radio de tarjeta y separación de 12 px sobre fondo `cloud-25`. La foto propia
+ocupa la parte superior a sangre en proporción 4:3 (`object-fit: cover`), con icono del
+sistema sobre `primary-100` (`digital-100` en menús) como alternativa, sin imágenes
+inventadas. El estado de disponibilidad va como etiqueta en la esquina superior izquierda
+de la foto: «Quedan N» o «Pocas unidades» en `warning-50`/`warning-800`, y «Agotado» o
+«Fuera de horario» en `danger-50`/`danger-700`; la tarjeta agotada atenúa foto y precio.
+Debajo, nombre en seminegrita, descripción de Carta y productos en `ink-500` acotada a
+2 líneas (los menús muestran «N elecciones») y un pie con el precio en negrita y la acción.
+La rejilla usa columnas de 208 px mínimo en escritorio y de 160 px desde 900 px (2
+columnas en 390–427 px). El pie se apila por container query cuando la tarjeta mide menos
+de 15 rem: precio arriba y acción a todo el ancho, siempre con áreas de 44 px. Las
+tarjetas de una misma fila comparten altura y el pie queda alineado abajo.
 La cantidad se acota a las existencias informadas por la carta (`remaining`: porciones
 del día o inventario físico) más lo ya reservado por el pedido guardado que se edita;
 los productos sin control no tienen tope. Al intentar superar ese tope con el + de la
@@ -1031,10 +1040,15 @@ descripción. Sin descripción ni alérgenos la imagen queda decorativa, sin
 disparador ni burbuja vacía. La burbuja abre sobre la imagen (debajo si no cabe),
 alineada a su borde izquierdo y acotada a 16 px del viewport, así que no tapa
 el + de la tarjeta. No muestra códigos generados.
-La carta conserva siempre un único botón circular + para agregar una unidad,
-incluso si el producto ya está seleccionado. Solo el resumen de la comanda usa
-`NumberStepper appearance="soft"` con disminuir, cantidad y aumentar. En una
-unidad, disminuir pasa a Quitar; no se duplican estos controles en la carta.
+Acción de la tarjeta (2026-12-04, reemplaza la regla del único +): el plato simple
+muestra la píldora primaria «+ Agregar». Cuando ya tiene su línea simple en la comanda,
+la píldora pasa a `NumberStepper appearance="soft"` con la cantidad de esa línea
+(disminuir, cantidad, aumentar; en una unidad, disminuir pasa a Quitar), sincronizado
+con el del resumen. Aumentar desde la tarjeta valida existencias igual que «+ Agregar»;
+agotado o fuera de horario bloquea aumentar y deja reducir o quitar. Los platos con
+opciones muestran «Elegir» (`primary-100`) y los menús «Elegir» en `digital-100`, con un
+contador blanco de lo ya pedido; nunca restan desde la carta porque cada combinación es
+una línea distinta.
 El + de la carta y del resumen queda deshabilitado al alcanzar el máximo real,
 o cuando el producto pasa a Agotado o Fuera de horario. La carta visible y los
 productos seleccionados se refrescan cada 10 segundos, sin consultar en segundo
@@ -1048,6 +1062,12 @@ incluyendo las unidades ya reservadas al editar. Los cambios de cantidad se vali
 sobre el borrador más reciente para impedir superar el tope con clics rápidos o
 con varias líneas del mismo producto. Las existencias fraccionarias no se redondean
 hacia arriba para vender unidades completas; sin control no se inventa un máximo.
+Línea del resumen (2026-12-04): foto de 64 px, nombre, importe de la línea y, en
+platos simples, «Nota» justo debajo del importe con su icono alineado al texto, para que
+el bloque quede simétrico junto al contador, con 12 px arriba y abajo entre líneas. Nombre,
+importe y «Nota» (enlace de 20 px de alto con área táctil de 44 px, separados 2 px) caben
+dentro de la altura de la foto de 64 px. No se muestra el precio c/u. En platos con
+opciones y menús, «Cambiar» y «Nota» siguen debajo del bloque de elecciones que editan.
 La cápsula del resumen conserva el fondo neutro y el número centrado: disminuir lleva círculo
 blanco y aumentar círculo azul operativo con icono blanco. Los círculos visibles
 son de 32 px dentro de áreas táctiles de 44 px, tanto en la carta como en el resumen.
@@ -1057,7 +1077,7 @@ Los combos conservan su configuración de opciones, sin restar elecciones
 distintas como si fueran un producto simple. Los estados de disponibilidad no cambian.
 
 Platos con opciones (2026-11-05): si el producto tiene «Opciones al pedir»
-(`hasModifiers`), la carta lo marca con «Con opciones» y tocarlo abre la misma hoja
+(`hasModifiers`), la carta muestra «Elegir» en lugar de «+ Agregar» y tocarlo abre la misma hoja
 que los menús (`ProductOptionsConfigurator`, clases `cmd-combo-*`): grupos con
 «Elige 1», «Elige 1 a 3» u «Opcional, hasta N», chip de progreso («Listo» en verde)
 y precio «+ S/ 3.00» o «Incluido». Toda opción elegida, en «Elige 1» o en varias,
@@ -1133,7 +1153,8 @@ permisos ni el contrato de envío a cocina.
 
 Las zonas se filtran con la misma tira de chips en píldora de las categorías de la
 Comanda (`cmd-chips`/`cmd-chip`): una fila deslizable sin barra visible, «Todas»
-primero, chips de 44 px y la misma selección tenue (`primary-200`, texto
+primero, chips de 44 px. Desde 2026-12-04 la Comanda usa chips con contorno, pero las
+zonas conservan (en `salon.css`, bajo `.salon-zones`) la selección tenue (`primary-200`, texto
 `primary-800` e insignia de check `cmd-chip-check`, con `aria-pressed`); las demás conservan
 `primary-100`/`primary-700`. Todas
 las zonas usan azul: los acentos celeste, violeta y petróleo de las categorías ya
