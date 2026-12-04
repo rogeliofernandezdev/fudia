@@ -1009,7 +1009,9 @@ En móvil (≤600 px) la línea ocupa todo el ancho: el primer dato (zona) queda
 izquierda y los siguientes (personas, cliente) se alinean a la derecha.
 
 Productos y combos usan tarjetas verticales (2026-12-04, opción D): blancas, borde
-tenue, radio de tarjeta y separación de 12 px sobre fondo `cloud-25`. La foto propia
+tenue, radio de tarjeta y separación de 12 px sobre fondo `cloud-100` (tenue, para que
+las tarjetas blancas resalten). La barra de la carta no lleva título ni icono («Carta del
+restaurante» se quitó el 2026-12-04): empieza en el buscador, con fondo `primary-50`. La foto propia
 ocupa la parte superior a sangre en proporción 4:3 (`object-fit: cover`), con icono del
 sistema sobre `primary-100` (`digital-100` en menús) como alternativa, sin imágenes
 inventadas. El estado de disponibilidad va como etiqueta en la esquina superior izquierda
@@ -1138,14 +1140,17 @@ más líneas de las que caben, para indicar que hay más productos; en la hoja
 móvil (≤900 px) el resumen se desplaza sin barra visible. Esta excepción local no
 oculta las barras de otros módulos ni de la lista completa de categorías.
 La revisión precede al guardado/envío desde la hoja; la barra no envía directamente.
-«Guardar comanda» crea un pedido en estado Nuevo sin activar la preparación;
-«Enviar a cocina» lo confirma y activa su atención. Ambos persisten
-el pedido y cierran la comanda al completarse; guardar no es almacenamiento
-local: también reserva las cantidades de inventario según el flujo vigente.
-Guardar usa el portapapeles `orders`, fondo `primary-200`, texto `primary-700` y borde
-`primary-600`, distinguible del footer `primary-50` sin sombras; enviar conserva
-el azul sólido y el avión de envío `send`. En móvil, ambas acciones usan
-`radius-pill`, con altura táctil mínima de 44 px; escritorio conserva su geometría.
+La única acción es «Enviar a cocina»: persiste el pedido, activa su atención,
+reserva las cantidades de inventario según el flujo vigente y cierra la comanda.
+«Guardar comanda» (pedido Nuevo sin enviar) se quitó el 2026-12-04: después de
+enviar se puede seguir pidiendo con «Agregar y enviar a cocina», así que guardar
+sin enviar solo agregaba una decisión y el riesgo de que cocina no viera el pedido.
+Enviar usa el azul sólido y el avión de envío `send`. El pie pone en una sola fila
+(`.cmd-checkout`) «Total» con el monto al costado, a la izquierda, ambos a 22 px
+(etiqueta `ink-800` seminegrita, monto `primary-700` negrita), y el botón a la
+derecha con su ancho natural (si no cabe junto al total, baja a su propia línea); en delivery el desglose de
+Subtotal y Envío va encima, en su propia línea. En móvil el botón usa `radius-pill`,
+con altura táctil mínima de 44 px; escritorio conserva su geometría.
 Al guardar una comanda solo ese botón
 muestra «Guardando…», sin presentar «Enviando…» en la otra acción. Ambas acciones
 se bloquean durante la petición. Los avisos dicen «Comanda guardada» (sin enviar
@@ -2178,9 +2183,8 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   variantes como «Guardar cambios»). El estado ocupado dice «Guardando…».
   Esta regla aplica a productos, categorías, zonas y cualquier otro registro.
   Excepción: cuando el botón fija un estado del flujo distinto de la acción
-  principal («Guardar comanda» frente a «Enviar a cocina», o «Guardar borrador»
-  frente a aprobar una orden de compra), el sufijo distingue la intención.
-  Guardar comanda sí persiste un pedido; no activa todavía la preparación.
+  principal («Guardar borrador» frente a aprobar una orden de compra), el sufijo
+  distingue la intención.
 - Los botones «Guardar» y «Cancelar» de un mismo footer tienen idéntica altura
   (`--control-height`). El ícono de «Guardar» es un check (✓), no un disquete.
 - La cabecera de los modales de registro usa el patrón compartido: padding
@@ -2579,7 +2583,7 @@ texto. Todos los iconos de acción son outline de 18 px: tarjeta para Cobrar,
 plato/check para registrar la entrega, gorro de chef para Enviar comanda.
 «Enviar comanda» aparece también con la cuenta ya en cocina cuando hay ítems «Sin
 enviar»: los pedidos y rondas que el cliente pide por WhatsApp quedan guardados
-(como «Guardar comanda») hasta que el mozo, o caja en mostrador, recojo y delivery,
+(sin enviar a cocina) hasta que el mozo, o caja en mostrador, recojo y delivery,
 los envía (`hasUnsentItems`, `POST /orders/{id}/send`). Quien envía queda como
 responsable de la mesa. La mesa se libera automáticamente cuando
 la cuenta está cerrada, la entrega y el pago están completos, sin botón ni confirmación adicional. En
@@ -3242,7 +3246,7 @@ aplica. No incluye otra carta ni otro carrito. «Continuar» abre la misma coman
 que Salón, con el contexto del canal en lugar de mesa. «Editar datos» conserva
 productos, cantidades, elecciones y notas; no repite indicadores de pasos.
 Delivery desglosa Subtotal y Envío antes del Total. En pedidos manuales, solo
-«Enviar a cocina» persiste el pedido; «Guardar comanda» es una acción de Salón.
+«Enviar a cocina» persiste el pedido; no hay «Guardar comanda».
 El cierre exige descarte cuando hay cambios y se
 bloquea durante la petición. El formulario usa una columna en móvil desde 390 px;
 la comanda conserva su resumen móvil y sus estilos compartidos.

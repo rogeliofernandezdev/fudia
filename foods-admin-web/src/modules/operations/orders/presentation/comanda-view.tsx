@@ -38,7 +38,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const[confirmDiscard,setConfirmDiscard]=useState(false);
   const[openNotes,setOpenNotes]=useState<string[]>([]);
   const[announcement,setAnnouncement]=useState("");
-  const[pendingAction,setPendingAction]=useState<"draft"|"send"|null>(null);
+  const[pendingAction,setPendingAction]=useState<"send"|null>(null);
   const submitting=useRef(false);
   const locked=()=>busy||submitting.current;
   const dirty=!sameDraft(v,initial);
@@ -195,7 +195,6 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const editingOnly=editing&&!adding;
   const submitIcon=editingOnly?"check":"send";
   const busyLabel=editingOnly?"Guardando…":"Enviando…";
-  const savingDraft=pendingAction==="draft";
   const actionsBusy=busy||pendingAction!==null;
   const submitLabel=adding?"Agregar y enviar a cocina":editing?"Guardar":"Enviar a cocina";
   const submit=async(sendToKitchen:boolean)=>{
@@ -206,7 +205,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
     if(selectedAvailability.isError||selectedCombos.isError){setValidationError("Actualiza la disponibilidad antes de guardar.");return;}
     setValidationError("");
     submitting.current=true;
-    setPendingAction(salon&&!editing&&!sendToKitchen?"draft":"send");
+    setPendingAction("send");
     try{await save(salon?v:{...v,tableId:""},salon?(adding||sendToKitchen):true)}finally{submitting.current=false;setPendingAction(null)}
   };
 
@@ -304,10 +303,11 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
             {(selectedAvailability.isError||selectedCombos.isError)&&<p className="cmd-error" role="alert">No pudimos actualizar la disponibilidad. <button type="button" className="cmd-text-button" onClick={()=>{void selectedAvailability.refetch();void selectedCombos.refetch();}}>Reintentar</button></p>}
             {validationError&&<p className="cmd-error" role="alert">{validationError}</p>}
             {v.channel==="delivery"&&<dl className="cmd-charges"><div><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div><div><dt>Envío</dt><dd>{money(deliveryFee)}</dd></div></dl>}
-            <div className="cmd-total"><span>{v.channel==="delivery"?"Total":"Subtotal"}</span><strong>{money(total)}</strong></div>
-            <div className="cmd-actions">
-              {salon&&!editing&&<Button icon="orders" kind="secondary" className="salon-comanda-draft" onClick={()=>submit(false)} disabled={actionsBusy||!v.lines.length} loading={savingDraft}>{savingDraft?"Guardando…":"Guardar comanda"}</Button>}
-              <Button icon={submitIcon} className="salon-comanda-submit" onClick={()=>submit(!editing)} disabled={actionsBusy||!v.lines.length} loading={actionsBusy&&!savingDraft}>{actionsBusy&&!savingDraft?busyLabel:submitLabel}</Button>
+            <div className="cmd-checkout">
+              <div className="cmd-total"><span>Total</span><strong>{money(total)}</strong></div>
+              <div className="cmd-actions">
+                <Button icon={submitIcon} className="salon-comanda-submit" onClick={()=>submit(!editing)} disabled={actionsBusy||!v.lines.length} loading={actionsBusy}>{actionsBusy?busyLabel:submitLabel}</Button>
+              </div>
             </div>
           </ModalFooter>
         </aside>

@@ -5,7 +5,6 @@ import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createServer} from "node:http";
 import assert from "node:assert/strict";
-import {resolveTokens} from "./design-tokens.mjs";
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {detailComponents} from "./order-detail-fixture.mjs";
@@ -65,10 +64,6 @@ try{
   if(query.includes("categories")){assert.equal(await page.locator(".cmd-category-option").count(),30);await page.locator(".modal-body").evaluate(el=>{el.scrollTop=el.scrollHeight;});const last=await page.locator(".cmd-category-option").last().boundingBox();assert.ok(last.y+last.height<=height,`${name}: última categoría en lista completa`);}
   for(const price of geometry.prices){assert.equal(price.fontWeight,"700");assert.ok(price.right<=width,`${name}: precios legibles`);}
   if(query.includes("sheet")){
-   const draftColors=await page.locator(".salon-comanda-draft").evaluate(el=>({color:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor,border:getComputedStyle(el).borderColor,shadow:getComputedStyle(el).boxShadow}));
-   const draftLight=[luminance(draftColors.color),luminance(draftColors.background)].sort((a,b)=>b-a);assert.ok((draftLight[0]+.05)/(draftLight[1]+.05)>=4.5,`${name}: contraste AA de Guardar comanda`);const expectedBackground="rgb("+resolveTokens("var(--primary-200)").slice(1).match(/../g).map(v=>parseInt(v,16)).join(", ")+")";assert.equal(draftColors.background,expectedBackground,`${name}: fondo azul de Guardar comanda`);assert.equal(draftColors.shadow,"none",`${name}: acción secundaria sin sombra`);
-   const borderLight=[luminance(draftColors.border),luminance(draftColors.background)].sort((a,b)=>b-a);assert.ok((borderLight[0]+.05)/(borderLight[1]+.05)>=3,`${name}: borde del botón distinguible de su fondo`);
-   await page.locator(".salon-comanda-draft").hover();const hoverColors=await page.locator(".salon-comanda-draft").evaluate(el=>({color:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));const hoverLight=[luminance(hoverColors.color),luminance(hoverColors.background)].sort((a,b)=>b-a);assert.ok((hoverLight[0]+.05)/(hoverLight[1]+.05)>=4.5,`${name}: texto del botón legible también al hover`);await page.mouse.move(0,0);
    if(width<=900){
     const header=await page.locator(".cmd-shell>.modal-header").evaluate(el=>{const rect=el.getBoundingClientRect(),style=getComputedStyle(el);return {background:style.backgroundColor,title:getComputedStyle(el.querySelector("h2")).color,icon:!!el.querySelector(".modal-title-icon"),close:getComputedStyle(el.querySelector(".modal-close")).color,uncovered:!!document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)?.closest(".modal-header")};});
     assert.equal(header.background,"rgb(57, 70, 184)");assert.equal(header.title,"rgb(255, 255, 255)");assert.equal(header.icon,false,"la cabecera no lleva icono");assert.equal(header.close,header.title);assert.equal(header.uncovered,true,`${name}: el scrim no oscurece ni bloquea la cabecera`);

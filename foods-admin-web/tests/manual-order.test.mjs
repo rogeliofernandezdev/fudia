@@ -143,10 +143,10 @@ test("comanda compartida: delivery no pide mesa, incluye envío y se guarda una 
  rendered.find(node=>node.type==="ComandaCatalog").props.onPick({id:"product-2",name:"Otro",price:"10"});assert.equal(view.state[0].lines.length,1);
  finish();await pending;
 });
-test("comanda compartida: Salón mantiene mesa obligatoria y borrador; volver incluye elecciones",async()=>{
+test("comanda compartida: Salón mantiene mesa obligatoria, sin «Guardar comanda»; volver incluye elecciones",async()=>{
  const alerts=[];let saved=0,returned;
  const view=mountComanda({initial:{...fields,channel:"salon",tableId:"",lines:[line]},notify:value=>alerts.push(value),save:()=>saved++});
- let rendered=view.render();assert.ok(rendered.some(node=>node.type==="Select"));assert.ok(rendered.some(node=>node.props.children==="Guardar comanda"));
+ let rendered=view.render();assert.ok(rendered.some(node=>node.type==="Select"));assert.equal(rendered.some(node=>node.props.children==="Guardar comanda"),false);
  await rendered.find(node=>node.type==="Button"&&node.props.className==="salon-comanda-submit").props.onClick();assert.equal(saved,0);assert.equal(alerts.length,0);
  assert.ok(view.render().some(node=>node.props.role==="alert"&&node.props.children==="Selecciona la mesa del pedido."));
  const delivery=mountComanda({onBack:draft=>{returned=draft}});
@@ -298,21 +298,17 @@ test("comanda: conserva la foto real en el resumen con cantidades suaves y fallb
  const historic=mountComanda({initial:{...fields,tableId:"",lines:[line]}}).render();assert.equal(historic.some(node=>node.type==="img"),false);assert.ok(historic.some(node=>node.props.className==="cmd-line-visual"));
  const payload=schema.manualOrderPayload({...fields,lines:view.state[0].lines});assert.equal("imageUrl" in payload.items[0],false);
 });
-test("comanda: borrador y envío conservan su intención y el progreso corresponde a la acción elegida",async()=>{
- for(const sendToKitchen of [false,true]){
-  const calls=[];let finish;
-  const view=mountComanda({initial:{...fields,channel:"salon",tableId:"table-1",lines:[line]},save:(draft,send)=>{calls.push({draft,send});return new Promise(resolve=>{finish=resolve})}});
-  const buttonClass=sendToKitchen?"salon-comanda-submit":"salon-comanda-draft";
-  const initialButton=view.render().find(node=>node.props.className===buttonClass);
-  assert.equal(initialButton.props.icon,sendToKitchen?"send":"orders");assert.equal(initialButton.props.children,sendToKitchen?"Enviar a cocina":"Guardar comanda");
-  const pending=initialButton.props.onClick();assert.equal(calls.length,1);assert.equal(calls[0].send,sendToKitchen);
-  const rendered=view.render();const draft=rendered.find(node=>node.props.className==="salon-comanda-draft"),send=rendered.find(node=>node.props.className==="salon-comanda-submit");
-  assert.equal(draft.props.disabled,true);assert.equal(send.props.disabled,true);
-  if(!sendToKitchen){assert.equal(draft.props.children,"Guardando…");assert.equal(draft.props.loading,true);assert.equal(send.props.children,"Enviar a cocina");assert.equal(send.props.loading,false);}
-  else{assert.equal(send.props.children,"Enviando…");assert.equal(send.props.loading,true);assert.equal(draft.props.children,"Guardar comanda");assert.equal(draft.props.loading,false);}
-  send.props.onClick();draft.props.onClick();assert.equal(calls.length,1);
-  finish();await pending;assert.equal(view.render().find(node=>node.props.className===buttonClass).props.disabled,false);
- }
+test("comanda: Salón solo envía a cocina y el progreso corresponde al envío",async()=>{
+ const calls=[];let finish;
+ const view=mountComanda({initial:{...fields,channel:"salon",tableId:"table-1",lines:[line]},save:(draft,send)=>{calls.push({draft,send});return new Promise(resolve=>{finish=resolve})}});
+ const initialButton=view.render().find(node=>node.props.className==="salon-comanda-submit");
+ assert.equal(initialButton.props.icon,"send");assert.equal(initialButton.props.children,"Enviar a cocina");
+ assert.equal(view.render().some(node=>node.props.className==="salon-comanda-draft"),false,"sin «Guardar comanda»: después de enviar se puede seguir pidiendo");
+ const pending=initialButton.props.onClick();assert.equal(calls.length,1);assert.equal(calls[0].send,true);
+ const send=view.render().find(node=>node.props.className==="salon-comanda-submit");
+ assert.equal(send.props.disabled,true);assert.equal(send.props.children,"Enviando…");assert.equal(send.props.loading,true);
+ send.props.onClick();assert.equal(calls.length,1);
+ finish();await pending;assert.equal(view.render().find(node=>node.props.className==="salon-comanda-submit").props.disabled,false);
  let finishEdit;const edit=mountComanda({mode:"edit",initial:{...fields,channel:"salon",tableId:"table-1",lines:[line]},save:()=>new Promise(resolve=>{finishEdit=resolve})});
  const editPending=edit.render().find(node=>node.props.className==="salon-comanda-submit").props.onClick();
  const editButton=edit.render().find(node=>node.props.className==="salon-comanda-submit");assert.equal(editButton.props.children,"Guardando…");assert.equal(editButton.props.loading,true);assert.equal(edit.render().some(node=>node.props.className==="salon-comanda-draft"),false);finishEdit();await editPending;

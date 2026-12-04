@@ -139,8 +139,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
   return(
     <div className="cmd-catalog">
       <div className="cmd-toolbar">
-        <div className="cmd-catalog-heading"><Icon name={combos?"combo":"dish"} size={20}/><h3>{combos?"Menús y combos":cats.find(category=>category.id===cat)?.name||"Carta del restaurante"}</h3></div>
-        <SearchField value={pq} onChange={event=>setPq(event.target.value)} onKeyDown={quickAdd} enterKeyHint="done" placeholder={combos?"Buscar menú o combo":"Buscar plato o bebida"} label={combos?"Buscar menú o combo":"Buscar en la carta"}/>
+        <SearchField className="cmd-search" value={pq} onChange={event=>setPq(event.target.value)} onKeyDown={quickAdd} enterKeyHint="done" placeholder={combos?"Buscar menú o combo":"Buscar plato o bebida"} label={combos?"Buscar menú o combo":"Buscar en la carta"}/>
         <CategoryFilters categories={cats} category={cat} loading={categories.isLoading} error={categories.isError} retrying={categories.isFetching} onRetry={()=>void categories.refetch()} onChange={choose} trackRef={categoryTrack} expanded={categoriesOpen} onExpand={()=>setCategoriesOpen(true)} onDismiss={()=>setCategoriesOpen(false)}/>
       </div>
 

@@ -17,8 +17,8 @@
 .cmd-pane{min-width:0;min-height:0;display:flex;flex-direction:column}
 .cmd-catalog{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .cmd-toolbar{flex:none;min-width:0;display:grid;gap:var(--space-3);padding:var(--space-4) var(--space-6);border-bottom:var(--stroke-1) solid var(--line);background:var(--surface)}
-.cmd-catalog-heading{display:flex;align-items:center;gap:var(--space-2);color:var(--primary-700)}
-.cmd-catalog-heading h3{margin:0;color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-bold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
+/* Buscador con fondo tenue para destacarlo sobre la barra blanca. */
+.cmd-search.ds-input-shell{background:var(--primary-50)}
 .cmd-category-nav{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .cmd-chips{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
 .cmd-chips::-webkit-scrollbar,.cmd-list-scroll::-webkit-scrollbar,.cmd-summary-scroll::-webkit-scrollbar{display:none}
@@ -40,7 +40,7 @@
 .cmd-category-label.cmd-tone-teal{color:var(--teal-700)}
 .cmd-category-dot{flex:none;width:var(--size-12);height:var(--size-12);border-radius:var(--radius-pill);background:currentColor}
 .cmd-category-error{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);color:var(--danger-700);font-size:var(--font-size-label)}
-.cmd-list-scroll{flex:1 1 auto;min-height:0;padding:var(--space-4) var(--space-6) var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--cloud-25)}
+.cmd-list-scroll{flex:1 1 auto;min-height:0;padding:var(--space-4) var(--space-6) var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--cloud-100)}
 /* Carta en tarjetas verticales (2026-12-04, opción D): foto arriba a sangre, nombre, descripción
    de 2 líneas y pie con precio y acción. El pie se apila cuando la tarjeta es angosta (container query). */
 .cmd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--size-176)),1fr));align-items:stretch;gap:var(--space-3);margin:0;padding:0;list-style:none}
@@ -136,13 +136,17 @@
 .cmd-charges>div{display:flex;justify-content:space-between;gap:var(--space-3);font-size:var(--font-size-sm)}
 .cmd-charges dt{color:var(--ink-600);font-weight:var(--weight-semibold)}
 .cmd-charges dd{margin:0;color:var(--ink-950);font-variant-numeric:tabular-nums}
-.cmd-total{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3)}
-.cmd-total>span{color:var(--ink-700);font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
+/* Total a la izquierda y la única acción a la derecha, en una sola fila. */
+.cmd-checkout{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-4)}
+.cmd-total{display:flex;align-items:baseline;gap:var(--space-2);white-space:nowrap}
+.cmd-total>span{color:var(--ink-800);font-size:var(--font-size-xl);font-weight:var(--weight-semibold);line-height:var(--line-height-tight)}
 .cmd-total>strong{color:var(--primary-700);font-size:var(--font-size-xl);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;letter-spacing:var(--letter-spacing-tight);line-height:var(--line-height-tight)}
 .cmd-actions{display:flex;flex-wrap:wrap;gap:var(--space-2-5)}
 .cmd-summary-foot .cmd-actions>.button{flex:1 1 auto;min-width:0}
 .cmd-actions>.salon-comanda-submit{flex-grow:2}
-.cmd-actions>.salon-comanda-draft.button.secondary{border-color:var(--primary-600);background:var(--primary-200);color:var(--primary-700)}
+/* Botón a su ancho natural, a la derecha; nunca se recorta: si no cabe junto al total, baja a su propia línea. */
+.cmd-checkout>.cmd-actions{flex:none;margin-left:auto}
+.cmd-checkout .cmd-actions>.button{min-width:max-content}
 
 /* Barra móvil y hoja: ocultas en escritorio */
 .cmd-scrim,.cmd-bar{display:none}
@@ -178,7 +182,6 @@
 .cmd-combo-total>strong{font-size:var(--font-size-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight)}
 
 @media (hover:hover) and (pointer:fine){
-  .cmd-actions>.salon-comanda-draft.button.secondary:hover:not(:disabled){border-color:var(--primary-700);background:var(--primary-300);color:var(--primary-800)}
   .cmd-chip:hover:not([aria-pressed=true]){border-color:var(--primary-300);color:var(--primary-700)}
   .cmd-item-combo:hover:not(:disabled){border-color:var(--line-strong)}
   .cmd-item-action:hover:not(:disabled){background-color:var(--primary-700)}
@@ -241,10 +244,6 @@
   /* Móvil: la zona queda a la izquierda y el resto del contexto (personas, cliente) a la derecha. */
   .cmd-shell .modal-header-details,.cmd-context{flex:1 1 100%}
   .cmd-context li:nth-child(2){margin-left:auto}
-}
-
-@media (width<=900px) and (height<=600px){
-  .cmd-catalog-heading{display:none}
 }
 
 @media (prefers-reduced-motion:reduce){

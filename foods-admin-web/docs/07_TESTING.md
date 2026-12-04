@@ -197,11 +197,9 @@ comprueban que el control circular para plegar la hoja conserva productos y
 notas, vuelve a la carta sin guardar ni cerrar la comanda y presenta un icono
 chevron de 24 px, fondo índigo tenue sin borde y un área táctil de 44 px. También
 comprueban disminuir/quitar sin afectar combos ni notas de otras líneas.
-Protegen «Guardar comanda» con `sendToKitchen=false`, «Enviar a cocina» con `true`,
-bloqueo de clics repetidos, progreso en la acción elegida y aviso «sin enviar a cocina».
-El botón secundario tiene fondo `primary-200`, borde `primary-600` y texto
-`primary-700`; el hover usa `primary-300`/`primary-800` para conservar contraste AA.
-Comprueba los iconos de portapapeles/envío, radios completos en las acciones
+Protegen que Salón no ofrezca «Guardar comanda» (quitado el 2026-12-04) y que
+«Enviar a cocina» envíe con `true`, bloquee clics repetidos y muestre su progreso.
+Comprueba el icono de envío, radios completos en las acciones
 móviles y cabecera blanca sobre marino sin quedar cubierta por el scrim abierto.
 Incluye resumen móvil abierto, notas, opciones de combos, nombres largos y
 ausencia de imagen; comprueba cantidades de 44 px, foco sin recortar y pie visible.
