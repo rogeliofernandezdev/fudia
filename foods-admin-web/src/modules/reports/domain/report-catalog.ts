@@ -1,6 +1,6 @@
 import type {IconName} from "@/design-system/icons";
 import type {IconTileTone} from "@/design-system/icon-tile";
-import type {ReportChannelFilter, ReportKey} from "./types";
+import type {ReportChannelOption, ReportKey} from "./types";
 
 export interface ReportCatalogItem {
   key: ReportKey;
@@ -17,7 +17,7 @@ export const reportCatalog: readonly ReportCatalogItem[] = [
     key: "sales",
     title: "Ventas y medios de pago",
     shortTitle: "Ventas y pagos",
-    description: "Evolución diaria, canales de venta, cobros por medio y propinas.",
+    description: "Evolución diaria, tipos de atención, cobros por medio y propinas.",
     icon: "sales",
     tone: "primary",
     supportsChannel: true,
@@ -155,14 +155,6 @@ export const reportPeriodPresets: readonly {value: ReportPeriodPreset; label: st
   {value: "custom", label: "Personalizado"},
 ] as const;
 
-export const reportChannelOptions: readonly {value: ReportChannelFilter; label: string}[] = [
-  {value: "", label: "Todos los canales"},
-  {value: "salon", label: "Salón"},
-  {value: "recojo", label: "Para llevar"},
-  {value: "delivery", label: "Delivery"},
-  {value: "whatsapp", label: "WhatsApp"},
-] as const;
-
 export function reportLocalToday(timeZone?: string | null, now: Date = new Date()): string {
   try {
     return new Intl.DateTimeFormat("en-CA", {
@@ -228,6 +220,6 @@ export function rangeDaysCount(from: string, to: string): number {
   return Math.floor((end - start) / 86_400_000) + 1;
 }
 
-export function channelLabelFor(channel?: string): string {
-  return reportChannelOptions.find((item) => item.value === (channel ?? ""))?.label ?? "Todos los canales";
+export function channelLabelFor(channel: string | undefined, options: readonly ReportChannelOption[] = []): string {
+  return options.find(item => item.value === channel)?.label ?? "Todos los tipos de atención";
 }

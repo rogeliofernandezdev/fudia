@@ -8,9 +8,12 @@ export type ReportKey =
   | "inventory"
   | "customers_fiscal";
 
-export type ReportChannelFilter = "" | "salon" | "recojo" | "delivery" | "whatsapp";
+export type ReportChannelFilter = "" | "salon" | "recojo" | "delivery";
+
+export interface ReportChannelOption {value: Exclude<ReportChannelFilter, "">; label: string}
 
 export interface ReportMeta {
+  channelOptions: ReportChannelOption[];
   reportKey: ReportKey;
   from: string;
   to: string;

@@ -71,8 +71,6 @@
 }
 
 @media(max-width:600px){
- /* Los campos con icono reservan 2 px de borde; su control interior conserva 44 px. */
- .reports-page .ds-input-shell{--control-height:calc(var(--size-44) + var(--size-2))}
  .report-profitability-product{max-width:var(--size-160)}
  .report-filters-panel{padding:var(--space-3-5) var(--space-4)}
  .report-controls-row>.form-field{flex:1 1 100%}

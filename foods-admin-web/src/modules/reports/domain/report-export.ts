@@ -181,7 +181,7 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
   const f = createReportFormatters(meta);
   const catalog = reportCatalogEntry(meta.reportKey);
   const periodLabel = meta.from === meta.to ? f.day(meta.from) : `${f.day(meta.from)} al ${f.day(meta.to)}`;
-  const channelLabel = meta.channel ? channelLabelFor(meta.channel) : "Todos los canales";
+  const channelLabel = meta.channel ? channelLabelFor(meta.channel, meta.channelOptions) : "Todos los tipos de atención";
   const filenameBase = `informe-${slug(catalog.shortTitle)}-${slug(meta.locationName)}-${meta.from}-${meta.to}`;
   const notes: string[] = [];
 
@@ -259,11 +259,11 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
           ]),
         },
         {
-          title: "Ventas por canal",
-          sheetName: "Por canal",
-          headers: ["Canal", "Pedidos", "Venta neta", "Ticket promedio", "Participación"],
+          title: "Ventas por tipo de atención",
+          sheetName: "Por atención",
+          headers: ["Tipo de atención", "Pedidos", "Venta neta", "Ticket promedio", "Participación"],
           rightAlignedColumns: [1, 2, 3, 4],
-          emptyText: "No hay ventas agrupadas por canal.",
+          emptyText: "No hay ventas agrupadas por tipo de atención.",
           pdfRows: r.byChannel.map((row) => [
             row.label,
             String(row.orders),
@@ -568,7 +568,7 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
       {
         title: "Pedidos anulados",
         sheetName: "Pedidos anulados",
-        headers: ["Pedido", "Fecha", "Canal", "Cliente / mesa", "Atendido por", "Importe"],
+        headers: ["Pedido", "Fecha", "Tipo de atención", "Cliente / mesa", "Atendido por", "Importe"],
         rightAlignedColumns: [5],
         emptyText: "No hubo pedidos anulados en este periodo.",
         pdfRows: r.cancelledOrders.map((row) => [
@@ -922,7 +922,7 @@ export function buildReportXlsxSheets(envelope: ReportEnvelope): XlsxSheet[] {
       ["Empresa", meta.organizationName],
       ["Local", meta.locationName],
       ["Periodo", spec.periodLabel],
-      ...(meta.channel ? [["Canal", spec.channelLabel]] : []),
+      ...(meta.channel ? [["Tipo de atención", spec.channelLabel]] : []),
       ["Moneda", `${meta.currency} (${meta.currencySymbol})`],
       ["Generado", f.dateTime(meta.generatedAt)],
       ...spec.kpis.map((item) => [item.label, item.value]),

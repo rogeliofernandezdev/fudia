@@ -578,6 +578,11 @@ body {
 }
 
 @media (width<=600px) {
+  /* Los campos con icono reservan el borde sin reducir el área táctil interior. */
+  .reports-page .ds-input-shell {
+    --control-height: var(--size-46);
+  }
+
   .availability-panel {
     --control-height: var(--size-48);
   }

@@ -209,3 +209,18 @@ func TestProfitabilityRequiresSalesAndCostAccess(t *testing.T) {
 		t.Fatal("profitability accepted a channel while losses are local-wide")
 	}
 }
+
+func TestReportServiceTypesUseBackendCatalogAndLegacyAlias(t *testing.T) {
+	filter, problem := domain.ParseReportFilter("sales", "2026-12-01", "2026-12-03", "whatsapp")
+	if problem != "" || filter.Channel != "salon" {
+		t.Fatalf("legacy origin: %+v %s", filter, problem)
+	}
+	repo := &stubReportsRepo{caps: domain.ReportCapabilities{PlatformAdmin: true}}
+	out, err := New(nil, &reportWork{tx: &reportTx{ctx: context.Background()}}, nil).WithReports(repo).Report(context.Background(), requestscope.Scope{}, "sales", "2026-12-01", "2026-12-03", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Meta.ChannelOptions) != 3 || out.Meta.ChannelOptions[0].Value != "salon" || out.Meta.ChannelOptions[1].Label != "Recojo en local" || out.Meta.ChannelOptions[2].Value != "delivery" {
+		t.Fatalf("service types: %+v", out.Meta.ChannelOptions)
+	}
+}

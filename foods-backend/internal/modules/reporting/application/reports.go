@@ -66,12 +66,14 @@ func (s *Service) Report(ctx context.Context, scope requestscope.Scope, rawKey, 
 	if err != nil {
 		return out, apperror.New(apperror.Unavailable, "reports_unavailable", "No pudimos cargar el contexto del local para el informe.")
 	}
-	out.Meta = meta
 
 	labels := map[string]string{}
-	for _, v := range ordercontracts.Channels {
+	for _, v := range ordercontracts.ServiceChannels {
 		labels[v["value"]] = v["label"]
+		meta.ChannelOptions = append(meta.ChannelOptions, domain.ReportChannelOption{Value: v["value"], Label: v["label"]})
 	}
+
+	out.Meta = meta
 
 	switch filter.Key {
 	case domain.ReportProfitability:

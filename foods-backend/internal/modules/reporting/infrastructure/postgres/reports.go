@@ -151,6 +151,9 @@ func (r *Repository) ReportMeta(ctx context.Context, s scope, filter domain.Repo
 	return meta, nil
 }
 
+// Same service types as Orders: QR/legacy WhatsApp belongs to Salón.
+const reportServiceChannelSQL = `CASE WHEN o.channel='mostrador' THEN 'recojo' WHEN o.channel='whatsapp' THEN 'salon' ELSE o.channel END`
+
 const reportWindowBoundsSQL = `
 	bounds AS (
 	  SELECT
@@ -167,7 +170,7 @@ const reportPaidOrdersSQL = `
 	  SELECT
 	    o.id,
 	    o.code,
-	    CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END AS channel,
+	    ` + reportServiceChannelSQL + ` AS channel,
 	    o.total,
 	    o.delivery_fee,
 	    o.customer_id,
@@ -201,7 +204,7 @@ const reportPaidOrdersSQL = `
 	    AND o.paid_amount >= o.total
 	    -- A later payment means the order was last settled outside this window.
 	    AND last_payment.created_at < b.end_at
-	    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
+	    AND ($5='' OR ` + reportServiceChannelSQL + ` = $5)
 	)
 `
 
@@ -226,7 +229,7 @@ func (r *Repository) WaitersReport(ctx context.Context, s scope, meta domain.Rep
 		  CROSS JOIN bounds b
 		  WHERE t.organization_id=$1 AND t.location_id=$2
 		    AND t.created_at >= b.start_at AND t.created_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
+		    AND ($5='' OR `+reportServiceChannelSQL+` = $5)
 		  GROUP BY 1
 		),
 		cancelled_by_staff AS (
@@ -234,7 +237,7 @@ func (r *Repository) WaitersReport(ctx context.Context, s scope, meta domain.Rep
 		  FROM orders o CROSS JOIN bounds b
 		  WHERE o.organization_id=$1 AND o.location_id=$2 AND o.status='cancelado'
 		    AND o.updated_at >= b.start_at AND o.updated_at < b.end_at
-		    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
+		    AND ($5='' OR `+reportServiceChannelSQL+` = $5)
 		  GROUP BY 1
 		),
 		staff_ids AS (
@@ -490,7 +493,7 @@ func (r *Repository) CancellationsReport(ctx context.Context, s scope, meta doma
 		SELECT
 		  o.id::text,
 		  COALESCE(o.code,''),
-		  CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END,
+		  `+reportServiceChannelSQL+`,
 		  COALESCE(o.customer_name,''),
 		  COALESCE(t.name,''),
 		  COALESCE(u.full_name,''),
@@ -503,7 +506,7 @@ func (r *Repository) CancellationsReport(ctx context.Context, s scope, meta doma
 		LEFT JOIN users u ON u.id=COALESCE(o.waiter_id,o.created_by) AND u.organization_id=o.organization_id
 		WHERE o.organization_id=$1 AND o.location_id=$2 AND o.status='cancelado'
 		  AND o.updated_at >= b.start_at AND o.updated_at < b.end_at
-		  AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
+		  AND ($5='' OR `+reportServiceChannelSQL+` = $5)
 		ORDER BY o.updated_at DESC
 		LIMIT 200
 	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)
@@ -551,7 +554,7 @@ func (r *Repository) CancellationsReport(ctx context.Context, s scope, meta doma
 		CROSS JOIN bounds b
 		WHERE pr.organization_id=$1 AND pr.location_id=$2
 		  AND pr.created_at >= b.start_at AND pr.created_at < b.end_at
-		  AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END = $5)
+		  AND ($5='' OR `+reportServiceChannelSQL+` = $5)
 		ORDER BY pr.created_at DESC
 		LIMIT 200
 	`, s.OrganizationID, s.LocationID, meta.From, meta.To, meta.Channel)

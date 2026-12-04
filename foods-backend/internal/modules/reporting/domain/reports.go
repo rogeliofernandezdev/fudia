@@ -67,8 +67,12 @@ func ParseReportFilter(rawKey, rawFrom, rawTo, rawChannel string) (ReportFilter,
 	if key == ReportProfitability && channel != "" {
 		return ReportFilter{}, "El informe de rentabilidad abarca todos los canales del local activo."
 	}
+	// Old clients used the QR origin as a channel; it is table service.
+	if channel == "whatsapp" {
+		channel = "salon"
+	}
 	switch channel {
-	case "", "salon", "recojo", "delivery", "whatsapp":
+	case "", "salon", "recojo", "delivery":
 	default:
 		return ReportFilter{}, "El canal seleccionado no es válido."
 	}
@@ -135,20 +139,26 @@ func (c ReportCapabilities) CanReadFiscal() bool {
 	return c.PlatformAdmin || (c.OrdersRead && c.HasModule("facturacion"))
 }
 
+type ReportChannelOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
 type ReportMeta struct {
-	ReportKey        ReportKey `json:"reportKey"`
-	From             string    `json:"from"`
-	To               string    `json:"to"`
-	Channel          string    `json:"channel,omitempty"`
-	Timezone         string    `json:"timezone"`
-	Country          string    `json:"country"`
-	Currency         string    `json:"currency"`
-	CurrencySymbol   string    `json:"currencySymbol"`
-	CurrencyPosition string    `json:"currencyPosition"`
-	CurrencyDecimals int       `json:"currencyDecimals"`
-	OrganizationName string    `json:"organizationName"`
-	LocationName     string    `json:"locationName"`
-	GeneratedAt      string    `json:"generatedAt"`
+	ChannelOptions   []ReportChannelOption `json:"channelOptions"`
+	ReportKey        ReportKey             `json:"reportKey"`
+	From             string                `json:"from"`
+	To               string                `json:"to"`
+	Channel          string                `json:"channel,omitempty"`
+	Timezone         string                `json:"timezone"`
+	Country          string                `json:"country"`
+	Currency         string                `json:"currency"`
+	CurrencySymbol   string                `json:"currencySymbol"`
+	CurrencyPosition string                `json:"currencyPosition"`
+	CurrencyDecimals int                   `json:"currencyDecimals"`
+	OrganizationName string                `json:"organizationName"`
+	LocationName     string                `json:"locationName"`
+	GeneratedAt      string                `json:"generatedAt"`
 }
 
 type ReportEnvelope struct {

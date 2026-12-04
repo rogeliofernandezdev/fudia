@@ -224,3 +224,14 @@ test("rentabilidad protege costos y conserva nulos en Excel y PDF", () => {
   assert.equal(buildReportXlsxSheets(envelope)[0].rows.some(row => row[0] === "Local" && row[1] === "Local Centro"), true);
   assert.equal(spec.notes.some(note => note.includes("no es utilidad neta")), true);
 });
+
+
+test("tipos de atención usan las etiquetas del catálogo del servidor", () => {
+ const options=[{value:"salon",label:"Salón"},{value:"recojo",label:"Recojo en local"},{value:"delivery",label:"Delivery"}];
+ assert.equal(reportCatalogMod.channelLabelFor("recojo",options),"Recojo en local");
+ assert.equal(reportCatalogMod.channelLabelFor("recojo",[{value:"recojo",label:"Retiro en tienda"}]),"Retiro en tienda");
+ assert.equal(reportCatalogMod.channelLabelFor(undefined,options),"Todos los tipos de atención");
+ const view=read("src/modules/reports/presentation/reports-page.tsx");
+ assert.ok(view.includes('result.meta.channelOptions'));
+ assert.equal(view.includes('label="Canal"'),false);
+});

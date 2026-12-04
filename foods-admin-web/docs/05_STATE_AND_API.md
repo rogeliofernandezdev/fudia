@@ -1,5 +1,11 @@
 # Estado e integración
 
+Informes recibe sus tipos de atención desde `meta.channelOptions` del reporte:
+Salón, Recojo en local y Delivery. Conserva el catálogo de la misma empresa y local
+mientras cambia de periodo o filtro, sin conservar resultados financieros de
+otro filtro. «Tipo de atención» sustituye «Canal» también en tablas y archivos.
+El QR histórico se consulta dentro de Salón; no hay una opción WhatsApp aparte.
+
 Informes incorpora `GET /reports/profitability`, con empresa/local de sesión
 y periodo, sin selector duplicado de local. Requiere `reportes`, `recetas` e
 `inventario`, `dashboard.read`, `orders.read` e `inventory.read`; el backend

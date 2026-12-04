@@ -140,7 +140,7 @@ function SalesReportView({report, meta}: {report: SalesReport; meta: ReportMeta}
   const tabs: TabItem<"byDay" | "byMethod" | "byChannel">[] = [
     {value: "byDay", label: "Evolución diaria", shortLabel: "Por día", icon: "calendar", count: report.byDay.length},
     {value: "byMethod", label: "Medios de pago", shortLabel: "Pagos", icon: "payment", count: report.byPaymentMethod.length},
-    {value: "byChannel", label: "Canales de venta", shortLabel: "Canales", icon: "store", count: report.byChannel.length},
+    {value: "byChannel", label: "Tipos de atención", shortLabel: "Atención", icon: "store", count: report.byChannel.length},
   ];
 
   const hasData =
@@ -154,7 +154,7 @@ function SalesReportView({report, meta}: {report: SalesReport; meta: ReportMeta}
         <EmptyState
           icon="sales"
           title="Sin ventas en el periodo"
-          text="No se registraron cobros ni pedidos pagados en el rango seleccionado. Prueba ampliando las fechas o cambiando el canal."
+          text="No se registraron cobros ni pedidos pagados en el rango seleccionado. Prueba ampliando las fechas o cambiando el tipo de atención."
         />
       </section>
     );
@@ -195,18 +195,18 @@ function SalesReportView({report, meta}: {report: SalesReport; meta: ReportMeta}
 
       <div className="report-split-grid">
         <BreakdownCard
-          title="Distribución por canal"
+          title="Distribución por tipo de atención"
           icon="store"
           tone="primary"
-          emptyTitle="Sin canales con ventas"
-          emptyText="Aún no hay pedidos pagados agrupados por canal."
+          emptyTitle="Sin ventas por tipo de atención"
+          emptyText="Aún no hay pedidos pagados agrupados por tipo de atención."
           items={report.byChannel.map((row) => ({
             key: row.value,
             label: row.label,
             meta: `${row.orders} pedidos · Ticket ${f.money(row.averageTicket)}`,
             amount: f.money(row.salesNet),
             sharePercent: row.sharePercent,
-            tone: row.value === "whatsapp" ? "digital" : row.value === "salon" ? "primary" : "brand",
+            tone: row.value === "salon" ? "primary" : "brand",
           }))}
         />
         <BreakdownCard
@@ -303,10 +303,10 @@ function SalesReportView({report, meta}: {report: SalesReport; meta: ReportMeta}
 
         {tab === "byChannel" && (
           <>
-            <DataTable label="Ventas por canal" className="report-data-table">
+            <DataTable label="Ventas por tipo de atención" className="report-data-table">
               <thead>
                 <tr>
-                  <th>Canal</th>
+                  <th>Tipo de atención</th>
                   <th className="num">Pedidos</th>
                   <th className="num">Venta neta</th>
                   <th className="num">Ticket promedio</th>
@@ -870,7 +870,7 @@ function CancellationsReportView({report, meta}: {report: CancellationsReport; m
                   <tr>
                     <th>Pedido</th>
                     <th>Fecha</th>
-                    <th>Canal</th>
+                    <th>Tipo de atención</th>
                     <th>Cliente / mesa</th>
                     <th>Atendido por</th>
                     <th className="num">Importe</th>

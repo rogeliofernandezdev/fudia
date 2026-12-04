@@ -5,6 +5,14 @@ Los modelos de respuesta permanecen iguales; OpenAPI documenta también el
 error temporal de capacidad `503 reports_busy`.
 Los informes siguen siendo consultas bajo demanda, sin actualización en vivo.
 
+Los informes agrupan por tipo de atención (Salón, Recojo en local, Delivery),
+con el catálogo central `orders/contracts.ServiceChannels` en
+`meta.channelOptions`. La proyección SQL compartida normaliza `whatsapp` a
+`salon` y `mostrador` a `recojo`, tanto en los filtros como en sus desgloses;
+no reescribe pedidos ni altera el total global. El parámetro heredado
+`channel=whatsapp` se acepta como alias de `salon`. Esta agrupación no añade
+consultas a la base ni modifica el alcance del local de la sesión.
+
 ## Lecturas y alcance
 
 | Proyección | Antes | Después |

@@ -21,7 +21,6 @@ import {downloadXlsx} from "@/shared/export/xlsx-export";
 import {formatRegionalCalendarDate} from "@/shared/i18n/regional-format";
 import {
   rangeDaysCount,
-  reportChannelOptions,
   reportLocalToday,
   reportPeriodPresets,
   reportPeriodRange,
@@ -29,7 +28,7 @@ import {
   type ReportPeriodPreset,
 } from "../domain/report-catalog";
 import {buildReportExportSpec, buildReportXlsxSheets} from "../domain/report-export";
-import type {ReportChannelFilter, ReportKey} from "../domain/types";
+import type {ReportChannelFilter, ReportChannelOption, ReportKey} from "../domain/types";
 import {getBusinessReport} from "../infrastructure/reports-api";
 import {ReportBody} from "./reports-tables";
 
@@ -63,6 +62,8 @@ export function ReportsPage() {
   const [customTo, setCustomTo] = useState(() => today);
   const [channel, setChannel] = useState<ReportChannelFilter>("");
   const [pdfOpen, setPdfOpen] = useState(false);
+  const scope = `${organization?.id}:${location?.id}`;
+  const [channelCatalog, setChannelCatalog] = useState<{scope: string; options: ReportChannelOption[]}>();
 
   const range = preset === "custom" ? {from: customFrom, to: customTo} : reportPeriodRange(preset, today);
   const invalidOrder = Boolean(range.from && range.to && range.from > range.to);
@@ -86,18 +87,19 @@ export function ReportsPage() {
       range.to,
       effectiveChannel,
     ],
-    queryFn: (context) =>
-      getBusinessReport(
-        activeReport!.key,
-        {from: range.from, to: range.to, channel: effectiveChannel},
-        context.signal,
-      ),
+    queryFn: async (context) => {
+      const result = await getBusinessReport(activeReport!.key, {from: range.from, to: range.to, channel: effectiveChannel}, context.signal);
+      setChannelCatalog({scope, options: result.meta.channelOptions});
+      return result;
+    },
     enabled: Boolean(activeReport && !invalidRange),
     staleTime: 30_000,
     refetchInterval: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+
+  const reportChannelOptions = reportQuery.data?.meta.channelOptions ?? (channelCatalog?.scope === scope ? channelCatalog.options : []) ?? [];
 
   const chooseCustomDates = (next: Partial<{from: string; to: string}>) => {
     setCustomFrom(next.from ?? range.from);
@@ -204,12 +206,14 @@ export function ReportsPage() {
           </FormField>
 
           {activeReport.supportsChannel && (
-            <FormField label="Canal">
+            <FormField label="Tipo de atención">
               <Select
-                aria-label="Canal"
+                aria-label="Tipo de atención"
+                disabled={reportChannelOptions.length === 0}
                 value={channel}
                 onChange={(event) => setChannel(event.target.value as ReportChannelFilter)}
               >
+                <option value="">Todos los tipos</option>
                 {reportChannelOptions.map((opt) => (
                   <option key={opt.value || "all"} value={opt.value}>{opt.label}</option>
                 ))}

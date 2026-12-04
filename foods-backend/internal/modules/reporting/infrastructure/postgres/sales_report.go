@@ -15,17 +15,17 @@ const salesReportSQL = `WITH ` + reportWindowBoundsSQL + `,
 ` + reportPaidOrdersSQL + `,
 movements AS (
   SELECT (p.created_at AT TIME ZONE b.timezone)::date AS day,
-    CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END AS channel,
+    ` + reportServiceChannelSQL + ` AS channel,
     p.method, p.amount AS gross, 0::numeric AS refunds, 0::numeric AS tips, 1 AS transactions
   FROM payments p
   JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id AND o.location_id=p.location_id
   CROSS JOIN bounds b
   WHERE p.organization_id=$1 AND p.location_id=$2 AND p.order_id IS NOT NULL
     AND p.created_at >= b.start_at AND p.created_at < b.end_at
-    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END=$5)
+    AND ($5='' OR ` + reportServiceChannelSQL + `=$5)
   UNION ALL
   SELECT (pr.created_at AT TIME ZONE b.timezone)::date,
-    CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END,
+    ` + reportServiceChannelSQL + `,
     p.method, 0, pr.amount, 0, 0
   FROM payment_refunds pr
   JOIN payments p ON p.id=pr.payment_id AND p.organization_id=pr.organization_id AND p.location_id=pr.location_id
@@ -33,17 +33,17 @@ movements AS (
   CROSS JOIN bounds b
   WHERE pr.organization_id=$1 AND pr.location_id=$2 AND p.order_id IS NOT NULL
     AND pr.created_at >= b.start_at AND pr.created_at < b.end_at
-    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END=$5)
+    AND ($5='' OR ` + reportServiceChannelSQL + `=$5)
   UNION ALL
   SELECT (t.created_at AT TIME ZONE b.timezone)::date,
-    CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END,
+    ` + reportServiceChannelSQL + `,
     t.method, 0, 0, t.amount, 0
   FROM payment_tips t
   JOIN orders o ON o.id=t.order_id AND o.organization_id=t.organization_id AND o.location_id=t.location_id
   CROSS JOIN bounds b
   WHERE t.organization_id=$1 AND t.location_id=$2
     AND t.created_at >= b.start_at AND t.created_at < b.end_at
-    AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END=$5)
+    AND ($5='' OR ` + reportServiceChannelSQL + `=$5)
 ),
 flow AS MATERIALIZED (
   SELECT GROUPING(day,channel,method) AS level, day, channel, method,

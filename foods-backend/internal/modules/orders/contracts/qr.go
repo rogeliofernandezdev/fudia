@@ -38,6 +38,7 @@ type OrderItem = domain.OrderItem
 type OrderItemInput = domain.OrderItemInput
 
 var Channels = domain.Channels
+var ServiceChannels = domain.ServiceChannels
 
 // NormalizeChannel publica la compatibilidad de lectura de tipos históricos.
 func NormalizeChannel(channel string) string { return domain.NormalizeChannel(channel) }

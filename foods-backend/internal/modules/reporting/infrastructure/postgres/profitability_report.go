@@ -63,7 +63,7 @@ const profitabilityReportSQL = `WITH ` + reportWindowBoundsSQL + `,
    ) r ON true
    WHERE o.total>0 AND o.status<>'cancelado'
      AND (st.settled_at>=b.start_at OR COALESCE(r.amount,0)>0)
-     AND ($5='' OR CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END=$5)
+     AND ($5='' OR ` + reportServiceChannelSQL + `=$5)
  ), base_lines AS MATERIALIZED (
    SELECT i.product_id,i.name,i.qty,i.item_type,e.total,e.delivery_fee,e.sold,e.refunded,
      COALESCE(c.category_name,mc.name,'Sin categoría') AS category_name,c.total_cost,

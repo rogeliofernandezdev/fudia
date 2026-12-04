@@ -13,6 +13,42 @@ import (
 
 type reportQueryCount struct{ statements int }
 
+func TestReportsGroupQRWithSalonAndCounterWithPickup(t *testing.T) {
+	f := newReportsFixture(t)
+	for _, row := range []struct{ channel, amount, name string }{{"salon", "20", "Mesa"}, {"whatsapp", "30", "Mesa QR"}, {"mostrador", "40", "Mostrador"}, {"recojo", "50", "Recojo"}, {"delivery", "60", "Delivery"}} {
+		id := f.order(t, row.channel, row.amount, row.amount)
+		f.payment(t, id, row.amount, "cash", "2026-11-01T08:00:00Z")
+		f.exec(t, `INSERT INTO order_items(organization_id,order_id,name,qty,unit_price) VALUES($1,$2,$3,1,$4::numeric)`, f.s.OrganizationID, id, row.name, row.amount)
+	}
+	meta := reportTestMeta()
+	all, err := f.repo.SalesReport(f.ctx, f.s, meta, map[string]string{"salon": "Salón", "recojo": "Recojo en local", "delivery": "Delivery"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all.ByChannel) != 3 || all.Summary.SalesNet != "200.00" {
+		t.Fatalf("unexpected groups or totals: %+v", all)
+	}
+	for _, row := range all.ByChannel {
+		if row.Value == "whatsapp" || row.Value == "mostrador" {
+			t.Fatalf("origin exposed as service type: %+v", row)
+		}
+	}
+	meta.Channel = "salon"
+	salon, err := f.repo.SalesReport(f.ctx, f.s, meta, nil)
+	if err != nil || salon.Summary.SalesNet != "50.00" || salon.Summary.PaidOrders != 2 {
+		t.Fatalf("QR missing from Salón: %+v %v", salon, err)
+	}
+	products, err := f.repo.ProductsReport(f.ctx, f.s, meta)
+	if err != nil || products.Summary.TotalRevenue != "50.00" || len(products.Products) != 2 {
+		t.Fatalf("product filter lost QR: %+v %v", products, err)
+	}
+	meta.Channel = "recojo"
+	pickup, err := f.repo.SalesReport(f.ctx, f.s, meta, nil)
+	if err != nil || pickup.Summary.SalesNet != "90.00" || pickup.Summary.PaidOrders != 2 {
+		t.Fatalf("counter missing from pickup: %+v %v", pickup, err)
+	}
+}
+
 func (c *reportQueryCount) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
 	c.statements++
 	return ctx

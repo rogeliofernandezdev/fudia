@@ -14,12 +14,12 @@ export function useSession(){const id=useSyncExternalStore(subscribe,()=>documen
 export const useFeedback=()=>({notify(){}});
 `;
 const api=`
-export async function getBusinessReport(key){
+export async function getBusinessReport(key,params={}){
  const mode=new URLSearchParams(location.search).get('mode');
  if(mode==='loading')return new Promise(()=>{});
  if(mode==='error')throw new Error('No pudimos conectar. Vuelve a intentarlo.');
  const local=document.querySelector('#preview-local')?.value||'centro';
- const meta={reportKey:key,from:'2026-12-01',to:'2026-12-03',timezone:'America/Lima',country:'PE',currency:'PEN',currencySymbol:'S/',currencyPosition:'prefix',currencyDecimals:2,organizationName:'Restaurante de prueba',locationName:local==='centro'?'Local Centro':'Local Miraflores',generatedAt:'2026-12-03T20:00:00Z'};
+ const meta={reportKey:key,channel:params.channel||"",channelOptions:[{value:"salon",label:"Salón"},{value:"recojo",label:"Recojo en local"},{value:"delivery",label:"Delivery"}],from:'2026-12-01',to:'2026-12-03',timezone:'America/Lima',country:'PE',currency:'PEN',currencySymbol:'S/',currencyPosition:'prefix',currencyDecimals:2,organizationName:'Restaurante de prueba',locationName:local==='centro'?'Local Centro':'Local Miraflores',generatedAt:'2026-12-03T20:00:00Z'};
  const names=['Lomo saltado','Ají de gallina','Menú ejecutivo','Chicha morada','Arroz con mariscos'];
  const products=mode==='empty'?[]:names.map((name,i)=>({name:mode==='long'?name+' de la casa con acompañamientos para compartir y presentación especial':name,categoryName:i===3?'Bebidas':'Platos',quantity:String(20-i*2),salesNet:String(500-i*50),refunds:'0',costedSales:i===4?'0':String(500-i*50),recordedCost:i===4?'0':String(150-i*10),grossMargin:i===4?null:String(350-i*40),marginPercent:i===4?null:70-i*2,uncostedSales:i===4?'300':'0',uncostedLines:i===4?1:0}));
  const summary={salesNet:mode==='empty'?'0':local==='centro'?'2000':'1500',refunds:'20',costedSales:'1700',recordedCost:'540',grossMargin:mode==='unknown'||mode==='empty'?null:'1160',marginPercent:mode==='unknown'||mode==='empty'?null:68.24,uncostedSales:'300',uncostedLines:mode==='empty'?0:1,costedLines:mode==='unknown'||mode==='empty'?0:4,wasteCost:mode==='empty'?'0':'18',staffCost:mode==='empty'?'0':'9'};
@@ -33,7 +33,7 @@ await build({stdin:{contents:`import React from 'react';import {createRoot} from
  builder.onLoad({filter:/.*/,namespace:"fixture"},({path})=>({contents:path==='providers'?providers:path==='reports-api'?api:'export default ()=>()=>null;',loader:"js",resolveDir:root}));
 }}],logLevel:"warning"});
 const cssFiles=(await readdir(resolve(root,".next/static/css"))).filter(file=>file.endsWith('.css'));
-const css=(await Promise.all(cssFiles.map(file=>readFile(resolve(root,".next/static/css",file),'utf8')))).join('\n').replaceAll('.report-','.report-previous-').replaceAll('.reports-page','.reports-previous-page')+'\n'+await readFile(resolve(root,'src/modules/reports/presentation/reports.css'),'utf8');
+const css=(await Promise.all(cssFiles.map(file=>readFile(resolve(root,".next/static/css",file),'utf8')))).join('\n').replaceAll('.report-','.report-previous-')+'\n'+await readFile(resolve(root,'src/modules/reports/presentation/reports.css'),'utf8');
 const media=await readdir(resolve(root,".next/static/media"));
 const font=media.find(file=>file.endsWith('.woff2')&&css.includes(file));
 const server=createServer(async(req,res)=>{try{

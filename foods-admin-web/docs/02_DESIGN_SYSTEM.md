@@ -2030,7 +2030,10 @@ encontrar sin recorrer tarjetas ni desplazar una tira horizontal en móvil.
 Solo se describe el informe seleccionado. En la vista compacta el selector ya
 identifica el informe y no se repite su título dentro del panel de filtros.
 
-El panel agrupa periodo y canal cuando corresponde. La consulta se realiza al
+El panel agrupa periodo y «Tipo de atención» cuando corresponde. Sus opciones
+son Salón, Recojo en local y Delivery; WhatsApp es un origen histórico y los
+pedidos QR de mesa se agrupan en Salón. El catálogo llega del backend en
+`meta.channelOptions`, sin listas comerciales en el frontend. La consulta se realiza al
 entrar o cambiar filtros, sin sondeo, reconexión, actualización al recuperar el
 foco ni botón Actualizar. Los periodos predefinidos (Hoy, Últimos 7 días, Este
 mes y Mes anterior) se eligen en un `Select` y muestran las fechas como texto regional;

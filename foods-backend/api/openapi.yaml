@@ -1012,7 +1012,7 @@ paths:
         - { name: reportKey, in: path, required: true, schema: { type: string, enum: [sales, profitability, products, waiters, cash, cancellations, inventory, customers_fiscal] } }
         - { name: from, in: query, required: false, schema: { type: string, format: date }, description: "Fecha inicial AAAA-MM-DD en zona horaria del local (por defecto hoy)" }
         - { name: to, in: query, required: false, schema: { type: string, format: date }, description: "Fecha final AAAA-MM-DD en zona horaria del local (por defecto hoy)" }
-        - { name: channel, in: query, required: false, schema: { type: string, enum: [salon, recojo, delivery, whatsapp] }, description: "Filtro opcional de canal comercial para informes de ventas, productos, mozos y anulaciones" }
+        - { name: channel, in: query, required: false, schema: { type: string, enum: [salon, recojo, delivery, whatsapp] }, description: "Filtro de tipo de atención: salon, recojo o delivery. whatsapp se acepta como alias heredado de salon; los QR de mesa se agrupan en Salón" }
       responses:
         "200": { description: Informe estructurado con metadatos del local y bloque específico del informe, content: { application/json: { schema: { $ref: "#/components/schemas/BusinessReportEnvelope" } } } }
         "400": { description: invalid_report_filter }
@@ -4204,10 +4204,17 @@ components:
         summary: { $ref: "#/components/schemas/ProfitabilitySummary" }
         products: { type: array, items: { $ref: "#/components/schemas/ProfitabilityRow" } }
         categories: { type: array, items: { $ref: "#/components/schemas/ProfitabilityRow" } }
+    ReportChannelOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string, enum: [salon, recojo, delivery] }
+        label: { type: string }
     BusinessReportMeta:
       type: object
-      required: [reportKey, from, to, timezone, country, currency, currencySymbol, currencyPosition, currencyDecimals, organizationName, locationName, generatedAt]
+      required: [reportKey, channelOptions, from, to, timezone, country, currency, currencySymbol, currencyPosition, currencyDecimals, organizationName, locationName, generatedAt]
       properties:
+        channelOptions: { type: array, items: { $ref: "#/components/schemas/ReportChannelOption" } }
         reportKey: { type: string, enum: [sales, profitability, products, waiters, cash, cancellations, inventory, customers_fiscal] }
         from: { type: string, format: date }
         to: { type: string, format: date }

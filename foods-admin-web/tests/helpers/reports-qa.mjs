@@ -14,6 +14,11 @@ try {
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const choose=async()=>{if(width<=1200)await page.getByLabel('Informe',{exact:true}).selectOption('profitability');else await page.getByRole('tab',{name:'Rentabilidad',exact:true}).click()};
   await page.goto('http://127.0.0.1:5197');
+  const service=page.getByLabel('Tipo de atención',{exact:true});
+  await service.selectOption('delivery');
+  assert.deepEqual(await service.locator('option').allTextContents(),['Todos los tipos','Salón','Recojo en local','Delivery']);
+  assert.equal(await service.inputValue(),'delivery');
+  await page.screenshot({path:resolve(out,`attention-${width}.png`),fullPage:true});
   try { await choose(); } catch(error) { console.error('page errors',errors,'body',await page.locator('body').innerText());await page.screenshot({path:resolve(out,`failure-${width}.png`),fullPage:true});throw error; }
   await page.getByRole('region',{name:'Rentabilidad por producto'}).waitFor();
   assert.equal(await page.locator('main select[aria-label="Local activo"]').count(),0);

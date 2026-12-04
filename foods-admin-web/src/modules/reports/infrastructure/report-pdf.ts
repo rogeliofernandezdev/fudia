@@ -166,7 +166,7 @@ export function buildBusinessReportPdf(
     const identity = doc.splitTextToSize(`${meta.organizationName} / ${meta.locationName}`, 155) as string[];
     doc.text(identity.slice(0, 2), margin + 15, 21.5);
     const periodLine = meta.channel
-      ? `${spec.periodLabel} · Canal: ${spec.channelLabel}`
+      ? `${spec.periodLabel} · Tipo de atención: ${spec.channelLabel}`
       : spec.periodLabel;
     doc.text(periodLine, w - margin, 20.5, {align: "right"});
 
