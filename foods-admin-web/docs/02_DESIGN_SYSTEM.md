@@ -1317,8 +1317,17 @@ referencia, mesa y mozo, solo si tienen dato; tabla PRODUCTO / CANT. / P.U. /
 IMPORTE; OP. GRAVADA e IGV con la tasa vigente del perfil fiscal (incluido el
 IGV reducido), COSTO DELIVERY e IMPORTE A PAGAR; «SON: …» en letras y FORMA DE
 PAGO, una línea por método. El API la alimenta con `receiptSummary`. Sigue
-siendo no fiscal: no lleva serie-correlativo ni QR e imprime «No es un
-comprobante fiscal».
+siendo no fiscal: no lleva serie-correlativo ni QR.
+Formato térmico exacto (2026-12-04): una sola letra de 8 pt (solo el nombre
+comercial sin logo destaca); separadores impresos con caracteres, «=====» bajo
+el encabezado y «-----» entre secciones, nunca líneas continuas; «NOTA DE VENTA»
+y el código sin negrita; fecha `02-12-2026 10:59 PM`; «Mozo» en tipo oración;
+columnas PRODUCTO / CANT / P.U / IMPORTE con el producto en mayúsculas y la
+cantidad con dos decimales (`1.00`); «OP.GRAVADA:», «IGV 10.5%:» e IMPORTE A
+PAGAR sin resaltar; línea en blanco antes de «SON: …»; «FORMA DE PAGO» centrada
+dentro de su separador y «PAGO CON EFECTIVO: S/30.00» en la misma línea. Sin pie
+final: termina en la forma de pago (con pago parcial añade pagado, saldo y
+«PAGO PARCIAL»).
 La previsualización usa `PdfViewer`, con el visor oficial completo de Mozilla
 PDF.js alojado en el mismo origen. No depende del visor nativo ni cambia a papel
 HTML en Android. La zona del visor utiliza controles y superficies gris oscuro,

@@ -2,8 +2,12 @@ import {jsPDF} from "jspdf";
 
 /** A column of a tabular row; widths in mm add up to the 70 mm content area. */
 export type TicketColumn={text:string;width:number;align?:"left"|"right"};
-/** One line of an 80 mm ticket; `qr` reserves a centered square of that size in mm; `cols` prints a table row. */
-export type TicketRow={text:string;right?:string;bold?:boolean;center?:boolean;size?:number;rule?:boolean;qr?:number;cols?:TicketColumn[]};
+/**
+ * One line of an 80 mm ticket; `qr` reserves a centered square of that size in mm; `cols` prints a table row.
+ * `rule: true` draws a solid line; "dashed" ("-----") and "double" ("=====") print it with characters, as a
+ * thermal printer does, and center `text` inside it when given ("---- FORMA DE PAGO ----").
+ */
+export type TicketRow={text:string;right?:string;bold?:boolean;center?:boolean;size?:number;rule?:boolean|"dashed"|"double";qr?:number;cols?:TicketColumn[]};
 /** `courier` prints the monospaced look of a thermal sales note. */
 export type TicketFont="helvetica"|"courier";
 type TicketText={text:string;x:number;y:number;width:number;size:number;bold:boolean;align:"left"|"right"|"center"};
@@ -18,6 +22,13 @@ export function layoutTicket(rows:TicketRow[],code:string,withLogo=false,font:Ti
  const page=()=>pages.at(-1)!;
  const breakIf=(next:number)=>{if(y+next>480){pages.push({texts:[],rules:[],images:[]});y=6;}};
  for(const row of rows){
+  if(row.rule==="dashed"||row.rule==="double"){
+   const size=row.size??9,lineHeight=size*.352778*1.35,mark=row.rule==="dashed"?"-":"=";
+   measure.setFont(font,row.bold?"bold":"normal");measure.setFontSize(size);
+   const label=row.text?` ${row.text} `:"",room=Math.floor((70-measure.getTextWidth(label))/measure.getTextWidth(mark));
+   const side=Math.floor(room/2),text=label?`${mark.repeat(side)}${label}${mark.repeat(room-side)}`:mark.repeat(room);
+   breakIf(lineHeight);page().texts.push({text,x:40,y,width:70,size,bold:Boolean(row.bold),align:"center"});y+=lineHeight+.6;continue;
+  }
   if(row.rule){if(y>475){pages.push({texts:[],rules:[],images:[]});y=6;}page().rules.push(y+1);y+=5;continue;}
   if(row.qr){breakIf(row.qr+2);page().images.push({y:y+1,size:row.qr});y+=row.qr+3;continue;}
   const size=row.size??9,lineHeight=size*.352778*1.35;
