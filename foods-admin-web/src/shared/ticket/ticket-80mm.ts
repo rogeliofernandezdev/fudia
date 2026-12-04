@@ -1,14 +1,18 @@
 import {jsPDF} from "jspdf";
 
-/** One line of an 80 mm ticket; `qr` reserves a centered square of that size in mm. */
-export type TicketRow={text:string;right?:string;bold?:boolean;center?:boolean;size?:number;rule?:boolean;qr?:number};
+/** A column of a tabular row; widths in mm add up to the 70 mm content area. */
+export type TicketColumn={text:string;width:number;align?:"left"|"right"};
+/** One line of an 80 mm ticket; `qr` reserves a centered square of that size in mm; `cols` prints a table row. */
+export type TicketRow={text:string;right?:string;bold?:boolean;center?:boolean;size?:number;rule?:boolean;qr?:number;cols?:TicketColumn[]};
+/** `courier` prints the monospaced look of a thermal sales note. */
+export type TicketFont="helvetica"|"courier";
 type TicketText={text:string;x:number;y:number;width:number;size:number;bold:boolean;align:"left"|"right"|"center"};
 type TicketImage={y:number;size:number};
-export type TicketLayout={height:number;pages:{texts:TicketText[];rules:number[];images:TicketImage[]}[];code:string};
+export type TicketLayout={height:number;pages:{texts:TicketText[];rules:number[];images:TicketImage[]}[];code:string;font?:TicketFont};
 
 // 80 mm roll with a conservative 70 mm content area. Large tickets continue,
 // rather than exceeding PDF page limits or truncating lines.
-export function layoutTicket(rows:TicketRow[],code:string,withLogo=false):TicketLayout{
+export function layoutTicket(rows:TicketRow[],code:string,withLogo=false,font:TicketFont="helvetica"):TicketLayout{
  const measure=new jsPDF({unit:"mm",format:[80,500],orientation:"portrait"});
  const pages:TicketLayout["pages"]=[{texts:[],rules:[],images:[]}];let y=withLogo?28:6;
  const page=()=>pages.at(-1)!;
@@ -17,7 +21,18 @@ export function layoutTicket(rows:TicketRow[],code:string,withLogo=false):Ticket
   if(row.rule){if(y>475){pages.push({texts:[],rules:[],images:[]});y=6;}page().rules.push(y+1);y+=5;continue;}
   if(row.qr){breakIf(row.qr+2);page().images.push({y:y+1,size:row.qr});y+=row.qr+3;continue;}
   const size=row.size??9,lineHeight=size*.352778*1.35;
-  measure.setFont("helvetica",row.bold?"bold":"normal");measure.setFontSize(size);
+  measure.setFont(font,row.bold?"bold":"normal");measure.setFontSize(size);
+  if(row.cols){
+   let x=5;
+   const cells=row.cols.map(column=>{const align=column.align??"left",cell={lines:measure.splitTextToSize(column.text,column.width-1) as string[],x:align==="right"?x+column.width:x,width:column.width,align};x+=column.width;return cell;});
+   const lines=Math.max(1,...cells.map(cell=>cell.lines.length));
+   for(let index=0;index<lines;index++){
+    breakIf(lineHeight);
+    for(const cell of cells)if(cell.lines[index])page().texts.push({text:cell.lines[index],x:cell.x,y,width:cell.width,size,bold:Boolean(row.bold),align:cell.align});
+    y+=lineHeight;
+   }
+   y+=.6;continue;
+  }
   const rightWidth=row.right?Math.min(34,Math.max(22,measure.getTextWidth(row.right)+2)):0;
   const leftWidth=70-rightWidth;
   const left=measure.splitTextToSize(row.text,leftWidth) as string[];
@@ -31,7 +46,7 @@ export function layoutTicket(rows:TicketRow[],code:string,withLogo=false):Ticket
   }
   y+=.6;
  }
- return{height:pages.length>1?486:Math.max(100,Math.ceil(y+6)),pages,code};
+ return{height:pages.length>1?486:Math.max(100,Math.ceil(y+6)),pages,code,font};
 }
 
 /** Renders a laid-out ticket; `qr` is the PNG drawn in the rows that reserved it. */
@@ -44,7 +59,7 @@ export function buildTicketPdf(layout:TicketLayout,{title,subject,logo,qr}:{titl
   doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.15);
   for(const y of page.rules)doc.line(5,y,75,y);
   if(qr)for(const image of page.images)doc.addImage(qr,"PNG",(80-image.size)/2,image.y,image.size,image.size);
-  for(const item of page.texts){doc.setFont("helvetica",item.bold?"bold":"normal");doc.setFontSize(item.size);doc.text(item.text,item.x,item.y,{align:item.align,baseline:"top"});}
+  for(const item of page.texts){doc.setFont(layout.font??"helvetica",item.bold?"bold":"normal");doc.setFontSize(item.size);doc.text(item.text,item.x,item.y,{align:item.align,baseline:"top"});}
  });
  return doc.output("blob");
 }

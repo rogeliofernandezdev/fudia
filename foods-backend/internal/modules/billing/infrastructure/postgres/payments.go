@@ -2,11 +2,13 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/application"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -403,11 +405,26 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 func (r *Payments) ReceiptContext(ctx context.Context, s scope) (domain.PaymentReceiptContext, error) {
 	var identity domain.PaymentReceiptContext
 	err := r.db(ctx).QueryRow(ctx, `SELECT COALESCE(NULLIF(org.trade_name,''),org.legal_name),org.legal_name,org.tax_id,
- loc.name,loc.address,loc.phone,fp.country_code,loc.timezone,fp.currency,fp.currency_symbol,fp.currency_position,fp.currency_decimals
+ loc.name,loc.address,loc.phone,fp.country_code,loc.timezone,fp.currency,fp.currency_symbol,fp.currency_position,fp.currency_decimals,fp.id::text
  FROM locations loc JOIN organizations org ON org.id=loc.organization_id
  JOIN organization_fiscal_profiles fp ON fp.id=loc.fiscal_profile_id AND fp.organization_id=loc.organization_id
  WHERE loc.id=$1 AND loc.organization_id=$2`, s.LocationID, s.OrganizationID).Scan(
 		&identity.OrganizationName, &identity.LegalName, &identity.TaxID, &identity.LocationName, &identity.Address, &identity.Phone,
-		&identity.Country, &identity.Timezone, &identity.Currency, &identity.CurrencySymbol, &identity.CurrencyPosition, &identity.CurrencyDecimals)
+		&identity.Country, &identity.Timezone, &identity.Currency, &identity.CurrencySymbol, &identity.CurrencyPosition, &identity.CurrencyDecimals, &identity.FiscalProfileID)
 	return identity, billingError(err)
+}
+
+// CustomerDocument returns the identity document of an order's customer; empty
+// values when the order has no customer or the customer has no document.
+func (r *Payments) CustomerDocument(ctx context.Context, s scope, customerID string) (string, string, error) {
+	if customerID == "" {
+		return "", "", nil
+	}
+	var documentType, documentNumber string
+	err := r.db(ctx).QueryRow(ctx, `SELECT document_type,document_number FROM customers WHERE id=$1::uuid AND organization_id=$2`,
+		customerID, s.OrganizationID).Scan(&documentType, &documentNumber)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	return documentType, documentNumber, billingError(err)
 }

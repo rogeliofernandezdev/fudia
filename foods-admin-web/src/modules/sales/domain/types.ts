@@ -22,10 +22,13 @@ export type SalePayment={
 export type SaleDetail={
   tipPolicy?:TipPolicy;tip?:TipReceipt;
   receiptContext?:PaymentReceiptContext;
-  order:Pick<Sale,"id"|"code"|"channel"|"status"|"customerName"|"tableName"|"total"|"createdAt">&{completedAt?:string;waiterName?:string;subtotal:string;deliveryFee:string;notes:string;items?:SaleItem[];serviceItems?:ServiceItem[]};
+  receiptSummary?:PaymentReceiptSummary;
+  order:Pick<Sale,"id"|"code"|"channel"|"status"|"customerName"|"tableName"|"total"|"createdAt">&{completedAt?:string;waiterName?:string;customerPhone?:string;address?:string;reference?:string;subtotal:string;deliveryFee:string;notes:string;items?:SaleItem[];serviceItems?:ServiceItem[]};
   paidAmount:string;remainingAmount:string;paymentStatus:"pending"|"partial"|"paid";
   payments:SalePayment[];
   /** Electronic document delivered for the order; absent when charged without one. */
   fiscalDocument?:FiscalDocumentRef;
 };
 export type PaymentReceiptContext={organizationName:string;legalName:string;taxId:string;locationName:string;address:string;phone:string;country:string;timezone:string;currency:string;currencySymbol:string;currencyPosition:"before"|"after";currencyDecimals:number};
+/** Nota de venta (no fiscal): documento del cliente, desglose del impuesto incluido y total en letras. Campos del impuesto vacíos = sin desglose. */
+export type PaymentReceiptSummary={customerDocumentType:string;customerDocumentNumber:string;taxName:string;taxRate:string;netAmount:string;taxAmount:string;amountInWords:string};

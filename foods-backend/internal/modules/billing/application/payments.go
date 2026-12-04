@@ -7,6 +7,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	einvoicing "github.com/foods-platform/foods-backend/internal/modules/einvoicing/contracts"
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
+	orgcontracts "github.com/foods-platform/foods-backend/internal/modules/organizations/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
@@ -40,6 +41,7 @@ type POSOrderDetail struct {
 	TipPolicy       *domain.TipPolicy            `json:"tipPolicy,omitempty"`
 	Tip             *domain.TipView              `json:"tip,omitempty"`
 	ReceiptContext  domain.PaymentReceiptContext `json:"receiptContext"`
+	ReceiptSummary  domain.PaymentReceiptSummary `json:"receiptSummary"`
 	Order           ordercontracts.Order         `json:"order"`
 	PaidAmount      string                       `json:"paidAmount"`
 	RemainingAmount string                       `json:"remainingAmount"`
@@ -65,7 +67,11 @@ type Payments struct {
 	authorizer PermissionAuthorizer
 	fiscal     einvoicing.Issuer
 	deposits   DepositRepository
+	taxes      orgcontracts.TaxResolver
 }
+
+// WithTaxes lets the sales note split the total into taxed base and tax.
+func (a *Payments) WithTaxes(taxes orgcontracts.TaxResolver) *Payments { a.taxes = taxes; return a }
 
 func NewPayments(repo PaymentRepository, work unitofwork.Manager, audit audit.Repository, methods ExpenseMethods, orders PaymentOrders) *Payments {
 	return &Payments{repo: repo, work: work, audit: audit, methods: methods, orders: orders}
@@ -108,6 +114,7 @@ type PaymentRepository interface {
 	BatchSaleMovement(ctx context.Context, s scope, shiftID string, id string, p domain.PaymentLine, orderCode string) (int64, error)
 	POSOrders(ctx context.Context, s scope, f POSFilter) (POSPage, error)
 	ReceiptContext(ctx context.Context, s scope) (domain.PaymentReceiptContext, error)
+	CustomerDocument(ctx context.Context, s scope, customerID string) (string, string, error)
 }
 
 func (a *Payments) Create(ctx context.Context, s scope, in domain.PaymentInput) (domain.PaymentView, error) {
@@ -540,6 +547,9 @@ func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail,
 		Payments:        payments,
 		Deposits:        []domain.DepositOption{},
 	}
+	if out.ReceiptSummary, err = a.receiptSummary(ctx, s, o, payments, identity); err != nil {
+		return result, err
+	}
 	if remaining > 0.00001 {
 		out.Deposits = a.depositOptions(ctx, s, o.ID)
 	}
@@ -559,4 +569,48 @@ func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail,
 	}
 	return out, nil
 
+}
+
+// receiptSummary prepares the sales note. The tax is the one in force on the
+// sale date (latest payment, else the order) in the location's timezone; if it
+// cannot be resolved the note prints without the breakdown instead of failing.
+func (a *Payments) receiptSummary(ctx context.Context, s scope, o ordercontracts.Order, payments []domain.PaymentView, identity domain.PaymentReceiptContext) (domain.PaymentReceiptSummary, error) {
+	var out domain.PaymentReceiptSummary
+	var err error
+	out.CustomerDocumentType, out.CustomerDocumentNumber, err = a.repo.CustomerDocument(ctx, s, o.CustomerID)
+	if err != nil {
+		return out, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar los datos del cliente.")
+	}
+	out.AmountInWords = einvoicing.AmountInWords(identity.Country, o.Total, identity.Currency)
+	if a.taxes == nil || identity.FiscalProfileID == "" {
+		return out, nil
+	}
+	tax, err := a.taxes.EffectiveTax(ctx, s, identity.FiscalProfileID, saleDate(o.CreatedAt, payments, identity.Timezone))
+	if err != nil || len(tax.Components) == 0 {
+		return out, nil
+	}
+	net, amount, ok := domain.SplitIncludedTax(o.Total, tax.TotalRate)
+	if !ok {
+		return out, nil
+	}
+	out.TaxName, out.TaxRate, out.NetAmount, out.TaxAmount = tax.Components[0].Name, tax.TotalRate, net, amount
+	return out, nil
+}
+
+// saleDate is the business date (YYYY-MM-DD) of the latest payment, or of the
+// order when it has none; empty lets the resolver use today.
+func saleDate(orderCreatedAt string, payments []domain.PaymentView, timezone string) string {
+	at, err := time.Parse(time.RFC3339, orderCreatedAt)
+	for _, p := range payments {
+		if paid, e := time.Parse(time.RFC3339, p.CreatedAt); e == nil && (err != nil || paid.After(at)) {
+			at, err = paid, nil
+		}
+	}
+	if err != nil {
+		return ""
+	}
+	if zone, err := time.LoadLocation(timezone); err == nil {
+		at = at.In(zone)
+	}
+	return at.Format("2006-01-02")
 }

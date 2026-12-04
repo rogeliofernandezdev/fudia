@@ -11,7 +11,8 @@ function compile(file,resolve=require){const exports={};vm.runInNewContext(ts.tr
 const regional=compile("shared/i18n/regional-format.ts");
 const domain=compile("modules/sales/domain/payment-ticket.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
 const ticket=compile("shared/ticket/ticket-80mm.ts");
-const builder=compile("modules/sales/infrastructure/payment-ticket-pdf.ts",name=>name.endsWith("payment-ticket")?domain:name==="@/shared/ticket/ticket-80mm"?ticket:require(name));
+const salesNote=compile("modules/sales/domain/sales-note.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
+const builder=compile("modules/sales/infrastructure/payment-ticket-pdf.ts",name=>name.endsWith("payment-ticket")?domain:name.endsWith("sales-note")?salesNote:name==="@/shared/ticket/ticket-80mm"?ticket:require(name));
 function fixture(count=3){return{
  receiptContext:{organizationName:"La Panchita",legalName:"Panchita Restaurante SAC",taxId:"20123456789",locationName:"Local principal",address:"Av. Perú 123, Miraflores",phone:"999888777",country:"PE",timezone:"America/Lima",currency:"PEN",currencySymbol:"S/",currencyPosition:"before",currencyDecimals:2},
  order:{id:"order-1",code:"PED-8C26A1",channel:"salon",status:"entregado",customerName:"Familia Calderón",tableName:"03",waiterName:"José Carlos Calderón",createdAt:"2026-10-08T17:00:00Z",subtotal:"60.00",deliveryFee:"0",total:"60.00",items:Array.from({length:count},(_,index)=>({id:`item-${index}`,name:index===0?"Ají de gallina":index===1?"Lomo saltado con arroz y papas fritas":"Chicha morada",qty:"1",unitPrice:"20.00",selections:index===0?[{groupName:"Entrada",name:"Causa rellena"}]:[]}))},
@@ -86,13 +87,14 @@ test("ticket usa PdfViewer sin visor nativo, variante Android ni impresión fuer
 
 test("ticket entrega el Blob real y su nombre al visor compartido",()=>{
  const data=fixture(),document=new Blob(["%PDF-fixture"],{type:"application/pdf"});
- let state=0;const values=[{document,filename:"ticket.pdf",source:data,paymentId:"pay-2"},null,0];
+ let state=0;const values=["ticket",{document,filename:"ticket.pdf",source:data,paymentId:"pay-2",mode:"payment",format:"ticket"},null,0];
  const ui=compile("modules/sales/presentation/payment-ticket-dialog.tsx",name=>{
   if(name==="react")return{useEffect:()=>{},useState:()=>[values[state++],()=>{}]};
   if(name==="@tanstack/react-query")return{useQuery:()=>({data,isFetching:false,isPending:false,isError:false})};
   if(name==="@/providers")return{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})};
   if(name==="@/shared/api/restaurant-branding")return {loadRestaurantReportLogo:async()=>null};
   if(name==="@/shared/pdf-viewer")return{PdfViewer:"PdfViewer"};
+  if(name==="@/design-system")return{Tabs:"Tabs"};
   if(name.startsWith("../")||name.endsWith(".css"))return{};return require(name);
  });
  const tree=ui.PaymentTicketDialog({orderId:"order-1",paymentId:"pay-2",close:()=>{}}),nodes=[];
@@ -101,18 +103,39 @@ test("ticket entrega el Blob real y su nombre al visor compartido",()=>{
 });
 test("cambiar el documento o pago nunca muestra el PDF anterior",()=>{
  let state=0;
- const values=[{document:new Blob(["otro"]),filename:"anterior.pdf",source:fixture(),paymentId:"pay-1"},null,0];
+ const values=["ticket",{document:new Blob(["otro"]),filename:"anterior.pdf",source:fixture(),paymentId:"pay-1",mode:"payment",format:"ticket"},null,0];
  const ui=compile("modules/sales/presentation/payment-ticket-dialog.tsx",name=>{
   if(name==="react")return{useEffect:()=>{},useState:()=>[values[state++],()=>{}]};
   if(name==="@tanstack/react-query")return{useQuery:()=>({data:fixture(),isFetching:false,isPending:false,isError:false})};
   if(name==="@/providers")return{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})};
   if(name==="@/shared/api/restaurant-branding")return {loadRestaurantReportLogo:async()=>null};
   if(name==="@/shared/pdf-viewer")return{PdfViewer:"PdfViewer"};
+  if(name==="@/design-system")return{Tabs:"Tabs"};
   if(name.startsWith("../")||name.endsWith(".css"))return{};return require(name);
  });
  const tree=ui.PaymentTicketDialog({orderId:"order-1",close:()=>{}}),nodes=[];
  function visit(item){if(!item||typeof item!=="object")return;if(Array.isArray(item)){item.forEach(visit);return;}nodes.push(item);visit(item.props?.children);}visit(tree);
  assert.equal(tree.props.document,null);assert.equal(tree.props.loading,true);
+});
+
+test("elegir nota de venta nunca muestra el ticket ya preparado y la precuenta no ofrece selector",()=>{
+ const data=fixture();
+ const render=(format,props)=>{let state=0;const values=[format,{document:new Blob(["ticket"]),filename:"ticket.pdf",source:data,paymentId:undefined,mode:"payment",format:"ticket"},null,0];
+  const ui=compile("modules/sales/presentation/payment-ticket-dialog.tsx",name=>{
+   if(name==="react")return{useEffect:()=>{},useState:()=>[values[state++],()=>{}]};
+   if(name==="@tanstack/react-query")return{useQuery:()=>({data,isFetching:false,isPending:false,isError:false})};
+   if(name==="@/providers")return{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})};
+   if(name==="@/shared/api/restaurant-branding")return {loadRestaurantReportLogo:async()=>null};
+   if(name==="@/shared/pdf-viewer")return{PdfViewer:"PdfViewer"};
+   if(name==="@/design-system")return{Tabs:"Tabs"};
+   if(name.startsWith("../")||name.endsWith(".css"))return{};return require(name);
+  });
+  return ui.PaymentTicketDialog({orderId:"order-1",close:()=>{},...props});};
+ const note=render("note",{});
+ assert.equal(note.props.document,null);assert.equal(note.props.loading,true);assert.equal(note.props.title,"Nota de venta");
+ const tabs=note.props.notice.props.children[0];assert.equal(tabs.type,"Tabs");assert.equal(tabs.props.value,"note");
+ const prebill=render("note",{mode:"prebill"});
+ assert.equal(prebill.props.title,"Precuenta");assert.equal(prebill.props.notice,undefined);
 });
 
 test("el ticket de 80 mm reserva el espacio del QR sin superponer texto",()=>{

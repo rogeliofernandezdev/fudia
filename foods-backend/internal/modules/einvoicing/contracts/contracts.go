@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/foods-platform/foods-backend/internal/modules/einvoicing/domain"
+	"github.com/foods-platform/foods-backend/internal/modules/einvoicing/jurisdictions/pe"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
@@ -37,4 +38,13 @@ type Issuer interface {
 	// OrderDocument returns the document issued for an order of the session
 	// location, or nil when the order was charged without one.
 	OrderDocument(ctx context.Context, s requestscope.Scope, orderID string) (*DocumentRef, error)
+}
+
+// AmountInWords spells a total the way the country's documents print it
+// (Peru: "TREINTA CON 00/100 SOLES"); empty for countries without a rule.
+func AmountInWords(country, amount, currency string) string {
+	if country != "PE" {
+		return ""
+	}
+	return pe.AmountInWords(amount, currency)
 }

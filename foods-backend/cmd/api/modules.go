@@ -150,7 +150,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	taxRepository := orgpg.NewTaxes(db)
 	taxes := orgapp.NewTaxes(taxRepository)
 	fiscalDocuments, einvoicingHandler := newEInvoicing(db, work, audit, orders, taxes, access)
-	payments := billingapp.NewPayments(paymentsRepo, work, audit, methods, orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscalDocuments).WithDeposits(paymentsRepo)
+	payments := billingapp.NewPayments(paymentsRepo, work, audit, methods, orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscalDocuments).WithDeposits(paymentsRepo).WithTaxes(taxes)
 	customers := customerapp.New(customerpg.New(db))
 
 	// Fudia Pay: dispositivos de pago vinculados por QR y notificaciones de

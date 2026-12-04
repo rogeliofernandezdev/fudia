@@ -1299,6 +1299,18 @@ sugerida y «CUENTA POR PAGAR». El título nunca dice «electrónico» ni lleva
 serie-correlativo: en Perú «ticket» es también un comprobante de pago, así que
 no inventa serie, impuesto, QR tributario ni aprobación SUNAT. El modal se
 titula «Ticket de venta».
+Nota de venta (2026-12-04): en un cobro, el visor ofrece `Tabs` «Ticket» /
+«Nota de venta» (la precuenta no muestra el selector). La nota sigue el formato
+de una nota térmica, en letra monoespaciada (`courier`). Con logo, el logo
+reemplaza al nombre comercial; sin logo, el nombre encabeza. Luego van razón
+social, RUC y dirección; «NOTA DE VENTA» y el código `PED-…`; fecha y hora de
+emisión, tipo de atención; cliente, documento (DNI/RUC/CE), dirección, teléfono,
+referencia, mesa y mozo, solo si tienen dato; tabla PRODUCTO / CANT. / P.U. /
+IMPORTE; OP. GRAVADA e IGV con la tasa vigente del perfil fiscal (incluido el
+IGV reducido), COSTO DELIVERY e IMPORTE A PAGAR; «SON: …» en letras y FORMA DE
+PAGO, una línea por método. El API la alimenta con `receiptSummary`. Sigue
+siendo no fiscal: no lleva serie-correlativo ni QR e imprime «No es un
+comprobante fiscal».
 La previsualización usa `PdfViewer`, con el visor oficial completo de Mozilla
 PDF.js alojado en el mismo origen. No depende del visor nativo ni cambia a papel
 HTML en Android. La zona del visor utiliza controles y superficies gris oscuro,
