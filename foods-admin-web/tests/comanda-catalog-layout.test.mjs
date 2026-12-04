@@ -91,7 +91,7 @@ test("categorías y carta se deslizan sin barras visibles; el resumen muestra ba
  assert.ok(css.nodes.some(node=>node.selectors?.includes(".cmd-chips::-webkit-scrollbar")));
  for(const selector of [".cmd-list-scroll",".cmd-summary-scroll"]){const rule=css.nodes.find(node=>node.selector===selector);assert.equal(rule.nodes.find(node=>node.prop==="scrollbar-width").value,"none");assert.equal(rule.nodes.find(node=>node.prop==="overflow-y").value,"auto");}
  const desktop=css.nodes.find(node=>node.type==="atrule"&&node.params==="(width>900px)");const summaryDesktop=desktop.nodes.find(node=>node.selector===".cmd-summary-scroll");assert.equal(summaryDesktop.nodes.find(node=>node.prop==="scrollbar-width").value,"thin");assert.equal(desktop.nodes.some(node=>node.selector===".cmd-list-scroll"),false);
- const selected=css.nodes.find(node=>node.selector===".cmd-chip[aria-pressed=true]");assert.equal(selected.nodes.find(node=>node.prop==="background").value,"var(--primary-50)");assert.equal(selected.nodes.find(node=>node.prop==="border-color").value,"var(--primary-600)");
+ const selected=css.nodes.find(node=>node.selector===".cmd-chip[aria-pressed=true]");assert.equal(selected.nodes.find(node=>node.prop==="background").value,"var(--primary-600)");assert.equal(selected.nodes.find(node=>node.prop==="border-color").value,"var(--primary-600)");
  assert.match(source,/queryFn:listOrderCategories/);
 });
 
@@ -133,7 +133,7 @@ test("chips de categoría cumplen contraste AA en reposo y seleccionados",()=>{
  const rest=declarations(".cmd-chip"),selected=declarations(".cmd-chip[aria-pressed=true]");
  assert.ok(contrast(rest.color,rest.background)>=4.5,"reposo");
  assert.ok(contrast(selected.color,selected.background)>=4.5,"selección");
- assert.ok(contrast(selected["border-color"],selected.background)>=3,"el contorno seleccionado se distingue");
+ assert.ok(contrast(selected.background,rest.background)>=3,"el chip seleccionado se distingue de los demás");
 });
 test("la foto o el icono del plato abre la descripción y los alérgenos; sin datos no hay tooltip vacío",()=>{
  const money=value=>`S/ ${value}`;

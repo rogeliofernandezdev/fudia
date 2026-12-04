@@ -16,19 +16,19 @@
 /* Carta */
 .cmd-pane{min-width:0;min-height:0;display:flex;flex-direction:column}
 .cmd-catalog{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-.cmd-toolbar{flex:none;min-width:0;display:grid;gap:var(--space-3);padding:var(--space-4) var(--space-6);border-bottom:var(--stroke-1) solid var(--line);background:var(--surface)}
+.cmd-toolbar{flex:none;min-width:0;display:grid;gap:var(--space-3);padding:var(--space-4) var(--space-6);border-bottom:var(--stroke-1) solid var(--primary-200);background:var(--surface)}
 /* Buscador con fondo tenue para destacarlo sobre la barra blanca. */
-.cmd-search.ds-input-shell{background:var(--primary-50)}
+.cmd-search.ds-input-shell{background:var(--primary-100)}
 .cmd-category-nav{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .cmd-chips{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
 .cmd-chips::-webkit-scrollbar,.cmd-list-scroll::-webkit-scrollbar,.cmd-summary-scroll::-webkit-scrollbar{display:none}
 /* Filtros de categoría con contorno (2026-12-04, opción A): todas neutras; la seleccionada lleva contorno y texto azul operativo sobre primary-50. */
-.cmd-chip{flex:none;max-width:var(--size-240);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1-5);min-height:var(--size-44);padding:var(--space-1-5) var(--space-3);border:var(--stroke-1) solid var(--line-strong);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink-800);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);line-height:var(--line-height-snug);overflow-wrap:anywhere;scroll-snap-align:start;cursor:pointer;user-select:none;touch-action:manipulation;transition:background var(--duration-fast) var(--easing-out),color var(--duration-fast) var(--easing-out),border-color var(--duration-fast) var(--easing-out)}
-.cmd-chip[aria-pressed=true]{border-color:var(--primary-600);box-shadow:inset 0 0 0 calc(var(--stroke-1-5) - var(--stroke-1)) var(--primary-600);background:var(--primary-50);color:var(--primary-700)}
+.cmd-chip{flex:none;max-width:var(--size-240);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1-5);min-height:var(--size-44);padding:var(--space-1-5) var(--space-3);border:var(--stroke-1) solid transparent;border-radius:var(--radius-pill);background:var(--primary-100);color:var(--primary-700);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);line-height:var(--line-height-snug);overflow-wrap:anywhere;scroll-snap-align:start;cursor:pointer;user-select:none;touch-action:manipulation;transition:background var(--duration-fast) var(--easing-out),color var(--duration-fast) var(--easing-out),border-color var(--duration-fast) var(--easing-out)}
+.cmd-chip[aria-pressed=true]{border-color:var(--primary-600);background:var(--primary-600);color:var(--surface)}
 .cmd-chip>svg{flex:none}
 .cmd-chip:active{transform:translateY(var(--space-px))}
 .cmd-category-loading{display:flex;gap:var(--space-2)}
-.cmd-category-all.button.secondary{flex:none;min-height:var(--size-44);border-color:transparent;border-radius:var(--radius-pill);background:var(--cloud-50)}
+.cmd-category-all.button.secondary{flex:none;min-height:var(--size-44);border-color:transparent;border-radius:var(--radius-pill);background:var(--primary-100)}
 .cmd-category-options{display:grid}
 .cmd-category-option{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--size-44);padding:var(--space-3);border:0;border-bottom:var(--stroke-1) solid var(--line);background:var(--surface);color:var(--ink-950);font-size:var(--font-size-base);text-align:left;cursor:pointer;touch-action:manipulation}
 .cmd-category-option>span{min-width:0;overflow-wrap:anywhere}
@@ -40,13 +40,13 @@
 .cmd-category-label.cmd-tone-teal{color:var(--teal-700)}
 .cmd-category-dot{flex:none;width:var(--size-12);height:var(--size-12);border-radius:var(--radius-pill);background:currentColor}
 .cmd-category-error{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);color:var(--danger-700);font-size:var(--font-size-label)}
-.cmd-list-scroll{flex:1 1 auto;min-height:0;padding:var(--space-4) var(--space-6) var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--cloud-100)}
+.cmd-list-scroll{flex:1 1 auto;min-height:0;padding:var(--space-4) var(--space-6) var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;background:color-mix(in srgb,var(--primary-100) 50%,var(--primary-200))}
 /* Carta en tarjetas verticales (2026-12-04, opción D): foto arriba a sangre, nombre, descripción
    de 2 líneas y pie con precio y acción. El pie se apila cuando la tarjeta es angosta (container query). */
 .cmd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--size-176)),1fr));align-items:stretch;gap:var(--space-3);margin:0;padding:0;list-style:none}
 .cmd-list>li:not(.cmd-item){min-width:0;display:flex}
 .cmd-list+.cmd-list{margin-top:var(--space-3)}
-.cmd-item{container-type:inline-size;width:100%;min-width:0;display:flex;flex-direction:column;padding:0;overflow:hidden;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);color:var(--ink-950);text-align:left}
+.cmd-item{container-type:inline-size;width:100%;min-width:0;display:flex;flex-direction:column;padding:0;overflow:hidden;border:var(--stroke-1) solid var(--primary-200);border-radius:var(--radius-card);background:var(--surface);color:var(--ink-950);text-align:left}
 .cmd-item-combo{cursor:pointer;touch-action:manipulation;font:inherit}
 .cmd-item.unavailable,.cmd-item:disabled{color:var(--ink-500)}
 .cmd-item-skeleton{cursor:default}
@@ -72,6 +72,8 @@
 .cmd-item-action::after{content:"";position:absolute;inset:calc((var(--size-44) - var(--size-36)) / -2) 0}
 .cmd-item-foot>.ds-stepper{margin-inline-start:auto;grid-template-columns:var(--size-36) minmax(var(--size-20),auto) var(--size-36);height:var(--size-36)}
 .cmd-item-foot>.ds-stepper>.ds-stepper-button{position:relative;padding:var(--space-1)}
+/* Quitar en gris: el rojo junto al «+» azul chocaba; el hover conserva el tinte de borrar. */
+:is(.cmd-item-foot,.cmd-line)>.ds-stepper>.ds-stepper-button.danger{color:var(--ink-400)}
 .cmd-item-foot>.ds-stepper>.ds-stepper-button::after{content:"";position:absolute;inset:calc((var(--size-44) - var(--size-36)) / -2)}
 .cmd-item-action.choose{background:var(--primary-100);color:var(--primary-700)}
 .cmd-item-combo .cmd-item-action.choose{background:var(--digital-100);color:var(--digital-700)}
@@ -130,7 +132,7 @@
 .cmd-text-button:disabled{color:var(--ink-400);cursor:not-allowed}
 .cmd-add-general{align-self:flex-start;margin-left:calc(var(--space-2-5) * -1)}
 .cmd-general-note{margin:0}
-.cmd-summary-foot.modal-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);padding-inline:var(--space-5);border-top-color:var(--primary-200);background:var(--primary-50)}
+.cmd-summary-foot.modal-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);padding-inline:var(--space-5);border-top-color:var(--primary-200);background:var(--primary-100)}
 .cmd-error{margin:0;color:var(--danger-700);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);line-height:var(--line-height-snug)}
 .cmd-charges{display:grid;gap:var(--space-1-5);margin:0}
 .cmd-charges>div{display:flex;justify-content:space-between;gap:var(--space-3);font-size:var(--font-size-sm)}
@@ -182,7 +184,7 @@
 .cmd-combo-total>strong{font-size:var(--font-size-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight)}
 
 @media (hover:hover) and (pointer:fine){
-  .cmd-chip:hover:not([aria-pressed=true]){border-color:var(--primary-300);color:var(--primary-700)}
+  .cmd-chip:hover:not([aria-pressed=true]){background:var(--primary-200);color:var(--primary-800)}
   .cmd-item-combo:hover:not(:disabled){border-color:var(--line-strong)}
   .cmd-item-action:hover:not(:disabled){background-color:var(--primary-700)}
   .cmd-item-action.choose:hover:not(:disabled){background-color:var(--primary-200)}

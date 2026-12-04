@@ -992,11 +992,11 @@ sin barra visible; se conserva el desplazamiento nativo y el foco de teclado.
 botón persistente «Categorías» abre la lista completa (incluidos menús y combos),
 sin depender de descubrir el gesto de deslizar. Elegir una opción cierra esa
 lista, limpia la búsqueda y muestra la categoría seleccionada en la tira.
-Chips de categoría (2026-12-04, opción A): píldoras blancas de 44 px con contorno
-`line-strong` y texto `ink-800`, iguales para todas las categorías (sin tono por
-categoría). La seleccionada lleva contorno `primary-600` de 1,5 px, fondo `primary-50`
-y texto `primary-700`, sin marca de check; hover con puntero fino pasa el contorno a
-`primary-300`. «Menús y combos» conserva su icono. La lista completa de «Categorías»
+Chips de categoría (2026-12-04, paleta B «azul de la marca»): píldoras de 44 px en
+`primary-100` sin borde visible y texto `primary-700`, iguales para todas las categorías
+(sin tono por categoría). La seleccionada va en `primary-600` sólido con texto blanco,
+sin marca de check; hover con puntero fino pasa el fondo a `primary-200`. El botón
+«Categorías» usa el mismo `primary-100`. «Menús y combos» conserva su icono. La lista completa de «Categorías»
 mantiene su punto de color estable por UUID.
 En móvil los controles tienen áreas táctiles de 44 px; la lista conserva espacio
 de lectura también en altura reducida, donde se omite su encabezado auxiliar.
@@ -1009,9 +1009,13 @@ En móvil (≤600 px) la línea ocupa todo el ancho: el primer dato (zona) queda
 izquierda y los siguientes (personas, cliente) se alinean a la derecha.
 
 Productos y combos usan tarjetas verticales (2026-12-04, opción D): blancas, borde
-tenue, radio de tarjeta y separación de 12 px sobre fondo `cloud-100` (tenue, para que
-las tarjetas blancas resalten). La barra de la carta no lleva título ni icono («Carta del
-restaurante» se quitó el 2026-12-04): empieza en el buscador, con fondo `primary-50`. La foto propia
+`primary-200`, radio de tarjeta y separación de 12 px sobre un azul de la marca entre
+`primary-100` y `primary-200` (mezcla 50 %), para que las tarjetas blancas resalten sin
+perder identidad. La barra de la carta no lleva título ni icono («Carta del
+restaurante» se quitó el 2026-12-04): empieza en el buscador, con fondo `primary-100`, y
+la separa del fondo una línea `primary-200`. El pie de la comanda usa `primary-100`. El
+botón de quitar de los steppers de la carta y de la comanda va en `ink-400` (no rojo),
+y conserva el tinte `danger-50` al pasar el puntero. La foto propia
 ocupa la parte superior a sangre en proporción 4:3 (`object-fit: cover`), con icono del
 sistema sobre `primary-100` (`digital-100` en menús) como alternativa, sin imágenes
 inventadas. El estado de disponibilidad va como etiqueta en la esquina superior izquierda
