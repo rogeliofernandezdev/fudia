@@ -7,7 +7,7 @@ No cambia AWS, la base restaurada ni la autenticación de usuarios de FudIA.
 ## Responsabilidades y orden
 
 `foods-gcp.yml` invoca `fudia-concierge-gcp.yml` mediante `workflow_call` por
-push a `feat/ui-standard`, en `gcp-dev`, cuando Concierge tiene cambios pendientes.
+push a `feature/change-layout`, en `gcp-dev`, cuando Concierge tiene cambios pendientes.
 Usa los archivos del mismo commit: **no requiere copiarlos a master**. El workflow
 Concierge conserva `workflow_dispatch`, sin un segundo trigger push ni schedule.
 Publicar cambios ejecutables en esa rama puede activar/actualizar HTTP y worker;
@@ -211,7 +211,7 @@ se completan explícitamente, y las versiones de secretos deben verificarse.
 1. Confirmar IAM, versiones de secretos, datos/backup SQL, variables y cuotas.
 2. Si backend todavía no monta la clave compartida, preparar su despliegue
    explícito antes del bot; conservar DATABASE_URL y no reinicializar SQL.
-3. Publicar código revisado a `feat/ui-standard`. En Actions abrir `foods-gcp`
+3. Publicar código revisado a `feature/change-layout`. En Actions abrir `foods-gcp`
    del mismo commit y su job `concierge`. No se hizo commit/push desde esta tarea.
    Los demás componentes se omiten si no tienen cambios pendientes; una falla
    anterior o falta de marcas de release sí puede seleccionarlos.

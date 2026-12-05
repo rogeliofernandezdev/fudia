@@ -5,7 +5,7 @@ documentos de docs/.
 
 ## Despliegue GCP sin retirar AWS
 
-Workflow `foods-gcp` por push a `feat/ui-standard`: processor → API → frontend/Concierge
+Workflow `foods-gcp` por push a `feature/change-layout`: processor → API → frontend/Concierge
 en `gcp-dev`, ejecutando componentes con cambios pendientes desde su revisión
 activa y completada en Cloud Run, no solo desde el último push. Cambios compartidos
 se evalúan desde la base propia de cada componente. Pruebas → deploy en cada

@@ -142,7 +142,7 @@ mantenimiento separado; no se eliminan automáticamente en este cambio.
    despliega worker privado, concede run.invoker a Eventarc solo sobre ese servicio
    y configura el trigger. API/worker comparten concurrency
    de esquema para no migrar juntos. Worker image no incluye API ni migraciones.
-   El coordinador `foods-gcp` lo ejecuta primero por push a `feat/ui-standard`
+   El coordinador `foods-gcp` lo ejecuta primero por push a `feature/change-layout`
    en `gcp-dev`; backend y frontend esperan el éxito de sus dependencias.
    En servicios existentes la revisión processor queda como candidata sin tráfico
    hasta configurar IAM y trigger. Solo entonces se promueve y mueve el tag

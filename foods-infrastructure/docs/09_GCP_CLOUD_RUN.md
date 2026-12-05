@@ -3,7 +3,7 @@
 ## Alcance y estado
 
 Preparación de despliegue, no evidencia de un despliegue real. Los workflows
-`foods-gcp.yml` coordina processor → API → frontend/Concierge por push a `feat/ui-standard`,
+`foods-gcp.yml` coordina processor → API → frontend/Concierge por push a `feature/change-layout`,
 según los paths de los proyectos/infraestructura/workflows, usando `gcp-dev`.
 Cada etapa exige pruebas → deploy exitosos antes de la siguiente. Reutiliza los
 cuatro workflows del mismo commit con `workflow_call`; conservan `workflow_dispatch`
@@ -373,7 +373,7 @@ sin escrituras. Volver DNS a AWS no reconcilia datos nuevos de Cloud SQL.
    fotos vacío. Ensayar backup/restore de los datos actuales a Cloud SQL; verificar
    UUID, usuarios, migraciones aplicadas, recuentos y backups antes de deploy.
    No se ha realizado la copia: requiere IDs de recursos y acceso autorizado.
-2. Commit/push a `feat/ui-standard` activa `foods-gcp` sin registrar archivos en
+2. Commit/push a `feature/change-layout` activa `foods-gcp` sin registrar archivos en
    la rama por defecto. Revisar Actions → `foods-gcp`: processor → backend → frontend.
    La secuencia completa se serializa sin cancelar migraciones en curso. Cada
    etapa seleccionada exige `verify` y `deploy` exitosos para habilitar la siguiente.

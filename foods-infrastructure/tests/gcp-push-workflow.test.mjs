@@ -7,7 +7,7 @@ const workflow = name => readFileSync(new URL(`../../.github/workflows/${name}.y
 const source = workflow("foods-gcp");
 
 test("GCP coordinator deploys pushes only from the agreed branch into development", () => {
-  assert.match(source, /on:\s+push:\s+branches: \[feat\/ui-standard\]/);
+  assert.match(source, /on:\s+push:\s+branches: \[feature\/change-layout\]/);
   for (const path of ["foods-backend/**", "foods-admin-web/**", "fudia-image-processor/**", "fudia-concierge/**", "foods-infrastructure/**", ".github/workflows/foods-*-gcp.yml", ".github/workflows/foods-gcp.yml", ".github/workflows/fudia-concierge-gcp.yml"]) {
     assert.ok(source.includes(`- "${path}"`));
   }

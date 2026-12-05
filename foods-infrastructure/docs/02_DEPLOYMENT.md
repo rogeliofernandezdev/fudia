@@ -3,7 +3,7 @@
 Backend, operaciones y administración se despliegan por separado con versiones
 inmutables, health checks y rollback. Migraciones son un paso controlado.
 
-GCP usa el coordinador `foods-gcp` por push a `feat/ui-standard`, solo para
+GCP usa el coordinador `foods-gcp` por push a `feature/change-layout`, solo para
 `gcp-dev`: processor → API → frontend/Concierge. Cada etapa ejecuta pruebas y después
 deploy si hay diferencias frente a la revisión activa completada del componente;
 si falla, no se ejecuta una etapa dependiente. El siguiente push recupera las

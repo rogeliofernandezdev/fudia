@@ -2,7 +2,7 @@
 
 Configuración acordada con el operador el 2026-10-13. No es evidencia de un
 despliegue ni de una auditoría remota de IAM. AWS no cambia. Actualización:
-`foods-gcp` coordina el deploy por push a `feat/ui-standard`, solo en
+`foods-gcp` coordina el deploy por push a `feature/change-layout`, solo en
 `gcp-dev`: processor → backend → frontend, cada uno con pruebas → deploy.
 Solo se ejecutan componentes con cambios pendientes desde su revisión activa
 completada. Una etapa bloqueada por un fallo anterior se recupera en el siguiente
@@ -110,13 +110,13 @@ Eventarc solo sobre `fudia-processor-dev`, antes de crear el trigger.
 
 No se ha hecho commit/push ni se han ejecutado estos workflows desde esta tarea.
 Publicar todos los archivos necesarios de la implementación GCP/imágenes en
-`feat/ui-standard`. Un push a la rama AWS puede activar su workflow existente:
+`feature/change-layout`. Un push a la rama AWS puede activar su workflow existente:
 revisar sus triggers; mantener intactos los archivos no evita ese comportamiento.
 
 ### Despliegue automático por push
 
 1. Verificar datos restaurados, backup, secretos/variables y permisos anteriores.
-2. Hacer commit y push a `feat/ui-standard`. Cambios en los proyectos,
+2. Hacer commit y push a `feature/change-layout`. Cambios en los proyectos,
    infraestructura o workflows GCP activan **foods-gcp**; se excluyen Markdown y
    ejemplos, salvo prompts de Concierge, que sí son ejecutables.
 3. GitHub → Actions → **foods-gcp** → ejecución del commit. Deben terminar
