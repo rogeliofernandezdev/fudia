@@ -169,7 +169,7 @@ test("Pagos detectados: Asociar en azul sólido, monto en negrita y recepción e
   const css=read("src/modules/payment-devices/presentation/payment-devices.css");
   assert.match(css,/\.pay-notifications-table td\.pay-amount\{color:var\(--ink-950\);font-weight:var\(--weight-bold\)\}/);
   const actions=read("src/design-system/styles/table-actions.css");
-  assert.match(actions,/\.ds-icon-button\.solid\{color:var\(--surface\);background:var\(--primary-600\);border-color:var\(--primary-600\)\}/,"la variante sólida vive en el sistema, no en el módulo");
+  assert.match(actions,/\.ds-icon-button\.solid\{color:var\(--surface\);background:var\(--primary-gradient\);border-color:transparent\}/,"la variante sólida (degradado Dinely) vive en el sistema, no en el módulo");
   assert.doesNotMatch(css,/\.solid/,"el módulo no recolorea el botón");
 });
 

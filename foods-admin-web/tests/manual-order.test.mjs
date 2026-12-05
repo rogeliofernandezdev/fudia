@@ -57,6 +57,7 @@ function hooksMount(file,props,overrides={}){
   if(name==="react")return{...require("react"),useCallback:callback=>callback,useEffect:()=>{},useRef:value=>{const index=refCursor++;return refs[index]??(refs[index]={current:value})},useState:value=>{const index=cursor++;if(state[index]===undefined)state[index]=value;return[state[index],next=>{state[index]=typeof next==="function"?next(state[index]):next}]}};
   if(name==="@/design-system")return ds;
   if(name==="@/design-system/location-map")return{LocationMap:"LocationMap"};
+  if(name==="@/design-system/tooltip")return{Tooltip:"Tooltip"};
   if(name==="@/providers")return{useMoney:()=>value=>`S/ ${Number(value).toFixed(2)}`,useSession:()=>({location:{id:"test-location"}})};
   if(name==="@tanstack/react-query")return{useQuery:input=>{queries.push(input);return{data:undefined,isError:Boolean(overrides.availabilityError),refetch:async()=>{}}}};
   if(name.endsWith("/infrastructure/catalog-api"))return{listSelectedProductAvailability:async()=>({items:[]})};
@@ -296,6 +297,9 @@ test("comanda: conserva la foto real en el resumen con cantidades suaves y fallb
  const target={hidden:false};image.props.onError({currentTarget:target});assert.equal(target.hidden,true);
  assert.ok(rendered.some(node=>node.type==="NumberStepper"&&node.props.appearance==="soft"));
  const historic=mountComanda({initial:{...fields,tableId:"",lines:[line]}}).render();assert.equal(historic.some(node=>node.type==="img"),false);assert.ok(historic.some(node=>node.props.className==="cmd-line-visual"));
+ const thumb=rendered.find(node=>node.type==="Tooltip"&&node.props.className==="cmd-line-visual");assert.ok(thumb,"la miniatura del resumen abre un tooltip");assert.equal(thumb.props.content,line.name,"el tooltip muestra el nombre completo");
+ const name=rendered.find(node=>node.type==="strong"&&node.props.title===line.name);assert.equal(name.props.children,line.name,"sin «1x»: la cantidad ya está en el contador");
+ const css=readFileSync(new URL("styles/salon-comanda.css",root),"utf8");assert.match(css,/\.cmd-line-head>strong\{[^}]*text-overflow:ellipsis;white-space:nowrap\}/,"el nombre largo termina en «…»");
  const payload=schema.manualOrderPayload({...fields,lines:view.state[0].lines});assert.equal("imageUrl" in payload.items[0],false);
 });
 test("comanda: Salón solo envía a cocina y el progreso corresponde al envío",async()=>{
@@ -325,7 +329,7 @@ test("comanda: plegar la hoja vuelve a la carta sin guardar, cerrar ni perder pr
  const css=postcss.parse(readFileSync(new URL("styles/salon-comanda.css",root),"utf8"));
  const rule=css.nodes.find(node=>node.type==="atrule"&&node.params==="(width<=900px)").nodes.find(node=>node.selector===".cmd-sheet-close");
  const declarations=Object.fromEntries(rule.nodes.filter(node=>node.type==="decl").map(node=>[node.prop,node.value]));
- assert.equal(declarations.width,"var(--size-44)");assert.equal(declarations.height,"var(--size-44)");assert.equal(declarations.background,"var(--primary-100)");assert.equal(declarations.border,"0");assert.equal(declarations.color,"var(--primary-700)");assert.equal(declarations["border-radius"],"var(--radius-pill)");assert.equal(declarations["touch-action"],"manipulation");
+ assert.equal(declarations.width,"var(--size-44)");assert.equal(declarations.height,"var(--size-44)");assert.equal(declarations.background,"var(--cloud-100)");assert.equal(declarations.border,"0");assert.equal(declarations.color,"var(--ink-600)");assert.equal(declarations["border-radius"],"var(--radius-pill)");assert.equal(declarations["touch-action"],"manipulation");
 });
 test("comanda móvil: el scrim no cubre la cabecera y las acciones tienen radio completo",()=>{
  const css=postcss.parse(readFileSync(new URL("styles/salon-comanda.css",root),"utf8"));
@@ -333,7 +337,7 @@ test("comanda móvil: el scrim no cubre la cabecera y las acciones tienen radio 
  const declarations=selector=>Object.fromEntries(mobile.nodes.find(node=>node.selector===selector).nodes.filter(node=>node.type==="decl").map(node=>[node.prop,node.value]));
  const header=declarations(".cmd-shell>.modal-header"),scrim=declarations(".cmd-scrim");
  assert.equal(header.position,"relative");assert.equal(header["z-index"],"var(--z-header)");assert.equal(scrim["z-index"],"var(--z-sticky)");
- assert.equal(declarations(".cmd-summary-foot .cmd-actions>.button")["border-radius"],"var(--radius-pill)");
+ const base=css.nodes.find(node=>node.selector===".cmd-summary-foot .cmd-actions>.button");assert.equal(base.nodes.find(node=>node.prop==="border-radius").value,"var(--radius-pill)","Zillo: acciones del resumen en píldora, también en escritorio");
  assert.equal(declarations(".cmd-bar>.cmd-bar-submit.button")["border-radius"],"var(--radius-pill)");assert.equal(declarations(".cmd-bar>.cmd-bar-submit.button")["min-height"],"var(--size-48)");
  assert.equal(declarations(".cmd-sheet-close>svg").transform,"rotate(90deg)");
 });

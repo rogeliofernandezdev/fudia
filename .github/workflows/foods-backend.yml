@@ -3,7 +3,7 @@ name: foods-backend
 on:
   push:
     # Rama real de despliegue AWS: coincide con la condición del job deploy.
-    # AWS conserva su pipeline; GCP coordina feat/ui-standard en foods-gcp.yml.
+    # AWS conserva su pipeline; GCP coordina feature/change-layout en foods-gcp.yml.
     branches: [feat/redesign-nueva-comanda]
     paths:
       - "foods-backend/**"

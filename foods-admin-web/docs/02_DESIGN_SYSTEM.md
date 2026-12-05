@@ -17,17 +17,64 @@ tarea, no por la decoración.
 - **Modo Operar.** Familiaridad, densidad útil, una acción dominante por
   superficie y estados siempre visibles. La identidad vive en los detalles
   precisos (color, forma, movimiento), no en adornos.
-- **Identidad cromática propia.** Azul operativo vivo para acción y
-  selección, navegación en marino azul de la misma familia, verde restaurante
-  para éxito confirmado y la franja de marca, violeta para canales digitales.
-  Neutros fríos teñidos de azul en todo el sistema, nunca grises puros.
+- **Identidad cromática Dinely (2026-12-04).** Naranja vivo en degradado
+  para acción y selección, menú y barra superior blancos, verde esmeralda para
+  éxito confirmado, violeta para canales digitales y neutros pizarra. Ver
+  «Sistema visual Dinely».
 - **Firma de marca.** La franja existente se conserva en el acceso.
-  Los modales no tienen franja ni degradado: la cabecera marino
-  ocupa el ancho completo y llega al borde superior del panel.
+  Los modales no tienen franja ni degradado: la cabecera es blanca con una
+  línea fina inferior.
 - **Sin elementos de plantilla.** Prohibido: eyebrows en mayúsculas sobre los
   títulos, numeración decorativa de secciones, barras laterales de color en
   tarjetas o avisos, texto con degradado, sombras de halo sin desplazamiento,
   tarjetas dentro de tarjetas y monoespaciada como disfraz de dato técnico.
+
+## Sistema visual Dinely (aprobado 2026-12-04)
+
+Por decisión del usuario, toda la administración adopta tal cual el sistema
+visual de la plantilla de referencia Dinely, sin copiar su marca, logotipo,
+nombre, imágenes ni código. Esta sección prevalece sobre cualquier mención
+anterior de este documento a sidebar marino, cabeceras marinas de tablas y
+modales, acción azul, pestañas en pista con selección blanca, `Status solid` o una sola familia
+tipográfica. Los botones de texto siguen en píldora en móvil (≤600 px), por
+decisión del usuario del 2026-12-04.
+
+| Pieza | Especificación |
+| --- | --- |
+| Color de acción | Naranja `primary-600` `#FF5B1F`; la acción primaria usa `--primary-gradient` (135°, `#FF5B1F` → `#F97316`) con halo `--elevation-primary` (0 6 px 16 px al 30 %). Hover: degradado de `primary-700` a `primary-600` |
+| Neutros | Fondo `cloud-50` `#F5F6FA`, líneas `line` `#E5E7EB`, títulos `ink-950` `#1A202C`, texto `ink-700` `#4A5568`, secundario `ink-600` `#475569`, apagado `ink-400` `#64748B`, decorativo `ink-300` `#94A3B8` |
+| Semánticos | Éxito `brand-600` `#10B981`, advertencia `warning-500` `#F59E0B` (texto `warning-600` `#B45309`), error `danger-500` `#EF4444`, información `sky-500` `#0EA5E9`, índigo `indigo-600` `#6366F1`, violeta `digital-500` `#8B5CF6` |
+| Tipografía | Inter (`--font-sans`) para texto y controles; Plus Jakarta Sans (`--font-display`) para `h1`–`h4`, marca y títulos. Título de página 22 / 800, título de modal 20 / 700 (`--font-size-title`), título de panel 16 / 700 |
+| Forma | `radius-control` 10 px (botones, campos, opciones del menú), `radius-tile` 12 px (buscador y botones de icono), `radius-card` 16 px (paneles), `radius-chip` 6 px |
+| Elevación | Paneles con borde `line` y sombra `--elevation-1` (0 1 px 2 px al 6 %) |
+| Menú lateral | Blanco, 260 px (230 px hasta 1100 px; 78 px contraído), borde derecho `line`. Marca en franja de 70 px con línea inferior: `fud` en `ink-950` y `IA` en `primary-600`, Plus Jakarta 22 / 800. Grupos en mayúsculas 10 / 700 `ink-300` con espaciado 0,12 em. Opción 14 / 500 `ink-600`, 10 × 12 px de relleno, icono de 18 px; hover `cloud-100`; activa en `--primary-gradient` con texto blanco y halo |
+| Barra superior | Blanca, 70 px (64 px hasta 820 px), línea inferior `line`, relleno lateral 24 px. Buscador de 42 px sobre `cloud-100` con radio 12 px; campana, selector de local y menú de apertura en mosaicos `cloud-100` de 44 px (área táctil mínima) |
+| Encabezado de página | `PageHeader`: título 22 / 800 y, debajo, la ruta `Inicio › grupo del menú › página` en 13 px (`PageBreadcrumb`, alimentada por el shell con `PageTrailProvider`); la última miga en `primary-600`. Acciones a la derecha, centradas verticalmente |
+| Botones | 13 / 600, radio 10 px en escritorio y píldora en móvil (≤600 px). Primario en degradado naranja; secundario y neutro en contorno `line` con texto `ink-600` |
+| Tablas | Cabecera `cloud-25` `#F8FAFC` con texto `ink-600` 12 / 700 en mayúsculas (0,06 em) y línea inferior; filas de 52 px (56 px en táctil), celdas con 16 px laterales y separador inferior `line` |
+| Pestañas | Subrayadas: pista con línea inferior `line`, opción 13 / 600 `ink-400`, activa en `primary-600` con barra de 2 px. Sin icono visible. Contador en píldora 11 / 700 `cloud-100`; con `tone` el contador toma el tinte suave de su familia |
+| Estados (`Status`) y `Tag` | Una sola variante: píldora 11 / 700 (`--font-size-badge`) con el color de la familia sobre su tinte al 12 % (14 % en naranja), sin punto ni icono. `solid` y `emphasis` se aceptan pero se ven igual. La matriz semántica (qué tono tiene cada estado) no cambia. `Tag` es la píldora gris `cloud-100` |
+| Modales | Cabecera blanca de 64 px con línea inferior `line`, título 20 / 700 `ink-950` y X destacada en naranja: cuadro de 44 px `primary-50` con borde `primary-200` e icono `primary-700` de 22 px (hover relleno `primary-600` con X blanca); fondo `navigation-950` al 55 % con desenfoque |
+| Paginación | Página activa y navegación fuerte en degradado naranja; navegación normal en contorno `line` |
+| Confirmaciones y avisos | `ConfirmDialog` y `FeedbackProvider` siguen las insignias Dinely: icono suave con el color de su familia sobre su tinte al 12 % (ámbar al 14 %), sin relleno sólido ni borde. `tone` danger (destructivo) en rojo `#EF4444`, warning (advertencia reversible) en ámbar `#B45309` y success (confirmación) en el naranja de acción. Título `ink-950`, texto `ink-700` y el registro afectado en negrita del mismo tamaño. Cancelar en contorno gris; el botón destructivo en rojo `danger-500` con sombra roja `--elevation-danger` (como la sombra naranja del primario) y el de advertencia o confirmación en el degradado naranja |
+| Acciones de fila | Botón de icono con contorno `line`, icono `ink-600` sobre blanco (hover `cloud-25` / `line-strong`); eliminar con icono `danger-500`. Interruptor de estado 40 × 22, apagado `line-strong`, encendido `primary-600`, perilla blanca de 16 px |
+
+Pantallas con estilos propios (Pedidos, Cocina, Caja, Dashboard, Combos,
+Compras e Inventario) se alinean en una segunda fase.
+
+### Comanda/POS y Salón al estilo Zillo (2026-12-04)
+
+Inspiración aprobada solo para estas dos pantallas, con los tokens de Dinely:
+
+| Pieza | Especificación |
+| --- | --- |
+| Fondo | Durazno `primary-100` bajo la carta y el resumen; ambos flotan como tarjetas blancas (radio 16, `--elevation-1`) |
+| Buscador y chips | Bloque blanco redondeado; buscador en píldora `cloud-100`. Chips de 36 px (área táctil 44) blancos con contorno `line-strong` y texto `ink-700` 13 / 500; el activo cambia contorno a `primary-600` y texto a `primary-800` (AA) |
+| Tarjeta de plato | Blanca sin borde, radio 12, foto a sangre arriba (4 : 3), nombre 16 / 700, descripción 13 / 400 `ink-500` en 2 líneas, precio grande `ink-950` |
+| Agregar y contador | «Agregar» píldora naranja sólida de 32 px (área táctil 44). Contador: píldora blanca con contorno `line`, «−» sin relleno y «+» en círculo negro `ink-950` |
+| Resumen | Línea con miniatura del alto del bloque de texto (nombre, importe y Nota) y «Nota» en naranja. Sin «1x»: la cantidad solo vive en el contador. El nombre va en una línea con «…» y la miniatura abre un `Tooltip` con el nombre completo (cursor o toque). Pie: «Total» e importe en una fila y la acción final a todo el ancho en negro `ink-950`, en píldora |
+| Móvil | Barra inferior blanca con «Ver comanda» negro en píldora y contador naranja; la hoja conserva el radio de hoja |
+| Mesas | Casetón `cloud-50` con plato naranja (degradado) en ocupadas y casetón blanco con plato punteado gris en libres. Tiempo de atención en píldora blanca con reloj en la esquina; más de un día pasa a advertencia. «Abrir mesa» con disco naranja |
 
 ## Tokens
 
@@ -53,9 +100,9 @@ valores arbitrarios (`p-[13px]`).
 | Superficie | `surface`, `cloud-25`, `cloud-50`, `cloud-100`, `cloud-150` | Paneles en blanco; fondo de página `cloud-50`; superficies hundidas y filas alternas en `cloud-25`/`primary-25` |
 | Líneas | `line`, `line-strong` | Bordes de 1 px; `line-strong` en hover de campos |
 | Texto e iconos | `ink-950`, `ink-800`, `ink-700`, `ink-600`, `ink-500`, `ink-400`, `ink-300` | `ink-950` títulos y datos; `ink-600` texto secundario; `ink-500` metadatos; `ink-400` es el mínimo legible (4.5:1 sobre blanco); `ink-300` solo para iconos deshabilitados |
-| Azul operativo | `primary-25` … `primary-800` | `primary-600` acción primaria, selección y foco; `primary-700` hover y texto de acción; `primary-100`/`primary-50` fondos de selección |
+| Naranja de acción | `primary-25` … `primary-800`, `primary-gradient-end`, `--primary-gradient` | `primary-600` (`#FF5B1F`) selección, foco y texto de acción; el degradado viste la acción primaria, la opción activa del menú y la página activa; `primary-100`/`primary-50` fondos de selección |
 | Índigo de estados | `indigo-100`, `indigo-600`, `indigo-700` | Conserva el tono aprobado de Confirmado y Por preparar; independiente del azul de las acciones |
-| Navegación | `navigation-900`, `navigation-950`, `navigation-text` | Sidebar, cabecera de pantallas completas, cabecera de tablas y backdrop |
+| Pizarra oscura | `navigation-900`, `navigation-950`, `navigation-text` | Ya no viste el menú, las tablas ni los modales (2026-12-04): tono `navy` de «Para llevar», marcas neutras y fondo del backdrop (`navigation-950` al 55 %) |
 | Verde restaurante | `brand-50` … `brand-800` | Éxito confirmado, activo, pagado y Entregado; `brand-600` (verde vivo) en la franja de marca y los estados de cierre |
 | Morado Por entregar | `purple-100`, `purple-200`, `purple-600` | «Por entregar» en `Status`, carril de Cocina, icono por plato, seguimiento, Dashboard y avisos |
 | Violeta digital | `digital-50` … `digital-700` | WhatsApp e integraciones, en exclusiva: no marca estados de preparación |
@@ -151,15 +198,17 @@ Reglas:
 
 ## Tipografía
 
-Una sola familia, Plus Jakarta Sans (`next/font`, variable `--font-jakarta`),
-con escala fija por rol. No hay segunda familia: los
-importes, cantidades y porcentajes usan Plus Jakarta Sans con cifras tabulares
+Dos familias desde el 2026-12-04 (Dinely), ambas con `next/font`: Inter
+(`--font-inter`, alias `--font-sans`) para texto, tablas y controles, y Plus
+Jakarta Sans (`--font-jakarta`, alias `--font-display`) para `h1`–`h4`, marca y
+títulos. Los importes, cantidades y porcentajes usan cifras tabulares
 (`font-variant-numeric: tabular-nums`, clase `.tabular`), nunca monoespaciada.
 
 | Token | Tamaño | Rol |
 | --- | --- | --- |
 | `--font-size-2xs` | 10 px | Etiquetas en mayúsculas espaciadas (no las cabeceras de tabla) |
-| `--font-size-xs` (`--font-size-label`) | 12 px | Labels, metadatos, estados |
+| `--font-size-badge` | 11 px | Píldoras de estado, `Tag` y contadores de pestañas |
+| `--font-size-xs` (`--font-size-label`) | 12 px | Labels, metadatos y cabeceras de tabla |
 | `--font-size-sm` (`--font-size-control`) | 13 px | Controles, celdas, descripción de página (16 px en táctil) |
 | `--font-size-base` | 14 px | Cuerpo |
 | `--font-size-md` | 16 px | Títulos de panel y estado vacío |
@@ -694,25 +743,24 @@ Reglas de aplicación:
   matriz, tokens, mapeos y pruebas. No modificar estados ni flujos de negocio
   para adaptar el diseño.
 
-Paleta exacta de `Status` (relleno sólido / texto e icono):
+Paleta exacta de `Status` (Dinely, 2026-12-04: una sola variante suave, sin punto ni icono):
 
-| Tono | Relleno sólido | Texto e icono |
+| Tono | Texto | Fondo |
 | --- | --- | --- |
-| `gray` | `ink-500` · `#59617C` | `surface` · `#FFFFFF` |
-| `blue` — índigo | `indigo-600` · `#4654CD` | `surface` · `#FFFFFF` |
-| `sky` — celeste | `sky-500` · `#0EA5E9` | `surface` · `#FFFFFF` |
-| `violet` | `digital-500` · `#7C3AED` | `surface` · `#FFFFFF` |
-| `purple` — morado | `purple-600` · `#681A92` | `surface` · `#FFFFFF` |
-| `green` | `brand-600` · `#03C056` | `surface` · `#FFFFFF` |
-| `orange` — naranja | `warning-500` · `#FD9F0A` | `surface` · `#FFFFFF` |
-| `teal` — azul petróleo | `teal-500` · `#0E9AAB` | `surface` · `#FFFFFF` |
-| `red` | `danger-500` · `#FD3622` | `surface` · `#FFFFFF` |
-| `navy` — marino | `navigation-900` · `#052352` | `surface` · `#FFFFFF` |
-| `gray emphasis` | `ink-700` · `#313854` | `surface` · `#FFFFFF` |
+| `gray` | `ink-600` · `#475569` | `cloud-100` · `#F1F5F9` |
+| `blue` — índigo | `indigo-600` · `#6366F1` | `indigo-600` al 12 % |
+| `sky` — celeste | `sky-500` · `#0EA5E9` | `sky-500` al 12 % |
+| `violet` | `digital-500` · `#8B5CF6` | `digital-500` al 12 % |
+| `purple` — morado | `purple-600` · `#681A92` | `purple-600` al 12 % |
+| `green` | `brand-600` · `#10B981` | `brand-600` al 12 % |
+| `orange` — ámbar | `warning-600` · `#B45309` | `warning-500` al 14 % |
+| `teal` — azul petróleo | `teal-500` · `#0E9AAB` | `teal-500` al 12 % |
+| `red` | `danger-500` · `#EF4444` | `danger-500` al 12 % |
+| `navy` — pizarra | `navigation-900` · `#1E293B` | `cloud-100` · `#F1F5F9` |
 
-Los tonos vivos verde, naranja, celeste y rojo tienen contraste menor a 4.5:1
-con blanco; es una decisión visual aprobada que se compensa con peso bold,
-tamaño mínimo de 12 px y etiqueta explícita. Los `IconTile` de hitos alcanzados
+Verde, índigo, celeste, rojo, violeta y petróleo tienen texto por debajo de
+4.5:1 sobre su tinte; es la decisión visual Dinely aprobada el 2026-12-04, que se
+compensa con peso bold y etiqueta explícita. Los `IconTile` de hitos alcanzados
 (seguimiento del pedido) usan la misma familia en `appearance="vivid"`.
 
 Matriz semántica completa:

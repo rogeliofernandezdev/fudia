@@ -16,11 +16,13 @@
 .ds-stepper-button:disabled{cursor:not-allowed;color:var(--ink-300)}
 .ds-stepper-button.danger{color:var(--danger)}
 .ds-stepper-value{display:grid;place-items:center;height:100%;padding:0 var(--space-1-5);border-inline:var(--stroke-1) solid var(--line);color:var(--ink-950);font-size:var(--font-size-control);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
-.ds-stepper-soft{grid-template-columns:var(--size-44) minmax(var(--size-24),auto) var(--size-44);height:var(--size-44);border:0;border-radius:var(--radius-pill);background:var(--cloud-100);overflow:visible}
-.ds-stepper-soft>.ds-stepper-button{padding:var(--space-1-5);border-radius:var(--radius-pill);background-color:var(--surface);background-clip:content-box;color:var(--ink-700)}
-.ds-stepper-soft>.ds-stepper-button:last-child{background-color:var(--primary-600);color:var(--surface)}
+.ds-stepper-soft{grid-template-columns:var(--size-44) minmax(var(--size-24),auto) var(--size-44);height:var(--size-44);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-pill);background:var(--surface);overflow:visible}
+/* Contador de la Comanda al estilo Zillo (2026-12-04): píldora blanca con contorno, «−» sin relleno y «+» en círculo negro. */
+.ds-stepper-soft>.ds-stepper-button{padding:var(--space-1);border-radius:var(--radius-pill);background-color:transparent;background-clip:content-box;color:var(--ink-800)}
+.ds-stepper-soft>.ds-stepper-button:last-child{background-color:var(--ink-950);color:var(--surface)}
 .ds-stepper-soft>.ds-stepper-button.danger{color:var(--danger)}
-.ds-stepper-soft>.ds-stepper-button:disabled{background-color:var(--cloud-100);color:var(--ink-300)}
+.ds-stepper-soft>.ds-stepper-button:disabled{background-color:transparent;color:var(--ink-300)}
+.ds-stepper-soft>.ds-stepper-button:last-child:disabled{background-color:var(--cloud-150)}
 .ds-stepper-soft>.ds-stepper-value{padding:0;border:0}
 
 .ds-notice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:var(--space-2-5);padding:var(--space-3) var(--space-3-5);border-radius:var(--radius-tile);background:var(--cloud-50);color:var(--ink-700);box-shadow:var(--ring-line)}
@@ -38,7 +40,8 @@
 @media (hover:hover) and (pointer:fine){
   .ds-stepper-button:hover:not(:disabled){background-color:var(--primary-50)}
   .ds-stepper-button.danger:hover:not(:disabled){background-color:var(--danger-50)}
-  .ds-stepper-soft>.ds-stepper-button:last-child:hover:not(:disabled){background-color:var(--primary-700)}
+  .ds-stepper-soft>.ds-stepper-button:hover:not(:disabled){background-color:var(--cloud-150)}
+  .ds-stepper-soft>.ds-stepper-button:last-child:hover:not(:disabled){background-color:var(--ink-800)}
 }
 
 /* FormDisclosure — sección opcional plegable de formularios (Producto, Cliente). */

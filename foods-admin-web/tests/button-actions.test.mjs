@@ -10,7 +10,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),"utf8");
 const require=createRequire(import.meta.url);
 const exports={};
-vm.runInNewContext(ts.transpileModule(read("src/design-system/page-header.tsx"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports,require:name=>name.endsWith(".css")?{}:name==="next/link"?{}:name==="@/design-system/icons"?{Icon:({name})=>React.createElement("svg",{"data-icon":name})}:require(name)});
+vm.runInNewContext(ts.transpileModule(read("src/design-system/page-header.tsx"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports,require:name=>name.endsWith(".css")?{}:name==="next/link"?{}:name==="./page-trail"?{PageBreadcrumb:"PageBreadcrumb"}:name==="@/design-system/icons"?{Icon:({name})=>React.createElement("svg",{"data-icon":name})}:require(name)});
 const {Button}=exports;
 const render=props=>renderToStaticMarkup(React.createElement(Button,props,"Acción"));
 

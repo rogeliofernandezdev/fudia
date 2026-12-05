@@ -1,0 +1,82 @@
+{
+  "source": "https://demo.mycreativetemplates.com/dinely/ (orders-create.html, orders-list.html)",
+  "method": "Computed styles read in the browser on 2026-12-04 (getComputedStyle), not raster samples.",
+  "note": "Approved visual system of foods-admin-web since 2026-12-04. Only values are referenced; no brand, logo, images or code are copied.",
+  "samples": [
+    {
+      "token": "primary-600",
+      "region": "Botón primario y opción activa del menú",
+      "hex": "#FF5B1F"
+    },
+    {
+      "token": "primary-gradient-end",
+      "region": "Final del degradado del botón primario",
+      "hex": "#F97316"
+    },
+    {
+      "token": "cloud-50",
+      "region": "Fondo de la página",
+      "hex": "#F5F6FA"
+    },
+    {
+      "token": "cloud-25",
+      "region": "Cabecera de tabla",
+      "hex": "#F8FAFC"
+    },
+    {
+      "token": "cloud-100",
+      "region": "Buscador y botones de icono",
+      "hex": "#F1F5F9"
+    },
+    {
+      "token": "line",
+      "region": "Bordes de tarjetas, menú y barra superior",
+      "hex": "#E5E7EB"
+    },
+    {
+      "token": "ink-950",
+      "region": "Títulos",
+      "hex": "#1A202C"
+    },
+    {
+      "token": "ink-700",
+      "region": "Texto de celdas",
+      "hex": "#4A5568"
+    },
+    {
+      "token": "ink-600",
+      "region": "Texto del menú y cabecera de tabla",
+      "hex": "#475569"
+    },
+    {
+      "token": "ink-400",
+      "region": "Pestaña inactiva",
+      "hex": "#64748B"
+    },
+    {
+      "token": "ink-300",
+      "region": "Grupos del menú",
+      "hex": "#94A3B8"
+    },
+    {
+      "token": "brand-600",
+      "region": "Insignia de éxito",
+      "hex": "#10B981"
+    },
+    {
+      "token": "warning-600",
+      "region": "Texto de la insignia de advertencia",
+      "hex": "#B45309"
+    },
+    {
+      "token": "danger-500",
+      "region": "Insignia de error",
+      "hex": "#EF4444"
+    },
+    {
+      "token": "sky-500",
+      "region": "Insignia de información",
+      "hex": "#0EA5E9"
+    }
+  ]
+}

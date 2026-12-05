@@ -91,7 +91,7 @@ test("categorías y carta se deslizan sin barras visibles; el resumen muestra ba
  assert.ok(css.nodes.some(node=>node.selectors?.includes(".cmd-chips::-webkit-scrollbar")));
  for(const selector of [".cmd-list-scroll",".cmd-summary-scroll"]){const rule=css.nodes.find(node=>node.selector===selector);assert.equal(rule.nodes.find(node=>node.prop==="scrollbar-width").value,"none");assert.equal(rule.nodes.find(node=>node.prop==="overflow-y").value,"auto");}
  const desktop=css.nodes.find(node=>node.type==="atrule"&&node.params==="(width>900px)");const summaryDesktop=desktop.nodes.find(node=>node.selector===".cmd-summary-scroll");assert.equal(summaryDesktop.nodes.find(node=>node.prop==="scrollbar-width").value,"thin");assert.equal(desktop.nodes.some(node=>node.selector===".cmd-list-scroll"),false);
- const selected=css.nodes.find(node=>node.selector===".cmd-chip[aria-pressed=true]");assert.equal(selected.nodes.find(node=>node.prop==="background").value,"var(--primary-600)");assert.equal(selected.nodes.find(node=>node.prop==="border-color").value,"var(--primary-600)");
+ const selected=css.nodes.find(node=>node.selector===".cmd-chip[aria-pressed=true]");assert.equal(selected.nodes.find(node=>node.prop==="background").value,"var(--surface)","Zillo: el activo sigue blanco");assert.equal(selected.nodes.find(node=>node.prop==="border-color").value,"var(--primary-600)","Zillo: contorno naranja");assert.equal(selected.nodes.find(node=>node.prop==="color").value,"var(--primary-800)");
  assert.match(source,/queryFn:listOrderCategories/);
 });
 
@@ -133,29 +133,15 @@ test("chips de categoría cumplen contraste AA en reposo y seleccionados",()=>{
  const rest=declarations(".cmd-chip"),selected=declarations(".cmd-chip[aria-pressed=true]");
  assert.ok(contrast(rest.color,rest.background)>=4.5,"reposo");
  assert.ok(contrast(selected.color,selected.background)>=4.5,"selección");
- assert.ok(contrast(selected.background,rest.background)>=3,"el chip seleccionado se distingue de los demás");
+ assert.ok(contrast(selected["border-color"],rest.background)>=3,"el contorno naranja distingue al chip seleccionado");
 });
-test("la foto o el icono del plato abre la descripción y los alérgenos; sin datos no hay tooltip vacío",()=>{
+test("las tarjetas de la carta no llevan tooltip: la foto es decorativa y la descripción se lee en la tarjeta",()=>{
  const money=value=>`S/ ${value}`;
  const p={id:"p",name:"Ají de pollo",price:"22",imageUrl:"/aji.jpg",description:"Pollo deshilachado en crema de ají amarillo.",allergens:["Leche","Gluten"]};
  const view=nodes(exports.MenuItem({p,qty:0,money,onPick:()=>{}}));
- const tooltip=view.find(node=>node.type==="Tooltip");
- assert.ok(tooltip,"la imagen es el disparador del tooltip");
- assert.equal(tooltip.props.className,"cmd-item-visual");
- assert.equal(tooltip.props.label,"Ver descripción y alérgenos de Ají de pollo");
- assert.ok(nodes(tooltip.props.children).some(node=>node.type==="img"),"envuelve la foto del plato");
- const content=nodes(tooltip.props.content.type(tooltip.props.content.props));
- const text=content.flatMap(node=>[node.props.children].flat()).filter(child=>typeof child==="string").join(" ");
- assert.match(text,/Pollo deshilachado en crema de ají amarillo\./);
- assert.match(text,/Leche, Gluten/);
- assert.doesNotMatch(text,/[A-Z]{2,}-[0-9A-F]{4,}/,"sin códigos generados");
+ assert.equal(view.some(node=>node.type==="Tooltip"),false,"el tooltip vive solo en el resumen del pedido (2026-12-04)");
+ const visual=view.find(node=>node.props.className==="cmd-item-visual");
+ assert.equal(visual.props["aria-hidden"],"true");
+ assert.ok(nodes(visual.props.children).some(node=>node.type==="img"),"la foto del plato sigue en la tarjeta");
  assert.equal(view.filter(node=>node.type==="button").length,1,"el + sigue siendo el único botón nativo de la tarjeta");
- const noAllergens=nodes(exports.MenuItem({p:{...p,allergens:[]},qty:0,money,onPick:()=>{}})).find(node=>node.type==="Tooltip");
- const noAllergensText=nodes(noAllergens.props.content.type(noAllergens.props.content.props)).flatMap(node=>[node.props.children].flat()).filter(child=>typeof child==="string").join(" ");
- assert.match(noAllergensText,/no registrados/,"aclara que no se registraron alérgenos");
- const onlyAllergens=nodes(exports.MenuItem({p:{...p,description:"  "},qty:0,money,onPick:()=>{}})).find(node=>node.type==="Tooltip");
- assert.ok(onlyAllergens,"los alérgenos solos también abren el tooltip");
- const plain=nodes(exports.MenuItem({p:{...p,description:"",allergens:[]},qty:0,money,onPick:()=>{}}));
- assert.equal(plain.some(node=>node.type==="Tooltip"),false,"sin descripción ni alérgenos no hay disparador");
- assert.equal(plain.find(node=>node.props.className==="cmd-item-visual").props["aria-hidden"],"true");
 });

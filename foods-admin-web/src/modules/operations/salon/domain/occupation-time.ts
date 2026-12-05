@@ -6,8 +6,12 @@ export type TableOccupationTime={
   /** Sin hora de apertura válida no hay tiempo que mostrar en la tarjeta. */
   known:boolean;
 };
+/** PostgreSQL puede abreviar la zona a «+00»; el navegador solo entiende «+00:00». */
+function parseTimestamp(value:string):number{
+  return Date.parse(value.replace(/([+-]\d{2})$/,"$1:00"));
+}
 export function formatTableOccupation(occupiedSince:string|undefined,nowMs:number):TableOccupationTime{
-  const openedAt=occupiedSince?Date.parse(occupiedSince):NaN;
+  const openedAt=occupiedSince?parseTimestamp(occupiedSince):NaN;
   if(!Number.isFinite(openedAt)||openedAt>nowMs)return{
     label:"—",description:"No hay una hora de apertura válida",needsReview:false,known:false,
   };

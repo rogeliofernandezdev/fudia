@@ -4,13 +4,13 @@ import {readFileSync} from "node:fs";
 
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),"utf8");
 
-test("el interruptor de estado es un switch dibujado: verde encendido y gris apagado, nunca rojo",()=>{
+test("el interruptor de estado es un switch dibujado: naranja encendido y gris apagado (Dinely), nunca rojo",()=>{
   const source=read("src/design-system/page-header.tsx");
   assert.match(source,/role="switch" aria-checked=\{action==="deactivate"\}/);
   assert.match(source,/<span className="status-switch" aria-hidden="true"><span\/><\/span>/);
   const css=read("src/design-system/styles/table-actions.css");
-  assert.match(css,/\.status-switch\{[^}]*background:var\(--ink-300\)/);
-  assert.match(css,/\.status-toggle\[aria-checked="true"\] \.status-switch\{background:var\(--brand-600\)\}/);
+  assert.match(css,/\.status-switch\{[^}]*width:var\(--size-40\);height:var\(--size-22\);[^}]*background:var\(--line-strong\)/);
+  assert.match(css,/\.status-toggle\[aria-checked="true"\] \.status-switch\{background:var\(--primary-600\)\}/);
   assert.doesNotMatch(css,/status-toggle\{[^}]*danger/,"apagado no usa rojo: desactivar no es un error");
 });
 

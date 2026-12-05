@@ -33,7 +33,7 @@ test("acceso: tarjeta móvil compacta, campos neutros y acción con geometría c
  assert.equal(values(".admin-auth-actions").gap,"4px");
  assert.equal(values(".admin-auth-actions")["margin-top"],"0");
  assert.equal(values(".admin-auth-submit")["margin-top"],undefined);
- assert.equal(values(".admin-auth-submit")["border-radius"],"6px");
+ assert.equal(values(".admin-auth-submit")["border-radius"],"10px","Dinely (2026-12-04): radio de control de 10 px");
  assert.equal(values(".admin-auth-field button").height,"var(--control-height)");
  assert.equal(values(".admin-auth-field button").width,"var(--control-height)");
  assert.equal(values(".admin-auth-footer")["font-size"],"12px");
@@ -133,7 +133,11 @@ test("acceso: conserva una tarjeta y el orden original; destaca marca y campos s
  assert.equal(values(".admin-auth-field:focus-within .admin-auth-input:not([aria-invalid=\"true\"])")["box-shadow"],"var(--ring-focus)");
  assert.equal(values(".admin-auth-field>svg").background,undefined);
  assert.equal(values(".admin-auth-field>svg").width,"20px");
- assert.equal(values(".admin-auth-accent").height,"4px");
+ assert.equal(source.includes("admin-auth-accent"),false,"Dinely: la tarjeta no lleva banda de color");
+ assert.equal(values(".admin-auth-page").background,"var(--cloud-50)","acceso claro como el resto del panel");
+ assert.equal(values(".admin-auth-card").border,"1px solid var(--line)");
+ assert.equal(values(".admin-auth-submit").background,"var(--primary-gradient)");
+ assert.equal(values(".admin-auth-footer").color,"var(--ink-400)","el pie se lee sobre fondo claro");
  assert.equal(source.includes("min-width:900px"),false);
  assert.equal(source.includes("admin-auth-brand-copy"),false);
  const form=readFileSync(new URL("../src/modules/auth/presentation/login-form.tsx",import.meta.url),"utf8");

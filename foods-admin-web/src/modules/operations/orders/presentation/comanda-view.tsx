@@ -3,6 +3,7 @@
 import "../../styles/salon-comanda.css";
 import {useState,useEffect,useRef,useCallback} from "react";
 import {Button,ConfirmDialog,Dialog,FormField,Icon,Input,NumberStepper,Select,Textarea,ModalHeader,ModalFooter} from "@/design-system";
+import {Tooltip} from "@/design-system/tooltip";
 import {useMoney,useSession} from "@/providers";
 import {useQuery} from "@tanstack/react-query";
 import {lineAvailability,productUsage} from "../domain/draft-availability";
@@ -272,9 +273,10 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
                   </div>;
                   return(
                     <li className={"cmd-line"+(l.itemType==="combo"?" combo":"")} key={l.lineKey}>
-                      <span className="cmd-line-visual" aria-hidden="true"><Icon name={l.itemType==="combo"?"combo":"dish"} size={24}/>{l.imageUrl&&<img className="cmd-item-thumb" src={l.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</span>
+                      {/* El nombre largo se corta con «…»; la miniatura muestra el nombre completo al tocarla o pasar el cursor. */}
+                      <Tooltip className="cmd-line-visual" label={`Ver nombre completo: ${l.name}`} content={l.name}><Icon name={l.itemType==="combo"?"combo":"dish"} size={24}/>{l.imageUrl&&<img className="cmd-item-thumb" src={l.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</Tooltip>
                       <div className="cmd-line-head">
-                        <strong>{l.name}</strong>
+                        <strong title={l.name}>{l.name}</strong>
                         <em>{money(l.qty*l.unitPrice)}</em>
                         {blocked?<small className="cmd-line-limit">{selectedAvailability.isError?"No pudimos actualizar la disponibilidad":stock.pending?"Verificando disponibilidad…":"No disponible para agregar"}</small>:lineMax!==undefined&&l.qty>=lineMax&&<small className="cmd-line-limit">Máximo disponible: {limit}</small>}
                         {inlineControls&&controls}

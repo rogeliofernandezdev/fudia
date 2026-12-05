@@ -65,8 +65,11 @@ test("movimiento reducido preserva el éxito sin expansión ni rebote",()=>{
 });
 
 test("no modifica error, información, autocierre ni callback posterior",()=>{
- assert.equal(values(rule(".feedback-icon.danger")).background,"var(--danger-50)");
- assert.equal(values(rule(".feedback-icon.info")).background,"var(--primary-100)");
+ assert.equal(values(rule(".feedback-icon.danger")).background,"color-mix(in srgb,var(--danger-500) 12%,transparent)","icono suave Dinely");
+ assert.equal(values(rule(".feedback-icon.info")).background,"color-mix(in srgb,var(--primary-600) 12%,transparent)","icono suave Dinely");
+ assert.equal(values(rule(".feedback-card:is(.danger,.info) h2")).color,"var(--ink-950)","títulos en el color de títulos Dinely");
+ assert.equal(values(rule(".feedback-card.danger .feedback-accept")).background,"var(--danger-500)");
+ assert.equal(values(rule(".feedback-card.danger .feedback-accept"))["box-shadow"],"var(--elevation-danger)");
  const source=read("src/providers/feedback-provider.tsx");
  assert.ok(source.includes('if(item.tone!=="success")return;'));
  assert.ok(source.includes("item.duration??4200"));
@@ -79,13 +82,18 @@ test("no modifica error, información, autocierre ni callback posterior",()=>{
  });
 });
 
-test("confirmación positiva comparte el verde exacto; la destructiva mantiene su intención",()=>{
+test("confirmaciones al estilo Dinely: icono suave por intención y botón con sombra de color",()=>{
  const confirm=postcss.parse(read("src/design-system/styles/confirm-dialog.css"));
  const get=selector=>values(confirm.nodes.find(node=>node.selector===selector));
- assert.equal(get(".confirm-icon.success").background,"var(--brand-600)");
- assert.equal(get(".confirm-icon.success").color,"var(--surface)");
- assert.equal(get(".confirm-icon.danger").background,"var(--danger-500)","rojo vivo con icono blanco, igual que el botón destructivo");
- assert.equal(get(".confirm-icon.danger").color,"var(--surface)");
+ assert.equal(get(".confirm-icon.success").background,"color-mix(in srgb,var(--primary-600) 12%,transparent)","confirmación en el naranja de acción, suave");
+ assert.equal(get(".confirm-icon.success").color,"var(--primary-600)");
+ assert.equal(get(".confirm-icon.danger").background,"color-mix(in srgb,var(--danger-500) 12%,transparent)","destructivo: rojo Dinely suave, sin relleno sólido");
+ assert.equal(get(".confirm-icon.danger").color,"var(--danger-500)");
+ assert.equal(get(".confirm-icon.warning").background,"color-mix(in srgb,var(--warning-500) 14%,transparent)","advertencia: ámbar suave");
+ assert.equal(get(".confirm-icon.warning").color,"var(--warning-600)");
+ assert.equal(get(".confirm-description strong")["font-size"],undefined,"el registro va del mismo tamaño que el texto, solo en negrita");
+ const globals=postcss.parse(read("src/styles/globals.css"));
+ assert.equal(values(globals.nodes.find(node=>node.selector===".button.danger"))["box-shadow"],"var(--elevation-danger)","el destructivo lleva la sombra roja como el primario Dinely");
  const source=read("src/design-system/confirm-dialog.tsx");
  assert.match(source,/kind=\{tone==="danger"\?"danger":"primary"\}/,"confirmar es acción pendiente; no botón verde");
  assert.match(source,/className=\{`confirm-icon \$\{tone\}`\} aria-hidden="true"/);

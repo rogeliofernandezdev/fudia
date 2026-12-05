@@ -46,11 +46,12 @@ test("Cocina actualiza los paneles sin modal exitoso y conserva el error",()=>{
   assert.ok(success.includes("invalidateQueries"));
   assert.match(source,/onError:error=>notify\(\{tone:"danger"/);
 });
-test("la acción primaria tiene una sola definición y comparte geometría",()=>{
+test("la acción primaria tiene una sola definición en degradado naranja y comparte geometría",()=>{
   const css=postcss.parse(read("src/styles/globals.css"));
   const primary=[];css.walkRules(rule=>{if(rule.parent.type==="root"&&rule.selectors.includes(".button.primary"))primary.push(rule);});
   assert.equal(primary.length,1);
-  assert.equal(primary[0].nodes.find(node=>node.prop==="background").value,"var(--primary-600)");
+  assert.equal(primary[0].nodes.find(node=>node.prop==="background").value,"var(--primary-gradient)","Dinely (2026-12-04)");
+  assert.equal(primary[0].nodes.find(node=>node.prop==="color").value,"var(--surface)");
   assert.ok(primary[0].nodes.every(node=>!["height","min-height","border-radius","font-size"].includes(node.prop)));
 });
 function luminance(hex){const rgb=hex.replace("#","").match(/../g).map(value=>parseInt(value,16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;}

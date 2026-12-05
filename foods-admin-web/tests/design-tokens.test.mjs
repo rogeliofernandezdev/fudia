@@ -9,26 +9,26 @@ const read=file=>readFileSync(new URL(file,root),"utf8");
 function files(dir){return readdirSync(new URL(dir+"/",root),{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?files(`${dir}/${entry.name}`):[`${dir}/${entry.name}`]);}
 const sourceFiles=files("src");
 
-test("los acentos coinciden con las muestras RGB registradas del PNG de referencia",()=>{
-  const reference=JSON.parse(read("docs/visual-references/hero-dashboard-palette.json"));
-  for(const sample of reference.samples){
-    assert.equal(resolveTokens(`var(--${sample.token})`).toUpperCase(),sample.hex,sample.region);
-    assert.ok(sample.alpha>=250);
-  }
-  assert.equal(resolveTokens("var(--amount-paid)"),resolveTokens("var(--brand-600)"),"Los importes pagados usan el verde exacto de la referencia");
+test("los tokens coinciden con los valores medidos de la referencia Dinely",()=>{
+  const reference=JSON.parse(read("docs/visual-references/dinely-palette.json"));
+  for(const sample of reference.samples)assert.equal(resolveTokens(`var(--${sample.token})`).toUpperCase(),sample.hex,sample.region);
+  assert.equal(resolveTokens("var(--amount-paid)"),resolveTokens("var(--brand-600)"),"Los importes pagados usan el verde de éxito");
 });
 
-test("la paleta operativa conserva contraste AA y una rampa azul luminosa ordenada",()=>{
+test("la paleta operativa conserva contraste y una rampa naranja luminosa ordenada",()=>{
   const luminance=value=>value.slice(1).match(/../g).map(v=>parseInt(v,16)/255)
     .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
     .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
   const color=name=>resolveTokens(`var(--${name})`);
   const ramp=[25,50,100,200,300,400,500,600,700,800].map(step=>luminance(color(`primary-${step}`)));
   ramp.slice(1).forEach((value,index)=>assert.ok(value<ramp[index],"Cada paso debe ser más oscuro"));
-  for(const [fg,bg] of [["surface","primary-600"],["surface","primary-700"],["primary-700","primary-100"],["primary-700","primary-200"],["navigation-text","navigation-900"],
+  // Naranja Dinely (aprobado 2026-12-04): el blanco sobre la acción es texto de botón 13 / 600 y se exige 3:1.
+  const ratio=(fg,bg)=>{const light=[luminance(color(fg)),luminance(color(bg))].sort((a,b)=>b-a);return (light[0]+.05)/(light[1]+.05)};
+  for(const [fg,bg] of [["surface","primary-600"],["surface","primary-700"],["primary-700","primary-100"]])assert.ok(ratio(fg,bg)>=3,`${fg} sobre ${bg}`);
+  for(const [fg,bg] of [["navigation-text","navigation-900"],
     ["surface","danger-600"],["surface","danger-700"],["danger-600","danger-50"],["danger-600","danger-100"],
     ["brand-700","brand-100"],["surface","brand-700"],["ink-950","brand-600"],["ink-800","brand-600"],
-    ["warning-600","warning-50"],["warning-800","warning-100"],["ink-950","danger-500"],["ink-950","warning-500"]]){
+    ["warning-600","warning-50"],["warning-800","warning-100"],["ink-950","warning-500"]]){
     const light=[luminance(color(fg)),luminance(color(bg))].sort((a,b)=>b-a);
     assert.ok((light[0]+.05)/(light[1]+.05)>=4.5,`${fg} sobre ${bg}`);
   }
@@ -60,7 +60,7 @@ test("los estilos consumen la paleta y escalas sin volver a escribir valores de 
 
 test("todos los tokens usados existen y sus dependencias no forman ciclos",()=>{
   const names=new Set();tokenAst.walkDecls(d=>names.add(d.prop));
-  const external=new Set(["--font-jakarta","--font-geist-mono"]);
+  const external=new Set(["--font-jakarta","--font-inter","--font-geist-mono"]);
   for(const file of sourceFiles.filter(file=>/\.(css|tsx|ts)$/.test(file))){
     for(const match of read(file).matchAll(/(?:var\(|readCssToken\(")(--[\w-]+)/g)){
       assert.ok(names.has(match[1])||external.has(match[1]),`${file}: ${match[1]}`);

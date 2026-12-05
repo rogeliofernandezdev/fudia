@@ -26,10 +26,10 @@ La autoridad visual exclusiva de este proyecto es
 - La presentación no construye URLs ni interpreta DTO crudos.
 - Inputs y tablas provienen del design system.
 - Los estados usan `Status` y la matriz obligatoria «Colores de operación:
-  pedido, preparación y cuenta» de `docs/02_DESIGN_SYSTEM.md`, en tres niveles
-  (2026-11-05; desde 2026-11-25 los estados del pedido son suaves en todas las
-  pantallas y `Status solid` no se usa para ellos),
-  `Status` suave por defecto para registros, cuenta y pago, y `Tag` neutro para atributos.
+  pedido, preparación y cuenta» de `docs/02_DESIGN_SYSTEM.md`. Desde el
+  2026-12-04 (sistema visual Dinely) `Status` tiene una sola apariencia: píldora
+  suave 11 px / 700 sin punto ni icono; `solid` y `emphasis` no cambian el aspecto.
+  `Tag` es la píldora gris para atributos.
   Sin colores locales por pantalla.
   Cuenta abierta (`sky`) no comparte tono con Confirmado (`blue`), ni Pagada
   (`green`) con Finalizada (`gray`). Reutilizar `orderStatus`, `serviceStatusTone`
@@ -39,8 +39,8 @@ La autoridad visual exclusiva de este proyecto es
 - Cada selector CSS se declara una sola vez por contexto. No reescribir una
   clase en bloques posteriores ni depender de la cascada para corregirla;
   estados y breakpoints deben usar variantes explícitas.
-- Modales de contenido: `ModalHeader` y `ModalFooter` compartidos; header solo
-  con título y X: ningún modal lleva icono antes del título (2026-11-12), ni
+- Modales de contenido: `ModalHeader` y `ModalFooter` compartidos; header
+  blanco (Dinely, 2026-12-04) solo con título y X: ningún modal lleva icono antes del título (2026-11-12), ni
   información adicional debajo del título. Acciones
   contiguas a la derecha, Cancelar antes de Guardar, separación de 10 px; sin
   márgenes automáticos que las distribuyan entre extremos. Estados reales en el
@@ -50,9 +50,10 @@ La autoridad visual exclusiva de este proyecto es
   "Cerrar" en el footer: el botón X del header es el único cierre.
 - Botones: como máximo una acción primaria por superficie para completar la
   tarea; consultar es secundario aunque sea la única acción (por ejemplo,
-  «Ver resumen de pago», icono `eye`). Salir sin guardar y Anterior son neutros. Todos los
-  botones de texto usan `radius-pill` en móvil (≤600 px) desde el estilo
-  compartido; no cambia la geometría de campos ni la X. Autoridad y ejemplos:
+  «Ver resumen de pago», icono `eye`). Salir sin guardar y Anterior son neutros. Los
+  botones de texto usan 10 px en escritorio y `radius-pill` en móvil (≤600 px)
+  desde el estilo compartido (se mantiene con Dinely, 2026-12-04); no cambia la
+  geometría de campos ni la X. Autoridad y ejemplos:
   `docs/02_DESIGN_SYSTEM.md` › Jerarquía de acciones y botones móviles.
 - Colores por intención, nunca por pantalla: Cancelar para salir sin guardar
   usa `Button action="cancel"` (neutro); cancelar un pedido/orden persistido

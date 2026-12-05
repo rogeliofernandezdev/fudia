@@ -11,7 +11,7 @@ const read=file=>readFileSync(new URL(file,root),"utf8");
 const exports={};
 vm.runInNewContext(ts.transpileModule(read("src/design-system/page-header.tsx"),{
   compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
-}).outputText,{exports,require:name=>name.endsWith(".css")?{}:name==="@/design-system/icons"?{Icon:"Icon"}:require(name)});
+}).outputText,{exports,require:name=>name.endsWith(".css")?{}:name==="@/design-system/icons"?{Icon:"Icon"}:name==="./page-trail"?{PageBreadcrumb:"PageBreadcrumb"}:require(name)});
 
 function nodes(tree){
   const result=[];
@@ -71,10 +71,13 @@ test("los estados de navegación comparten colores y geometría, sin parches por
   };
   const normal=declarations(".pagination-nav");
   assert.equal(normal.background,"var(--surface)","Anterior/Siguiente son secundarios; la página activa es la única marca sólida");
-  assert.equal(normal.color,"var(--primary-700)");
+  assert.equal(normal.color,"var(--ink-600)","Dinely (2026-12-04): navegación normal en contorno gris");
+  assert.equal(normal.border,"var(--stroke-1) solid var(--line)");
   assert.equal(normal.height,"var(--control-height)");
   assert.equal(normal["border-radius"],"var(--radius-control)");
-  assert.equal(declarations(".pagination-page.active").background,"var(--primary-600)");
+  assert.equal(declarations(".pagination-page.active").background,"var(--primary-gradient)","la página activa usa el degradado naranja de acción");
+  assert.equal(declarations(".pagination-page.active").color,"var(--surface)");
+  assert.equal(declarations(".standard-pagination.strong .pagination-nav").background,"var(--primary-gradient)","la navegación fuerte usa el degradado naranja");
   const hover=ast.nodes.find(node=>node.type==="atrule"&&node.params==="(hover:hover) and (pointer:fine)");
   assert.ok(hover?.nodes.some(rule=>rule.selector===".pagination-nav:hover:not(:disabled)"),"el hover solo aplica con puntero fino");
   assert.equal(declarations(".pagination-nav:disabled").color,"var(--ink-400)");

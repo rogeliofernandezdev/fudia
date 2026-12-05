@@ -1,10 +1,10 @@
 /* Owner: Context — selector de empresa y local. */
 .context-switcher{position:relative;min-width:0}
-.context-btn{border:var(--stroke-1) solid transparent;background:transparent;border-radius:var(--radius-control);align-items:center;gap:var(--space-2);height:var(--control-height);max-width:var(--size-260);padding:0 var(--space-2);display:flex;cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast)}
-.context-btn:focus-visible,.context-btn[data-open=true]{background:var(--primary-100);border-color:var(--line)}
-@media (hover:hover) and (pointer:fine){.context-btn:hover:not(:disabled){background:var(--primary-100);border-color:var(--line)}}
+.context-btn{border:var(--stroke-1) solid transparent;background:var(--cloud-100);border-radius:var(--radius-tile);align-items:center;gap:var(--space-2);height:var(--size-44);max-width:var(--size-260);padding:0 var(--space-2);display:flex;cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast)}
+.context-btn:focus-visible,.context-btn[data-open=true]{background:var(--cloud-150);border-color:transparent}
+@media (hover:hover) and (pointer:fine){.context-btn:hover:not(:disabled){background:var(--cloud-150);border-color:transparent}}
 .context-btn:disabled{cursor:default;opacity:.85}
-.context-btn>svg:first-child{width:var(--size-28);height:var(--size-28);padding:var(--space-1-5);border-radius:var(--radius-control);color:var(--icon-line);background:var(--primary-100);flex-shrink:0}
+.context-btn>svg:first-child{width:var(--size-28);height:var(--size-28);padding:var(--space-1-5);border-radius:var(--radius-control);color:var(--primary-600);background:var(--surface);flex-shrink:0}
 .context-btn>svg:last-child{color:var(--ink-500);flex-shrink:0;transform:rotate(90deg);transition:transform var(--duration-fast)}
 .context-btn[data-open=true]>svg:last-child{transform:rotate(-90deg)}
 .context-btn>span{min-width:0;overflow:hidden;text-align:left;display:grid;gap:var(--space-0-5);line-height:var(--line-height-tight)}

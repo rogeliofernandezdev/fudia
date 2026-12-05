@@ -4,7 +4,6 @@
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type RefObject} from "react";
 import {useInfiniteQuery,useQuery} from "@tanstack/react-query";
 import {Button,EmptyState,ErrorState,Icon,Modal,ModalBody,ModalFooter,NumberStepper,SearchField,Skeleton} from "@/design-system";
-import {Tooltip} from "@/design-system/tooltip";
 import {useMoney} from "@/providers";
 import {plainText} from "@/shared/format/plain-text";
 import type {CatalogProduct,ComboGroup,ComboOption,ComboSelection,ComboSummary,ConfiguredCombo,ConfiguredProduct,ModifierSelection,ProductModifierGroup} from "../domain/catalog-types";
@@ -437,7 +436,6 @@ function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=fal
   const atLimit=stockMax!==undefined&&qty>=stockMax;
   const label=unavailable?`${p.name}, no disponible`:p.hasModifiers?`Elegir opciones de ${p.name}${qty>0?`, llevas ${qty}`:""}`:qty>0?`Agregar otro ${p.name}, llevas ${qty}`:`Agregar ${p.name}`;
   const description=plainText(p.description);
-  const allergens=p.allergens??[];
   const stepper=!p.hasModifiers&&lineQty>0&&Boolean(onSetQty);
   const badge=availability==="low"?{tone:"low",text:p.remaining!==null&&p.remaining!==undefined?`Quedan ${p.remaining}`:"Pocas unidades"}
     :availability==="sold_out"?{tone:"blocked",text:"Agotado"}
@@ -447,11 +445,8 @@ function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=fal
     <li>
       <article className={"cmd-item"+(qty>0?" picked":"")+(unavailable?" unavailable":"")} aria-label={p.name}>
         <div className="cmd-item-media">
-          {description||allergens.length?(
-            <Tooltip className="cmd-item-visual" label={`Ver descripción y alérgenos de ${p.name}`} content={<ProductDetails description={description} allergens={allergens}/>}>{visual}</Tooltip>
-          ):(
-            <span className="cmd-item-visual" aria-hidden="true">{visual}</span>
-          )}
+          {/* Sin tooltip en la carta (2026-12-04): la tarjeta ya muestra nombre y descripción; el tooltip vive solo en el resumen. */}
+          <span className="cmd-item-visual" aria-hidden="true">{visual}</span>
           {badge&&<small className={"cmd-item-badge "+badge.tone}>{badge.text}</small>}
         </div>
         <div className="cmd-item-copy">
@@ -473,14 +468,6 @@ function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=fal
       </article>
     </li>
   );
-}
-
-/** Ficha breve del plato: descripción y alérgenos asignados en Carta y productos. */
-function ProductDetails({description,allergens}:{description:string;allergens:string[]}){
-  return <>
-    {description&&<p>{description}</p>}
-    <p><b>Alérgenos: </b>{allergens.length?allergens.join(", "):"no registrados"}</p>
-  </>;
 }
 
 /** Tarjetas en carga con la misma geometría vertical que la carta. */

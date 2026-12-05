@@ -155,8 +155,9 @@ test("resumen agrupado y estado de cuenta destacado sin recolorear los demás es
  assert.match(heading,/Resumen de cuenta[\s\S]*Cuenta abierta/);
  assert.match(css,/\.modal-summary-heading\{[^}]*flex-wrap:wrap[^}]*border-bottom:var\(--stroke-1\) solid var\(--line\)/,'el resumen abre con la misma línea fina que las secciones');
  assert.match(css,/\.modal-summary-lines\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(global,/\.status.blue\{color:var\(--indigo-700\);background:var\(--indigo-100\)\}/);
- assert.match(global,/\.status.sky\{color:var\(--sky-800\);background:var\(--sky-100\)\}/);
+ // Dinely (2026-12-04): una sola píldora suave, color de la familia sobre su tinte al 12 %.
+ assert.match(global,/\.status\.blue\{color:var\(--indigo-600\);background:color-mix\(in srgb,var\(--indigo-600\) 12%,transparent\)\}/);
+ assert.match(global,/\.status\.sky\{color:var\(--sky-500\);background:color-mix\(in srgb,var\(--sky-500\) 12%,transparent\)\}/);
  assert.doesNotMatch(global,/\.status\.(?:blue|sky|violet)\.emphasized\{/);
  assert.match(css,/\.modal-summary\{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\)/);
  assert.match(html,/class="status blue"[^>]*><i[^>]*><\/i>Confirmado/,"el estado del pedido en el detalle es suave, como en las listas");assert.match(html,/class="order-service-state"[^>]*>Pendiente/);

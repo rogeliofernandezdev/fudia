@@ -2,7 +2,7 @@ name: foods-gcp
 
 on:
   push:
-    branches: [feat/ui-standard]
+    branches: [feature/change-layout]
     paths:
       - "foods-backend/**"
       - "foods-admin-web/**"

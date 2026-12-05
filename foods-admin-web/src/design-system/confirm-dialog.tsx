@@ -13,7 +13,8 @@ type ConfirmDialogProps={
   subject?:{label?:string;name:string};
   children?:ReactNode;
   note?:string;
-  tone?:"danger"|"success";
+  /** danger: destructivo (rojo); warning: advertencia reversible (ámbar); success: confirmación (naranja de acción). */
+  tone?:"danger"|"warning"|"success";
   confirmLabel:string;
   pending?:boolean;
   confirmDisabled?:boolean;
@@ -30,7 +31,7 @@ export function ConfirmDialog({open,title,description,subject,children,note,tone
   return <div className="confirm-overlay modal-overlay-in">
     <Dialog onResponseClose={onCancel} className="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={hasDescription?`${id}-description`:undefined} aria-busy={pending}>
       <header className="confirm-header">
-        <span className={`confirm-icon ${tone}`} aria-hidden="true"><Icon name={tone==="danger"?"alert":"check"} size={20}/></span>
+        <span className={`confirm-icon ${tone}`} aria-hidden="true"><Icon name={tone==="success"?"check":"alert"} size={20}/></span>
         <h2 id={`${id}-title`}>{title}</h2>
       </header>
       {hasDescription&&<div className="confirm-body" id={`${id}-description`}>

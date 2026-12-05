@@ -5,7 +5,7 @@
 .account-trigger::before{content:"";position:absolute;left:calc(var(--space-2) * -1);top:var(--space-2-5);bottom:var(--space-2-5);width:var(--size-1);background:var(--line)}
 .account-trigger>svg{color:var(--ink-400);transform:rotate(90deg);transition:transform var(--duration-fast) var(--easing-out)}
 .account-trigger[aria-expanded="true"]>svg{transform:rotate(-90deg)}
-.account-avatar{width:var(--size-34);height:var(--size-34);display:grid;place-items:center;flex-shrink:0;border-radius:50%;color:var(--surface);background:var(--primary-700);font-size:var(--font-size-control);font-weight:var(--weight-heavy);letter-spacing:var(--letter-spacing-wide)}
+.account-avatar{width:var(--size-34);height:var(--size-34);display:grid;place-items:center;flex-shrink:0;border-radius:50%;color:var(--surface);background:var(--primary-gradient);font-size:var(--font-size-control);font-weight:var(--weight-heavy);letter-spacing:var(--letter-spacing-wide)}
 .account-trigger-copy{min-width:0;display:grid;gap:var(--space-0-5)}
 .account-trigger-copy b{overflow:hidden;color:var(--ink-950);font-size:var(--font-size-xs);text-overflow:ellipsis;white-space:nowrap}
 .account-trigger-copy small{overflow:hidden;max-width:100%;color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:0;text-transform:none;text-overflow:ellipsis;white-space:nowrap}

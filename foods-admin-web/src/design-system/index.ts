@@ -25,3 +25,4 @@ export {RemoteModalSkeleton} from "./remote-modal-skeleton";
 export {FullScreenLoader} from "./full-screen-loader";
 
 export {DataTable} from "./data-table";
+export {PageTrailProvider, PageBreadcrumb, type PageTrail} from "./page-trail";

@@ -430,13 +430,13 @@ test("cocina mantiene jerarquia KDS y semantica de color",()=>{
   const css=readCss("src/modules/operations/kitchen/presentation/kitchen.css");
   assert.ok(kitchen.includes("function formatElapsed"),"Cocina formatea tiempos largos en unidades legibles");
   for(const label of ["A tiempo","Por vencer","Con demora","Por entregar"])assert.ok(kitchen.includes(label),label);
-  assert.ok(kitchen.includes('kind="primary"'),"Las transiciones de cocina usan acción primaria azul");
+  assert.ok(kitchen.includes('kind="primary"'),"Las transiciones de cocina usan la acción primaria");
   assert.equal(kitchen.includes('kind={next==="listo"?"success":"primary"}'),false,"Verde queda reservado al estado listo");
   assert.ok(kitchen.includes("kitchen-skeleton-head"),"El skeleton reproduce la tarjeta de comanda");
   assert.ok(kitchen.includes("kitchen-skeleton-items"),"El skeleton conserva líneas de productos");
   assert.ok(kitchen.includes('status:"preparando",label:"EN PREPARACIÓN",shortLabel:"Preparando",description:"Trabajo activo",icon:"cookingPot"'),"En preparación usa una olla humeante como señal visual");
   assert.ok(kitchen.includes('icon={next==="listo"?"check":"cookingPot"}'),"La acción Iniciar usa la misma metáfora de preparación");
-  assert.ok(css.includes('.kitchen-lane{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--cloud-50)'),"Cada carril es un panel operativo neutro");
+  assert.ok(css.includes('.kitchen-lane{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--cloud-50)'),"Cada carril es un panel operativo neutro con el radio de tarjeta (16 px)");
   assert.ok(css.includes('.kitchen-lane[data-status="confirmado"]>header{background:var(--kds-pending)}'),"Por preparar usa azul sólido del patrón");
   assert.ok(css.includes('.kitchen-lane[data-status="preparando"]>header{background:var(--kds-cooking)}'),"En preparación usa naranja sólido del patrón");
   assert.ok(css.includes('.kitchen-lane[data-status="listo"]>header{background:var(--kds-ready)}'),"Listo usa brand-600 como fondo");
@@ -446,7 +446,7 @@ test("cocina mantiene jerarquia KDS y semantica de color",()=>{
   assert.equal(css.includes(".kitchen-lane::before"),false,"Los carriles no usan franja superior de color");
   assert.ok(kitchen.includes("ticket.tableName?.toUpperCase()"),"Los nombres de mesa se muestran en mayúsculas");
   assert.match(css,/\.kitchen-progress-track\{[^}]*background:var\(--kds-cooking-soft\)\}/,"El progreso usa el tinte del carril En preparación con tokens del sistema");
-  assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking:var(--warning-500)"),"En preparación usa el naranja vivo #FD9F0A");
+  assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking:var(--warning-500)"),"En preparación usa el ámbar vivo de advertencia");
   assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking-dark:var(--warning-600)"),"El acento de preparación usa ámbar legible");
   assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking-soft:var(--warning-100)"),"El fondo de preparación usa crema suave");
   assert.ok(css.includes(".kitchen-ticket-time.late{background:var(--danger-500);border-color:var(--danger-500);color:var(--surface)}"),"Con demora: rojo sólido; el naranja pertenece a En preparación");
@@ -458,8 +458,9 @@ test("cocina mantiene jerarquia KDS y semantica de color",()=>{
   assert.ok(kitchen.includes('icon:"cookingPot",tone:"orange"'),"La pestaña móvil de En preparación usa el tono naranja del carril");
   const tabsCss=read("src/design-system/styles/tabs.css");
   assert.ok(read("src/modules/operations/kitchen/presentation/kitchen.css").includes(".ds-tabs.kitchen-mobile-tabs button.tone-orange>b{background:var(--warning-500)}"),"En Cocina el contador toma el color vivo de su carril");
-  assert.equal(tabsCss.includes("button.tone-orange>b{background"),false,"fuera de Cocina el contador es neutro");
-  assert.ok(tabsCss.includes(".ds-tabs button[class*=tone-].active{color:var(--ink-950)"),"La etiqueta activa queda en tinta oscura, nunca en color vivo");
+  assert.ok(tabsCss.includes(".ds-tabs button.tone-orange>b{color:var(--warning-600);background:color-mix(in srgb,var(--warning-500) 14%,transparent)}"),"Fuera de Cocina el contador con tono usa el tinte suave de su familia (Dinely, 2026-12-04)");
+  assert.ok(tabsCss.includes(".ds-tabs button.active{color:var(--primary-600);border-bottom-color:var(--primary-600)}"),"La pestaña activa es naranja con barra inferior en todos los tonos");
+  assert.equal(/button\[class\*=tone-\]\.active|button\.tone-[\w-]+\.active/.test(tabsCss),false,"El tono no recolorea la etiqueta activa");
   assert.equal(css.includes("digital-"),false,"El violeta no aparece en Cocina: identifica WhatsApp");
   assert.equal(css.includes("#"),false,"Cocina no introduce colores hexadecimales directos");
   assert.equal(css.includes("rgba("),false,"Cocina no introduce colores rgba directos");

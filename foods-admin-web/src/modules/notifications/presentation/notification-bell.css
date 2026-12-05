@@ -1,8 +1,8 @@
 /* Owner: Notifications — campana de avisos del personal. */
 .notification-bell{position:relative;flex:0 0 auto}
-.notification-trigger{position:relative;display:grid;place-items:center;width:var(--size-44);height:var(--size-44);border:var(--stroke-1) solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--ink-700);cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast),color var(--duration-fast)}
-.notification-trigger:focus-visible,.notification-trigger[data-open=true]{background:var(--primary-100);border-color:var(--line);color:var(--primary-700)}
-@media (hover:hover) and (pointer:fine){.notification-trigger:hover{background:var(--primary-100);border-color:var(--line);color:var(--primary-700)}}
+.notification-trigger{position:relative;display:grid;place-items:center;width:var(--size-44);height:var(--size-44);border:var(--stroke-1) solid transparent;border-radius:var(--radius-tile);background:var(--cloud-100);color:var(--ink-600);cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast),color var(--duration-fast)}
+.notification-trigger:focus-visible,.notification-trigger[data-open=true]{background:var(--primary-100);border-color:transparent;color:var(--primary-600)}
+@media (hover:hover) and (pointer:fine){.notification-trigger:hover{background:var(--cloud-150);border-color:transparent;color:var(--ink-950)}}
 /* Contador sin leer: la única variante sólida roja aprobada fuera de las acciones destructivas
    (como el punto rojo de la campana en la referencia). danger-600 admite texto blanco con contraste AA. */
 .notification-count{position:absolute;top:var(--space-1);right:var(--space-0-5);min-width:var(--size-8);height:var(--size-16);padding:0 var(--space-1);border:var(--stroke-2) solid var(--surface);border-radius:var(--radius-pill);background:var(--danger-600);color:var(--surface);font-size:var(--font-size-2xs);font-weight:var(--weight-bold);line-height:var(--size-16);text-align:center;font-variant-numeric:tabular-nums;box-sizing:content-box;pointer-events:none}

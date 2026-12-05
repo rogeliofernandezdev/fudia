@@ -24,5 +24,5 @@ test("cantidad suave conserva límites, quitar explícito y bloqueo, sin cambiar
 test("cápsula suave usa tokens compartidos, 44 px y no recorta el foco",()=>{
  const css=postcss.parse(read("src/design-system/styles/form-controls.css"));
  const declarations=selector=>Object.fromEntries(css.nodes.find(node=>node.selector===selector).nodes.filter(node=>node.type==="decl").map(node=>[node.prop,node.value]));
- const soft=declarations(".ds-stepper-soft");assert.equal(soft.background,"var(--cloud-100)");assert.equal(soft.border,"0");assert.equal(soft.height,"var(--size-44)");assert.equal(soft["border-radius"],"var(--radius-pill)");assert.equal(soft.overflow,"visible");assert.equal(declarations(".ds-stepper-soft>.ds-stepper-value").border,"0");
+ const soft=declarations(".ds-stepper-soft");assert.equal(soft.background,"var(--surface)");const plus=declarations(".ds-stepper-soft>.ds-stepper-button:last-child");assert.equal(plus["background-color"],"var(--ink-950)","Zillo: «+» en círculo negro");assert.equal(soft.border,"var(--stroke-1) solid var(--line)","Zillo: píldora blanca con contorno");assert.equal(soft.height,"var(--size-44)");assert.equal(soft["border-radius"],"var(--radius-pill)");assert.equal(soft.overflow,"visible");assert.equal(declarations(".ds-stepper-soft>.ds-stepper-value").border,"0");
 });

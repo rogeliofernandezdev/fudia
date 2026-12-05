@@ -3,6 +3,7 @@ import "./styles/pagination.css";
 import Link from "next/link";
 import {ButtonHTMLAttributes,forwardRef,InputHTMLAttributes,SelectHTMLAttributes,TextareaHTMLAttributes,type ReactNode} from "react";
 import {Icon,type IconName,type IconSize} from "@/design-system/icons";
+import {PageBreadcrumb} from "./page-trail";
 
 /**
  * primary: una sola acción dominante por superficie · secondary: alternativa, Reintentar, Limpiar filtros ·
@@ -53,7 +54,7 @@ export const Select=forwardRef<HTMLSelectElement,SelectHTMLAttributes<HTMLSelect
 });
 export const Textarea=forwardRef<HTMLTextAreaElement,TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({className="",...props},ref){return <textarea ref={ref} className={`ds-textarea ${className}`.trim()} {...props}/>});
 /**
- * Encabezado de página: el título repite el nombre de la navegación; sin eyebrow (el menú ya indica el grupo).
+ * Encabezado de página (Dinely): título y, debajo, la ruta Inicio › grupo del menú › página.
  * `back` enlaza a la ruta padre, `meta` muestra un estado junto al título y `action` admite una acción
  * primaria y, como máximo, una secundaria. Los filtros nunca van en el encabezado.
  */
@@ -62,15 +63,15 @@ export function PageHeader({title,description,action,back,meta}:{title:string;de
   <div className="page-header-copy">
    {back&&<Link className="page-header-back" href={back.href}><Icon name="chevronLeft" size={16}/>{back.label}</Link>}
    <div className="page-header-title"><h1>{title}</h1>{meta}</div>
+   <PageBreadcrumb title={title}/>
    {description&&<p>{description}</p>}
   </div>
   {action&&<div className="page-header-actions">{action}</div>}
  </header>;
 }
 /**
- * Estado con etiqueta explícita (docs/02_DESIGN_SYSTEM.md › niveles de estado):
- * suave por defecto (fondo tenue, texto oscuro y punto) para registros, compras, caja, cuenta y pago;
- * `solid` (relleno vivo y texto blanco) solo para estados operativos del pedido: Pedidos, Salón, Cobro y detalle.
+ * Estado con etiqueta explícita (docs/02_DESIGN_SYSTEM.md › Sistema visual Dinely): una sola apariencia,
+ * píldora suave con el color de su familia. `solid` y `emphasis` se aceptan por compatibilidad y no cambian el aspecto.
  */
 export function Status({tone="green",active,icon,emphasis=false,solid=false,children}:{tone?:"green"|"blue"|"sky"|"orange"|"red"|"violet"|"purple"|"gray"|"teal"|"navy";active?:boolean;icon?:IconName;emphasis?:boolean;solid?:boolean;children:React.ReactNode}){
  const binary=active!==undefined;

@@ -98,7 +98,6 @@ export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
   return <main className="admin-auth-page">
     <section className="admin-auth-shell" aria-labelledby="login-title">
       <div className="admin-auth-card">
-        <div className="admin-auth-accent" aria-hidden="true" />
         <div className="admin-auth-body">
           <div className="admin-auth-brand">
             <Image src="/assets/images/login-brand.png" alt="fudIA" width={360} height={240} sizes="120px" priority />

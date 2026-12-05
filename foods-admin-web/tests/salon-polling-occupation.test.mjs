@@ -16,6 +16,11 @@ test("el tiempo parte de la apertura activa, no de la última edición del pedid
  assert.equal(formatTableOccupation(opened,Date.parse("2026-10-11T11:25:00Z")).label,"1 h 25 min");
  assert.equal(formatTableOccupation(opened,Date.parse("2026-10-11T10:00:00Z")).label,"0 min");
 });
+test("la hora de apertura con zona abreviada de PostgreSQL («+00») también se entiende",()=>{
+ const result=formatTableOccupation("2026-10-11T10:00:00+00",Date.parse("2026-10-11T10:40:00Z"));
+ assert.equal(result.known,true);
+ assert.equal(result.label,"40 min");
+});
 test("las mesas abiertas durante días se identifican para revisión sin liberarlas",()=>{
  const result=formatTableOccupation("2026-10-05T12:00:00Z",Date.parse("2026-10-11T10:00:00Z"));
  assert.equal(result.label,"5 d 22 h");
@@ -87,24 +92,24 @@ test("la pantalla conserva el centrado, el polling parcial y estados semánticos
  assert.doesNotMatch(page,/collectedByNames/,"«Cobrado por» queda en el detalle de la mesa");
 });
 
-test("paleta de salón: acento Cobalto aprobado y color semántico solo en estados",()=>{
+test("paleta de salón Dinely/Zillo: plato naranja, casetón gris y color semántico solo en estados",()=>{
  const css=readFileSync(new URL("../src/modules/operations/styles/salon.css",import.meta.url),"utf8");
- assert.match(css,/\.salon-table-stage\{[^}]*background:color-mix\(in srgb, var\(--primary-100\) 50%, var\(--surface\)\)/,"casetón apenas teñido en ocupadas: su único color pleno es el plato");
- assert.match(css,/\.salon-table\.free \.salon-table-stage\{background:color-mix\(in srgb, var\(--primary-100\) 50%, var\(--cloud-50\)\)/,"casetón hundido en nube, teñido igual, en libres");
- assert.match(css,/\.salon-table-plate\{[^}]*background:var\(--primary-600\);color:var\(--surface\)/,"plato lleno en azul operativo cuando está ocupada");
- assert.match(css,/\.salon-table-plate\{[^}]*box-shadow:var\(--elevation-primary-soft\)/,"el plato proyecta su sombra azul suave desde el token de elevación tintada");
- assert.match(css,/\.salon-table\.free \.salon-table-plate\{background:transparent;box-shadow:none;border:var\(--stroke-2\) dashed color-mix\(in srgb, var\(--primary-600\) 50%, var\(--line-strong\)\)/,"plato vacío punteado en azul cuando está libre");
+ assert.match(css,/\.salon-table-stage\{[^}]*background:var\(--cloud-50\)/,"casetón gris claro en ocupadas: su único color pleno es el plato");
+ assert.match(css,/\.salon-table\.free \.salon-table-stage\{background:var\(--surface\);box-shadow:inset 0 0 0 var\(--stroke-1\) var\(--line\)\}/,"casetón blanco con contorno en libres");
+ assert.match(css,/\.salon-table-plate\{[^}]*background:var\(--primary-gradient\);color:var\(--surface\)/,"plato lleno en naranja cuando está ocupada");
+ assert.match(css,/\.salon-table-plate\{[^}]*box-shadow:var\(--elevation-primary\)/,"el plato proyecta la sombra naranja del token de elevación");
+ assert.match(css,/\.salon-table\.free \.salon-table-plate\{background:transparent;box-shadow:none;border:var\(--stroke-2\) dashed var\(--line-strong\)/,"plato vacío punteado en gris cuando está libre");
  assert.match(css,/\.salon-table-foot\{margin-top:auto;/,"pie sin banda de color");
  assert.match(css,/\.salon-table-total\{color:var\(--ink-950\)/,"el importe es un dato, no un acento");
  assert.match(css,/\.salon-table\{[^}]*border-radius:var\(--radius-card\)/,"las tarjetas usan el radio de tarjeta, no el de hoja");
  assert.match(css,/\.salon-table-plate\{[^}]*width:var\(--size-88\)/,"el plato llena el escenario (88 px)");
- assert.match(css,/\.salon-table:not\(:disabled\):hover\{border-color:color-mix\(in srgb, var\(--primary-600\) 27\.5%, var\(--line\)\)\}/,"el borde se aviva al pasar el cursor");
+ assert.match(css,/\.salon-table:not\(:disabled\):hover\{border-color:var\(--line-strong\)\}/,"el borde se aviva al pasar el cursor");
  assert.doesNotMatch(css,/\.salon-table[^{]*::before/,"sin bandas ni filetes superiores en las tarjetas");
  assert.doesNotMatch(css,/\.salon-overview-stats[^{]*::before/,"la tira de resumen tampoco lleva filete superior");
- assert.match(css,/\.salon-table-go\{[^}]*background:var\(--cloud-100\);color:var\(--navigation-900\)/,"el disco del pie es neutro en la ocupada: su único círculo vivo es el plato");
- assert.match(css,/\.salon-table\.free \.salon-table-go\{background:color-mix\(in srgb, var\(--primary-700\) 50%, var\(--navigation-900\)\);color:var\(--surface\)\}/,"«Abrir mesa» lleva disco macizo azul profundo desde el reposo");
+ assert.match(css,/\.salon-table-go\{[^}]*background:var\(--cloud-100\);color:var\(--ink-600\)/,"el disco del pie es neutro en la ocupada: su único círculo vivo es el plato");
+ assert.match(css,/\.salon-table\.free \.salon-table-go\{background:var\(--primary-gradient\);box-shadow:var\(--elevation-primary\);color:var\(--surface\)\}/,"«Abrir mesa» lleva el disco naranja de acción desde el reposo");
  assert.match(css,/\.salon-table\.free:hover \.salon-table-go\{background:var\(--primary-700\)\}/,"el disco libre se aviva en primary-700 al hover");
- assert.match(css,/\.salon-table-open\{color:color-mix\(in srgb, var\(--primary-700\) 50%, var\(--navigation-900\)\)/,"«Abrir mesa» en azul profundo");
+ assert.match(css,/\.salon-table-open\{color:var\(--ink-800\)/,"«Abrir mesa» en texto oscuro neutro");
  assert.match(css,/\.salon-grid\{display:grid;grid-template-columns:repeat\(auto-fill,minmax\(max\(var\(--size-212\),calc\(\(100% - var\(--space-4\) \* 3\) \/ 4\)\),1fr\)\)/,"como máximo cuatro mesas por fila");
  assert.match(css,/\.salon-overview-stats\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)[^}]*gap:var\(--space-3\)/,"el resumen es un tablero de cuatro tarjetas iguales");
  assert.match(css,/\.salon-overview-stats>div\{[^}]*border:var\(--stroke-1\) solid var\(--line\);[^}]*border-radius:var\(--radius-card\);[^}]*box-shadow:var\(--elevation-1\)/,"cada indicador es una tarjeta con el mismo borde, radio y elevación");
@@ -123,7 +128,7 @@ test("paleta de salón: acento Cobalto aprobado y color semántico solo en estad
  assert.match(page,/<dd><IconTile name="wallet" tone="sky" appearance="vivid"\/>/,"Consumo abierto: celeste de cuenta");
  assert.match(page,/<b key=\{freeCount\}>\{freeCount\}<\/b>/,"la cifra lleva key para remontar al cambiar");
  assert.match(css,/\.salon-overview-stats \.occupied dt\{color:var\(--primary-700\)\}/);
- assert.match(css,/\.salon-table-elapsed\.is-stale\{color:var\(--warning-800\)/);
+ assert.match(css,/\.salon-table-elapsed\.is-stale\{background:var\(--warning-50\);color:var\(--warning-800\)/);
  assert.match(css,/\.salon-table-stage\{position:relative;/,"el casetón ancla el reloj");
- assert.match(css,/\.salon-table-elapsed\{position:absolute;top:var\(--space-2\);right:var\(--space-2-5\)/,"reloj en la esquina superior derecha");
+ assert.match(css,/\.salon-table-elapsed\{position:absolute;top:var\(--space-2\);right:var\(--space-2\);[^}]*border-radius:var\(--radius-pill\)/,"tiempo de atención en píldora, esquina superior derecha (Zillo)");
 });
