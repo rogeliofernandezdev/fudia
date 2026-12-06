@@ -5,14 +5,25 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
 // Path es la ruta del canal en vivo. cmd/api la excluye del plazo de 30 s por
 // petición y del aviso de petición lenta: es una conexión que queda abierta.
 const Path = "/v1/admin/events"
+
+// IsStreamPath runs before ServeMux matches a route. Tokens stay out of logs.
+func IsStreamPath(path string) bool {
+	if path == Path {
+		return true
+	}
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	return len(parts) == 5 && parts[0] == "v1" && parts[1] == "public" && ((parts[2] == "delivery-courier" && parts[4] == "events") || (parts[2] == "tables" && parts[4] == "menu-events"))
+}
 
 // Events transmite por Server-Sent Events los temas que cambian en el local de
 // la sesión. Agrupa los avisos que llegan juntos (Coalesce) en un solo evento
@@ -36,6 +47,13 @@ func (e Events) Serve(w http.ResponseWriter, r *http.Request) {
 		httpapi.Fail(w, 403, "location_required", "Selecciona un local para continuar.")
 		return
 	}
+	e.ServeScoped(w, r, s, func(topic string) bool { return !strings.HasPrefix(topic, "courier.") }, nil)
+}
+
+// ServeScoped streams only topics authorized by the caller. check runs before
+// publishing each coalesced change, allowing a revoked capability to terminate
+// with no data or identifiers from another assignment.
+func (e Events) ServeScoped(w http.ResponseWriter, r *http.Request, s requestscope.Scope, accepts func(string) bool, check func() bool) {
 	if e.Hub == nil || !e.Hub.Ready() {
 		// Sin escucha a PostgreSQL no hay avisos: el navegador sigue con su polling.
 		httpapi.Fail(w, 503, "live_unavailable", "Las actualizaciones en vivo no están disponibles.")
@@ -90,12 +108,19 @@ func (e Events) Serve(w http.ResponseWriter, r *http.Request) {
 			if !open {
 				return
 			}
+			if accepts != nil && !accepts(topic) {
+				continue
+			}
 			pending[topic] = true
 			if flush == nil {
 				flush = time.After(coalesce)
 			}
 		case <-flush:
 			flush = nil
+			if check != nil && !check() {
+				write("event: expired\ndata: {}\n\n")
+				return
+			}
 			names := make([]string, 0, len(pending))
 			for topic := range pending {
 				names = append(names, topic)
@@ -103,6 +128,9 @@ func (e Events) Serve(w http.ResponseWriter, r *http.Request) {
 			sort.Strings(names)
 			pending = map[string]bool{}
 			data, _ := json.Marshal(map[string][]string{"topics": names})
+			if check != nil {
+				data = []byte("{}")
+			}
 			if !write("event: change\ndata: " + string(data) + "\n\n") {
 				return
 			}

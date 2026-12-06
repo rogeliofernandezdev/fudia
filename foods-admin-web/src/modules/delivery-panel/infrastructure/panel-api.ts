@@ -24,6 +24,9 @@ const post=(body:unknown):RequestInit=>({method:"POST",headers:{"Content-Type":"
 export const needsLogin=(error:unknown)=>error instanceof PanelRequestError&&error.status===401;
 /** El operador aún usa su contraseña temporal. */
 export const needsPasswordChange=(error:unknown)=>error instanceof PanelRequestError&&error.code==="password_change_required";
+/** Definitive capability errors cannot recover by polling the same link. */
+export const courierLinkEnded=(error:unknown)=>error instanceof PanelRequestError&&[401,403,404,410].includes(error.status);
+export const courierEventsUrl=(token:string)=>`${courierBase(token)}/events`;
 
 export const loginPartner=(email:string,password:string)=>call<PartnerSession>(`${partnerBase}/auth/login`,post({email,password}));
 export const logoutPartner=()=>call<void>(`${partnerBase}/auth/logout`,{method:"POST"});

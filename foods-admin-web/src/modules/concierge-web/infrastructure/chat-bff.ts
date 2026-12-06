@@ -78,7 +78,7 @@ export async function proxyChat(request:NextRequest, qr:string, operation:string
  * las operaciones; la URL no lleva ninguna credencial. El aviso no trae datos:
  * el navegador vuelve a leer el estado por POST.
  */
-export async function proxyChatEvents(request:NextRequest, qr:string) {
+export async function proxyChatEvents(request:NextRequest, qr:string, channel:"chat"|"menu"="chat") {
   if (!/^[a-f0-9]{32}$/.test(qr)) return NextResponse.json({message:"Esta ruta de chat no existe."},{status:404});
   if (request.headers.get("sec-fetch-site")!=="same-origin") {
     return NextResponse.json({message:"Abre el chat desde el QR del local."},{status:403});
@@ -91,7 +91,9 @@ export async function proxyChatEvents(request:NextRequest, qr:string) {
   try {
     // Sin plazo: el flujo queda abierto. Cerrar la pestaña o cambiar de QR
     // aborta también la conexión con Concierge.
-    const upstream=await fetch(new URL("/internal/web-chat/events",process.env.FUDIA_CONCIERGE_URL??"http://localhost:8010"),{
+    const upstream=channel==="menu"?await fetch(new URL(`/v1/public/tables/${qr}/menu-events`,process.env.FOODS_API_URL??"http://localhost:8080"),{
+      headers:{Accept:"text/event-stream"},cache:"no-store",redirect:"error",signal:request.signal,
+    }):await fetch(new URL("/internal/web-chat/events",process.env.FUDIA_CONCIERGE_URL??"http://localhost:8010"),{
       method:"POST", headers:{"Content-Type":"application/json","Accept":"text/event-stream","X-Fudia-Concierge-Key":key},
       body:JSON.stringify({qr,visitor,capability}), cache:"no-store",redirect:"error",signal:request.signal,
     });

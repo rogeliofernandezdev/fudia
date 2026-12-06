@@ -947,3 +947,17 @@ un primer intento incierto reutiliza la clave y recibe repetido el resultado
 del primero; para registrarlo se cambia el monto, o se recarga tras confirmar en
 la cuenta que el primero quedó registrado. Pruebas:
 `tests/idempotency-pending.test.mjs`.
+
+## Carta y repartidor: consultas mínimas (2026-12-05)
+
+La carta pública se habilita al abrir «Carta». Conserva caché y fotos al cerrar;
+enviar mensajes no la invalida. Después de la primera carga, un canal por QR
+marca cambios reales de catálogo/disponibilidad, agrupados con `liveThrottle`
+de cinco segundos. Con la carta cerrada o pestaña oculta no hay relecturas.
+`useQueryEvents` comparte el comportamiento con el repartidor: conectar omite
+datos recientes, volver relee una vez y los eventos no cancelan lecturas en curso.
+El repartidor usa un canal autorizado por su enlace y un respaldo de sesenta
+segundos (cinco sin canal); los errores definitivos paran las consultas y el GPS.
+Las alertas sonoras de la central y caja se mantienen.
+Requiere backend actualizado y migración 000179; detalle operativo en
+`foods-backend/docs/23_QUERY_LOAD.md`.

@@ -3,7 +3,9 @@ package database
 import (
 	"context"
 	"errors"
+	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -19,9 +21,11 @@ import (
 type queryTracer struct{ tracer trace.Tracer }
 
 type querySpanKey struct{}
+type queryTimeKey struct{}
 
 func (q queryTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	if !trace.SpanContextFromContext(ctx).IsValid() {
+	ctx = context.WithValue(ctx, queryTimeKey{}, time.Now())
+	if q.tracer == nil || !trace.SpanContextFromContext(ctx).IsValid() {
 		return ctx
 	}
 	operation := sqlOperation(data.SQL)
@@ -32,6 +36,9 @@ func (q queryTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.
 }
 
 func (q queryTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
+	if started, ok := ctx.Value(queryTimeKey{}).(time.Time); ok {
+		observability.RecordDatabaseWork(ctx, 1, time.Since(started))
+	}
 	span, ok := ctx.Value(querySpanKey{}).(trace.Span)
 	if !ok {
 		return

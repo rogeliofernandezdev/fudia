@@ -84,6 +84,7 @@ type Handlers struct {
 		LocationPartners(http.ResponseWriter, *http.Request)
 		LocationFailedDeliveries(http.ResponseWriter, *http.Request)
 		Courier(http.ResponseWriter, *http.Request)
+		CourierEvents(http.ResponseWriter, *http.Request)
 		CourierAction(http.ResponseWriter, *http.Request)
 		CourierLocation(http.ResponseWriter, *http.Request)
 		ClaimMessages(http.ResponseWriter, *http.Request)
@@ -326,6 +327,7 @@ type ConciergeUsageHandler interface {
 	UpdateOrganizationConciergeLimit(http.ResponseWriter, *http.Request)
 }
 type ConciergeHandler interface {
+	MenuEvents(http.ResponseWriter, *http.Request)
 	Restaurants(http.ResponseWriter, *http.Request)
 	RestaurantContext(http.ResponseWriter, *http.Request)
 	ServiceAuth(http.Handler) http.Handler

@@ -7,6 +7,9 @@ Verificación: go test ./..., go vet ./... y go build ./cmd/api.
 Consultas de informes, índices y benchmark reproducible:
 [docs/21_REPORT_QUERY_PERFORMANCE.md](docs/21_REPORT_QUERY_PERFORMANCE.md).
 
+Lotes de combos, carta bajo demanda, repartidor en vivo y medición por endpoint:
+[docs/23_QUERY_LOAD.md](docs/23_QUERY_LOAD.md).
+
 Propinas: configuración, cobro, entrega al personal y reporte separado en
 [docs/13_TIPS.md](docs/13_TIPS.md).
 

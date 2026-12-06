@@ -123,7 +123,7 @@ type CatalogRepository interface {
 	Combos(context.Context, scope, CatalogFilter) (ComboPage, error)
 	OrderCombos(context.Context, scope, CatalogFilter, time.Time, bool) (OrderComboPage, error)
 	Combo(context.Context, scope, string) (domain.Combo, error)
-	OrderCombo(context.Context, scope, string, time.Time) (domain.OrderCombo, bool, error)
+	OrderComboDetails(context.Context, scope, []string, time.Time) (map[string]OrderComboSnapshot, error)
 	BusinessDate(context.Context, scope) (time.Time, error)
 	CreateCategory(ctx context.Context, s scope, in domain.CategoryInput, productScope string) (domain.Category, error)
 	IncompatibleCategoryProducts(ctx context.Context, s scope, id string, incompatibleType string) (int, error)

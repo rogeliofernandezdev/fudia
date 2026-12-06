@@ -32,6 +32,23 @@ var (
 	errCourierName     = failure(apperror.Invalid, "invalid_courier_name", "Escribe el nombre del motorizado (2 a 60 caracteres).")
 )
 
+// CourierLiveScope is internal authorization metadata, never returned to clients.
+type CourierLiveScope struct{ OrganizationID, LocationID, DispatchID string }
+
+func (a *Dispatcher) CourierLiveScope(ctx context.Context, token string) (CourierLiveScope, error) {
+	if a.panel == nil || !domain.ValidCourierToken(token) {
+		return CourierLiveScope{}, errCourierNotFound
+	}
+	out, err := a.panel.CourierLiveScope(ctx, token)
+	if errors.Is(err, ErrNotFound) {
+		return out, errCourierNotFound
+	}
+	if err != nil {
+		return out, unavailable("delivery_courier_unavailable", "No pudimos conectar el reparto.", err)
+	}
+	return out, nil
+}
+
 // assignedOutcome valida que la oferta sea la asignación vigente de la central.
 // Devuelve "" si el reparto sigue en manos de esa central.
 func assignedOutcome(st OfferState) string {

@@ -3,11 +3,14 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/application"
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/domain"
+	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
 // Panel web del proveedor de Delivery Fudia. El operador de la central entra
@@ -189,6 +192,30 @@ func (h *Handler) Courier(w http.ResponseWriter, r *http.Request) {
 	out, err := h.dispatcher.CourierView(r.Context(), r.PathValue("token"))
 	w.Header().Set("Cache-Control", "no-store")
 	respond(w, http.StatusOK, out, err)
+}
+
+// CourierEvents authorizes the capability without loading the whole panel.
+// Only this assignment's signals reach the stream; every HTTP read still
+// validates the token independently.
+func (h *Handler) CourierEvents(w http.ResponseWriter, r *http.Request) {
+	token := r.PathValue("token")
+	authorized, err := h.dispatcher.CourierLiveScope(r.Context(), token)
+	if err != nil {
+		shared.WriteError(w, err)
+		return
+	}
+	s := requestscope.Scope{OrganizationID: authorized.OrganizationID, LocationID: authorized.LocationID}
+	topic := "courier." + authorized.DispatchID
+	h.live.ServeScoped(w, r, s, func(t string) bool { return t == topic }, func() bool {
+		current, err := h.dispatcher.CourierLiveScope(r.Context(), token)
+		var failure *apperror.Error
+		if errors.As(err, &failure) && failure.Kind == apperror.NotFound {
+			return false
+		}
+		// A transient database failure is not a permanent revocation. The following
+		// HTTP read reports it explicitly, and the fallback can recover.
+		return err != nil || current == authorized
+	})
 }
 
 func (h *Handler) CourierAction(w http.ResponseWriter, r *http.Request) {

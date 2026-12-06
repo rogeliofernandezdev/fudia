@@ -27,6 +27,7 @@ type PanelRepository interface {
 	FailedDeliveries(ctx context.Context, partnerID string) ([]domain.FailedDelivery, error)
 	// CourierView carga el reparto vigente del enlace del motorizado.
 	CourierView(ctx context.Context, courierToken string) (domain.CourierView, error)
+	CourierLiveScope(ctx context.Context, courierToken string) (CourierLiveScope, error)
 	// SetCourierLocationByToken guarda la ubicación en el reparto del motorizado; false si el enlace ya no vale.
 	SetCourierLocationByToken(ctx context.Context, courierToken string, latitude, longitude float64) (bool, error)
 	// Opción «Delivery» del restaurante (alcance de la sesión).

@@ -14,6 +14,12 @@ import (
 
 func (a *Catalog) recipesEnabled(ctx context.Context, s scope) (bool, error) {
 	if a.access != nil {
+		if access, ok := a.access.(interface {
+			ActiveModules(context.Context, string) (map[string]bool, error)
+		}); ok {
+			modules, err := access.ActiveModules(ctx, s.OrganizationID)
+			return modules["recetas"] && modules["inventario"], err
+		}
 		recipes, err := a.access.ModuleEntitled(ctx, s.OrganizationID, "recetas")
 		if err != nil {
 			return false, err

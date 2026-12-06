@@ -24,10 +24,11 @@ type HTTPMetrics struct {
 	mu        sync.Mutex
 	counts    map[httpKey]uint64
 	durations map[durationKey]durationHistogram
+	database  map[durationKey]databaseDuration
 }
 
 func NewHTTPMetrics() *HTTPMetrics {
-	return &HTTPMetrics{counts: map[httpKey]uint64{}, durations: map[durationKey]durationHistogram{}}
+	return &HTTPMetrics{counts: map[httpKey]uint64{}, durations: map[durationKey]durationHistogram{}, database: map[durationKey]databaseDuration{}}
 }
 func (m *HTTPMetrics) Observe(method, route string, status int, duration time.Duration) {
 	m.mu.Lock()
@@ -51,9 +52,37 @@ func (m *HTTPMetrics) Observe(method, route string, status int, duration time.Du
 	}
 	m.durations[k] = h
 }
+
+type databaseDuration struct {
+	queries int64
+	seconds float64
+}
+
+func (m *HTTPMetrics) ObserveDatabase(method, route string, queries int64, elapsed time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	switch method {
+	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS":
+	default:
+		method = "OTHER"
+	}
+	key := durationKey{method, route}
+	value := m.database[key]
+	value.queries += queries
+	value.seconds += elapsed.Seconds()
+	m.database[key] = value
+}
 func (m *HTTPMetrics) WritePrometheus(w io.Writer) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	fmt.Fprintln(w, "# TYPE fudia_http_db_queries_total counter")
+	for key, value := range m.database {
+		fmt.Fprintf(w, "fudia_http_db_queries_total{method=%q,route=%q} %d\n", key.Method, key.Route, value.queries)
+	}
+	fmt.Fprintln(w, "# TYPE fudia_http_db_duration_seconds_total counter")
+	for key, value := range m.database {
+		fmt.Fprintf(w, "fudia_http_db_duration_seconds_total{method=%q,route=%q} %g\n", key.Method, key.Route, value.seconds)
+	}
 	fmt.Fprintln(w, "# TYPE fudia_http_requests_total counter")
 	counts := make([]httpKey, 0, len(m.counts))
 	for k := range m.counts {

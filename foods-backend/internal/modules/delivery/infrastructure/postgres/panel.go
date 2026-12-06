@@ -137,10 +137,15 @@ func panelOrdersQuery(partnerID string) (string, []any) {
 // mientras el reparto está aceptado o recogido por su central.
 func (r *Repository) CourierView(ctx context.Context, courierToken string) (domain.CourierView, error) {
 	var out domain.CourierView
-	rows, err := r.db(ctx).Query(ctx, panelOrderSelect+`
+	batch := &pgx.Batch{}
+	batch.Queue(panelOrderSelect+`
 		WHERE d.courier_token=$1 AND d.status IN ('accepted','picked_up') AND f.status='accepted'
 		  AND f.round=d.round AND f.partner_id=d.accepted_partner_id AND o.status NOT IN ('cancelado','entregado')`,
 		courierToken, domain.FailedDeliveryMinWait.Seconds())
+	batch.Queue("SELECT p.name,COALESCE(d.courier_name,'') FROM delivery_dispatches d JOIN delivery_partners p ON p.id=d.accepted_partner_id WHERE d.courier_token=$1", courierToken)
+	results := r.db(ctx).SendBatch(ctx, batch)
+	defer results.Close()
+	rows, err := results.Query()
 	if err != nil {
 		return out, err
 	}
@@ -151,14 +156,26 @@ func (r *Repository) CourierView(ctx context.Context, courierToken string) (doma
 	if len(orders) == 0 {
 		return out, application.ErrNotFound
 	}
-	if err = r.db(ctx).QueryRow(ctx, `SELECT p.name,COALESCE(d.courier_name,'') FROM delivery_dispatches d
-		JOIN delivery_partners p ON p.id=d.accepted_partner_id WHERE d.courier_token=$1`, courierToken).Scan(&out.PartnerName, &out.CourierName); err != nil {
+	if err = results.QueryRow().Scan(&out.PartnerName, &out.CourierName); err != nil {
 		return out, err
 	}
 	out.Order = orders[0]
 	// El motorizado actúa con su enlace: no recibe el token de la oferta ni el suyo de vuelta.
 	out.Order.Token, out.Order.CourierToken = "", ""
 	return out, nil
+}
+
+func (r *Repository) CourierLiveScope(ctx context.Context, token string) (application.CourierLiveScope, error) {
+	var out application.CourierLiveScope
+	err := r.db(ctx).QueryRow(ctx, `SELECT d.organization_id::text,d.location_id::text,d.id::text
+	 FROM delivery_dispatches d JOIN orders o ON o.id=d.order_id AND o.organization_id=d.organization_id AND o.location_id=d.location_id
+	 JOIN delivery_dispatch_offers f ON f.dispatch_id=d.id AND f.round=d.round AND f.partner_id=d.accepted_partner_id AND f.status='accepted'
+	 WHERE d.courier_token=$1 AND d.status IN ('accepted','picked_up') AND o.status NOT IN ('cancelado','entregado')`, token).
+		Scan(&out.OrganizationID, &out.LocationID, &out.DispatchID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = application.ErrNotFound
+	}
+	return out, err
 }
 
 // SetCourierLocationByToken guarda la ubicación del motorizado en su reparto en curso.

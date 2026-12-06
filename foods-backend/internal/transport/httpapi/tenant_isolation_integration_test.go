@@ -197,6 +197,8 @@ var isolationRoutes = map[string]string{
 	"PATCH /v1/platform/plans/{id}":                                                  classPlatform,
 	"POST /v1/integrations/concierge/notices/{id}/dispatched":                        classExternal,
 	"GET /v1/public/delivery-courier/{token}":                                        classExternal,
+	"GET /v1/public/delivery-courier/{token}/events":                                 classExternal,
+	"GET /v1/public/tables/{token}/menu-events":                                      classExternal,
 	"POST /v1/public/delivery-courier/{token}/actions":                               classExternal,
 	"POST /v1/public/delivery-courier/{token}/location":                              classExternal,
 	"POST /v1/integrations/concierge/delivery-messages/{id}/dispatched":              classExternal,

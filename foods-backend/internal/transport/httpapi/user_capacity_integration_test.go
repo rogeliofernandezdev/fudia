@@ -49,8 +49,8 @@ func seedQuotaUser(t *testing.T, api *integrationAPI, s scope, active bool) stri
 	var id string
 	if err := api.db.QueryRow(context.Background(), `
 		INSERT INTO users(organization_id,email,full_name,password_hash,active)
-		VALUES($1,$2,'Quota User','unused', $3) RETURNING id
-	`, s.OrganizationID, fmt.Sprintf("quota-%d@example.test", time.Now().UnixNano()), active).Scan(&id); err != nil {
+		VALUES($1,'quota-' || gen_random_uuid()::text || '@example.test','Quota User','unused', $2) RETURNING id
+	`, s.OrganizationID, active).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id

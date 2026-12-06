@@ -42,6 +42,7 @@ func (a *API) Routes() *http.ServeMux {
 		m.Handle("POST /v1/delivery-partner/panel/actions", d.OperatorReady(http.HandlerFunc(d.PanelAction)))
 		m.Handle("POST /v1/delivery-partner/panel/courier", d.OperatorReady(http.HandlerFunc(d.PanelCourier)))
 		m.Handle("GET /v1/public/delivery-courier/{token}", http.HandlerFunc(d.Courier))
+		m.Handle("GET /v1/public/delivery-courier/{token}/events", http.HandlerFunc(d.CourierEvents))
 		m.Handle("POST /v1/public/delivery-courier/{token}/actions", http.HandlerFunc(d.CourierAction))
 		m.Handle("POST /v1/public/delivery-courier/{token}/location", http.HandlerFunc(d.CourierLocation))
 		// Delivery Fudia se activa por empresa desde la plataforma.
@@ -368,6 +369,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("DELETE /v1/admin/tables/{id}", a.auth(a.requirePermission("tables.manage", http.HandlerFunc(a.deactivateTable))))
 	m.Handle("POST /v1/admin/tables/{id}/qr", a.auth(a.requirePermission("tables.manage", http.HandlerFunc(a.regenerateTableQR))))
 	m.Handle("GET /v1/public/tables/{token}", http.HandlerFunc(a.getTableByQR))
+	m.Handle("GET /v1/public/tables/{token}/menu-events", http.HandlerFunc(a.handlers.Concierge.MenuEvents))
 	m.Handle("GET /v1/integrations/concierge/{token}/menu", a.conciergeServiceAuth(http.HandlerFunc(a.listConciergeMenu)))
 	m.Handle("GET /v1/integrations/concierge/{token}/products/{id}/modifiers", a.conciergeServiceAuth(http.HandlerFunc(a.getConciergeProductModifiers)))
 	m.Handle("GET /v1/integrations/concierge/{token}/combos/{id}", a.conciergeServiceAuth(http.HandlerFunc(a.getConciergeCombo)))

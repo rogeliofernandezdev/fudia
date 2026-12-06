@@ -1,0 +1,84 @@
+# Carga de consultas y avisos en vivo
+
+Mejoras del 2026-12-05. No requieren aumentar conexiones ni recursos.
+
+## Combos
+
+`OrderComboDetails` y el detalle individual comparten una transacción de lectura
+`REPEATABLE READ`: fecha operativa, menús/grupos/opciones/cupos, componentes
+deduplicados, capacidades de receta y metadatos de fotos. El SQL del detalle
+agrupa el consumo diario de todas las opciones. La cantidad de sentencias no
+crece con cada combo y tampoco se truncan componentes al superar cien.
+La autorización de módulos se lee una vez por fuente, sin caché entre peticiones.
+Las fotos se firman después del commit, con concurrencia acotada y la caché GCS
+existente. Se conservan errores, orden, cuotas, stock y alcance de empresa/local.
+
+## Chat y repartidor
+
+La carta se consulta al abrirla; cerrar conserva sus datos. Un mensaje o cambio
+de carrito no la relee. Tras la primera carga hay un canal de avisos del catálogo
+del QR: no lleva datos, agrupa cambios durante cinco segundos y marca lo
+desactualizado cuando la carta está cerrada o la pestaña oculta. Reabrir relee
+una vez; el respaldo es de sesenta segundos con canal y treinta sin él.
+
+El repartidor tiene un canal por asignación autorizado con el mismo enlace que
+sus lecturas HTTP. Solo recibe sus cambios y se revalida antes de notificarlos.
+Una reasignación o fin del reparto cierra el canal con `expired`; una lectura
+404/410/401/403 detiene el polling. No relee con la pestaña oculta. El respaldo
+es de sesenta segundos con canal y cinco sin él; errores temporales, treinta.
+El envío voluntario del GPS no cambia: no provoca una lectura del propio panel.
+La consulta del panel agrupa sus dos proyecciones en un batch SQL.
+Las alertas sonoras de centrales y caja conservan su funcionamiento.
+
+Aplicar `000179_courier_live_notifications` antes de desplegar backend y frontend.
+La migración publica el ID interno del despacho en NOTIFY, nunca el enlace
+privado, y ningún identificador se reenvía en los eventos públicos. Es aditiva y
+su reversión solo retira los triggers nuevos. Los eventos perdidos siguen
+cubiertos por el respaldo HTTP; no se cambia la confirmación autoritativa del pedido.
+
+## Medición
+
+Los logs HTTP agregan `db_queries` y `db_duration_ms`, sin texto SQL, argumentos
+ni credenciales. Se cuentan también sentencias de batches. El tiempo DB es la
+suma de duraciones del cliente SQL (un batch se mide una vez); no equivale a CPU
+del servidor y no incluye la espera previa para obtener conexión.
+El endpoint operativo protegido publica además:
+
+- `fudia_http_db_queries_total{method,route}`.
+- `fudia_http_db_duration_seconds_total{method,route}`.
+
+Se combinan con `fudia_http_requests_total`, el histograma HTTP y las métricas
+existentes de ocupación/espera del pool. Usar plantillas de ruta, nunca tokens,
+URLs completas ni etiquetas por restaurante. Excluir rutas SSE al comparar
+latencia de peticiones: permanecen abiertas por diseño.
+
+Para investigar SQL costoso en Cloud SQL, el operador puede evaluar
+`pg_stat_statements`/Query Insights en el entorno y su versión. Revisar primero
+si la extensión está disponible y precargada, si habilitarla exige reinicio y
+quién puede ver sus textos. No instalar extensiones, reiniciar ni modificar la
+configuración de la base del negocio desde las migraciones de esta mejora.
+
+## Verificación
+
+`TestOrderComboDetailsMatchSingleCombos` compara resultados y cuenta SQL real
+para uno y dos menús; `TestComboDetailsShareAllReadsAndReleaseTransactionBeforeSigning`
+comprueba 120 componentes compartidos y firma fuera de la transacción.
+Las regresiones de cupos, recetas y stock se ejecutan con PostgreSQL desechable.
+Los tests del canal verifican alcance por enlace y revocación; los del hook
+verifican conexión sin recarga duplicada, pestaña oculta y agrupación de avisos.
+
+Resultado local: ocho sentencias SQL, incluyendo BEGIN/COMMIT, tanto para uno
+como para dos combos. Suite Go completa con PostgreSQL 16 desechable, arquitectura,
+vet y builds de API/migrador correctos. Frontend: 953 pruebas, typecheck y build
+correctos; lint sin errores, con cinco advertencias preexistentes. El fixture de
+usuarios de capacidad genera ahora su correo único en PostgreSQL para evitar
+colisiones de la resolución del reloj de Windows.
+
+`node tests/helpers/query-load-browser.mjs` desde `foods-admin-web` comprueba
+tráfico HTTP de componentes reales en Chromium a 390 px con APIs ilustrativas
+locales. Verifica cero lecturas iniciales de carta, una al abrir, ninguna por
+agregar al carrito, pausa oculta, una lectura al volver, respaldo moderado del
+repartidor y cierre de su canal/consultas al invalidar el enlace. Guarda red y
+capturas en `.cache/query-load-browser`. No sustituye una prueba de carga ni
+mide la latencia del entorno desplegado. No se desplegó ni se modificó la base
+del negocio; `pg_stat_statements` permanece como decisión del operador.

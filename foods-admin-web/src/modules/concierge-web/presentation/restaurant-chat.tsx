@@ -8,7 +8,8 @@ import {Button,Input,ModalBody,ModalFooter,ModalHeader,Skeleton} from "@/design-
 import {Dialog} from "@/design-system/dialog";
 import {plainText} from "@/shared/format/plain-text";
 import type {ChatAction,ChatInput,ChatMessage,ChatProduct,ProductOptions} from "../domain/types";
-import {loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
+import {chatMenuEventsUrl,loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
+import {useQueryEvents} from "@/shared/live/use-query-events";
 import {OrderTracking} from "./order-tracking";
 import {CHAT_LIVE_POLL,useChatEvents} from "./use-chat-events";
 import "./restaurant-chat.css";
@@ -88,8 +89,9 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   // Con el canal en vivo cada cambio llega como aviso y la consulta queda de respaldo.
   // Sin canal: rápido mientras el local responde, normal durante el minuto siguiente a la última actividad y espaciado cuando el chat está quieto.
   const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:query=>connected?(query.state.data?.pending?CHAT_LIVE_POLL.pending:CHAT_LIVE_POLL.idle):query.state.data?.pending?1200:Date.now()-activeAt.current<60_000?4000:12_000});
-  const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess,retry:false,refetchInterval:showMenu?30_000:false});
-  const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void client.invalidateQueries({queryKey:["web-chat",qr]});void client.invalidateQueries({queryKey:["web-chat-menu",qr]})},onError:(_error,input)=>setFailed(input)});
+  const menuLive=useQueryEvents("web-chat-menu",qr,chatMenuEventsUrl(qr),session.isSuccess&&Boolean(client.getQueryState(["web-chat-menu",qr])?.dataUpdatedAt));
+  const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess&&showMenu,retry:false,staleTime:30_000,meta:{liveThrottle:5000},refetchOnWindowFocus:false,refetchInterval:showMenu?(menuLive?60_000:30_000):false});
+  const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void client.invalidateQueries({queryKey:["web-chat",qr]},{cancelRefetch:false})},onError:(_error,input)=>setFailed(input)});
   const state=chat.data;
   // Una confirmación nueva abre el resumen completo; cerrar o ir a Carta la reconoce sin repetirla.
   const showCart=cartPanel.open||Boolean(state?.confirmationRef&&state.confirmationRef!==cartPanel.seenConfirmation);

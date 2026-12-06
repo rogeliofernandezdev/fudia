@@ -11,6 +11,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/application"
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
@@ -19,7 +20,10 @@ type Handler struct {
 	dispatcher   *application.Dispatcher
 	operators    *application.Operators
 	secureCookie bool
+	live         realtime.Events
 }
+
+func (h *Handler) WithLive(live realtime.Events) *Handler { h.live = live; return h }
 
 func New(partners *application.Partners, dispatcher *application.Dispatcher) *Handler {
 	return &Handler{partners: partners, dispatcher: dispatcher}

@@ -67,10 +67,9 @@ func OpenWith(ctx context.Context, defaults SessionTimeouts) (*pgxpool.Pool, err
 	if config.ConnConfig.ConnectTimeout == 0 {
 		config.ConnConfig.ConnectTimeout = 5 * time.Second
 	}
-	// Spans per statement only when OpenTelemetry export is configured.
-	if tracer := observability.Tracer(); tracer != nil {
-		config.ConnConfig.Tracer = queryTracer{tracer: tracer}
-	}
+	// Aggregate request work even without an exporter. The tracer opens spans
+	// only when OpenTelemetry is configured and a request trace exists.
+	config.ConnConfig.Tracer = queryTracer{tracer: observability.Tracer()}
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("create database pool: %w", err)

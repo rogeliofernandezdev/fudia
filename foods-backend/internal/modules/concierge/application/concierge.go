@@ -180,6 +180,13 @@ func (a *Concierge) resolve(ctx context.Context, token string) (QRContext, error
 	}
 	return qr, nil
 }
+
+// MenuScope authorizes public catalogue notifications through the same QR
+// resolution as menu reads. The caller cannot choose a company or location.
+func (a *Concierge) MenuScope(ctx context.Context, token string) (scope, error) {
+	qr, err := a.resolve(ctx, token)
+	return qr.Scope, err
+}
 func (a *Concierge) Menu(ctx context.Context, token, q, productID string) (MenuResult, error) {
 	var out MenuResult
 	qr, err := a.resolve(ctx, token)

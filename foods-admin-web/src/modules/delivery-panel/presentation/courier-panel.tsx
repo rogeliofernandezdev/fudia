@@ -6,7 +6,8 @@ import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,InlineNotice,Pa
 import {useFeedback} from "@/providers";
 import {courierSteps,dialablePhone,outcomeFeedback,stageMeta} from "../domain/panel";
 import type {CourierAction} from "../domain/types";
-import {loadCourierView,sendCourierAction} from "../infrastructure/panel-api";
+import {courierEventsUrl,courierLinkEnded,loadCourierView,sendCourierAction} from "../infrastructure/panel-api";
+import {useQueryEvents} from "@/shared/live/use-query-events";
 import {useCourierLocation,type LocationStatus} from "./use-courier-location";
 import {useStoredFlag} from "@/shared/hooks/use-stored-flag";
 import {OrderDetails} from "./order-details";
@@ -52,11 +53,13 @@ export function CourierPanel({token}:{token:string}){
   const client=useQueryClient();
   const queryKey=["delivery-courier",token];
   const [finished,setFinished]=useState(false);
-  const view=useQuery({queryKey,queryFn:()=>loadCourierView(token),enabled:!finished,retry:false,staleTime:0,refetchIntervalInBackground:true,refetchInterval:query=>query.state.error?POLL_MS*6:POLL_MS});
+  const ended=courierLinkEnded(client.getQueryState(queryKey)?.error);
+  const live=useQueryEvents("delivery-courier",token,courierEventsUrl(token),!finished&&!ended&&client.getQueryState(queryKey)?.status==="success");
+  const view=useQuery({queryKey,queryFn:()=>loadCourierView(token),enabled:!finished&&!ended,retry:false,staleTime:0,refetchOnWindowFocus:false,refetchIntervalInBackground:false,refetchInterval:query=>courierLinkEnded(query.state.error)?false:live?60_000:query.state.error?POLL_MS*6:POLL_MS});
   const [sharing,setSharing]=useStoredFlag("fudia-courier-location");
   const [confirming,setConfirming]=useState<"deliver"|"not_delivered"|null>(null);
   const order=view.data?.order;
-  const inProgress=!finished&&(order?.stage==="accepted"||order?.stage==="picked_up");
+  const inProgress=!finished&&!ended&&(order?.stage==="accepted"||order?.stage==="picked_up");
   const location=useCourierLocation(token,sharing&&inProgress);
   const act=useMutation({
     mutationFn:(action:CourierAction)=>sendCourierAction(token,action),
@@ -74,6 +77,9 @@ export function CourierPanel({token}:{token:string}){
   if(finished)return <Frame title={view.data?.courierName||"Reparto"} subtitle="Delivery Fudia">
     {toggle}
     <section className="panel"><EmptyState icon="circleCheck" title="Entrega registrada" text="Este enlace ya cumplió su reparto. Tu central te enviará el siguiente."/></section>
+  </Frame>;
+  if(ended)return <Frame title="Reparto" subtitle="Delivery Fudia">
+    <section className="panel"><EmptyState icon="circleCheck" title="Este enlace ya no está disponible" text="El reparto terminó o fue reasignado. Consulta con tu central si necesitas otro enlace."/></section>
   </Frame>;
   if(view.isPending)return <Frame title="Reparto" subtitle="Delivery Fudia" busy>
     {toggle}

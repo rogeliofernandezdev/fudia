@@ -15,8 +15,10 @@ function render(overrides={}){
  const queries=[{isSuccess:true},{data:state},{data:{items:[],currencySymbol:"S/"}}];
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
-  if(name.endsWith(".css")||name.endsWith("order-tracking")||name.includes("chat-api"))return {};
+  if(name.endsWith(".css")||name.endsWith("order-tracking"))return {};
   if(name==="@/shared/format/plain-text")return {plainText:value=>String(value??"").replace(/<[^>]*>/g,"").trim()};
+  if(name==="@/shared/live/use-query-events")return {useQueryEvents:()=>false};
+  if(name.includes("chat-api"))return {chatMenuEventsUrl:()=>"/menu-events"};
   if(name.endsWith("use-chat-events"))return {useChatEvents:()=>false,CHAT_LIVE_POLL:{pending:5000,idle:30000}};
   if(name==="@tanstack/react-query")return {useQuery:()=>queries.shift(),useQueryClient:()=>({getQueryState:()=>undefined}),useMutation:()=>({isPending:false,mutate:()=>{}})};
   if(name==="@/design-system"||name==="@/design-system/dialog")return new Proxy({},{get:()=>({children})=>React.createElement("div",null,children)});

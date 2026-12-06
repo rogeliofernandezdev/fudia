@@ -11,6 +11,7 @@ export const loadChat=(qr:string)=>call<ChatState>(qr,"state");
 /** Estado y recorrido del pedido registrado en este chat; la sesión decide cuál es. */
 export const loadChatTracking=(qr:string)=>call<ChatTracking>(qr,"tracking");
 export const loadChatMenu=(qr:string)=>call<ChatMenu>(qr,"menu");
+export const chatMenuEventsUrl=(qr:string)=>`/api/public/chat/${encodeURIComponent(qr)}/menu-events`;
 export const loadProductOptions=(qr:string,productId:string)=>call<ProductOptions>(qr,"options",{productId});
 export const sendChatInput=(qr:string,input:ChatInput)=>call<{accepted:boolean}>(qr,"messages",input);
 export function newChatRequestId() {

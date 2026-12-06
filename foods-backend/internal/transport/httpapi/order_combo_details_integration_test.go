@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	auditpg "github.com/foods-platform/foods-backend/internal/modules/audit/infrastructure/postgres"
@@ -14,7 +15,17 @@ import (
 	menudomain "github.com/foods-platform/foods-backend/internal/modules/menu/domain"
 	menupg "github.com/foods-platform/foods-backend/internal/modules/menu/infrastructure/postgres"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type comboStatementCounter struct{ statements atomic.Int64 }
+
+func (c *comboStatementCounter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	c.statements.Add(1)
+	return ctx
+}
+func (c *comboStatementCounter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 // GET /order-combo-details devuelve en una petición lo mismo que GET
 // /order-combos/{id} para cada menú, en el orden pedido y con los grupos y
@@ -53,6 +64,29 @@ func TestOrderComboDetailsMatchSingleCombos(t *testing.T) {
 	kids := save("Menú niños", []menudomain.ComboGroupInput{
 		{Name: "Plato", Required: true, MinSelections: 1, MaxSelections: 1, Options: []menudomain.ComboOptionInput{{ProductID: rice}}},
 	})
+	// Count actual SQL, including transaction boundaries. A second menu shares
+	// every source read instead of multiplying queries behind one HTTP request.
+	counter := &comboStatementCounter{}
+	config := pool.Config()
+	config.ConnConfig.Tracer = counter
+	measured, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer measured.Close()
+	reader := menuapp.NewCatalog(menupg.NewCatalog(measured), database.NewUnitOfWork(measured), nil, nil)
+	counts := []int64{}
+	for _, ids := range [][]string{{kids}, {kids, lunch}} {
+		counter.statements.Store(0)
+		if _, err := reader.OrderComboDetails(ctx, s, ids); err != nil {
+			t.Fatal(err)
+		}
+		counts = append(counts, counter.statements.Load())
+	}
+	if counts[0] != counts[1] || counts[1] > 10 {
+		t.Fatalf("SQL grew with combo count: %v", counts)
+	}
+	t.Logf("combo detail SQL (including transaction): one=%d two=%d", counts[0], counts[1])
 
 	call := func(query string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", "/v1/admin/order-combo-details?"+query, nil)

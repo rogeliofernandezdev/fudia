@@ -181,7 +181,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	return httpapi.NewWithHandlers(httpapi.Handlers{
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).
-			WithOperators(operators, os.Getenv("FOODS_COOKIE_SECURE") == "true"),
+			WithOperators(operators, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithLive(live),
 		RestaurantProfile: orghttp.New(organizations).WithProfiles(profiles),
 		Tips:              billinghttp.NewTips(tips),
 		SpecialTaxes:      orghttp.NewSpecialTaxes(orgapp.NewSpecialTaxes(taxRepository, audit)),
@@ -189,7 +189,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 		EInvoicing:        einvoicingHandler,
 		Subscriptions:     subscriptionhttp.New(subscriptions),
 		Platform:          platformhttp.New(platform),
-		Concierge:         conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }).WithReplayStore(database.NewRequestSignatures(db)),
+		Concierge:         conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }).WithLive(live).WithReplayStore(database.NewRequestSignatures(db)),
 		ConciergeUsage:    conciergehttp.NewUsage(conciergeapp.NewUsage(conciergepg.NewUsage(db), conciergepg.New(db), work, audit).WithTableGuard(concierge).WithOrigins(conciergepg.NewUsage(db), platform)),
 		MenuCatalog:       menuhttp.NewCatalog(menu),
 		Payments:          billinghttp.NewPayments(payments),

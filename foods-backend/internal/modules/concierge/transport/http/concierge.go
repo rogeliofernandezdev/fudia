@@ -8,6 +8,7 @@ import (
 	customercontracts "github.com/foods-platform/foods-backend/internal/modules/customers/contracts"
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/servicesign"
 	"net/http"
@@ -18,6 +19,25 @@ type Handler struct {
 	service *application.Concierge
 	key     func() string
 	replay  servicesign.ReplayStore
+	live    realtime.Events
+}
+
+func (h *Handler) WithLive(live realtime.Events) *Handler { h.live = live; return h }
+
+// MenuEvents carries no catalogue or administrative data, only a public QR's
+// catalogue invalidation. Reads and order confirmation keep their own checks.
+func (h *Handler) MenuEvents(w http.ResponseWriter, r *http.Request) {
+	s, err := h.service.MenuScope(r.Context(), r.PathValue("token"))
+	if err != nil {
+		shared.WriteError(w, err)
+		return
+	}
+	h.live.ServeScoped(w, r, s, func(topic string) bool { return topic == "catalog" || topic == "availability" || topic == "inventory" }, func() bool {
+		// These public signals contain no data. Resolve the QR once at admission,
+		// not once per subscriber for every stock change. Every menu read and
+		// confirmation independently resolves the current QR and authorizes it.
+		return true
+	})
 }
 
 func New(service *application.Concierge, key func() string) *Handler {

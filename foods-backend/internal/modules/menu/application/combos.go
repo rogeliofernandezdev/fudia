@@ -6,6 +6,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/menu/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
+	"strings"
 )
 
 func (a *Catalog) SetComboActive(ctx context.Context, s scope, id string, active bool) error {
@@ -140,82 +141,108 @@ func (a *Catalog) Combo(ctx context.Context, s scope, id string) (domain.Combo, 
 	}
 	return out, nil
 }
-// OrderComboDetails resuelve varios menús con las mismas reglas que OrderCombo, en
-// el orden pedido. Si uno no existe o no está disponible, falla todo el lote con
-// ese mismo error, igual que antes fallaba la comanda al pedirlos por separado.
+
+// OrderComboSnapshot retains availability even for an inactive requested menu.
+type OrderComboSnapshot struct {
+	Combo     domain.OrderCombo
+	Available bool
+}
+
+// OrderComboDetails shares one read-only snapshot across all requested menus.
+// Metadata, stock and recipe reads are batched; image signing happens after commit.
 func (a *Catalog) OrderComboDetails(ctx context.Context, s scope, ids []string) ([]domain.OrderCombo, error) {
 	out := make([]domain.OrderCombo, 0, len(ids))
-	for _, id := range ids {
-		combo, err := a.OrderCombo(ctx, s, id)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, combo)
+	if len(ids) == 0 {
+		return out, nil
 	}
-	return out, nil
-}
-func (a *Catalog) OrderCombo(ctx context.Context, s scope, id string) (domain.OrderCombo, error) {
-	var out domain.OrderCombo
-	day, err := a.repo.BusinessDate(ctx, s)
+	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
 	if err != nil {
-		return out, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos determinar la fecha operativa del local.")
+		return nil, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos iniciar la consulta de menús.")
 	}
-	out, available, err := a.repo.OrderCombo(ctx, s, id, day)
-	if errors.Is(err, ErrNotFound) {
-		return out, menuFailure(apperror.NotFound, "combo_not_found", "El menú o combo no existe.")
-	}
+	defer tx.Rollback(ctx)
+	tctx := tx.Context()
+	day, err := a.repo.BusinessDate(tctx, s)
 	if err != nil {
-		return out, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos cargar el menú.")
+		return nil, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos determinar la fecha operativa del local.")
 	}
-	if !available {
-		return out, menuFailure(apperror.Conflict, "combo_unavailable", "Este menú o combo no está disponible en este momento.")
+	snapshots, err := a.repo.OrderComboDetails(tctx, s, ids, day)
+	if err != nil {
+		return nil, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos cargar los menús.")
 	}
-	// Resolve physical availability once per batch, across every selected group.
-	ids := []string{}
+	productIDs := []string{}
 	seen := map[string]bool{}
-	for _, group := range out.Groups {
-		for _, option := range group.Options {
-			if !seen[option.ProductID] {
-				ids = append(ids, option.ProductID)
-				seen[option.ProductID] = true
+	for _, id := range ids {
+		snapshot, found := snapshots[strings.ToLower(id)]
+		if !found {
+			return nil, menuFailure(apperror.NotFound, "combo_not_found", "El menú o combo no existe.")
+		}
+		if !snapshot.Available {
+			return nil, menuFailure(apperror.Conflict, "combo_unavailable", "Este menú o combo no está disponible en este momento.")
+		}
+		out = append(out, snapshot.Combo)
+		for _, group := range snapshot.Combo.Groups {
+			for _, option := range group.Options {
+				if !seen[option.ProductID] {
+					productIDs = append(productIDs, option.ProductID)
+					seen[option.ProductID] = true
+				}
 			}
 		}
 	}
 	physical := map[string]domain.AvailabilityItem{}
-	for offset := 0; offset < len(ids); offset += 100 {
-		end := offset + 100
-		if end > len(ids) {
-			end = len(ids)
-		}
-		snapshots, _, readErr := a.repo.Availability(ctx, s, CatalogFilter{Page: 1, Size: 100, ProductIDs: ids[offset:end]}, day, false)
+	if len(productIDs) > 0 {
+		// This is an internal list of all shared components, not a browser page.
+		raw, _, readErr := a.repo.Availability(tctx, s, CatalogFilter{Page: 1, Size: len(productIDs), ProductIDs: productIDs}, day, false)
 		if readErr != nil {
-			return out, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos comprobar las existencias de las opciones.")
+			return nil, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos comprobar las existencias de las opciones.")
 		}
-		if _, capErr := a.applyRecipeCapacities(ctx, s, snapshots); capErr != nil {
-			return out, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos validar las recetas de las opciones.")
+		if _, capErr := a.applyRecipeCapacities(tctx, s, raw); capErr != nil {
+			return nil, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos validar las recetas de las opciones.")
 		}
-		for _, snapshot := range snapshots {
+		for _, snapshot := range raw {
 			item := domain.ResolveAvailability(snapshot, day.Format("2006-01-02"))
 			physical[item.ProductID] = item
 		}
 	}
-	for gi := range out.Groups {
-		for oi := range out.Groups[gi].Options {
-			option := &out.Groups[gi].Options[oi]
-			item, found := physical[option.ProductID]
-			option.Remaining = item.Remaining
-			option.Available = option.Available && found && (item.Status == "available" || item.Status == "low") && (option.QuotaRemaining == nil || *option.QuotaRemaining >= 1) && (option.Remaining == nil || *option.Remaining >= 1)
+	for ci := range out {
+		for gi := range out[ci].Groups {
+			for oi := range out[ci].Groups[gi].Options {
+				option := &out[ci].Groups[gi].Options[oi]
+				item, found := physical[option.ProductID]
+				option.Remaining = item.Remaining
+				option.Available = option.Available && found && (item.Status == "available" || item.Status == "low") && (option.QuotaRemaining == nil || *option.QuotaRemaining >= 1) && (option.Remaining == nil || *option.Remaining >= 1)
+			}
 		}
 	}
-	views, err := a.productImageViews(ctx, s, []string{id}, "medium", false)
-	if err != nil {
-		return out, err
+	var records map[string]domain.ImageRecord
+	if a.direct != nil {
+		records, err = a.direct.repo.ForProducts(tctx, s, ids)
+		if err != nil {
+			return nil, menuFailure(apperror.Unavailable, "images_unavailable", "No pudimos cargar las imágenes del catálogo.")
+		}
 	}
-	if v, ok := views[id]; ok {
-		out.ImageView = v.ImageView
-		out.ImageURL = v.ImageURL
+	if err = tx.Commit(ctx); err != nil {
+		return nil, menuFailure(apperror.Unavailable, "combo_unavailable", "No pudimos completar la consulta de menús.")
+	}
+	views, err := a.imageViews(ctx, records, "medium", false)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if v, ok := views[out[i].ID]; ok {
+			out[i].ImageView = v.ImageView
+			out[i].ImageURL = v.ImageURL
+		}
 	}
 	return out, nil
+}
+
+func (a *Catalog) OrderCombo(ctx context.Context, s scope, id string) (domain.OrderCombo, error) {
+	out, err := a.OrderComboDetails(ctx, s, []string{id})
+	if err != nil {
+		return domain.OrderCombo{}, err
+	}
+	return out[0], nil
 }
 
 type ComboPage struct {

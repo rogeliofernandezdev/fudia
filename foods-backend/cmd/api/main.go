@@ -232,7 +232,7 @@ func newServer(handler http.Handler) *http.Server {
 // El canal en vivo (realtime.Path) queda abierto: no lleva plazo.
 func requestDeadline(timeout time.Duration, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == realtime.Path {
+		if realtime.IsStreamPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -274,13 +274,16 @@ func requestLogger(logger *slog.Logger, next http.Handler, metrics ...*observabi
 		}
 		ctx := observability.With(r.Context(), observability.Metadata{RequestID: requestID, CorrelationID: correlationID, Method: r.Method, Path: "http"})
 		ctx, endSpan := observability.StartRequest(ctx, r.Header, r.Method)
+		ctx, dbWork := observability.WithDatabaseWork(ctx)
 		r = r.WithContext(ctx)
 		rw := &statusRecorder{ResponseWriter: w, status: 200}
 		next.ServeHTTP(rw, r)
 		duration := time.Since(started)
+		dbQueries, dbElapsed := dbWork.Snapshot()
 		endSpan(r.Pattern, rw.status)
 		if len(metrics) > 0 && r.URL.Path != "/internal/operations/metrics" {
 			metrics[0].Observe(r.Method, safeRequestPath(r), rw.status, duration)
+			metrics[0].ObserveDatabase(r.Method, safeRequestPath(r), dbQueries, dbElapsed)
 		}
 		attrs := []any{
 			"request_id", requestID,
@@ -289,12 +292,13 @@ func requestLogger(logger *slog.Logger, next http.Handler, metrics ...*observabi
 			"path", safeRequestPath(r),
 			"status", rw.status,
 			"duration_ms", duration.Milliseconds(),
+			"db_queries", dbQueries, "db_duration_ms", dbElapsed.Milliseconds(),
 		}
 		meta := observability.From(r.Context())
 		if meta.OrganizationID != "" {
 			attrs = append(attrs, "organization_id", meta.OrganizationID, "location_id", meta.LocationID)
 		}
-		if r.URL.Path == realtime.Path {
+		if realtime.IsStreamPath(r.URL.Path) {
 			logger.InfoContext(r.Context(), "http_stream", attrs...)
 			return
 		}
