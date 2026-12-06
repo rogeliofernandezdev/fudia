@@ -30,6 +30,8 @@ export type Order={
   status:string;completedAt?:string;billClosedAt?:string;accountState?:"open"|"awaiting_payment"|"paid";serviceItems?:ServiceItem[];
   /** Estado operativo del listado, independiente del avance del reparto. */
   operationalStatus?:string;
+  /** Prioridad calculada por el servidor, solo en el listado attention=true. */
+  attention?:{reason:"overdue"|"ready"|"new"|"preparation";label:string;since:string};
   customerId:string;
   customerName:string;
   customerPhone:string;

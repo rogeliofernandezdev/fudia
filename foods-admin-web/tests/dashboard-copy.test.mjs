@@ -24,7 +24,7 @@ function render(data,sessionOverrides={},queryOverrides={}){
   if(name==="next/link")return {default:"Link"};
   if(name==="@tanstack/react-query")return {keepPreviousData:previous=>previous,useQuery:()=>({data,isLoading:false,isError:false,isFetching:false,isPlaceholderData:false,...queryOverrides})};
   if(name==="@/design-system/icons")return {Icon:"Icon"};
-  if(name==="./dashboard-orders")return {RecentOrders:"RecentOrders"};
+  if(name==="./dashboard-orders")return {AttentionOrders:"AttentionOrders"};
   if(name==="./dashboard-spotlight")return {DashboardSpotlight:"DashboardSpotlight",SPOTLIGHT_SIZE:5};
   if(name==="@/design-system/page-header")return {PageHeader:"PageHeader"};
   if(name==="./dashboard-period-menu")return {DashboardPeriodMenu:"DashboardPeriodMenu"};
@@ -194,7 +194,7 @@ test("el skeleton del dashboard reproduce los cuatro indicadores y deja visibles
  assert.ok(nodes.some(node=>node.type==="nav"&&node.props["aria-label"]==="Accesos rápidos"),"Los accesos no esperan a los datos");
 });
 
-test("dashboard ofrece accesos rápidos, nuevo pedido y pedidos recientes según el acceso",()=>{
+test("dashboard ofrece accesos rápidos, nuevo pedido y pedidos por atender según el acceso",()=>{
  const view=render(base,{can:permission=>permission==="orders.manage"});
  const tiles=view.filter(node=>node.type==="Link"&&node.props?.className?.startsWith("dash-quick-tile"));
  assert.deepEqual(tiles.map(node=>[node.props.href,node.props.className]),[["/orders","dash-quick-tile orange"],["/dining-room","dash-quick-tile green"],["/kitchen","dash-quick-tile sky"],["/cash","dash-quick-tile amber"],["/reservations","dash-quick-tile pink"]],"Cada destino conserva su tono aunque falte otro (Cobros sin módulo pos)");
@@ -203,10 +203,10 @@ test("dashboard ofrece accesos rápidos, nuevo pedido y pedidos recientes según
  const newOrder=nodes=>nodes.find(node=>node.type==="Link"&&node.props?.href==="/orders?new=1");
  assert.equal(newOrder(view)?.props.className,"button primary","Nuevo pedido, en la cabecera, abre el alta en Pedidos");
  assert.equal(view.some(node=>/dash-export/.test(node.props?.className??"")),false,"Sin Exportar en la cabecera");
- assert.equal(view.filter(node=>node.type==="RecentOrders").length,1);
+ assert.equal(view.filter(node=>node.type==="AttentionOrders").length,1);
  const readOnly=render(base);
  assert.equal(newOrder(readOnly),undefined,"Sin orders.manage no hay Nuevo pedido");
  assert.ok(source.includes("liveThrottle:15_000"),"El resumen agrupa los avisos en vivo: a lo sumo una relectura cada 15 s");
  const noOrders=render(base,{modules:{...modules,pedidos:false}});
- assert.equal(noOrders.some(node=>node.type==="RecentOrders"),false,"Sin Pedidos no se leen pedidos recientes");
+ assert.equal(noOrders.some(node=>node.type==="AttentionOrders"),false,"Sin Pedidos no se leen pedidos por atender");
 });

@@ -18,6 +18,7 @@ export type OrdersQuery={
   status:string;
   page:number;
   pageSize:number;
+  attention?:boolean;
 };
 
 export function listOrders(query:OrdersQuery,signal?:AbortSignal){
@@ -28,6 +29,7 @@ export function listOrders(query:OrdersQuery,signal?:AbortSignal){
   });
   if(query.channel)params.set("channel",query.channel);
   if(query.status)params.set("status",query.status);
+  if(query.attention)params.set("attention","true");
   return apiFetch<OrdersResponse>(`orders?${params.toString()}`,{signal});
 }
 

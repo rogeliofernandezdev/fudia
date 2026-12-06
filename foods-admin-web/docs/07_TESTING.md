@@ -803,3 +803,19 @@ acciones que no abren el detalle ni consultan el despacho por cada registro,
 conflicto de pagos, ausencia de avances de reparto para Caja en Delivery Fudia
 y actualización del importe al usar delivery propio. Requiere
 Playwright instalado (`FOODS_PLAYWRIGHT_PATH` si no está en node_modules).
+
+### Pedidos por atender del Dashboard (2026-12-06)
+
+`dashboard-attention.test.mjs` comprueba la única lectura de seis prioridades,
+el orden del servidor, el reloj del motivo, enlaces con `attention=true`, total
+de toda la cola, tres disponibles y estados carga/error/vacío. `orders-list`
+verifica que buscar, filtrar y paginar conservan la cola y que se puede limpiar.
+El backend cubre la selección real con `TestOrderAttentionQueue`.
+
+Tras un build, `node tests/helpers/dashboard-attention-preview.mjs` sirve el
+componente y las suscripciones reales con HTTP/SSE de prueba en localhost:5199.
+La revisión en Chromium verificó escritorio y 390 px, seis y tres filas, carga,
+error y «Todo al día»; sin desborde de página y enlaces de al menos 44 × 44 px.
+En la red: una lectura inicial sin duplicado al conectar, seis avisos agrupados
+en una relectura, cero consultas oculta y una al volver. El respaldo de 60 s
+también actualiza los atrasos por transcurso del tiempo aunque no haya escrituras.

@@ -17,6 +17,30 @@ atender y después entregados/cancelados; cada grupo va por fecha descendente,
 sin depender del cierre de cuenta ni del pago. La migración 000146 agrega
 el índice de ese orden sin retirar el anterior durante el despliegue gradual.
 
+### Cola de atención del Dashboard (2026-12-06)
+
+`GET /v1/admin/orders?attention=true&page=1&pageSize=6` devuelve hasta seis
+pendientes del local activo; con otra paginación sirve el enlace «Ver todos».
+Es optativo: omitir `attention` conserva el listado habitual. La selección se
+calcula antes de paginar, sin ventana de fecha y con organización/local de sesión.
+Excluye entregados (aunque deban dinero), cancelados, finalizados y en camino.
+
+Orden: preparación atrasada, listo para entregar/despachar, nuevo por confirmar,
+confirmado/en preparación. El atraso exige un plato aún preparando con inicio
+real y `products.prep_minutes > 0`; su vencimiento es inicio + minutos, igual que
+Cocina. No se deduce un límite si falta alguno. Los platos entregados/listos ya
+no generan atraso. En cada grupo se usa `attention.since` ascendente: vencimiento
+más antiguo, última preparación pendiente que quedó lista o inicio de espera de
+las líneas pendientes. Desempate estable por creación e id. En datos históricos
+sin líneas de servicio se usan las rondas; sin ellas se conserva creación como
+referencia de espera y no se inventa una hora de preparación.
+
+La fila publica `attention.{reason,label,since}`, con etiquetas de dominio. Los
+conteos y opciones respetan el mismo alcance, búsqueda y estado. Las lecturas van
+en el batch existente; preparación/rondas se agregan por conjunto, sin consultas
+por fila. Editar o cobrar no reinicia el reloj: nunca usa `orders.updated_at`.
+No necesita migración ni nuevos permisos.
+
 ## Adiciones a delivery y recojo de Concierge
 
 `POST /v1/integrations/concierge/{token}/delivery-orders` acepta `orderId` y

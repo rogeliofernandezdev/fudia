@@ -3074,7 +3074,7 @@ natural. Respetar contraste, foco de teclado, estados de carga y sesión activa.
 
 El dashboard usa términos cotidianos del restaurante: «Ventas»,
 «Pedidos», «Promedio», «Por cobrar», «Evolución de ventas», «Medios de pago»,
-«Pedidos recientes», «Ahora mismo», «Pedidos activos», «Por revisar»,
+«Pedidos por atender», «Ahora mismo», «Pedidos activos», «Por revisar»,
 «Destacados de hoy», «Ventas por categoría» y «Ventas por canal». No muestra «Ventas netas» ni «Ticket promedio», ni
 referencias a devoluciones. Los nombres técnicos `salesNet` y `averageTicket` se
 conservan en el contrato de API.
@@ -3144,20 +3144,33 @@ código. Orden de arriba abajo:
    efectivo en naranja de acción y los digitales por su orden en el catálogo en
    verde, violeta, celeste, rosa y ámbar; fuera del catálogo y «Otros N», `ink-300`.
    Sin total al centro.
-6. **Pedidos recientes, categorías y canales + Ahora mismo** (2/3 + 1/3, sin
-   huecos, 2026-12-05). La columna izquierda apila «Pedidos recientes» y, debajo,
+6. **Pedidos por atender, categorías y canales + Ahora mismo** (2/3 + 1/3, sin
+   huecos, 2026-12-06). La columna izquierda apila «Pedidos por atender» y, debajo,
    «Ventas por categoría» y «Ventas por canal» en mitades; la derecha es «Ahora
    mismo». Las dos columnas terminan a la misma altura: categorías y canales se
    estiran hasta el pie de «Ahora mismo» (y «Ahora mismo» hasta el de la izquierda
    si es más corto), sin espacios vacíos entre tarjetas. En ≤1180 px todo pasa a
-   una columna en este orden: Pedidos recientes, Ahora mismo, Ventas por
-   categoría y Ventas por canal. «Pedidos recientes» (solo con
-   Pedidos contratado y acceso) lee los seis últimos del mismo listado de Pedidos
-   (`listOrders`, refresco de 10 s) y los muestra en la `DataTable` compartida:
-   código `PED-…` y «hace N min», mesa o cliente con el icono de su canal en un
+   una columna en este orden: Pedidos por atender, Ahora mismo, Ventas por
+   categoría y Ventas por canal. «Pedidos por atender» (solo con
+   Pedidos contratado y acceso) muestra hasta seis prioridades del local:
+   preparación atrasada, listos por entregar/despachar, nuevos por confirmar y
+   confirmados/en preparación. El servidor selecciona antes de paginar
+   (`listOrders`, `attention=true`); no depende del periodo de ventas e incluye
+   pendientes de días anteriores. Excluye entregados, cancelados, finalizados y
+   repartos en camino. El atraso usa el inicio real del plato más su tiempo de
+   preparación configurado; sin esos datos no inventa un límite. Dentro de cada
+   grupo va primero la espera mayor (en atrasos, el vencimiento más antiguo),
+   con fecha de creación e id para desempatar. Se muestran en la `DataTable`:
+   código `PED-…`, motivo y «hace N min» desde el reloj de prioridad entregado por
+   el API (`attention.since`), mesa o cliente con el icono de su canal en un
    círculo tenue de 34 px, `Status` central del pedido, total y el botón «Ver» que
-   abre el detalle en Pedidos (`?orderId=`). Cabecera con «Ver todos». Tiene
-   skeleton, error con reintento y vacío («Sin pedidos en curso»).
+   abre el detalle en Pedidos (`?attention=true&orderId=`). Cabecera con
+   «Ver todos (N)», donde N cuenta toda la cola; abre `?attention=true` con el
+   mismo orden y paginación. Los enlaces tienen áreas táctiles de 44 px.
+   Conserva `Status` y colores centrales, sin colores locales de urgencia. Tiene
+   skeleton, error con reintento y vacío («Todo al día. No hay pedidos por atender.»).
+   Canal en vivo con agrupación de 5 s y polling solo de respaldo. Al atender uno
+   sale y entra el siguiente; también reacciona a cambios de tiempos del catálogo.
    «Ahora mismo» agrupa la operación en vivo por área (Atención, Mesas, Cocina,
    Delivery, Caja, según los módulos contratados): título del área 12 / 700 en
    mayúsculas `ink-300` con chevron a su pantalla, y cada cifra en una fila de 36 px
@@ -3165,8 +3178,8 @@ código. Orden de arriba abajo:
    cabecera lleva la píldora verde «En vivo» con pulso. Al pie, «Por revisar» como
    avisos ámbar tenues de 44 px (`warning-50`, borde `warning-200`) enlazados a su
    pantalla; sin pendientes, «Sin pendientes por revisar» con check. Si no hay
-   «Pedidos recientes», categorías y canales quedan solos a la izquierda.
-7. **Ventas por categoría + Ventas por canal** (mitades, bajo Pedidos recientes). Las categorías usan la
+   «Pedidos por atender», categorías y canales quedan solos a la izquierda.
+7. **Ventas por categoría + Ventas por canal** (mitades, bajo Pedidos por atender). Las categorías usan la
    fila de «Best sellers»: posición en un mosaico `primary-100` de 46 px, nombre
    14 / 700, unidades 12 debajo e importe 14 / 800 `primary-600`; sin barra ni
    pestañas (los productos viven en «Destacados»). Muestra cinco y agrupa el resto

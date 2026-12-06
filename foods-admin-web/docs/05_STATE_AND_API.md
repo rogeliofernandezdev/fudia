@@ -304,6 +304,17 @@ confirmados (`orders`, `kitchen`, `payments`, `cash`, `notices`, `pay`,
 `inventory`, `purchases` y `access`) y solo invalida las consultas que los
 declararon.
 
+`GET orders?attention=true` alimenta «Pedidos por atender»: el Dashboard pide
+`page=1&pageSize=6` en una sola consulta y conserva el orden del servidor.
+El backend prioriza atrasos según `preparing_started_at + prep_minutes`, listos,
+nuevos y preparación; cada prioridad se ordena por su espera más antigua.
+No filtra por el periodo comercial ni incluye entregados, cancelados, finalizados
+o en camino. `attention.{reason,label,since}` explica cada fila sin un catálogo
+duplicado en frontend. `total` y los conteos abarcan la cola antes de paginar.
+«Ver todos» y «Ver» conservan `?attention=true`; Pedidos permite activarlo o
+limpiarlo y mantiene el alcance al paginar, buscar y filtrar canal/estado.
+Ambas consultas escuchan también `catalog`, con agrupación de 5 s en esta cola.
+
 Peticiones mínimas (regla 16 de `AGENTS.md`, 2026-12-05):
 
 - Al conectar o reconectar el canal se releen solo las consultas con más de 15 s
@@ -312,7 +323,7 @@ Peticiones mínimas (regla 16 de `AGENTS.md`, 2026-12-05):
 - Las consultas pesadas declaran `meta.liveThrottle` (ms): los avisos que llegan
   dentro de esa ventana desde la última lectura se agrupan en una sola relectura
   diferida (un temporizador por consulta), en vez de una por evento. El resumen
-  del Dashboard usa 15 s y Pedidos recientes 5 s; Cocina, Salón y Cobros siguen
+  del Dashboard usa 15 s y Pedidos por atender 5 s; Cocina, Salón y Cobros siguen
   inmediatos porque el personal actúa sobre ellos.
 - `poll` es solo respaldo: con el canal conectado baja a `LIVE_FALLBACK_MS`
   (60 s) por si se pierde un aviso, y vuelve a su intervalo si el canal cae.

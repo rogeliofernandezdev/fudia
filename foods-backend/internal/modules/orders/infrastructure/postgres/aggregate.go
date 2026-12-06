@@ -27,9 +27,10 @@ const netPaidSQL = `
 	),0)
 `
 
-func scanOrder(row pgx.Row) (domain.Order, error) {
+func scanOrder(row pgx.Row, extra ...any) (domain.Order, error) {
 	var o domain.Order
-	err := row.Scan(&o.ID, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone, &o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee, &o.Total, &o.CreatedAt, &o.UpdatedAt, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt, &o.DeliveryLatitude, &o.DeliveryLongitude, &o.DeliveryDistanceKm, &o.DeliveryDispatchStatus, &o.DeliveryPartnerName, &o.DeliveryPartnerFee)
+	columns := []any{&o.ID, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone, &o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee, &o.Total, &o.CreatedAt, &o.UpdatedAt, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt, &o.DeliveryLatitude, &o.DeliveryLongitude, &o.DeliveryDistanceKm, &o.DeliveryDispatchStatus, &o.DeliveryPartnerName, &o.DeliveryPartnerFee}
+	err := row.Scan(append(columns, extra...)...)
 	o.Origin = domain.Origin(o.Channel)
 	o.Channel = domain.NormalizeChannel(o.Channel)
 	o.AccountState = "open"
@@ -63,6 +64,7 @@ func (r *Orders) QuantityUsage(ctx context.Context, s scope, orderID string) (ma
 	}
 	return usage, rows.Err()
 }
+
 // insertItemSQL inserta una línea con sus selecciones de combo, modificadores y
 // líneas de servicio en una sola sentencia. Las líneas de servicio son una por
 // selección de combo o, sin selecciones, una para el producto.

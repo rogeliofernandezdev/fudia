@@ -31,6 +31,13 @@ type OrderPaymentReference struct {
 	Reference  string `json:"reference"`
 }
 
+// OrderAttention explains the server's priority in the attention queue.
+type OrderAttention struct {
+	Reason string `json:"reason"`
+	Label  string `json:"label"`
+	Since  string `json:"since"`
+}
+
 type Order struct {
 	ID      string `json:"id"`
 	Code    string `json:"code"`
@@ -40,6 +47,7 @@ type Order struct {
 	Status string `json:"status"`
 	// OperationalStatus es la proyección del listado; el reparto conserva Status.
 	OperationalStatus string             `json:"operationalStatus,omitempty"`
+	Attention         *OrderAttention    `json:"attention,omitempty"`
 	CompletedAt       string             `json:"completedAt,omitempty"`
 	BillClosedAt      string             `json:"billClosedAt,omitempty"`
 	AccountState      string             `json:"accountState"`

@@ -1,5 +1,5 @@
 /* Dashboard — portada Dinely (2026-12-05): accesos rápidos, indicadores, ventas con medios de pago,
-   pedidos recientes con «Ahora mismo» y, al final, lo más vendido con ventas por canal. Valores medidos en la referencia. */
+   pedidos por atender con «Ahora mismo» y, al final, lo más vendido con ventas por canal. Valores medidos en la referencia. */
 
 /* Accesos rápidos: mosaico de 16 px con degradado suave, icono cuadrado de 48 px en degradado con sombra de su tono */
 .dash-quick{display:grid;gap:var(--space-3-5);margin-bottom:var(--space-6)}
@@ -43,7 +43,7 @@
 .dash-row.wide{grid-template-columns:minmax(0,2fr) minmax(var(--size-300),1fr)}
 .dash-row.half{grid-template-columns:repeat(2,minmax(0,1fr))}
 .dash-row>:only-child{grid-column:1/-1}
-/* Pedidos recientes con categorías y canales debajo (izquierda) junto a «Ahora mismo» (derecha): ambas columnas
+/* Pedidos por atender con categorías y canales debajo (izquierda) junto a «Ahora mismo» (derecha): ambas columnas
    terminan a la misma altura; categorías y canales se estiran hasta el pie, sin huecos entre tarjetas */
 .dash-stack{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
 .dash-stack-fill{flex:1 1 auto}
@@ -206,9 +206,10 @@
 .dash-donut-copy b{overflow:hidden;font-size:var(--font-size-sm);font-weight:var(--weight-semibold);text-overflow:ellipsis;white-space:nowrap;color:var(--ink-950)}
 .dash-donut-copy small{font-size:var(--font-size-xs);color:var(--ink-400)}
 
-/* Pedidos recientes (Recent orders): tabla compartida; código y hora, mesa o cliente con el icono de su canal */
+/* Pedidos por atender: prioridad y espera del servidor, con estado y canal compartidos. */
 .dash-order-code{display:block;font-size:var(--font-size-sm);font-weight:var(--weight-bold);white-space:nowrap;color:var(--ink-950)}
 .dash-orders td small{display:block;font-size:var(--font-size-xs);white-space:nowrap;color:var(--ink-300)}
+.dash-orders td .dash-order-attention{color:var(--ink-600)}
 .dash-order-subject{display:flex;align-items:center;gap:var(--space-2-5);min-width:0}
 .dash-order-subject>span:last-child{display:grid;min-width:0}
 .dash-order-subject b{overflow:hidden;font-size:var(--font-size-sm);font-weight:var(--weight-semibold);text-overflow:ellipsis;white-space:nowrap;color:var(--ink-950)}
@@ -217,8 +218,7 @@
 .dash-order-channel.recojo{color:var(--warning-600);background:var(--warning-100)}
 .dash-order-channel.delivery{color:var(--brand-700);background:var(--brand-100)}
 .dash-order-total{font-size:var(--font-size-sm);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-950)}
-.dash-order-total.is-cancelled{text-decoration:line-through;color:var(--ink-300)}
-.dash-order-view{min-height:var(--size-36);padding:0 var(--space-3);font-size:var(--font-size-xs)}
+.dash-order-view{min-width:var(--size-44);min-height:var(--size-44);padding:0 var(--space-3);font-size:var(--font-size-xs)}
 
 /* Ahora mismo: operación en vivo agrupada por área; cada cifra con el punto de su estado y aparece una vez */
 .dash-live{display:inline-flex;align-items:center;gap:var(--space-1-5);padding:var(--space-0-5) var(--space-2-5);border-radius:var(--radius-pill);font-size:var(--font-size-xs);font-weight:var(--weight-bold);color:var(--brand-700);background:var(--brand-50)}

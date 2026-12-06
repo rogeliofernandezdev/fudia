@@ -28,7 +28,7 @@ func respond(w http.ResponseWriter, status int, out any, err error) {
 func (h *Handler) ListOrders(w http.ResponseWriter, r *http.Request) {
 	page, size := shared.PageParams(r)
 	q := r.URL.Query()
-	out, err := h.service.List(r.Context(), scopeFor(r), application.Filter{Page: page, Size: size, Query: q.Get("q"), Channel: q.Get("channel"), Status: q.Get("status")})
+	out, err := h.service.List(r.Context(), scopeFor(r), application.Filter{Page: page, Size: size, Query: q.Get("q"), Channel: q.Get("channel"), Status: q.Get("status"), Attention: q.Get("attention") == "true"})
 	respond(w, 200, out, err)
 }
 func (h *Handler) GetOrdersFloor(w http.ResponseWriter, r *http.Request) {

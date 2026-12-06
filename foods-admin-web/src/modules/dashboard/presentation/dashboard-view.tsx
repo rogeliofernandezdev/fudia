@@ -13,7 +13,7 @@ import {canOpenNavigationItem,navigationItemForPath} from "@/shell/navigation";
 import {getDashboard} from "../infrastructure/dashboard-api";
 import type {DashboardData,DashboardPeriodKey} from "../domain/types";
 import {BarList,CountUp,DonutChart,RankTrack,TrendChart,type BarListItem,type DashTone,type TrendPoint} from "./dashboard-charts";
-import {RecentOrders} from "./dashboard-orders";
+import {AttentionOrders} from "./dashboard-orders";
 import {DashboardSpotlight,SPOTLIGHT_SIZE} from "./dashboard-spotlight";
 import {DashboardPeriodMenu,type DashboardPeriod} from "./dashboard-period-menu";
 
@@ -236,7 +236,7 @@ export function DashboardView(){
       {/* Sin huecos: a la izquierda los pedidos recientes y, debajo, categorías y canales llenan hasta el pie de «Ahora mismo». */}
       <div className="dash-row wide dash-split">
         <div className="dash-stack">
-          {showOrders&&<RecentOrders className="dash-enter" style={enter(7)}/>}
+          {showOrders&&<AttentionOrders className="dash-enter" style={enter(7)}/>}
           <div className="dash-row half dash-stack-fill">
             <section className="panel dash-card dash-ranking dash-enter" style={enter(9)} aria-label="Ventas por categoría">
               <header><h2>Ventas por categoría</h2></header>

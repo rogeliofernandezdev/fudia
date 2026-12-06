@@ -555,3 +555,15 @@ clave del BFF).
   y bloqueo de promoción tras fallos. `cloudsql-backup.test.mjs` valida la
   política declarada de backups/PITR. Requieren `node --test`, sin recursos
   de nube.
+
+## Cola de atención del Dashboard (2026-12-06)
+
+`TestOrderAttentionQueue` usa PostgreSQL real y la bandeja HTTP: seis prioridades
+seleccionadas antes de paginar, orden por atraso/listo/nuevo/preparación, espera
+según su reloj, pendiente del día anterior, total/conteos de toda la cola,
+segunda página y filtros por búsqueda, canal y estado. Verifica aislamiento de
+empresa y local, exclusión de entregados con saldo, cancelados, finalizados y
+en camino; tiempos o inicios desconocidos no producen atrasos ficticios. Editar
+el pedido no cambia la hora de listo. Al entregar uno aparece el siguiente.
+Sin `attention=true` se conserva el listado habitual y no se publica metadata
+de prioridad; con la cola vacía se devuelve un arreglo vacío y total cero.

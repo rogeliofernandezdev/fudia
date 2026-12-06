@@ -69,8 +69,8 @@ test("avisos: Salón y Pedidos abren el detalle del pedido; POS solo cobra la cu
  const bell=read("src/modules/notifications/presentation/notification-bell.tsx");
  assert.match(bell,/router\.push\(noticeHref\(target,notice\)\)/);
  for(const page of ["src/app/(admin)/orders/page.tsx","src/app/(admin)/dining-room/page.tsx"])assert.match(read(page),/initialOrderId=\{params\.orderId\}/,page);
- for(const manager of ["src/modules/operations/orders/presentation/orders-manager.tsx","src/modules/operations/salon/presentation/salon-manager.tsx"])assert.match(read(manager),/useOrderDeepLink\(initialOrderId,setDetailId\)/,manager);
- assert.match(read("src/modules/operations/orders/presentation/use-order-deep-link.ts"),/router\.replace\(pathname,\{scroll:false\}\)/,"el parámetro se consume para que el aviso pueda reabrir el detalle");
+ for(const manager of ["src/modules/operations/orders/presentation/orders-manager.tsx","src/modules/operations/salon/presentation/salon-manager.tsx"])assert.match(read(manager),/useOrderDeepLink\(initialOrderId,setDetailId[,)]/,manager);
+ assert.match(read("src/modules/operations/orders/presentation/use-order-deep-link.ts"),/router\.replace\(`\$\{pathname\}\$\{returnQuery\}`,\{scroll:false\}\)/,"el parámetro se consume conservando la cola por atender");
 });
 
 test("avisos: tono por tipo, jerarquía sin leer y aviso emergente",()=>{

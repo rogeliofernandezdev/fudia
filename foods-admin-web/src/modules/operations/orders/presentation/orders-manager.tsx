@@ -4,6 +4,7 @@ import {OrderDispatchActions} from "@/modules/delivery";
 import "../../styles/orders.css";
 import dynamic from "next/dynamic";
 import {useState} from "react";
+import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,DataTable,EmptyState,ErrorState,Icon,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,Tabs} from "@/design-system";
 import type {Order} from "../domain/types";
@@ -28,16 +29,17 @@ import {OrderChannel} from "./order-channel";
 const columns=["Pedido","Canal","Estado","Registrado","Total","Acciones"];
 
 export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrderId?:string;initialCreate?:boolean}={}){
+ const router=useRouter();const pathname=usePathname();const params=useSearchParams();const attention=params.get("attention")==="true";
  const qc=useQueryClient();const{notify}=useFeedback();const settings=useSettings();const money=useMoney();const{can,location}=useSession();const canManage=can("orders.manage");
  const[q,setQ]=useState("");const debouncedQ=useDebouncedValue(q);const[channel,setChannel]=useState("");const[status,setStatus]=useState("");const[page,setPage]=useState(1);const[size,setSize]=useState(10);
  const[detailId,setDetailId]=useState<string|null>(null);const[cancelTarget,setCancelTarget]=useState<Order|null>(null);
- useOrderDeepLink(initialOrderId,setDetailId);
+ useOrderDeepLink(initialOrderId,setDetailId,attention?"?attention=true":"");
  const[creating,setCreating]=useState(false);
  // Clave del intento de alta: nace al abrir el formulario y sobrevive a los reintentos del mismo intento.
  const[createKey,setCreateKey]=useState("");
  const[adding,setAdding]=useState<{order:Order;draft:Draft;requestKey:string}|null>(null);
- const list=useQuery({queryKey:["orders",debouncedQ,channel,status,page,size],queryFn:context=>listOrders({q:debouncedQ,channel,status,page,pageSize:size},context?.signal),placeholderData:keepPreviousData,meta:{live:["orders","kitchen","payments","delivery"],poll:10_000}});
- useCreateDeepLink(initialCreate,canManage&&Boolean(list.data?.channelOptions.length),()=>{setCreateKey(newOperationKey());setCreating(true)});
+ const list=useQuery({queryKey:["orders",debouncedQ,channel,status,page,size,attention],queryFn:context=>listOrders({q:debouncedQ,channel,status,page,pageSize:size,attention},context?.signal),placeholderData:keepPreviousData,meta:{live:["orders","kitchen","payments","delivery","catalog"],poll:10_000,liveThrottle:attention?5_000:undefined}});
+ useCreateDeepLink(initialCreate,canManage&&Boolean(list.data?.channelOptions.length),()=>{setCreateKey(newOperationKey());setCreating(true)},attention?"?attention=true":"");
  const detail=useQuery({queryKey:["order",detailId],queryFn:()=>getOrder(detailId!),enabled:Boolean(detailId),meta:{live:["orders","kitchen","payments","delivery"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000}});
  const invalidate=()=>Promise.all(["orders","order","salon-floor","pos-orders","pos-order","dashboard","kitchen-tickets","order-catalog","order-combo","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]})));
  const create=useMutation({mutationFn:({draft,key}:{draft:ManualOrderDraft;key:string})=>createManualOrder(draft,key),onSuccess:order=>{setCreating(false);setCreateKey("");setChannel(order.channel);setStatus("");setQ("");setPage(1);invalidate();notify({tone:"success",title:"Pedido registrado",message:"El pedido fue enviado a Cocina. Puedes seguir su avance en Pedidos y registrar el cobro en Cobros."})},onError:error=>{void qc.invalidateQueries({queryKey:["order-catalog"]});void qc.invalidateQueries({queryKey:["order-combo"]});notify({tone:"danger",title:"No se pudo registrar el pedido",message:error.message})}});
@@ -52,8 +54,9 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const filteredTotal=Object.values(counts).reduce((a,b)=>a+b,0);
  const tabs=[{value:"",label:"Todos",icon:"receipt" as const,tone:channelTone(""),count:showChannelCounts?filteredTotal:undefined},...channelOptions.map(o=>({value:o.value,label:o.label,icon:channelIcons[o.value]??"receipt",tone:channelTone(o.value),count:showChannelCounts?counts[o.value]??0:undefined}))];
  const pickChannel=(v:string)=>{setChannel(v);setPage(1)};
- const hasActiveFilters=Boolean(q||channel||status);
- const clearFilters=()=>{setQ("");setChannel("");setStatus("");setPage(1)};
+ const pickAttention=(value:boolean)=>{const next=new URLSearchParams(params.toString());if(value)next.set("attention","true");else next.delete("attention");setPage(1);router.replace(`${pathname}${next.size?`?${next}`:""}`,{scroll:false})};
+ const hasActiveFilters=Boolean(q||channel||status||attention);
+ const clearFilters=()=>{setQ("");setChannel("");setStatus("");setPage(1);if(attention)pickAttention(false)};
  const loading=detail.isLoading;
  const closeDetail=()=>setDetailId(null);
  return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}/>
@@ -65,12 +68,13 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
   </div>
   <div className="toolbar">
    <SearchField label="Buscar pedidos" value={q} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar cliente, mesa o teléfono"/>
+   <Button kind="secondary" icon="clock" aria-pressed={attention} onClick={()=>pickAttention(!attention)}>Por atender{attention?" · Por urgencia":""}</Button>
    <Select chip aria-label="Filtrar por estado" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">Todos</option>{(list.data?.statusOptions??[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select>
    {hasActiveFilters&&<Button kind="ghost" icon="close" onClick={clearFilters}>Limpiar filtros</Button>}
   </div>
   {list.isPending?<TableSkeleton columns={columns} label="Cargando pedidos"/>
   :list.isError?<ErrorState title="No pudimos cargar los pedidos" text={list.error.message} onRetry={()=>list.refetch()} retrying={list.isFetching}/>
-  :!items.length?<EmptyState icon={hasActiveFilters?"search":"receipt"} title={hasActiveFilters?"Sin coincidencias":"Aún no hay pedidos"} text={hasActiveFilters?"Prueba con otro canal, estado o término de búsqueda.":"Los pedidos nuevos aparecerán aquí cuando ingresen."} action={hasActiveFilters?<Button kind="secondary" icon="close" onClick={clearFilters}>Limpiar filtros</Button>:undefined}/>
+  :!items.length?<EmptyState icon={attention&&!q&&!channel&&!status?"shoppingBagCheck":hasActiveFilters?"search":"receipt"} title={attention&&!q&&!channel&&!status?"Todo al día":hasActiveFilters?"Sin coincidencias":"Aún no hay pedidos"} text={attention&&!q&&!channel&&!status?"No hay pedidos por atender.":hasActiveFilters?"Prueba con otro canal, estado o término de búsqueda.":"Los pedidos nuevos aparecerán aquí cuando ingresen."} action={hasActiveFilters?<Button kind="secondary" icon="close" onClick={clearFilters}>Limpiar filtros</Button>:undefined}/>
   :<DataTable label="Listado de pedidos" containerClassName="hover-scroll" className="orders-table">
      <thead><tr>{columns.map(column=><th key={column}>{column}</th>)}</tr></thead>
      <tbody>{items.map((o,index)=>{const meta=orderStatus(o.operationalStatus??o.status);const service=serviceChannel(o.channel);const subject=o.tableName||o.customerName||"Pedido";const secondary=o.tableName&&o.customerName?o.customerName:undefined;return <tr className={`orders-row${index%2?" alternate":""}`} key={o.id} onClick={event=>{if(!(event.target as HTMLElement).closest("button,a"))setDetailId(o.id)}}>
@@ -78,6 +82,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
        <span className={"row-icon order-row-icon oc-"+service}><Icon name={channelIcons[service]??"receipt"} size={18}/></span>
        <b>{subject}</b>
        {secondary&&<small>{secondary}</small>}
+       {attention&&o.attention&&<small>{o.attention.label}</small>}
        {service==="salon"&&<small className="order-staff">Mozo: {o.waiterName||"Sin asignar"}</small>}
        {o.origin!=="counter"&&<small className="order-mobile-channel">{channelLabel(service)}{o.channel==="whatsapp"?" · vía WhatsApp":""}</small>}
        {o.origin==="counter"&&<small className="order-mobile-origin">{originLabel(o.origin)}</small>}

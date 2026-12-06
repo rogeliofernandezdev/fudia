@@ -12,12 +12,14 @@ const regional=compile("shared/i18n/regional-format.ts",require);
 const meta=compile("modules/operations/orders/presentation/order-meta.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
 const order={id:"order-1",channel:"delivery",status:"en_camino",operationalStatus:"listo",customerName:"Rogelio",total:"20",createdAt:"2026-11-20T20:00:00Z"};
 const data={items:[order],total:12,channelCounts:{salon:5,recojo:3,delivery:4},channelOptions:[{value:"salon",label:"Salón"},{value:"recojo",label:"Recojo en local"},{value:"delivery",label:"Delivery"}],statusOptions:[{value:"nuevo",label:"Nuevo"},{value:"listo",label:"Por entregar"},{value:"entregado",label:"Entregado"}],currencySymbol:"S/"};
-function mount({response=data,pending=false,error=false,placeholder=false,canManage=true}={}){
+function mount({response=data,pending=false,error=false,placeholder=false,canManage=true,attention=false}={}){
  const state=[],queries=[],mutations=[],requests=[],invalidations=[];let index=0;
+ const navigations=[];let search=new URLSearchParams(attention?"attention=true":"");
  const {OrdersManager}=compile("modules/operations/orders/presentation/orders-manager.tsx",name=>{
   if(name==="react")return{useState:initial=>{const slot=index++;if(!(slot in state))state[slot]=initial;return[state[slot],value=>{state[slot]=typeof value==="function"?value(state[slot]):value}]}};
   if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="next/dynamic")return{default:()=>"ManualOrderDialog"};
+  if(name==="next/navigation")return{usePathname:()=>"/orders",useSearchParams:()=>search,useRouter:()=>({replace:href=>{navigations.push(href);search=new URL(href,"https://example.test").searchParams}})};
   if(name==="@tanstack/react-query")return{keepPreviousData:value=>value,useQueryClient:()=>({invalidateQueries:query=>invalidations.push(query)}),useMutation:options=>{mutations.push(options);return{}},useQuery:options=>{queries.push(options);return options.queryKey[0]==="orders"?{data:response,isPending:pending,isError:error,error:{message:"Sin conexión"},isPlaceholderData:placeholder,isFetching:placeholder,refetch:()=>{}}:{}}};
   if(name==="@/providers/session-context")return{useSession:()=>({can:()=>canManage,location:{country:"PE",timezone:"America/Lima"}})};
   if(name==="@/providers/settings-context")return{useSettings:()=>({currencySymbol:"S/"})};
@@ -35,7 +37,7 @@ function mount({response=data,pending=false,error=false,placeholder=false,canMan
   return require(name);
  });
  const render=()=>{index=0;queries.length=0;mutations.length=0;return nodes(OrdersManager())};
- return{render,state,queries,mutations,requests,invalidations};
+ return{render,state,queries,mutations,requests,invalidations,navigations};
 }
 
 test("Pedidos inicia en Todos y ofrece el catálogo operativo recibido del API",()=>{
@@ -81,4 +83,16 @@ test("Pedidos omite filtros vacíos de la URL y transmite el estado operativo se
  const calls=[];const api=compile("modules/operations/orders/infrastructure/orders-api.ts",name=>name==="@/shared/api/client"?{apiFetch:(...args)=>calls.push(args)}:name==="@/shared/api/idempotency"?{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})}:name==="../domain/manual-order-schema"?{}:require(name));
  const query={q:"",channel:"",status:"",page:1,pageSize:10};api.listOrders(query);let params=new URL(calls[0][0],"https://example.test/").searchParams;assert.equal(params.has("status"),false);assert.equal(params.has("channel"),false);
  const signal={};api.listOrders({...query,channel:"delivery",status:"listo"},signal);params=new URL(calls[1][0],"https://example.test/").searchParams;assert.equal(params.get("status"),"listo");assert.equal(params.get("channel"),"delivery");assert.equal(calls[1][1].signal,signal);
+ api.listOrders({...query,attention:true});params=new URL(calls[2][0],"https://example.test/").searchParams;assert.equal(params.get("attention"),"true");assert.equal(new URL(calls[0][0],"https://example.test/").searchParams.has("attention"),false);
+});
+
+test("Ver todos conserva la cola por urgencia al paginar y permite volver al listado habitual",()=>{
+ const view=mount({attention:true,response:{...data,items:[{...order,attention:{reason:"overdue",label:"Preparación atrasada",since:order.createdAt}}]}});
+ let tree=view.render();view.queries[0].queryFn({});assert.equal(view.requests.at(-1)[0].attention,true);
+ assert.ok(tree.some(node=>node.type==="small"&&node.props.children==="Preparación atrasada"));
+ tree.find(node=>node.type==="Pagination").props.onPage(2);tree=view.render();view.queries[0].queryFn({});
+ assert.equal(view.requests.at(-1)[0].page,2);assert.equal(view.requests.at(-1)[0].attention,true);
+ tree.find(node=>node.type==="Button"&&node.props["aria-pressed"]===true).props.onClick();
+ tree=view.render();view.queries[0].queryFn({});assert.equal(view.requests.at(-1)[0].attention,false);assert.equal(view.requests.at(-1)[0].page,1);assert.equal(view.navigations.at(-1),"/orders");
+ const empty=mount({attention:true,response:{...data,items:[],total:0,channelCounts:{}}}).render();assert.equal(empty.find(node=>node.type==="EmptyState").props.title,"Todo al día");
 });

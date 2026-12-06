@@ -11,6 +11,7 @@ import (
 type Filter struct {
 	Query, Channel, Status string
 	Page, Size             int
+	Attention              bool
 }
 type Page struct {
 	Items    []domain.Order `json:"items"`
@@ -39,6 +40,9 @@ func (a *Orders) List(ctx context.Context, s scope, f Filter) (Page, error) {
 	out.ManualChannelOptions = domain.ManualChannels
 	for i := range out.Items {
 		out.Items[i].OperationalStatus = domain.OperationalOrderStatus(out.Items[i].Status)
+		if attention := out.Items[i].Attention; attention != nil {
+			attention.Label = domain.AttentionLabel(attention.Reason, out.Items[i].Status, out.Items[i].Channel)
+		}
 	}
 	out.StatusOptions = PresentStatusOptions(out.PresentStatuses, f.Status)
 	return out, nil
