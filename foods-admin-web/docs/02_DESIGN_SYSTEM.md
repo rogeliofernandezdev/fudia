@@ -50,7 +50,7 @@ decisión del usuario del 2026-12-04.
 | Menú lateral | Blanco, 260 px (230 px hasta 1100 px; 78 px contraído), borde derecho `line`. Marca en franja de 70 px con línea inferior: `fud` en `ink-950` y `IA` en `primary-600`, Plus Jakarta 22 / 800. Grupos en mayúsculas 10 / 700 `ink-300` con espaciado 0,12 em. Opción 14 / 500 `ink-600`, 10 × 12 px de relleno, icono de 18 px; hover `cloud-100`; activa en `--primary-gradient` con texto blanco y halo |
 | Barra superior | Blanca, 70 px (64 px hasta 820 px), línea inferior `line`, relleno lateral 24 px. Buscador de 42 px sobre `cloud-100` con radio 12 px; campana, selector de local y menú de apertura en mosaicos `cloud-100` de 44 px (área táctil mínima) |
 | Menú de perfil | Referencia [Dinely](https://demo.mycreativetemplates.com/dinely/orders-list.html): opción sobre blanco, hover sutil `cloud-25` (`#F8FAFC`), texto de acción `primary-700` e iconos neutros `ink-400`. Solo con puntero fino; foco de teclado con el mismo fondo y contorno global visible |
-| Encabezado de página | `PageHeader`: título 22 / 800 y, debajo, la ruta `Inicio › grupo del menú › página` en 13 px (`PageBreadcrumb`, alimentada por el shell con `PageTrailProvider`); la última miga en `primary-600`. Acciones a la derecha, centradas verticalmente |
+| Encabezado de página | `PageHeader`: título 22 / 800 y descripción opcional debajo. Sin ruta `Inicio › grupo › página` (retirada por decisión del usuario, 2026-12-05): repetía el menú y el título sin ofrecer navegación útil. Acciones a la derecha, centradas verticalmente |
 | Botones | 13 / 600, radio 10 px en escritorio y píldora en móvil (≤600 px). Primario en degradado naranja; secundario y neutro en contorno `line` con texto `ink-600` |
 | Tablas | Cabecera `cloud-25` `#F8FAFC` con texto `ink-600` 12 / 700 en mayúsculas (0,06 em) y línea inferior; filas de 52 px (56 px en táctil), celdas con 16 px laterales y separador inferior `line` |
 | Pestañas | Subrayadas: pista con línea inferior `line`, opción 13 / 600 `ink-400`, activa en `primary-600` con barra de 2 px, siempre visible completa en toda pestaña activa (2026-12-05): la línea gris es una sombra interior de la pista (`box-shadow: inset`), no un borde, para que el desplazamiento horizontal no recorte la mitad de la barra. Sin icono visible. Contador en píldora 11 / 700 con tinte `ink-600` al 10 % (2026-12-05: `cloud-100` no se distinguía del fondo `cloud-50` y el número parecía suelto); con `tone` el contador toma el tinte suave de su familia |
@@ -2429,16 +2429,23 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   etiqueta 13 / 600 `ink-950` y pista 40 × 24 (`primary-600` encendida) con
   perilla de 20 px, como el panel de reparto; hover `cloud-50`. Los pagos Yape
   y Plin conservan su sonido.
-- Aviso emergente (2026-11-04, posición y pulido 2026-11-14): solo cuando llega
+- Aviso emergente (2026-11-04, pulido Dinely 2026-12-05): solo cuando llega
   un aviso nuevo con la campana cerrada, **arriba a la derecha**, 12 px bajo la
   barra superior y junto a la campana que lo originó (380 px; en móvil a todo el
   ancho con margen de 16 px, a la altura del popover), por encima de los modales
   (`--z-toast`). Todo el aviso es un botón que abre el detalle igual que en la
-  lista (presión `--press-scale`); la X lo descarta. Título en una línea con su
-  antigüedad («Ahora») a la derecha, detalle en máximo dos líneas y, si llegan
-  varios, «y N avisos más» en `primary-700`. Entra desde arriba
+  lista (presión `--press-scale`); la X lo descarta. Superficie blanca continua,
+  borde neutro `line`, radio 16 y sombra `--elevation-3`; el hover tiñe la tarjeta
+  completa de `cloud-25`, sin borde naranja ni columna separada para el cierre.
+  Círculo semántico compartido de 38 px, separación de 12 px y relleno de 16 px.
+  Título Plus Jakarta Sans 14 / 700 y detalle 12 px `ink-600`, ambos de hasta dos
+  líneas; debajo, antigüedad 11 / 500 `ink-400`, contador de avisos adicionales
+  en píldora gris y flecha de navegación `primary-700`. El cierre es neutro y
+  tiene un área de 44 × 44 px en todos los tamaños, con espacio reservado en el
+  contenido. Entra desde arriba
   (`--duration-slow`, `--easing-out`) y sale hacia arriba más rápido
-  (`--duration-fast`). Una barra fina del color del tono del aviso muestra los 8 s restantes;
+  (`--duration-fast`). Una barra de 2 px del color del tono, con extremos redondeados,
+  márgenes laterales de 16 px y 8 px al borde inferior, muestra los 8 s restantes;
   el tiempo y la barra se detienen al señalarlo, enfocarlo o con la pestaña
   oculta, y continúan donde quedaron. Un aviso nuevo reemplaza al visible y
   reinicia entrada y tiempo. Sin botón «Ver»; el móvil vibra
@@ -3078,8 +3085,7 @@ estructura anterior (indicadores + columna lateral fija). Valores medidos con
 código. Orden de arriba abajo:
 
 1. **Cabecera** (apertura de la portada Dinely, 2026-12-05). «Hola, {nombre}» sin
-   la ruta de navegación (`PageHeader breadcrumb={false}`: el Dashboard es la
-   portada y la ruta no orienta) y, debajo, la base de comparación dicha una
+   ruta de navegación, como el resto de encabezados, y, debajo, la base de comparación dicha una
    sola vez («Comparado con el miércoles pasado a esta hora», «… los 7 días
    anteriores»; sin base no hay texto). El local no se repite: ya está en la barra
    superior. A la derecha, dos acciones contiguas: el **periodo** (botón

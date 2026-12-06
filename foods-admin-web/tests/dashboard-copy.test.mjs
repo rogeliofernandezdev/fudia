@@ -203,8 +203,6 @@ test("dashboard ofrece accesos rápidos, nuevo pedido y pedidos recientes según
  const newOrder=nodes=>nodes.find(node=>node.type==="Link"&&node.props?.href==="/orders?new=1");
  assert.equal(newOrder(view)?.props.className,"button primary","Nuevo pedido, en la cabecera, abre el alta en Pedidos");
  assert.equal(view.some(node=>/dash-export/.test(node.props?.className??"")),false,"Sin Exportar en la cabecera");
- const header=view.find(node=>node.type==="PageHeader");
- assert.equal(header.props.breadcrumb,false,"El Dashboard no muestra la ruta Inicio › Control › Dashboard");
  assert.equal(view.filter(node=>node.type==="RecentOrders").length,1);
  const readOnly=render(base);
  assert.equal(newOrder(readOnly),undefined,"Sin orders.manage no hay Nuevo pedido");

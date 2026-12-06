@@ -54,24 +54,24 @@
 .notification-loading>div{display:grid;grid-template-columns:var(--size-38) minmax(0,1fr);gap:var(--space-3);align-items:center}
 .notification-loading span{display:grid;gap:var(--space-1-5)}
 .notification-state{margin:var(--space-4)}
-/* Aviso emergente: llega arriba a la derecha, bajo la barra superior y junto a la campana que lo originó; tocarlo abre el detalle (como en la lista),
-   la X lo descarta y se retira a los 8 s. La barra inferior a ancho completo sigue el tono del aviso y se detiene al señalarlo, enfocarlo o con la pestaña oculta.
-   Entra y sale por arriba (salida más corta que la entrada). */
-.notification-toast{position:fixed;top:calc(var(--size-64) + var(--space-3));right:var(--space-6);z-index:var(--z-toast);width:min(var(--size-380),calc(100vw - var(--space-8)));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:var(--space-0-5);border:var(--stroke-1) solid var(--line-strong);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-4);overflow:hidden;transform-origin:top center;transition:var(--transition-surface);animation:notification-toast-in var(--duration-slow) var(--easing-out) both}
+/* Aviso Dinely: una superficie blanca continua, círculo semántico compartido y cierre de 44 px integrado.
+   La barra fina e insetada conserva el tono y la pausa del aviso sin competir con el contenido.
+   Tocar abre el detalle; la X descarta. Entra y sale por arriba, y se retira a los 8 s. */
+.notification-toast{position:fixed;top:calc(var(--size-64) + var(--space-3));right:var(--space-6);z-index:var(--z-toast);width:min(var(--size-380),calc(100vw - var(--space-8)));border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-3);overflow:hidden;transform-origin:top center;transition:var(--transition-surface);animation:notification-toast-in var(--duration-slow) var(--easing-out) both}
 .notification-toast[data-leaving=true]{pointer-events:none;animation:notification-toast-out var(--duration-fast) var(--easing-out) both}
-.notification-toast-main{display:grid;grid-template-columns:var(--size-38) minmax(0,1fr);align-items:start;gap:var(--space-3);min-width:0;min-height:var(--size-64);padding:var(--space-3-5) var(--space-2) var(--space-4) var(--space-3-5);border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;transition:background-color var(--duration-fast) var(--easing-out),var(--transition-press)}
+.notification-toast-main{display:grid;grid-template-columns:var(--size-38) minmax(0,1fr);align-items:start;gap:var(--space-3);width:100%;min-width:0;min-height:var(--size-64);padding:var(--space-4) var(--size-56) var(--space-6) var(--space-4);border:0;border-radius:inherit;background:transparent;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:var(--transition-press)}
 .notification-toast-main:active{transform:scale(var(--press-scale))}
-.notification-toast-main:focus-visible{outline:0;box-shadow:var(--ring-focus)}
+.notification-toast-main:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:calc(var(--stroke-2) * -1)}
 .notification-toast-copy{display:grid;gap:var(--space-1);min-width:0}
 .notification-toast-title{display:flex;align-items:baseline;gap:var(--space-2);min-width:0}
-.notification-toast-title b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink-950);font-size:var(--font-size-base);font-weight:var(--weight-bold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
+.notification-toast-title b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink-950);font-family:var(--font-display);font-size:var(--font-size-base);font-weight:var(--weight-bold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
 .notification-toast-copy small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink-600);font-size:var(--font-size-xs);line-height:var(--line-height-snug);overflow-wrap:anywhere}
-.notification-toast-meta{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-0-5);min-width:0}
-.notification-toast-meta time{color:var(--ink-500);font-size:var(--font-size-2xs);font-weight:var(--weight-semibold)}
-.notification-toast-meta em{padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);background:var(--primary-50);color:var(--primary-700);font-size:var(--font-size-2xs);font-style:normal;font-weight:var(--weight-bold);line-height:var(--line-height-tight);white-space:nowrap}
-.notification-toast-arrow{margin-left:auto;flex:none;color:var(--ink-400);transition:color var(--duration-fast) var(--easing-out),transform var(--duration-fast) var(--easing-out)}
-.notification-toast .notification-toast-close{width:var(--size-36);height:var(--size-36);margin:var(--space-2) var(--space-2) 0 0;border-color:transparent;border-radius:var(--radius-pill);background:transparent;color:var(--ink-500)}
-.notification-toast-track{position:absolute;left:0;right:0;bottom:0;height:var(--size-3);background:var(--cloud-100);pointer-events:none;overflow:hidden}
+.notification-toast-meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);margin-top:var(--space-1);min-width:0}
+.notification-toast-meta time{color:var(--ink-400);font-size:var(--font-size-badge);font-weight:var(--weight-medium)}
+.notification-toast-meta em{padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);background:var(--cloud-100);color:var(--ink-600);font-size:var(--font-size-badge);font-style:normal;font-weight:var(--weight-semibold);line-height:var(--line-height-tight);white-space:nowrap}
+.notification-toast-arrow{margin-left:auto;flex:none;color:var(--primary-700);transition:transform var(--duration-fast) var(--easing-out)}
+.notification-toast .notification-toast-close{position:absolute;top:var(--space-2);right:var(--space-2);width:var(--size-44);min-width:var(--size-44);height:var(--size-44);margin:0;border-color:transparent;border-radius:var(--radius-tile);background:transparent;color:var(--ink-400);touch-action:manipulation}
+.notification-toast-track{position:absolute;left:var(--space-4);right:var(--space-4);bottom:var(--space-2);height:var(--size-2);border-radius:var(--radius-pill);background:var(--cloud-100);pointer-events:none;overflow:hidden}
 .notification-toast-timer{display:block;width:100%;height:100%;background:var(--brand-600);transform-origin:left center;animation:notification-toast-timer linear both}
 .notification-toast[data-tone=purple] .notification-toast-timer{background:var(--purple-600)}
 .notification-toast[data-tone=warning] .notification-toast-timer{background:var(--warning-500)}
@@ -80,9 +80,8 @@
 .notification-toast[data-tone=violet] .notification-toast-timer{background:var(--digital-500)}
 .notification-toast[data-paused=true] .notification-toast-timer{animation-play-state:paused}
 @media (hover:hover) and (pointer:fine){
- .notification-toast:hover{border-color:var(--primary-200)}
- .notification-toast-main:hover{background:var(--cloud-25)}
- .notification-toast-main:hover .notification-toast-arrow{color:var(--primary-600);transform:translateX(var(--space-0-5))}
+ .notification-toast:has(.notification-toast-main:hover){background:var(--cloud-25)}
+ .notification-toast-main:hover .notification-toast-arrow{transform:translateX(var(--space-0-5))}
  .notification-toast .notification-toast-close:hover{background:var(--cloud-100);color:var(--ink-800)}
 }
 @keyframes notification-popover-in{from{opacity:0;transform:translateY(var(--space-2))}}
@@ -93,6 +92,5 @@
  .notification-popover{position:fixed;top:var(--size-70);left:var(--space-4);right:var(--space-4);width:auto;max-height:calc(100dvh - var(--size-84));border-radius:var(--radius-sheet)}
  .notification-read-all{min-height:var(--size-44)}
  .notification-toast{top:var(--size-70);left:var(--space-4);right:var(--space-4);width:auto}
- .notification-toast .notification-toast-close{width:var(--size-44);height:var(--size-44);margin:var(--space-1-5) var(--space-1-5) 0 0}
 }
 @media (prefers-reduced-motion:reduce){.notification-sound>i,.notification-sound>i::after,.notification-popover,.notification-trigger,.notification-item,.notification-toast-main,.notification-toast-arrow,.notification-toast[data-leaving=true],.notification-toast{animation:none;transition:none}.notification-toast-track,.notification-toast-timer{display:none}}

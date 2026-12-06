@@ -11,7 +11,7 @@ const read=file=>readFileSync(new URL(file,root),"utf8");
 const exports={};
 vm.runInNewContext(ts.transpileModule(read("src/design-system/page-header.tsx"),{
   compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
-}).outputText,{exports,require:name=>name.endsWith(".css")?{}:name==="@/design-system/icons"?{Icon:"Icon"}:name==="./page-trail"?{PageBreadcrumb:"PageBreadcrumb"}:require(name)});
+}).outputText,{exports,require:name=>name.endsWith(".css")?{}:name==="@/design-system/icons"?{Icon:"Icon"}:require(name)});
 
 function nodes(tree){
   const result=[];

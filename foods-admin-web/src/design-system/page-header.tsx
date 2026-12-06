@@ -3,7 +3,6 @@ import "./styles/pagination.css";
 import Link from "next/link";
 import {ButtonHTMLAttributes,forwardRef,InputHTMLAttributes,SelectHTMLAttributes,TextareaHTMLAttributes,type ReactNode} from "react";
 import {Icon,type IconName,type IconSize} from "@/design-system/icons";
-import {PageBreadcrumb} from "./page-trail";
 
 /**
  * primary: una sola acción dominante por superficie · secondary: alternativa, Reintentar, Limpiar filtros ·
@@ -54,17 +53,15 @@ export const Select=forwardRef<HTMLSelectElement,SelectHTMLAttributes<HTMLSelect
 });
 export const Textarea=forwardRef<HTMLTextAreaElement,TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({className="",...props},ref){return <textarea ref={ref} className={`ds-textarea ${className}`.trim()} {...props}/>});
 /**
- * Encabezado de página (Dinely): título y, debajo, la ruta Inicio › grupo del menú › página.
+ * Encabezado de página (Dinely): título y descripción opcional, sin ruta de navegación redundante.
  * `back` enlaza a la ruta padre, `meta` muestra un estado junto al título y `action` admite una acción
  * primaria y, como máximo, una secundaria. Los filtros nunca van en el encabezado.
  */
-/** `breadcrumb={false}`: páginas de inicio (Dashboard) que no muestran la ruta Inicio › Grupo › Página. */
-export function PageHeader({title,description,action,back,meta,breadcrumb=true}:{title:string;description?:ReactNode;action?:ReactNode;back?:{href:string;label:string};meta?:ReactNode;breadcrumb?:boolean}){
+export function PageHeader({title,description,action,back,meta}:{title:string;description?:ReactNode;action?:ReactNode;back?:{href:string;label:string};meta?:ReactNode}){
  return <header className="page-header">
   <div className="page-header-copy">
    {back&&<Link className="page-header-back" href={back.href}><Icon name="chevronLeft" size={16}/>{back.label}</Link>}
    <div className="page-header-title"><h1>{title}</h1>{meta}</div>
-   {breadcrumb&&<PageBreadcrumb title={title}/>}
    {description&&<p>{description}</p>}
   </div>
   {action&&<div className="page-header-actions">{action}</div>}

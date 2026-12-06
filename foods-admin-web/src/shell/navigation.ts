@@ -71,9 +71,3 @@ export function navigationItemForPath(path:string){
     .sort((a,b)=>b.href.length-a.href.length)
     .find(item=>path===item.href||path.startsWith(item.href+"/"));
 }
-
-/** Grupo del menú que contiene la ruta: alimenta la ruta de navegación de `PageHeader`. */
-export function navigationGroupForPath(path:string){
-  const item=navigationItemForPath(path);
-  return item?navigationGroups.find(group=>group.items.includes(item)):undefined;
-}

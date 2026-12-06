@@ -40,13 +40,9 @@ p{text-wrap:pretty}
 .icon-button i{position:absolute;top:var(--space-2);right:var(--space-2-5);width:var(--size-7);height:var(--size-7);border:var(--stroke-2) solid var(--surface);border-radius:var(--radius-pill);background:var(--digital-500)}
 .content{max-width:var(--size-1450);margin:auto;padding:var(--space-7) var(--space-7) var(--space-16)}
 
-/* Encabezado de página (Dinely): título 22/800, ruta de navegación debajo y acciones a la derecha */
+/* Encabezado de página (Dinely): título 22/800, descripción opcional y acciones a la derecha */
 .page-header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3-5);margin-bottom:var(--space-6)}
 .page-header-copy{display:grid;gap:var(--space-1);min-width:0}
-.page-breadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1-5);margin:0;padding:0;list-style:none;color:var(--ink-700);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
-.page-breadcrumb li{display:inline-flex;align-items:center;gap:var(--space-1-5);min-width:0}
-.page-breadcrumb svg{flex:none;color:var(--ink-300)}
-.page-breadcrumb [aria-current=page]{color:var(--primary-600)}
 .page-header-back{display:inline-flex;align-items:center;gap:var(--space-1);width:max-content;margin-bottom:var(--space-1);color:var(--ink-500);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);transition:color var(--duration-fast)}
 .page-header-title{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
 .page-header h1{margin:0;color:var(--ink-950);font-size:var(--font-size-xl);font-weight:var(--weight-heavy);letter-spacing:var(--letter-spacing-snug);line-height:var(--line-height-tight)}

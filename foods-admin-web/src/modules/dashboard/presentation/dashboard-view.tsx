@@ -75,7 +75,7 @@ export function DashboardView(){
   const canCreateOrder=Boolean(session.can?.("orders.manage"))&&canOpen(pageRoutes.orders);
   // Cabecera de la portada Dinely: periodo y Nuevo pedido, sin ruta de navegación (es la página de inicio).
   // La base de comparación se dice una sola vez, debajo del título.
-  const header=(comparison?:string)=><PageHeader title={`Hola, ${firstName}`} breadcrumb={false} description={comparison?`Comparado con ${comparison}`:undefined} action={<>
+  const header=(comparison?:string)=><PageHeader title={`Hola, ${firstName}`} description={comparison?`Comparado con ${comparison}`:undefined} action={<>
     <DashboardPeriodMenu periods={periods} value={period} onChange={setPeriod}/>
     {canCreateOrder&&<Link href={`${pageRoutes.orders}?new=1`} className="button primary"><Icon name="plus" size={18}/><span>Nuevo pedido</span></Link>}
   </>}/>;
