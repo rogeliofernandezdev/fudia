@@ -58,3 +58,42 @@ test("recetas, disponibilidad, kardex e informes integran el flujo por lote", ()
   assert.ok(reportTables.includes('label="Merma de cocina"'));
   assert.ok(reportTables.includes('label="Consumo de personal"'));
 });
+
+test("los resúmenes de lotes usan SummaryTiles: stock verde (rojo si no alcanza), costos celeste y naranja; destinos de cierre sin color", () => {
+  const page = read("src/modules/menu/preparations/presentation/preparations-page.tsx");
+  const css = read("src/modules/menu/preparations/presentation/preparations.css");
+  assert.match(page, /<SummaryTiles label="Resumen del lote" items=/);
+  assert.match(page, /tone:exceedsStock\|\|selected\.maxPreparable===0\?"danger":"brand"/);
+  assert.match(page, /label:"Costo por porción",value:money\(selected\.estimatedUnitCost\),icon:"tag",tone:"sky"/);
+  assert.match(page, /label:"Costo del lote",value:money\(estimatedTotal\),icon:"cash",tone:"primary"/);
+  assert.match(page, /<SummaryTiles label="Resumen del lote por cerrar" items=/);
+  assert.match(page, /label:"Porciones por cerrar".*icon:"hourglass",tone:"primary"/);
+  assert.doesNotMatch(page, /prep-preview|prep-close-hero/, "sin franjas grises propias");
+  assert.doesNotMatch(css, /prep-preview|prep-close-hero/);
+  assert.doesNotMatch(css, /prep-close-card/, "los destinos del sobrante son campos normales, sin tarjeta tintada");
+  assert.equal((page.match(/className="prep-close-field"/g) || []).length, 3);
+  assert.match(page, /<ChoiceGroup name="prep-close-target" label="Asignación rápida" appearance="radio" value=\{quickTarget\}/, "asignación rápida como selección única");
+  assert.doesNotMatch(page, /prep-quick-actions|onClick=\{\(\)=>assignAll/, "sin botones de asignación");
+  assert.doesNotMatch(css, /\.prep-close-field[^{]*\{[^}]*(background|border:)/, "sin fondo ni borde propio");
+});
+
+test("SummaryTiles: tarjeta tintada por tono, icono suave y etiqueta de una línea", () => {
+  const css = read("src/design-system/styles/summary-tiles.css");
+  const tsx = read("src/design-system/summary-tiles.tsx");
+  assert.match(tsx, /<IconTile name=\{item\.icon\} tone=\{item\.tone\} size="sm"\/>/);
+  assert.match(css, /\.summary-tile dt\{[^}]*white-space:nowrap/);
+  for (const tone of ["primary", "brand", "sky", "danger", "warning", "indigo", "purple", "neutral"]) assert.ok(css.includes(`.summary-tile.tone-${tone}{`), tone);
+  assert.match(css, /@media\(width<=680px\)\{\.summary-tiles\{grid-auto-flow:row\}\}/);
+  assert.ok(read("src/design-system/index.ts").includes('export {SummaryTiles, type SummaryTile, type SummaryTileTone} from "./summary-tiles";'));
+});
+
+test("ChoiceGroup radio: cuadro con check circular naranja, a todo el ancho y 44 px", () => {
+  const tsx = read("src/design-system/form-section.tsx");
+  const css = read("src/design-system/styles/form-section.css");
+  assert.ok(tsx.includes('appearance==="radio"&&<i className="choice-radio" aria-hidden="true"><Icon name="check" size={14}/></i>'));
+  assert.match(css, /\.choice-group\.is-radio\{display:grid;grid-auto-columns:minmax\(0,1fr\);grid-auto-flow:column;/, "a todo el ancho");
+  assert.match(css, /\.choice-group\.is-radio \.choice-option\{[^}]*min-height:var\(--size-44\)/);
+  assert.doesNotMatch(css, /\.choice-group\.is-radio \.choice-option\{[^}]*border:0/, "conserva el cuadro");
+  assert.match(css, /\.choice-radio\{[^}]*width:var\(--size-20\);height:var\(--size-20\)/);
+  assert.match(css, /\.choice-option:has\(input:checked\) \.choice-radio\{border-color:var\(--primary-600\);background:var\(--primary-600\);color:var\(--surface\)\}/, "check blanco sobre círculo naranja");
+});

@@ -1,24 +1,71 @@
 "use client";
 import {useEffect} from "react";
-import {useQueryClient,type QueryClient} from "@tanstack/react-query";
+import {useQueryClient,type Query,type QueryClient} from "@tanstack/react-query";
 import {useSession} from "@/providers/session-context";
-import {matchesLiveTopics,setLiveConnected} from "./live-state";
+import {liveThrottleWait,matchesLiveTopics,needsLiveResync,setLiveConnected} from "./live-state";
 import {openEventStream} from "./event-stream";
 
 const EVENTS_URL="/api/admin/events";
 
-function refreshLive(client:QueryClient,topics?:ReadonlySet<string>){
+type Deferred=Map<string,ReturnType<typeof setTimeout>>;
+
+/** Pestaña oculta (otra pestaña, ventana minimizada o pantalla bloqueada). */
+const isHidden=()=>typeof document!=="undefined"&&document.hidden;
+
+/**
+ * Con la pestaña oculta nadie mira la pantalla: el aviso solo marca la consulta
+ * como desactualizada (`refetchType:"none"`) y se relee una vez al volver. Las
+ * alertas con sonido (`meta.liveWhileHidden`) se releen siempre.
+ */
+const refetchType=()=>isHidden()?"none" as const:"active" as const;
+
+/**
+ * Relee las consultas en vivo afectadas. `resync` (al conectar) omite las recién
+ * cargadas. Una consulta con `liveThrottle` y dato reciente no se relee al momento:
+ * queda una sola relectura pendiente para cuando se cumpla el plazo, por muchos
+ * avisos que lleguen mientras tanto. Con la pestaña oculta solo se releen las
+ * alertas con sonido; el resto queda marcado para cuando se vuelva.
+ */
+function refreshLive(client:QueryClient,deferred:Deferred,topics?:ReadonlySet<string>,resync=false){
+  const now=Date.now();
+  const hidden=isHidden();
+  const later:Query[]=[];
+  const affected=(query:Query)=>matchesLiveTopics(query,topics)&&(!resync||needsLiveResync(query,now));
   // cancelRefetch:false reutiliza una lectura en curso (por ejemplo, la que lanzó
   // la propia mutación) en vez de cancelarla y repetirla.
-  void client.invalidateQueries({predicate:query=>matchesLiveTopics(query,topics)},{cancelRefetch:false});
+  if(hidden){
+    void client.invalidateQueries({predicate:query=>affected(query)&&!query.meta?.liveWhileHidden,refetchType:"none"},{cancelRefetch:false});
+    void client.invalidateQueries({predicate:query=>affected(query)&&Boolean(query.meta?.liveWhileHidden)},{cancelRefetch:false});
+    return;
+  }
+  void client.invalidateQueries({predicate:query=>{
+    if(!affected(query))return false;
+    if(liveThrottleWait(query,now)>0){later.push(query);return false}
+    return true;
+  }},{cancelRefetch:false});
+  for(const query of later){
+    if(deferred.has(query.queryHash))continue;
+    deferred.set(query.queryHash,setTimeout(()=>{
+      deferred.delete(query.queryHash);
+      void client.invalidateQueries({queryKey:query.queryKey,exact:true,refetchType:refetchType()},{cancelRefetch:false});
+    },liveThrottleWait(query,now)));
+  }
+}
+
+/** Al volver a la pestaña: una sola relectura de lo que quedó desactualizado mientras estuvo oculta. */
+function resumeLive(client:QueryClient){
+  if(isHidden())return;
+  void client.invalidateQueries({predicate:query=>query.state.isInvalidated&&matchesLiveTopics(query)},{cancelRefetch:false});
 }
 
 /**
  * Abre el canal en vivo del local de la sesión: una sola conexión por empresa y
  * local, que se cierra al cerrar sesión o cambiar de local. Cada evento `change`
- * refresca solo las consultas que declararon esos temas en `meta.live`. Al
- * conectar o perder el canal se refrescan todas las consultas en vivo: así cambian
- * de intervalo al momento y recuperan lo que pudo cambiar mientras no había canal.
+ * refresca solo las consultas que declararon esos temas en `meta.live` (las
+ * pesadas, agrupadas con `liveThrottle`). Al perder el canal se refrescan todas las
+ * consultas en vivo para pasar a su intervalo normal; al conectarlo, solo las que
+ * tienen datos de más de `LIVE_RESYNC_GRACE_MS`, para no repetir lo recién cargado.
+ * Con la pestaña oculta los avisos solo marcan; al volver se relee una vez.
  * Reintentos, vigilancia del latido y reanudación: `openEventStream`.
  */
 export function LiveUpdates(){
@@ -27,16 +74,22 @@ export function LiveUpdates(){
   const scope=organization&&location?`${organization.id}:${location.id}`:"";
   useEffect(()=>{
     if(!scope||typeof EventSource==="undefined")return;
+    const deferred:Deferred=new Map();
     const close=openEventStream(EVENTS_URL,{
       events:{change:data=>{
         try{
           const topics=(JSON.parse(data) as {topics?:string[]}).topics??[];
-          if(topics.length)refreshLive(client,new Set(topics));
+          if(topics.length)refreshLive(client,deferred,new Set(topics));
         }catch{/* Un evento ilegible se ignora: la consulta de respaldo lo cubre. */}
       }},
-      onConnected:connected=>{setLiveConnected(connected);refreshLive(client)},
+      onConnected:connected=>{setLiveConnected(connected);refreshLive(client,deferred,undefined,connected)},
     });
-    return ()=>{close();setLiveConnected(false)};
+    const onVisibility=()=>resumeLive(client);
+    if(typeof document!=="undefined")document.addEventListener("visibilitychange",onVisibility);
+    return ()=>{
+      close();setLiveConnected(false);deferred.forEach(clearTimeout);deferred.clear();
+      if(typeof document!=="undefined")document.removeEventListener("visibilitychange",onVisibility);
+    };
   },[client,scope]);
   return null;
 }

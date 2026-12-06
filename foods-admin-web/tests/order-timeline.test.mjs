@@ -23,4 +23,8 @@ test("delivery no muestra cierre de cuenta y un pedido cancelado corta el seguim
  assert.deepEqual(steps(delivery),["done:Pedido registrado","current:Por entregar","current:Pago parcial","pending:Pedido completado"]);
  const cancelled=renderDetail({order:{...exampleOrder,status:"cancelado"}});
  assert.deepEqual(steps(cancelled),["done:Pedido registrado","done:Pedido cancelado"]);
+ // Como Dinely (2026-12-05): cumplido en verde y cancelado en rojo, para que no se confundan con el naranja de acción.
+ const tones=html=>[...html.matchAll(/<li class="is-(?:done|current|pending)"><span class="icon-tile tone-([a-z]+)/g)].map(match=>match[1]);
+ assert.deepEqual(tones(cancelled),["brand","danger"],"registrado verde y cancelado rojo");
+ assert.deepEqual(tones(delivery),["brand","purple","brand","neutral"],"el hito en curso conserva el color de su estado; pendiente en gris");
 });

@@ -2,10 +2,10 @@
 import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import "./expenses.css";
-import {useState,type ReactNode} from "react";
-import {useForm} from "react-hook-form";
+import {useEffect,useState,type ReactNode} from "react";
+import {Controller,useForm} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,Input,Pagination,RowActionButton,SearchField,Select,Status,TableSkeleton,Textarea,ModalHeader,ModalFooter,FormSection,ChoiceGroup,type IconName,DetailHero,DetailContact,DetailFacts} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,Input,Pagination,RowActionButton,SearchField,Select,Status,TableSkeleton,Textarea,ModalHeader,ModalFooter,FormSection,Modal,ModalForm,ModalBody,ModalCancel,MoneyInput,Skeleton,DetailHero,DetailContact,DetailFacts} from "@/design-system";
 import {useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
@@ -13,7 +13,8 @@ import {newOperationKey} from "@/shared/api/idempotency";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import type {Expense,ExpenseCategory,ExpenseDraft,ExpensePaymentMethod,ExpenseTab} from "../domain/expense";
 import {expenseResolver} from "../domain/expense-schema";
-import {createExpense,listExpenseCategories,listExpenses,saveExpenseCategory,setExpenseCategoryActive,voidExpense} from "../infrastructure/expenses-api";
+import {PaymentMethodPicker,type PaymentMethodOption} from "@/modules/operations/pos";
+import {createExpense,listExpenseCategories,listExpensePaymentMethods,listExpenses,saveExpenseCategory,setExpenseCategoryActive,voidExpense} from "../infrastructure/expenses-api";
 
 function todayLocal(){const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 const emptyDraft=(paymentMethod=""):ExpenseDraft=>({categoryId:"",description:"",amount:"",paymentMethod,businessDate:todayLocal(),reference:"",notes:""});
@@ -35,6 +36,7 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
  const[tab,setTab]=useState<ExpenseTab>("expenses");const[q,setQ]=useState("");const debouncedQ=useDebouncedValue(q);const[status,setStatus]=useState("");const[categoryId,setCategoryId]=useState("");const[from,setFrom]=useState("");const[to,setTo]=useState("");const[page,setPage]=useState(1);const[size,setSize]=useState(10);
  const[draft,setDraft]=useState<ExpenseDraft|null>(null);const[detail,setDetail]=useState<Expense|null>(null);const[voidTarget,setVoidTarget]=useState<Expense|null>(null);const[categoryDraft,setCategoryDraft]=useState<ExpenseCategory|null|{id:"";name:string;active:true}>(null);const[categoryTarget,setCategoryTarget]=useState<ExpenseCategory|null>(null);
  const expenseList=useQuery({queryKey:["expenses",debouncedQ,categoryId,status,from,to,page,size],queryFn:()=>listExpenses({q:debouncedQ,categoryId,status,from,to,page,pageSize:size}),enabled:tab==="expenses"});
+ const methods=useQuery({queryKey:["payment-methods","expenses"],queryFn:listExpensePaymentMethods,staleTime:30000,enabled:Boolean(draft)});
  const categories=useQuery({queryKey:["expense-categories","lookup"],queryFn:()=>listExpenseCategories({page:1,pageSize:100}),staleTime:30000});
  const categoryList=useQuery({queryKey:["expense-categories",debouncedQ,status,page,size],queryFn:()=>listExpenseCategories({q:debouncedQ,status,page,pageSize:size}),enabled:tab==="categories"});
  const create=useMutation({mutationFn:({draft,key}:{draft:ExpenseDraft;key:string})=>createExpense(draft,key),onSuccess:item=>{setDraft(null);void qc.invalidateQueries({queryKey:["expenses"]});notify({tone:"success",title:"Gasto registrado",message:item.description+" quedó registrado por "+money(item.amount)+"."})},onError:error=>notify({tone:"danger",title:"No se pudo registrar el gasto",message:error.message})});
@@ -42,9 +44,9 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
  const voidMutation=useMutation({mutationFn:(input:{id:string;reason:string})=>voidExpense(input.id,input.reason,intents.keyFor(`void:${input.id}`)),onSuccess:(item,input)=>{intents.settle(`void:${input.id}`);setVoidTarget(null);setDetail(item);void qc.invalidateQueries({queryKey:["expenses"]});notify({tone:"success",title:"Gasto anulado",message:"El registro se conserva con el motivo de anulación."})},onError:error=>notify({tone:"danger",title:"No se pudo anular el gasto",message:error.message})});
  const saveCategory=useMutation({mutationFn:saveExpenseCategory,onSuccess:()=>{setCategoryDraft(null);void qc.invalidateQueries({queryKey:["expense-categories"]});notify({tone:"success",title:"Categoría guardada",message:"El catálogo de gastos quedó actualizado."})},onError:error=>notify({tone:"danger",title:"No se pudo guardar la categoría",message:error.message})});
  const categoryStatus=useMutation({mutationFn:(category:ExpenseCategory)=>setExpenseCategoryActive(category.id,!category.active),onSuccess:()=>{setCategoryTarget(null);void qc.invalidateQueries({queryKey:["expense-categories"]});notify({tone:"success",title:"Estado actualizado",message:"La categoría conserva su historial."})},onError:error=>notify({tone:"danger",title:"No se pudo actualizar la categoría",message:error.message})});
- const activeCategories=(categories.data?.items??[]).filter(item=>item.active);const paymentOptions=expenseList.data?.paymentMethodOptions??[];const cashMethods=expenseList.data?.cashPaymentMethods??[];const formPaymentOptions=paymentOptions.filter(option=>!cashMethods.includes(option.value));const items=expenseList.data?.items??[];const categoryItems=categoryList.data?.items??[];
+ const activeCategories=(categories.data?.items??[]).filter(item=>item.active);const paymentOptions=expenseList.data?.paymentMethodOptions??[];const items=expenseList.data?.items??[];const categoryItems=categoryList.data?.items??[];
  function changeTab(next:ExpenseTab){setTab(next);setQ("");setStatus("");setCategoryId("");setFrom("");setTo("");setPage(1)}
- const expenseFiltered=Boolean(q||categoryId||status||from||to);const categoryFiltered=Boolean(q||status);const newExpense=()=>setDraft(emptyDraft(formPaymentOptions[0]?.value??""));const newCategory=()=>setCategoryDraft({id:"",name:"",active:true});
+ const expenseFiltered=Boolean(q||categoryId||status||from||to);const categoryFiltered=Boolean(q||status);const newExpense=()=>setDraft(emptyDraft());const newCategory=()=>setCategoryDraft({id:"",name:"",active:true});
  const headerAction=tab==="expenses"
   ?<><Button kind="secondary" icon="layers" onClick={()=>changeTab("categories")}>Categorías</Button>{canManage&&<Button icon="plus" onClick={newExpense}>Nuevo gasto</Button>}</>
   :<><Button kind="secondary" icon="chevronLeft" onClick={()=>changeTab("expenses")}>Gastos</Button>{canManage&&<Button icon="plus" onClick={newCategory}>Nueva categoría</Button>}</>;
@@ -72,7 +74,7 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
     {!categoryList.isLoading&&!categoryList.isError&&<Pagination page={page} size={size} total={categoryList.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>}
    </>}
   </section>
-  {draft&&<ExpenseEditor draft={draft} categories={activeCategories} paymentOptions={formPaymentOptions} cashFromShift={cashMethods.length>0} busy={create.isPending} currencySymbol={settings.currencySymbol} close={()=>setDraft(null)} save={(value,key)=>create.mutate({draft:value,key})}/>}
+  {draft&&<ExpenseEditor draft={draft} categories={activeCategories} methods={methods.data?.items} methodsLoading={methods.isLoading} methodsError={methods.isError?methods.error.message:""} retryMethods={()=>void methods.refetch()} busy={create.isPending} currencySymbol={settings.currencySymbol} close={()=>setDraft(null)} save={(value,key)=>create.mutate({draft:value,key})}/>}
   {detail&&<ExpenseDetail expense={detail} paymentLabelText={paymentLabel(detail.paymentMethod,paymentOptions)} currency={money(detail.amount)} country={location?.country} timezone={location?.timezone} canVoid={canVoid} close={()=>setDetail(null)} requestVoid={()=>{setDetail(null);setVoidTarget(detail)}}/>}
   {voidTarget&&<VoidDialog expense={voidTarget} busy={voidMutation.isPending} close={()=>{intents.settle(`void:${voidTarget.id}`);setVoidTarget(null)}} confirm={reason=>voidMutation.mutate({id:voidTarget.id,reason})}/>}
   {categoryDraft&&<CategoryEditor category={categoryDraft} busy={saveCategory.isPending} close={()=>setCategoryDraft(null)} save={value=>saveCategory.mutate(value)}/>}
@@ -81,31 +83,38 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
 }
 
 /** Icono de un medio de pago según su nombre; el catálogo viene del API. */
-function paymentIcon(option:{value:string;label:string}):IconName{
- const text=`${option.value} ${option.label}`.toLowerCase();
- return /efectivo|cash/.test(text)?"cash":/tarjeta|card|pos/.test(text)?"payment":/transfer|banc|dep[oó]sito/.test(text)?"transfer":/yape|plin|billetera|wallet|digital/.test(text)?"phoneApp":"wallet";
-}
-
-function ExpenseEditor({draft,categories,paymentOptions,cashFromShift,busy,currencySymbol,close,save}:{draft:ExpenseDraft;categories:ExpenseCategory[];paymentOptions:Array<{value:string;label:string}>;cashFromShift:boolean;busy:boolean;currencySymbol:string;close:()=>void;save:(draft:ExpenseDraft,operationKey:string)=>void}){
+function ExpenseEditor({draft,categories,methods,methodsLoading,methodsError,retryMethods,busy,currencySymbol,close,save}:{draft:ExpenseDraft;categories:ExpenseCategory[];methods?:PaymentMethodOption[];methodsLoading:boolean;methodsError:string;retryMethods:()=>void;busy:boolean;currencySymbol:string;close:()=>void;save:(draft:ExpenseDraft,operationKey:string)=>void}){
  const[operationKey]=useState(()=>newOperationKey());
- const{register,handleSubmit,formState:{errors}}=useForm<ExpenseDraft>({defaultValues:draft,resolver:expenseResolver});
- return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal expense-editor modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="expense-editor-title" aria-busy={busy}><ModalHeader title="Nuevo gasto" titleId="expense-editor-title" onClose={close} busy={busy} closeLabel="Cerrar"/><form onSubmit={handleSubmit(draftValue=>save(draftValue,operationKey))} noValidate><div className="form-sections">
-  <FormSection icon="receipt" title="Datos del gasto">
-   <FormField label="Categoría" error={errors.categoryId?.message}><Select autoFocus {...register("categoryId")}><option value="">Selecciona una categoría</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</Select></FormField>
-   <FormField label="Fecha" error={errors.businessDate?.message}><Input type="date" {...register("businessDate")}/></FormField>
-   <FormField className="span-2" label="Descripción" error={errors.description?.message}><Input {...register("description")} placeholder="Ej. Servicio de internet del local"/></FormField>
-   <FormField label="Importe" error={errors.amount?.message}><div className="expense-amount-field"><span>{currencySymbol}</span><Input inputMode="decimal" aria-invalid={Boolean(errors.amount)} {...register("amount")} placeholder="0.00"/></div></FormField>
-   <FormField label="Referencia" optional error={errors.reference?.message}><Input icon="invoice" {...register("reference")} placeholder="N.º de operación, recibo o documento"/></FormField>
-  </FormSection>
-  <FormSection icon="payment" tone="brand" title="Medio de pago">
-   <ChoiceGroup label="Medio de pago" options={paymentOptions.map(option=>({...option,icon:paymentIcon(option)}))} {...register("paymentMethod")}/>
-   {errors.paymentMethod?.message&&<small className="field-error span-2" role="alert">{errors.paymentMethod.message}</small>}
-   {cashFromShift&&<small className="field-help span-2">Los gastos en efectivo se registran desde el turno, en Caja › Cajas.</small>}
-  </FormSection>
-  <FormSection icon="note" tone="neutral" title="Información adicional">
-   <FormField className="span-2" label="Notas" optional error={errors.notes?.message}><Textarea rows={3} {...register("notes")} placeholder="Información adicional para el control interno"/></FormField>
-  </FormSection>
- </div><ModalFooter><Button kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></form></Dialog></div>;
+ const{register,handleSubmit,control,getValues,setValue,formState:{errors,isDirty}}=useForm<ExpenseDraft>({defaultValues:draft,resolver:expenseResolver});
+ // Los medios llegan del catálogo (Configuración › Medios de pago, uso «gastos»), igual que en Caja. Los que mueven
+ // efectivo se registran desde el turno, así que aquí se ofrecen solo los demás; su icono sale de `affectsCash`.
+ const options=(methods??[]).filter(method=>!method.affectsCash);
+ const cashFromShift=(methods??[]).some(method=>method.affectsCash);
+ const firstMethod=options[0]?.code??"";
+ // Preselecciona el primer medio registrado cuando el catálogo termina de cargar, sin marcar el formulario como modificado.
+ useEffect(()=>{if(firstMethod&&!getValues("paymentMethod"))setValue("paymentMethod",firstMethod)},[firstMethod,getValues,setValue]);
+ // Estándar de modales (como «Registrar lote preparado», 2026-12-05): Modal + ModalForm + ModalBody, una sola sección vivid naranja.
+ return <Modal title="Nuevo gasto" size="md" onClose={close} dirty={isDirty} busy={busy} className="expense-editor">
+  <ModalForm onSubmit={handleSubmit(draftValue=>save(draftValue,operationKey))} noValidate>
+   <ModalBody>
+    <FormSection icon="receipt" title="Datos del gasto" appearance="vivid">
+     <FormField label="Categoría" error={errors.categoryId?.message}><Select autoFocus {...register("categoryId")}><option value="">Selecciona una categoría</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</Select></FormField>
+     <FormField label="Fecha" error={errors.businessDate?.message}><Input type="date" {...register("businessDate")}/></FormField>
+     <FormField className="span-2" label="Descripción" error={errors.description?.message}><Input {...register("description")} placeholder="Ej. Servicio de internet del local"/></FormField>
+     <FormField label="Importe" error={errors.amount?.message}><MoneyInput symbol={currencySymbol} aria-invalid={Boolean(errors.amount)} {...register("amount")} placeholder="0.00"/></FormField>
+     <FormField label="Referencia" optional error={errors.reference?.message}><Input icon="invoice" {...register("reference")} placeholder="N.º de operación, recibo o documento"/></FormField>
+     <FormField as="div" className="span-2" label="Medio de pago" error={errors.paymentMethod?.message} help={cashFromShift&&options.length?"Los gastos en efectivo se registran desde el turno, en Caja › Cajas.":undefined}>
+      {methodsLoading?<Skeleton className="expense-methods-skeleton"/>
+      :methodsError?<ErrorState title="No pudimos cargar los medios de pago" text={methodsError} onRetry={retryMethods}/>
+      :!options.length?<p className="field-help">No hay medios de pago activos para gastos. Actívalos en Configuración › Medios de pago.</p>
+      :<Controller control={control} name="paymentMethod" render={({field})=><PaymentMethodPicker methods={options} value={field.value||""} name={field.name} disabled={busy} onChange={field.onChange}/>}/>}
+     </FormField>
+     <FormField className="span-2" label="Notas" optional error={errors.notes?.message}><Textarea rows={3} {...register("notes")} placeholder="Información adicional para el control interno"/></FormField>
+    </FormSection>
+   </ModalBody>
+   <ModalFooter><ModalCancel/><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter>
+  </ModalForm>
+ </Modal>;
 }
 
 function ExpenseDetail({expense,paymentLabelText,currency,country,timezone,canVoid,close,requestVoid}:{expense:Expense;paymentLabelText:string;currency:string;country?:string|null;timezone?:string|null;canVoid:boolean;close:()=>void;requestVoid:()=>void}){

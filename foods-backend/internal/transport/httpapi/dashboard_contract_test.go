@@ -33,6 +33,9 @@ func TestDashboardOpenAPIContractMatchesResponse(t *testing.T) {
 			t.Fatalf("missing operational field %s", field)
 		}
 	}
+	if !strings.Contains(contract, "required: [name, qty, revenue, productId, imageUrl]") {
+		t.Fatal("Dashboard best sellers must document the catalogue product and its photo")
+	}
 	if !strings.Contains(contract, "name: period, in: query") {
 		t.Fatal("Dashboard OpenAPI operation must document the period filter")
 	}

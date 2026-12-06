@@ -17,7 +17,7 @@ test("Ventas muestra una unica tabla con los registros de la pagina",()=>{
   let usesMinWidth=false;
   css.walkRules(rule=>{
     if(rule.selector===".sales-table-wrap .sales-table"){
-      usesMinWidth=rule.nodes.some(node=>node.prop==="min-width"&&node.value==="var(--size-900)");
+      usesMinWidth=rule.nodes.some(node=>node.prop==="min-width"&&node.value==="var(--size-760)");
     }
   });
   assert.ok(usesMinWidth,"La tabla conserva un ancho mínimo en móvil");

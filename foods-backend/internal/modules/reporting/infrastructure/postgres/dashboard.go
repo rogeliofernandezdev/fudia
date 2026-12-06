@@ -401,11 +401,13 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 		  SELECT count(*)::int AS orders,COALESCE(sum(paid_orders.total),0) AS total
 		  FROM paid_orders
 		),
+		-- Solo lo que se vende de la carta: la garantía de reserva retenida es venta
+		-- (cuenta en «Ventas») pero no es un plato ni tiene categoría.
 		paid_items AS MATERIALIZED (
 		  SELECT oi.name,oi.qty,oi.unit_price,oi.product_id,oi.organization_id
 		  FROM order_items oi
 		  JOIN paid_orders po ON po.id=oi.order_id
-		  WHERE oi.organization_id=$1
+		  WHERE oi.organization_id=$1 AND oi.item_type IN ('product','combo')
 		)
 		SELECT
 		  sales.net::text,
@@ -440,15 +442,19 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 		   WHERE organization_id=$1 AND location_id=$2
 		     AND status IN ('confirmado','preparando')),
 		  COALESCE((
-		    SELECT json_agg(json_build_object('name',top.name,'qty',top.qty,'revenue',top.revenue) ORDER BY top.position)
+		    -- Producto del catálogo de cada fila (el más vendido con ese nombre) y su foto
+		    -- guardada; la URL legible la firma el módulo de menú fuera de la transacción.
+		    SELECT json_agg(json_build_object('name',top.name,'qty',top.qty,'revenue',top.revenue,'productId',top.product_id,'imageUrl',pr.image_url) ORDER BY top.position)
 		    FROM (
 		      SELECT name,sum(qty)::text AS qty,round(sum(qty*unit_price),2)::text AS revenue,
+		             mode() WITHIN GROUP (ORDER BY product_id) FILTER (WHERE product_id IS NOT NULL) AS product_id,
 		             row_number() OVER (ORDER BY sum(qty*unit_price) DESC,sum(qty) DESC,name) AS position
 		      FROM paid_items
 		      GROUP BY name
 		      ORDER BY position
 		      LIMIT 5
 		    ) top
+		    LEFT JOIN products pr ON pr.id=top.product_id AND pr.organization_id=$1
 		  ),'[]'),
 		  -- Pedidos y promedio por canal con la misma definición que «Pedidos» y «Promedio»: su suma es el total.
 		  COALESCE((
@@ -509,7 +515,11 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 	if err != nil {
 		return domain.Dashboard{}, &application.ReportError{Stage: application.Summary, Cause: err}
 	}
-	var top []struct{ Name, Qty, Revenue string }
+	var top []struct {
+		Name, Qty, Revenue string
+		ProductID          *string `json:"productId"`
+		ImageURL           *string `json:"imageUrl"`
+	}
 	var paidChannels []paidChannel
 	var categories []struct{ Name, Qty, Revenue string }
 	if err = errors.Join(json.Unmarshal(rawTop, &top), json.Unmarshal(rawChannels, &paidChannels), json.Unmarshal(rawCategories, &categories)); err != nil {
@@ -517,7 +527,7 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 	}
 	topProducts := make([]map[string]any, 0, len(top))
 	for _, item := range top {
-		topProducts = append(topProducts, map[string]any{"name": item.Name, "qty": item.Qty, "revenue": item.Revenue})
+		topProducts = append(topProducts, map[string]any{"name": item.Name, "qty": item.Qty, "revenue": item.Revenue, "productId": item.ProductID, "imageUrl": item.ImageURL})
 	}
 	categorySales := make([]dashboardCategorySale, 0, len(categories))
 	for _, item := range categories {

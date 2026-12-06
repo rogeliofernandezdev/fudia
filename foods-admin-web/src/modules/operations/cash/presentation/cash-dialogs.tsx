@@ -6,11 +6,12 @@ import dynamic from "next/dynamic";
 import type {TipWorkspace} from "../../tips";
 import {CashReportContent} from "./cash-report-content";
 import {useForm,useWatch} from "react-hook-form";
-import {Button,EmptyState,ErrorState,FormField,FormSection,Icon,Input,Select,Skeleton,Status,Tabs,Textarea,ModalHeader,ModalFooter,ModalItemList,ModalWorkspace,DetailHero,DetailContact,DetailFacts,DetailTimeline} from "@/design-system";
+import {Button,EmptyState,ErrorState,FormField,Icon,Input,MoneyInput,Select,Skeleton,Status,Textarea,ModalHeader,ModalFooter,ModalWorkspace,DetailHero,DetailContact,DetailFacts,IconTile,SummaryTiles,type IconName} from "@/design-system";
 import {useQuery} from "@tanstack/react-query";
 import {listCashExpenseCategories} from "../infrastructure/cash-api";
 import {cashExpenseResolver,cashMovementResolver,cashRegisterResolver,closeCashShiftResolver,openCashShiftResolver} from "../domain/cash-schema";
 import {newOperationKey} from "@/shared/api/idempotency";
+import {useSettings} from "@/providers/settings-context";
 import type {CashMovementDraft,CashMovementType,CashRegister,CashRegisterDraft,CashShift,CashShiftReport,CloseCashShiftDraft,OpenCashShiftDraft} from "../domain/types";
 
 // El reparto de propinas usa react-select: se descarga al cerrar un turno con propinas,
@@ -31,18 +32,14 @@ export function CashRegisterDialog({initial,busy,close,save}:{initial?:CashRegis
     <form onSubmit={handleSubmit(save)} noValidate inert={busy}>
       <div className="cash-dialog-body">
         <p className="cash-dialog-intro">{editing?"Actualiza el nombre operativo de la caja. Su historial y turnos se conservarán.":"Crea una caja del local. Luego podrás iniciar y cerrar turnos sobre esta caja sin perder su historial."}</p>
-        <FormSection icon="register" title="Datos de la caja" bare>
         <FormField label="Nombre de la caja" icon="register" error={errors.name?.message}>
           <Input autoFocus maxLength={80} {...register("name")} placeholder="Ej. Caja principal"/>
         </FormField>
-        </FormSection>
-        <FormSection icon="lock" tone="digital" title="Control del cierre" bare>
         <label className="switch-row cash-blind-switch">
           <input type="checkbox" {...register("blindClose")}/>
           <span/>
           <b>Cierre ciego<small>El cajero contará el efectivo sin ver el saldo esperado. Supervisores con permiso sí podrán consultarlo.</small></b>
         </label>
-        </FormSection>
       </div>
       <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter>
     </form>
@@ -52,6 +49,7 @@ export function CashRegisterDialog({initial,busy,close,save}:{initial?:CashRegis
 export function OpenCashShiftDialog({cashRegister,busy,close,save}:{cashRegister:CashRegister;busy:boolean;close:()=>void;save:(draft:OpenCashShiftDraft,operationKey:string)=>void}){
   // Clave del intento de apertura: un reintento tras timeout recupera el turno ya iniciado.
   const[operationKey]=useState(()=>newOperationKey());
+  const currency=useSettings();
   const{register,handleSubmit,formState:{errors}}=useForm<OpenCashShiftDraft>({
     defaultValues:{openingAmount:"0",note:""},
     resolver:openCashShiftResolver,
@@ -64,14 +62,12 @@ export function OpenCashShiftDialog({cashRegister,busy,close,save}:{cashRegister
     <form onSubmit={handleSubmit(draft=>save(draft,operationKey))} noValidate inert={busy}>
       <div className="cash-dialog-body">
         <p className="cash-dialog-intro">Estás iniciando un turno en <b>{cashRegister.name}</b>. Registra el efectivo inicial que quedará como base del arqueo.</p>
-        <FormSection icon="cash" tone="brand" title="Fondo del turno" bare>
-        <FormField label="Fondo inicial" error={errors.openingAmount?.message}>
-          <Input autoFocus type="number" min="0" step="0.01" inputMode="decimal" {...register("openingAmount")} placeholder="0.00"/>
+        <FormField className="cash-amount" label="Fondo inicial" error={errors.openingAmount?.message}>
+          <MoneyInput autoFocus symbol={currency.currencySymbol} position={currency.currencyPosition} {...register("openingAmount")} aria-invalid={Boolean(errors.openingAmount)} placeholder="0.00"/>
         </FormField>
         <FormField label="Observación" optional error={errors.note?.message}>
           <Textarea rows={3} maxLength={240} {...register("note")} placeholder="Ej. Fondo recibido del turno anterior"/>
         </FormField>
-        </FormSection>
       </div>
       <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy} loading={busy}>{busy?"Iniciando…":"Iniciar turno"}</Button></ModalFooter>
     </form>
@@ -90,6 +86,7 @@ export function CashMovementDialog({type,asExpense=false,busy,close,save}:{type:
 
 function CashManualMovementDialog({type,busy,close,save}:{type:CashMovementType;busy:boolean;close:()=>void;save:(draft:CashMovementDraft)=>void}){
   const isIncome=type==="income";
+  const currency=useSettings();
   const{register,handleSubmit,formState:{errors}}=useForm<CashMovementDraft>({
     defaultValues:{movementType:type,amount:"",reason:"",note:"",categoryId:""},
     resolver:cashMovementResolver,
@@ -103,9 +100,8 @@ function CashManualMovementDialog({type,busy,close,save}:{type:CashMovementType;
       <input type="hidden" {...register("movementType")}/>
       <div className="cash-dialog-body">
         <p className="cash-dialog-intro">{isIncome?"Registra efectivo que entra a la caja fuera de un cobro de venta.":"Registra efectivo que sale de caja y deja el motivo trazable."}</p>
-        <FormSection icon={isIncome?"plus":"minus"} tone={isIncome?"brand":"peach"} title={isIncome?"Datos del ingreso":"Datos del egreso"} bare>
-        <FormField label="Monto" error={errors.amount?.message}>
-          <Input autoFocus type="number" min="0.01" step="0.01" inputMode="decimal" {...register("amount")} placeholder="0.00"/>
+        <FormField className="cash-amount" label="Monto" error={errors.amount?.message}>
+          <MoneyInput autoFocus symbol={currency.currencySymbol} position={currency.currencyPosition} {...register("amount")} aria-invalid={Boolean(errors.amount)} placeholder="0.00"/>
         </FormField>
         <FormField label="Motivo" error={errors.reason?.message}>
           <Input maxLength={120} {...register("reason")} placeholder={isIncome?"Ej. Reposición de fondo":"Ej. Compra menor o retiro"}/>
@@ -113,7 +109,6 @@ function CashManualMovementDialog({type,busy,close,save}:{type:CashMovementType;
         <FormField label="Observación" optional error={errors.note?.message}>
           <Textarea rows={3} maxLength={240} {...register("note")} placeholder="Referencia o detalle adicional"/>
         </FormField>
-        </FormSection>
       </div>
       <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy} loading={busy}>{busy?"Guardando…":isIncome?"Registrar ingreso":"Registrar egreso"}</Button></ModalFooter>
     </form>
@@ -124,6 +119,7 @@ export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,fo
   const blind=shift.blindClose&&!shift.expectedVisible;
   const expected=Number(shift.expectedAmount||0);
   const denominations=denominationsForCurrency(currency);
+  const money=useSettings();
   const[byDenomination,setByDenomination]=useState(false);
   const sending=useRef(false);
   // Clave del intento de cierre: reintenta sin duplicar el arqueo si la respuesta se pierde.
@@ -155,19 +151,23 @@ export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,fo
         {blind
           ?<div className="cash-blind-close-note"><Icon name="lock" size={16}/><span><b>Cierre ciego activo</b><small>Cuenta el efectivo sin consultar el saldo esperado. La diferencia se calculará al confirmar.</small></span></div>
           :<section className="cash-close-summary" aria-label="Efectivo esperado del turno">
-            <div><small>Fondo inicial</small><b>{formatMoney(Number(shift.openingAmount))}</b></div>
-            <div className="income"><small><span className="cash-flow-sign" aria-hidden="true">+ </span><Icon name="arrowDownRight" size={14}/>Ingresos</small><b>{formatMoney(Number(shift.incomeAmount))}</b></div>
-            <div className="expense"><small><span className="cash-flow-sign" aria-hidden="true">− </span><Icon name="arrowUpRight" size={14}/>Egresos</small><b>{formatMoney(Number(shift.expenseAmount))}</b></div>
+            <div><span>Fondo inicial</span><b>{formatMoney(Number(shift.openingAmount))}</b></div>
+            <div className="income"><span>Ingresos</span><b>+ {formatMoney(Number(shift.incomeAmount))}</b></div>
+            <div className="expense"><span>Egresos</span><b>− {formatMoney(Number(shift.expenseAmount))}</b></div>
             <div className="expected"><small>Efectivo esperado</small><strong>{formatMoney(expected)}</strong></div>
           </section>}
 
         {tipWorkspace&&<TipClosingSection workspace={tipWorkspace} value={tipPayout} onChange={value=>setValue("tipPayout",value,{shouldValidate:Boolean(errors.tipPayout)})} busy={busy} error={errors.tipPayout?.message} formatMoney={formatMoney}/>}
-        <FormSection icon="cash" tone="brand" appearance="vivid" title="Conteo de efectivo" bare>
-        <p className="tip-help">Cuenta únicamente el efectivo de la operación. Mantén las propinas separadas de este conteo.</p>
-        <Tabs className="cash-count-mode" label="Modo de conteo" value={byDenomination?"denominations":"total"} onChange={value=>setByDenomination(value==="denominations")} items={[{value:"total",label:"Monto total",icon:"cash"},{value:"denominations",label:"Por denominaciones",shortLabel:"Denominaciones",icon:"wallet"}]}/>
+        <div className="cash-field-group">
+        <p className="cash-field-label" id="cash-count-mode-label">Conteo de efectivo</p>
+        <div className="cash-segmented" role="radiogroup" aria-labelledby="cash-count-mode-label">
+          <label><input type="radio" name="cash-count-mode" checked={!byDenomination} onChange={()=>setByDenomination(false)}/><span>Monto total</span></label>
+          <label><input type="radio" name="cash-count-mode" checked={byDenomination} onChange={()=>setByDenomination(true)}/><span>Por denominaciones</span></label>
+        </div>
+        </div>
 
-        {!byDenomination?<FormField className="numeric-value" label="Efectivo contado" error={errors.countedAmount?.message}>
-          <Input autoFocus type="number" min="0" step="0.01" inputMode="decimal" {...register("countedAmount")} placeholder="0.00"/>
+        {!byDenomination?<FormField className="cash-amount" label="Efectivo contado" help="Cuenta únicamente el efectivo de la operación. Mantén las propinas separadas de este conteo." error={errors.countedAmount?.message}>
+          <MoneyInput autoFocus symbol={money.currencySymbol} position={money.currencyPosition} {...register("countedAmount")} aria-invalid={Boolean(errors.countedAmount)} placeholder="0.00"/>
         </FormField>:<section className="cash-denomination-count">
           <header><div><small>Conteo</small><b>Billetes y monedas</b></div><strong>{formatMoney(denominationTotal)}</strong></header>
           <div>{denominations.map((value,index)=><label key={value}>
@@ -179,9 +179,8 @@ export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,fo
           {errors.countedAmount?.message&&<small className="field-error" role="alert">{errors.countedAmount.message}</small>}
         </section>}
 
-        {!blind&&Number.isFinite(counted)&&counted>=0&&<div className={"cash-close-difference "+differenceTone}><span><small>Diferencia</small><b>{difference>0?"+":""}{formatMoney(difference)}</b></span><em>{differenceTone==="balanced"?"Caja cuadrada":differenceTone==="positive"?"Sobrante":"Faltante"}</em></div>}
+        {!blind&&Number.isFinite(counted)&&counted>=0&&<p className={"cash-close-difference "+differenceTone} role="status" aria-live="polite"><span>Diferencia</span><b><Status tone={differenceTone==="balanced"?"green":differenceTone==="positive"?"blue":"red"}>{differenceTone==="balanced"?"Caja cuadrada":differenceTone==="positive"?"Sobrante":"Faltante"}</Status><strong>{difference>0?"+":""}{formatMoney(difference)}</strong></b></p>}
 
-        </FormSection>
         {/* Un solo campo: sin título de sección que repita su etiqueta. */}
         <FormField label="Observación" optional error={errors.note?.message}>
           <Textarea rows={3} maxLength={240} {...register("note")} placeholder="Explica cualquier diferencia si corresponde"/>
@@ -199,16 +198,17 @@ export function CashShiftDetailDialog({shift,formatMoney,formatDateTime,formatBu
   const movements=shift.movements??[];
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal cash-detail-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="cash-detail-title">
     <ModalHeader title="Detalle del turno" titleId="cash-detail-title" onClose={close} closeLabel="Cerrar"/>
-    <ModalWorkspace summary={<section className="modal-summary" aria-labelledby="cash-detail-summary-title">
-      <div className="modal-summary-heading"><h3 id="cash-detail-summary-title" className="modal-section-title">Resumen de caja</h3></div>
-      <div className="modal-summary-lines">
-        <div className="modal-summary-line"><span>Fondo inicial</span><b>{formatMoney(Number(shift.openingAmount))}</b></div>
-        <div className="modal-summary-line"><span>Ingresos</span><b>{formatMoney(Number(shift.incomeAmount))}</b></div>
-        <div className="modal-summary-line"><span>Egresos</span><b>{formatMoney(Number(shift.expenseAmount))}</b></div>
-        {closed&&<div className="modal-summary-line"><span>Contado</span><b>{formatMoney(Number(shift.closingCountedAmount??0))}</b></div>}
-        {closed&&<div className={"modal-summary-line cash-detail-variance "+(variance===0?"balanced":variance>0?"positive":"negative")}><span>Diferencia</span><b>{variance>0?"+":""}{formatMoney(variance)}</b></div>}
-      </div>
-      <div className="modal-summary-total"><span>Esperado</span><strong>{formatMoney(Number(shift.closingExpectedAmount??shift.expectedAmount))}</strong></div>
+    <ModalWorkspace summary={<section className="modal-summary cash-detail-summary" aria-label="Resumen de caja">
+      <SummaryTiles className="cash-detail-tiles" label="Resumen de caja" items={[
+        {key:"opening",label:"Fondo inicial",value:formatMoney(Number(shift.openingAmount)),icon:"wallet",tone:"sky"},
+        {key:"income",label:"Ingresos",value:"+ "+formatMoney(Number(shift.incomeAmount)),icon:"plus",tone:"brand"},
+        {key:"expense",label:"Egresos",value:"− "+formatMoney(Number(shift.expenseAmount)),icon:"minus",tone:"danger"},
+        {key:"expected",label:"Efectivo esperado",value:formatMoney(Number(shift.closingExpectedAmount??shift.expectedAmount)),icon:"cash",tone:"primary"},
+        ...(closed?[
+          {key:"counted",label:"Efectivo contado",value:formatMoney(Number(shift.closingCountedAmount??0)),icon:"checklist" as const,tone:"indigo" as const},
+          {key:"variance",label:variance===0?"Caja cuadrada":variance>0?"Sobrante":"Faltante",value:(variance>0?"+ ":"")+formatMoney(variance),icon:variance===0?"circleCheck" as const:"alert" as const,tone:variance===0?"brand" as const:variance>0?"sky" as const:"danger" as const},
+        ]:[]),
+      ]}/>
     </section>}>
     <div className="modal-body cash-detail-body" tabIndex={0} aria-label="Datos y movimientos del turno">
       <DetailHero title={shift.cashRegisterName} status={<Status tone={closed?"gray":"green"}>{closed?"Cerrado":"Abierto"}</Status>} meta={<><Icon name="calendar" size={14}/>Día operativo {formatBusinessDate(shift.businessDate)}</>}/>
@@ -221,15 +221,16 @@ export function CashShiftDetailDialog({shift,formatMoney,formatDateTime,formatBu
       ]}/>
       {(shift.openingNote||shift.closingNote)&&<section className="modal-detail-notes cash-detail-notes"><Icon name="edit" size={16}/><div><h3>Notas del turno</h3>{shift.openingNote&&<p><b>Apertura:</b> {shift.openingNote}</p>}{shift.closingNote&&<p><b>Cierre:</b> {shift.closingNote}</p>}</div></section>}
       <section className="cash-detail-section" aria-labelledby="cash-detail-movements-title">
-        <header className="cash-detail-section-head modal-section-rule"><h3 id="cash-detail-movements-title" className="modal-section-title">Movimientos</h3><span>{shift.movementCount} {shift.movementCount===1?"movimiento":"movimientos"}</span></header>
-        {movements.length?<DetailTimeline label="Movimientos del turno" steps={movements.map(item=>({
-          key:item.id,
-          icon:item.movementType==="income"?"plus":"minus",
-          title:item.reason,
-          time:<time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>,
-          description:[item.movementType==="income"?"Ingreso":"Egreso",cashMovementSourceLabel(item.sourceType),item.createdByName,item.note].filter(Boolean).join(" · "),
-          aside:<span className={"cash-detail-movement-amount "+item.movementType}>{item.movementType==="income"?"+":"-"}{formatMoney(Number(item.amount))}</span>,
-        }))}/>:<p className="cash-detail-empty">Este turno no registró movimientos.</p>}
+        <header className="cash-detail-section-head modal-section-rule"><h3 id="cash-detail-movements-title" className="modal-section-title"><IconTile name="ledger" tone="primary" appearance="vivid"/>Movimientos</h3><span>{shift.movementCount} {shift.movementCount===1?"movimiento":"movimientos"}</span></header>
+        {movements.length?<ol className="cash-detail-timeline" aria-label="Movimientos del turno">{movements.map(item=><li key={item.id} className={item.movementType}>
+          <IconTile className="cash-detail-timeline-dot" name={cashMovementIcon(item.sourceType,item.movementType)} tone={item.movementType==="income"?"brand":"danger"} appearance="vivid"/>
+          <div>
+            <b>{item.reason}</b>
+            <small><time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>{" · "}<span className="sr-only">{item.movementType==="income"?"Ingreso":"Egreso"} · </span>{[cashMovementSourceLabel(item.sourceType),item.createdByName].filter(Boolean).join(" · ")}</small>
+            {item.note&&<p>{item.note}</p>}
+          </div>
+          <span className={"cash-detail-movement-amount "+item.movementType}>{item.movementType==="income"?"+ ":"− "}{formatMoney(Number(item.amount))}</span>
+        </li>)}</ol>:<p className="cash-detail-empty">Este turno no registró movimientos.</p>}
       </section>
     </div></ModalWorkspace>
     {viewReport&&(closed||shift.expectedVisible)&&<ModalFooter><Button kind="secondary" icon="eye" onClick={viewReport}>Previsualizar informe</Button></ModalFooter>}
@@ -242,6 +243,7 @@ export function CashShiftDetailDialog({shift,formatMoney,formatDateTime,formatBu
  */
 function CashExpenseDialog({busy,close,save}:{busy:boolean;close:()=>void;save:(draft:CashMovementDraft)=>void}){
   const categories=useQuery({queryKey:["cash-expense-categories"],queryFn:listCashExpenseCategories,staleTime:30000});
+  const currency=useSettings();
   const{register,handleSubmit,formState:{errors}}=useForm<CashMovementDraft>({
     defaultValues:{movementType:"expense",amount:"",reason:"",note:"",categoryId:""},
     resolver:cashExpenseResolver,
@@ -259,9 +261,9 @@ function CashExpenseDialog({busy,close,save}:{busy:boolean;close:()=>void;save:(
         {categories.isLoading?<div className="cash-expense-skeleton" role="status" aria-busy="true" aria-label="Cargando categorías"><Skeleton width="100%" height="var(--size-44)"/><Skeleton width="100%" height="var(--size-44)"/></div>
         :categories.isError?<ErrorState title="No pudimos cargar las categorías" text={categories.error.message} onRetry={()=>void categories.refetch()} retrying={categories.isFetching}/>
         :!items.length?<EmptyState icon="layers" title="Aún no hay categorías de gastos" text="Un administrador puede crearlas en Caja › Gastos › Categorías."/>
-        :<FormSection icon="minus" tone="peach" title="Datos del gasto" bare>
-          <FormField label="Monto" error={errors.amount?.message}>
-            <Input autoFocus type="number" min="0.01" step="0.01" inputMode="decimal" {...register("amount")} placeholder="0.00"/>
+        :<>
+          <FormField className="cash-amount" label="Monto" error={errors.amount?.message}>
+            <MoneyInput autoFocus symbol={currency.currencySymbol} position={currency.currencyPosition} {...register("amount")} aria-invalid={Boolean(errors.amount)} placeholder="0.00"/>
           </FormField>
           <FormField label="Categoría" error={errors.categoryId?.message}>
             <Select {...register("categoryId")}><option value="">Selecciona una categoría</option>{items.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select>
@@ -272,11 +274,24 @@ function CashExpenseDialog({busy,close,save}:{busy:boolean;close:()=>void;save:(
           <FormField label="Observación" optional error={errors.note?.message}>
             <Textarea rows={3} maxLength={240} {...register("note")} placeholder="Referencia o detalle adicional"/>
           </FormField>
-        </FormSection>}
+        </>}
       </div>
       <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||!ready} loading={busy}>{busy?"Guardando…":"Registrar gasto"}</Button></ModalFooter>
     </form>
   </Dialog></div>;
+}
+
+/** Icono del movimiento según su origen, como los hitos de «Progreso del pedido». */
+function cashMovementIcon(source:string,type:string):IconName{
+  if(source==="cash_sale")return"receipt";
+  if(source==="cash_refund"||source==="expense_void"||source==="reservation_deposit_refund")return"undo";
+  if(source==="cash_pull")return"arrowUpRight";
+  if(source==="deposit")return"arrowDownRight";
+  if(source==="transfer_in"||source==="transfer_out")return"transfer";
+  if(source==="expense")return"wallet";
+  if(source==="reservation_deposit")return"calendarEvent";
+  if(source==="adjustment")return"edit";
+  return type==="income"?"plus":"minus";
 }
 
 function cashMovementSourceLabel(source:string){

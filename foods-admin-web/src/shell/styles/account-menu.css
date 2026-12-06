@@ -19,9 +19,9 @@
 .account-popover nav{margin:var(--space-1-5) 0;display:grid}
 .account-role-retry{display:flex;align-items:center;gap:var(--space-1-5);width:100%;min-height:var(--control-height);padding:0 var(--space-2);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:var(--primary-700);font-size:var(--font-size-control)}
 .account-popover nav a{min-height:var(--size-52);padding:var(--space-2) var(--space-2);display:grid;grid-template-columns:var(--size-30) minmax(0,1fr) var(--size-16);align-items:center;gap:var(--space-2);border-radius:var(--radius-tile);color:var(--ink-600)}
-.account-popover nav a:focus-visible{color:var(--primary-700);background:var(--primary-100);outline:0}
-@media (hover:hover) and (pointer:fine){.account-popover nav a:hover{color:var(--primary-700);background:var(--primary-100);outline:0}}
-.account-popover nav a>svg:first-child{justify-self:center}
+.account-popover nav a:focus-visible{color:var(--primary-700);background:var(--cloud-25)}
+@media (hover:hover) and (pointer:fine){.account-popover nav a:hover{color:var(--primary-700);background:var(--cloud-25)}}
+.account-popover nav a>svg:first-child{justify-self:center;color:var(--ink-400)}
 .account-popover nav a>svg:last-child{color:var(--ink-400)}
 .account-popover nav span{min-width:0;display:grid;gap:var(--space-1)}
 .account-popover nav b{font-size:var(--font-size-label)}

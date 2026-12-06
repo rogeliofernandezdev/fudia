@@ -437,8 +437,8 @@ test("cobro en dos paneles: el visor muestra falta o vuelto y el pago parcial qu
   const all=nodes(PaymentForm({order:{...detail.order,paidAmount:detail.paidAmount,remainingAmount:detail.remainingAmount,paymentStatus:detail.paymentStatus},methods:catalog,shiftName:"Caja principal",currency:{symbol:"S/",position:"before"},busy:false,formatMoney:String,close:()=>{},save:()=>{}}));
   const summary=all.find(node=>node.type==="aside"&&node.props.className==="pos-checkout-summary");
   assert.ok(summary,"el resumen vive en el visor lateral");
-  const box=all.find(node=>String(node.props?.className).startsWith("pos-checkout-result"));
-  assert.deepEqual(Array.from(box.props.children,child=>child.props.children),[label,result]);
+  const box=all.find(node=>String(node.props?.className).split(" ").includes("pos-checkout-result"));
+  assert.deepEqual(Array.from(box.props.children).filter(child=>["span","strong"].includes(child?.type)).map(child=>child.props.children),[label,result]);
   const partial=all.find(node=>node.type==="FormDisclosure");
   assert.equal(partial.props.open,false,"el monto parcial no distrae en el cobro completo");
   assert.equal(all.some(node=>String(node.props?.className).includes("pos-keypad")),false,"sin teclado en pantalla: se escribe directo en el campo");

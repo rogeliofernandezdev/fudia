@@ -29,17 +29,7 @@
 .reservation-preset:active:not(:disabled){transform:scale(var(--press-scale))}
 .reservation-preset:disabled{cursor:not-allowed;opacity:var(--opacity-disabled)}
 /* Política del local en solo lectura: ficha de dos columnas sobre cloud-50 (patrón Reajuste + Detalle de reserva). */
-.reservation-policy-summary{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--cloud-50)}
-.reservation-policy-snapshot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
-.reservation-policy-snapshot>div{display:grid;gap:var(--space-1-5);min-width:0;padding:0 var(--space-3-5)}
-.reservation-policy-snapshot>div:first-child{padding-left:0}
-.reservation-policy-snapshot>div:last-child{padding-right:0}
-.reservation-policy-snapshot>div+div{border-left:var(--stroke-1) solid var(--line)}
-.reservation-policy-snapshot dt{display:flex;align-items:center;gap:var(--space-2);color:var(--ink-600);font-size:var(--font-size-label);font-weight:var(--modal-label-weight)}
-.reservation-policy-snapshot dd{margin:0;color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight);overflow-wrap:anywhere}
-.reservation-policy-snapshot>div.is-deposit dd{color:var(--warning-800)}
-.reservation-policy-snapshot>div.is-no-deposit dd{color:var(--ink-600);font-weight:var(--weight-semibold)}
-.reservation-policy-snapshot dd small{color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-semibold)}
+.reservation-policy-summary{display:grid;gap:var(--space-1-5)}
 .reservation-policy-caption{color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-medium)}
 .reservation-notes.ds-textarea{min-height:var(--size-72)}
 /* Franja de resumen en vivo anclada sobre el pie (patrón Transferir a otro local). */
@@ -66,12 +56,6 @@
   .reservation-duration-row{flex-wrap:wrap}
   .reservation-duration-presets{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .reservation-preset{min-height:var(--size-44)}
-  .reservation-policy-summary{padding:var(--space-3) var(--space-3-5)}
-  .reservation-policy-snapshot{grid-template-columns:minmax(0,1fr)}
-  .reservation-policy-snapshot>div{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) 0}
-  .reservation-policy-snapshot>div:first-child{padding-top:0}
-  .reservation-policy-snapshot>div:last-child{padding-bottom:0}
-  .reservation-policy-snapshot>div+div{border-top:var(--stroke-1) solid var(--line);border-left:0}
   .reservation-live-summary{flex-direction:column;align-items:stretch;gap:var(--space-2);padding:var(--space-3) var(--space-4)}
   .reservation-live-summary-card{justify-content:space-between}
 }

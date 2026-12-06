@@ -5,6 +5,7 @@ import {useMemo,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {
  Button,
+ ChoiceGroup,
  ConfirmDialog,
  DataTable,
  EmptyState,
@@ -26,6 +27,7 @@ import {
  Select,
  Skeleton,
  StatCard,
+ SummaryTiles,
  Status,
  Tabs,
  Tag,
@@ -389,20 +391,12 @@ function CreateBatchDialog({onClose,onCreated}:{onClose:()=>void;onCreated:()=>v
      </label>
     </FormSection>
 
-    {selected&&<div className="prep-preview">
-     <div className={`prep-preview-item${exceedsStock||selected.maxPreparable===0?" warn":""}`}>
-      <small>Máximo según stock</small>
-      <strong>{formatRegionalNumber(selected.maxPreparable,location?.country,{maximumFractionDigits:0})} porciones</strong>
-     </div>
-     <div className="prep-preview-item">
-      <small>Costo estimado c/u</small>
-      <strong>{money(selected.estimatedUnitCost)}</strong>
-     </div>
-     <div className="prep-preview-item">
-      <small>Costo estimado del lote</small>
-      <strong>{money(estimatedTotal)}</strong>
-     </div>
-    </div>}
+    {/* Resumen con color (2026-12-05): cada cifra en su tarjeta tintada; sin stock suficiente el máximo pasa a rojo. */}
+    {selected&&<SummaryTiles label="Resumen del lote" items={[
+     {key:"max",label:"Máximo según stock",value:`${formatRegionalNumber(selected.maxPreparable,location?.country,{maximumFractionDigits:0})} porciones`,icon:exceedsStock||selected.maxPreparable===0?"alert":"package",tone:exceedsStock||selected.maxPreparable===0?"danger":"brand"},
+     {key:"unit",label:"Costo por porción",value:money(selected.estimatedUnitCost),icon:"tag",tone:"sky"},
+     {key:"total",label:"Costo del lote",value:money(estimatedTotal),icon:"cash",tone:"primary"},
+    ]}/>}
 
     {selected&&(exceedsStock||selected.maxPreparable===0)&&<InlineNotice
      tone="danger"
@@ -422,6 +416,8 @@ function CreateBatchDialog({onClose,onCreated}:{onClose:()=>void;onCreated:()=>v
   </ModalForm>}
  </Modal>;
 }
+
+type CloseDestination="waste"|"staff"|"carry";
 
 function CloseBatchDialog({batch,onClose,onClosed}:{batch:KitchenBatchView;onClose:()=>void;onClosed:()=>void}){
  const money=useMoney();
@@ -461,8 +457,10 @@ function CloseBatchDialog({batch,onClose,onClosed}:{batch:KitchenBatchView;onClo
   onError:error=>notify({tone:"danger",title:"No se pudo cerrar el lote",message:error.message}),
  });
 
- function assignAll(target:"waste"|"staff"|"carry"){
-  const rem=String(batch.remainingPortions);
+ const rem=String(batch.remainingPortions);
+ const quickTarget:CloseDestination|""=waste===rem&&staff==="0"&&carryOver==="0"?"waste":staff===rem&&waste==="0"&&carryOver==="0"?"staff":carryOver===rem&&waste==="0"&&staff==="0"?"carry":"";
+
+ function assignAll(target:CloseDestination){
   setWaste(target==="waste"?rem:"0");
   setStaff(target==="staff"?rem:"0");
   setCarryOver(target==="carry"?rem:"0");
@@ -479,42 +477,39 @@ function CloseBatchDialog({batch,onClose,onClosed}:{batch:KitchenBatchView;onClo
  return <Modal title="Cerrar lote" size="md" onClose={onClose} dirty={dirty} busy={close.isPending}>
   <ModalForm onSubmit={handleSubmit} noValidate>
    <ModalBody className="prep-modal-body-stack">
-    <div className="prep-close-hero">
-     <div>
-      <strong>{batch.productName}</strong>
-      <small>
-       {formatRegionalCalendarDate(batch.businessDate,location?.country,{day:"2-digit",month:"short",year:"numeric"})} · Costo fijo: {money(batch.unitCost)} por porción
-      </small>
-     </div>
-     <div className="prep-close-remaining">
-      <span>Porciones por cerrar</span>
-      <b>{formatRegionalNumber(batch.remainingPortions,location?.country,{maximumFractionDigits:0})}</b>
-     </div>
+    <div className="prep-close-context">
+     <strong>{batch.productName}</strong>
+     <small>{formatRegionalCalendarDate(batch.businessDate,location?.country,{day:"2-digit",month:"short",year:"numeric"})}</small>
     </div>
+    <SummaryTiles label="Resumen del lote por cerrar" items={[
+     {key:"remaining",label:"Porciones por cerrar",value:formatRegionalNumber(batch.remainingPortions,location?.country,{maximumFractionDigits:0}),icon:"hourglass",tone:"primary"},
+     {key:"unit",label:"Costo fijo por porción",value:money(batch.unitCost),icon:"tag",tone:"sky"},
+    ]}/>
 
     {batch.remainingPortions>0&&<>
-     <div className="prep-quick-actions" aria-label="Asignación rápida">
-      <Button type="button" kind="secondary" disabled={close.isPending} onClick={()=>assignAll("waste")}>Todo a merma</Button>
-      <Button type="button" kind="secondary" disabled={close.isPending} onClick={()=>assignAll("staff")}>Todo a personal</Button>
-      <Button type="button" kind="secondary" disabled={close.isPending} onClick={()=>assignAll("carry")}>Todo para mañana</Button>
-     </div>
+     {/* Asignación rápida como selección única (2026-12-05): queda marcada mientras todo el sobrante esté en ese destino. */}
+     <ChoiceGroup name="prep-close-target" label="Asignación rápida" appearance="radio" value={quickTarget} disabled={close.isPending} options={[
+      {value:"waste",label:"Todo a merma"},
+      {value:"staff",label:"Todo a personal"},
+      {value:"carry",label:"Todo para mañana"},
+     ]} onChange={event=>assignAll(event.target.value as CloseDestination)}/>
 
      <div className="prep-close-grid">
-      <div className="prep-close-card waste">
+      <div className="prep-close-field">
        <label>
         <span>Merma</span>
         <Input type="number" min="0" max={batch.remainingPortions} step="1" inputMode="numeric" value={waste} disabled={close.isPending} onChange={e=>setWaste(e.target.value)}/>
        </label>
        <small>Valor: {money(validNumbers?wasteNum*unitCost:0)}</small>
       </div>
-      <div className="prep-close-card staff">
+      <div className="prep-close-field">
        <label>
         <span>Consumo de personal</span>
         <Input type="number" min="0" max={batch.remainingPortions} step="1" inputMode="numeric" value={staff} disabled={close.isPending} onChange={e=>setStaff(e.target.value)}/>
        </label>
        <small>Valor: {money(validNumbers?staffNum*unitCost:0)}</small>
       </div>
-      <div className="prep-close-card carry">
+      <div className="prep-close-field">
        <label>
         <span>Guardar para mañana</span>
         <Input type="number" min="0" max={batch.remainingPortions} step="1" inputMode="numeric" value={carryOver} disabled={close.isPending} onChange={e=>setCarryOver(e.target.value)}/>

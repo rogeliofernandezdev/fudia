@@ -5,7 +5,7 @@ import "./cash.css";
 import {useState,type ReactNode} from "react";
 import {useRouter} from "next/navigation";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconButton,IconTile,Input,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,Tabs,TabsBar,ModalHeader,type TabItem} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconButton,IconTile,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Skeleton,Status,SummaryTiles,TableSkeleton,type SummaryTile,Tabs,TabsBar,ModalHeader,type TabItem} from "@/design-system";
 import {PayNotificationsPanel} from "@/modules/payment-devices";
 // Import directo: el barrel `@/modules/expenses` cambió de exportación y next dev
 // conserva el mapa viejo de `optimizePackageImports` hasta borrar su caché.
@@ -382,24 +382,18 @@ function CashRegisters({items,loading,error,canManage,canManageRegisters,current
 
   const active=items.filter(item=>item.active);
   const open=active.filter(item=>item.openShift);
-  const available=active.length-open.length;
   const visibleOpen=open.filter(item=>item.openShift?.detailsVisible!==false);
   const restricted=visibleOpen.length!==open.length;
   const hiddenExpected=visibleOpen.some(item=>!item.openShift?.expectedVisible);
   const expected=visibleOpen.reduce((sum,item)=>sum+(item.openShift?.expectedVisible?Number(item.openShift.expectedAmount):0),0);
 
+  // Resumen como «Registrar lote preparado» (opción A, 2026-12-05): una ficha de color por cifra.
   return <div className="cash-registers-workspace">
-    <section className="cash-overview" aria-label="Resumen operativo de cajas">
-      <div className="cash-overview-copy">
-        <IconTile name="sales" tone={open.length?"brand":"primary"} appearance="vivid" size="lg" className="cash-overview-icon"/>
-        <div><b>{open.length?open.length+" "+(open.length===1?"caja operando":"cajas operando"):"Sin turnos abiertos"}</b><p>{available} {available===1?"caja disponible":"cajas disponibles"} para iniciar turno.</p></div>
-      </div>
-      <div className="cash-overview-metrics">
-        <div><small>Cajas activas</small><strong>{active.length}</strong></div>
-        <div className="open-shifts"><small>Turnos abiertos</small><strong>{open.length}</strong></div>
-        <div className="money"><small>{restricted?"Efectivo de tu turno":"Efectivo esperado"}</small><strong>{restricted&&!visibleOpen.length?"—":hiddenExpected?"Cierre ciego":money(expected)}</strong></div>
-      </div>
-    </section>
+    <SummaryTiles className="cash-overview" label="Resumen operativo de cajas" items={[
+      {key:"active",label:"Cajas activas",value:active.length,icon:"register",tone:"neutral"},
+      {key:"open",label:"Turnos abiertos",value:open.length,icon:"clock",tone:"brand"},
+      {key:"expected",label:restricted?"Efectivo de tu turno":"Efectivo esperado",value:restricted&&!visibleOpen.length?"—":hiddenExpected?"Cierre ciego":money(expected),icon:"cash",tone:"primary"},
+    ]}/>
 
     <div className="cash-registers-heading"><h2>Cajas del local</h2><span><Icon name="refresh" size={14}/>Actualización automática</span></div>
 
@@ -409,9 +403,22 @@ function CashRegisters({items,loading,error,canManage,canManageRegisters,current
       const statusLabel=!item.active?"Inactiva":shift?"Turno abierto":"Disponible";
       const statusTone=!item.active?"gray":shift?"green":"blue";
       const cardClass="cash-register-card"+(!item.active?" inactive":shift?" open":"");
+      const flow:SummaryTile[]=shift?[
+        {key:"opening",label:"Fondo inicial",value:money(Number(shift.openingAmount)),icon:"wallet",tone:"sky"},
+        {key:"income",label:"Ingresos",value:"+ "+money(Number(shift.incomeAmount)),icon:"plus",tone:"brand"},
+        {key:"expense",label:"Egresos",value:"− "+money(Number(shift.expenseAmount)),icon:"minus",tone:"danger"},
+        ...(otherMethods.length?[{key:"digital",label:"Pagos digitales",value:"+ "+money(otherMethods.reduce((sum,method)=>sum+Number(method.amount),0)),icon:"payment" as const,tone:"purple" as const}]:[]),
+        ...(otherMethods.length&&shift.totalAmount?[{key:"total",label:"Total del turno",value:money(Number(shift.totalAmount)),icon:"ledger" as const,tone:"neutral" as const}]:[]),
+        {key:"expected",label:"Efectivo esperado",value:money(Number(shift.expectedAmount)),icon:"cash",tone:"primary"},
+      ]:[];
       return <article className={cardClass} key={item.id}>
+        {/* Cabecera como la sección vivid de «Registrar lote preparado»: icono sólido de 32 px, título 16 px y línea fina. */}
         <header>
-          <div className="cash-register-name"><IconTile name="sales" tone={!item.active?"neutral":shift?"brand":"primary"} appearance={item.active?"vivid":"soft"} className="cash-register-symbol"/><div><h3>{item.name}</h3></div></div>
+          <IconTile name="register" tone={item.active?"primary":"neutral"} appearance={item.active?"vivid":"soft"}/>
+          <div className="cash-register-name"><h3>{item.name}</h3>{shift&&<dl className="cash-register-meta">
+            <div><dt>Apertura</dt><dd><time dateTime={shift.openedAt}>{dateTime(shift.openedAt)}</time></dd></div>
+            <div><dt>Día operativo</dt><dd>{businessDate(shift.businessDate)}</dd></div>
+          </dl>}</div>
           <div className="cash-register-header-actions">
             <Status tone={statusTone}>{statusLabel}</Status>
             {canManageRegisters&&<div className="cash-register-admin">
@@ -424,24 +431,14 @@ function CashRegisters({items,loading,error,canManage,canManageRegisters,current
         {shift?<>
           <div className="cash-register-content">
           <section className="cash-register-live">
-            {shift.detailsVisible!==false&&<div className="cash-register-balance"><small>{shift.expectedVisible?"Efectivo esperado":"Cierre ciego"}</small><strong>{shift.expectedVisible?money(Number(shift.expectedAmount)):"Oculto"}</strong>{shift.expectedVisible&&otherMethods.length>0&&shift.totalAmount&&<p className="cash-register-total"><span>Total del turno</span><b>{money(Number(shift.totalAmount))}</b></p>}<span>{shift.movementCount} {shift.movementCount===1?"movimiento":"movimientos"}</span></div>}
-            <div className="cash-register-live-copy">
-              <dl>
-                <div><dt>Cajero</dt><dd>{cashShiftAttribution(shift).name}</dd></div>
-                {shift.detailsVisible!==false&&<div><dt>Equipo actual</dt><dd>{cashShiftTeamName(shift)}</dd></div>}
-                <div><dt>Apertura</dt><dd><time dateTime={shift.openedAt}>{dateTime(shift.openedAt)}</time></dd></div>
-                <div><dt>Día operativo</dt><dd>{businessDate(shift.businessDate)}</dd></div>
-              </dl>
+            <div className="cash-register-person">
+              <span className="cash-register-avatar" aria-hidden="true">{initials(cashShiftAttribution(shift).name)}</span>
+              <div><b><span className="sr-only">Cajero: </span>{cashShiftAttribution(shift).name}</b>{shift.detailsVisible!==false&&<small>{shift.activeUserNames?.length?"Equipo: "+cashShiftTeamName(shift):cashShiftTeamName(shift)} · {shift.movementCount} {shift.movementCount===1?"movimiento":"movimientos"}</small>}</div>
             </div>
           </section>
-          {shift.detailsVisible===false?<div className="cash-register-blind"><Icon name="lock" size={14}/><span>Este turno está a cargo de otro cajero.</span></div>:<>
-          {shift.expectedVisible?<section className="cash-register-flow">
-            <div className="opening"><span className="cash-flow-label"><IconTile name="wallet" tone="primary" appearance="vivid" size="sm"/><small>Fondo inicial</small></span><b>{money(Number(shift.openingAmount))}</b></div>
-            <div className="income"><span className="cash-flow-label"><IconTile name="plus" tone="brand" appearance="vivid" size="sm"/><small>Ingresos</small></span><b>+{money(Number(shift.incomeAmount))}</b></div>
-            <div className="expense"><span className="cash-flow-label"><IconTile name="minus" tone="danger" appearance="vivid" size="sm"/><small>Egresos</small></span><b>-{money(Number(shift.expenseAmount))}</b></div>
-            {otherMethods.length>0&&<div className="other-method"><span className="cash-flow-label"><IconTile name="payment" tone="digital" appearance="vivid" size="sm"/><small>Pagos digitales</small></span><b>+{money(otherMethods.reduce((sum,method)=>sum+Number(method.amount),0))}</b></div>}
-          </section>:<div className="cash-register-blind"><Icon name="lock" size={14}/><span>El detalle de efectivo está oculto hasta cerrar el turno.</span></div>}
-          </>}
+          {shift.detailsVisible===false?<div className="cash-register-blind"><Icon name="lock" size={14}/><span>Este turno está a cargo de otro cajero.</span></div>
+          :shift.expectedVisible?<SummaryTiles className="cash-register-flow" label="Efectivo del turno" items={flow}/>
+          :<div className="cash-register-blind"><Icon name="lock" size={14}/><span>El detalle de efectivo está oculto hasta cerrar el turno.</span></div>}
           </div>
           {shift.detailsVisible!==false&&<>
           <footer>
@@ -469,14 +466,14 @@ function CashRegisters({items,loading,error,canManage,canManageRegisters,current
   </div>;
 }
 
+/** Iniciales del cajero para el avatar de la ficha (patrón de Dinely). */
+function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join("").toUpperCase()}
+
 /** Skeleton con la forma final: resumen operativo y tarjetas de caja con identidad, estado y acción. */
 function CashRegistersSkeleton(){return <div className="cash-registers-workspace" role="status" aria-busy="true" aria-label="Cargando cajas">
-  <div className="cash-overview cash-overview-skeleton" aria-hidden="true">
-    <div className="cash-overview-copy"><Skeleton className="cash-sk-icon"/><span className="cash-sk-lines"><Skeleton className="cash-sk-line short"/><Skeleton className="cash-sk-line"/></span></div>
-    <div className="cash-overview-metrics">{Array.from({length:3},(_,index)=><div key={index}><Skeleton className="cash-sk-line short"/><Skeleton className="cash-sk-value"/></div>)}</div>
-  </div>
+  <div className="cash-overview cash-overview-skeleton" aria-hidden="true">{Array.from({length:3},(_,index)=><div className="cash-sk-tile" key={index}><Skeleton className="cash-sk-icon"/><span className="cash-sk-lines"><Skeleton className="cash-sk-line short"/><Skeleton className="cash-sk-value"/></span></div>)}</div>
   <div className="cash-registers-grid" aria-hidden="true">{Array.from({length:4},(_,index)=><article className="cash-register-card" key={index}>
-    <header><div className="cash-register-name"><Skeleton className="cash-sk-icon"/><span className="cash-sk-lines"><Skeleton className="cash-sk-line short"/><Skeleton className="cash-sk-line"/></span></div><Skeleton className="cash-sk-pill"/></header>
+    <header><div className="cash-register-name"><span className="cash-sk-lines"><Skeleton className="cash-sk-line short"/><Skeleton className="cash-sk-line"/></span></div><Skeleton className="cash-sk-pill"/></header>
     <div className="cash-register-idle"><Skeleton className="cash-sk-icon"/><span className="cash-sk-lines"><Skeleton className="cash-sk-line short"/><Skeleton className="cash-sk-line"/><Skeleton className="cash-sk-line"/></span><Skeleton className="cash-sk-action"/></div>
   </article>)}</div>
 </div>}

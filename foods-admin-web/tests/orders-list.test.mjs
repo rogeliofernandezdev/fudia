@@ -26,7 +26,7 @@ function mount({response=data,pending=false,error=false,placeholder=false,canMan
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name==="@/modules/delivery")return{OrderDispatchActions:"OrderDispatchActions"};
-  if(name==="./use-order-deep-link")return{useOrderDeepLink:()=>{}};
+  if(name==="./use-order-deep-link")return{useOrderDeepLink:()=>{},useCreateDeepLink:()=>{}};
   if(name==="./order-meta")return meta;
   if(name==="../infrastructure/orders-api")return{listOrders:(...args)=>requests.push(args)};
   if(name.endsWith(".css"))return{};

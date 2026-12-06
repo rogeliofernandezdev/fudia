@@ -1,23 +1,26 @@
 /* Owner: Notifications — campana de avisos del personal. */
 .notification-bell{position:relative;flex:0 0 auto}
 .notification-trigger{position:relative;display:grid;place-items:center;width:var(--size-44);height:var(--size-44);border:var(--stroke-1) solid transparent;border-radius:var(--radius-tile);background:var(--cloud-100);color:var(--ink-600);cursor:pointer;transition:background var(--duration-fast),border-color var(--duration-fast),color var(--duration-fast)}
-.notification-trigger:focus-visible,.notification-trigger[data-open=true]{background:var(--primary-100);border-color:transparent;color:var(--primary-600)}
-@media (hover:hover) and (pointer:fine){.notification-trigger:hover{background:var(--cloud-150);border-color:transparent;color:var(--ink-950)}}
-/* Contador sin leer: la única variante sólida roja aprobada fuera de las acciones destructivas
-   (como el punto rojo de la campana en la referencia). danger-600 admite texto blanco con contraste AA. */
-.notification-count{position:absolute;top:var(--space-1);right:var(--space-0-5);min-width:var(--size-8);height:var(--size-16);padding:0 var(--space-1);border:var(--stroke-2) solid var(--surface);border-radius:var(--radius-pill);background:var(--danger-600);color:var(--surface);font-size:var(--font-size-2xs);font-weight:var(--weight-bold);line-height:var(--size-16);text-align:center;font-variant-numeric:tabular-nums;box-sizing:content-box;pointer-events:none}
+/* Como el botón de icono de Dinely: al señalarlo o con el desplegable abierto, naranja sólido con la campana blanca. */
+.notification-trigger[data-open=true]{background:var(--primary-600);border-color:transparent;color:var(--surface)}
+.notification-trigger:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:var(--space-0-5)}
+@media (hover:hover) and (pointer:fine){.notification-trigger:hover{background:var(--primary-600);border-color:transparent;color:var(--surface)}.notification-trigger:hover .notification-count{background:var(--surface);color:var(--primary-600)}}
+/* Contador sin leer (2026-12-04): naranja principal con cifra blanca; al señalar la campana o con el desplegable
+   abierto (campana naranja) se invierte a blanco con cifra naranja. */
+.notification-count{position:absolute;top:var(--space-1);right:var(--space-0-5);min-width:var(--size-8);height:var(--size-16);padding:0 var(--space-1);border:var(--stroke-2) solid var(--surface);border-radius:var(--radius-pill);background:var(--primary-600);color:var(--surface);font-size:var(--font-size-2xs);font-weight:var(--weight-bold);line-height:var(--size-16);text-align:center;font-variant-numeric:tabular-nums;box-sizing:content-box;pointer-events:none;transition:background var(--duration-fast),color var(--duration-fast)}
+.notification-trigger[data-open=true] .notification-count{background:var(--surface);color:var(--primary-600)}
 .notification-live{position:absolute;width:var(--size-1);height:var(--size-1);overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.notification-popover{position:absolute;top:calc(100% + var(--space-3));right:0;z-index:var(--z-popover);width:min(var(--size-380),calc(100vw - var(--size-24)));max-height:calc(100dvh - var(--size-96));display:flex;flex-direction:column;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-4);overflow:hidden;animation:var(--duration-base) var(--easing-out) modal-panel-in}
-/* Cabecera azul marino como los modales (2026-11-21): título, «N nuevos», acción de texto y X, todo en blanco. Sin icono antes del título. */
-.notification-head{display:flex;align-items:center;gap:var(--space-1);min-height:var(--size-56);padding:var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-4);border-bottom:var(--stroke-1) solid var(--navigation-950);background:var(--navigation-900)}
-.notification-head h2{flex:1;min-width:0;margin:0;color:var(--surface);font-size:var(--font-size-base);font-weight:var(--weight-bold);white-space:nowrap}
-/* «N nuevos»: mismo rojo sólido que el contador de la campana; solo mientras haya avisos sin leer. */
-.notification-new{flex:none;margin-right:var(--space-1);padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);background:var(--danger-600);color:var(--surface);font-size:var(--font-size-2xs);font-weight:var(--weight-bold);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums;white-space:nowrap}
-.notification-head .notification-read-all{height:var(--size-36);padding:0 var(--space-2);border-color:transparent;background:transparent;color:var(--surface);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);white-space:nowrap}
-.notification-head .notification-close{border-color:transparent;border-radius:var(--radius-pill);background:transparent;color:var(--surface)}
-.notification-head .notification-read-all:focus-visible,.notification-head .notification-close:focus-visible{outline:var(--stroke-2) solid var(--surface);outline-offset:calc(var(--stroke-2) * -1);box-shadow:none}
-/* La X no cambia al señalarla (como la X de los modales): solo responde a la presión. */
-@media (hover:hover) and (pointer:fine){.notification-head .notification-close:hover:not(:disabled){border-color:transparent;background:transparent;color:var(--surface)}.notification-head .notification-read-all:hover:not(:disabled){border-color:transparent;background:var(--surface-alpha-16);color:var(--surface)}}
+/* Desplegable como Dinely (2026-12-04): 320 px, blanco, borde `line`, radio 16, sombra 0 12 30 al 12 % y entrada subiendo 8 px. */
+.notification-popover{position:absolute;top:calc(100% + var(--space-4));right:0;z-index:var(--z-popover);width:min(var(--size-320),calc(100vw - var(--size-24)));max-height:calc(100dvh - var(--size-96));display:flex;flex-direction:column;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:0 var(--size-12) var(--size-30) var(--ink-950-alpha-12);overflow:hidden;animation:notification-popover-in var(--duration-base) var(--easing-out) both}
+/* Cabecera blanca con línea inferior: «Avisos» 14 / 700, píldora suave «N nuevos» y «Marcar como leídos» en texto naranja. Sin icono ni X. */
+.notification-head{flex:none;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3-5) var(--size-18);border-bottom:var(--stroke-1) solid var(--line);background:var(--surface)}
+.notification-head h2{margin:0;color:var(--ink-950);font-size:var(--font-size-base);font-weight:var(--weight-bold);letter-spacing:-0.01em;white-space:nowrap}
+/* «N nuevos»: la píldora suave roja de Dinely, solo mientras haya avisos sin leer. */
+.notification-new{flex:none;padding:var(--space-1) var(--space-2-5);border-radius:var(--radius-pill);background:color-mix(in srgb,var(--danger-500) 12%,transparent);color:var(--danger-500);font-size:var(--font-size-badge);font-weight:var(--weight-bold);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums;white-space:nowrap}
+.notification-read-all{margin-left:auto;padding:0;border:0;border-radius:var(--radius-chip);background:transparent;color:var(--primary-600);font:inherit;font-size:var(--font-size-xs);white-space:nowrap;cursor:pointer;touch-action:manipulation}
+.notification-read-all:disabled{cursor:progress;opacity:var(--opacity-disabled)}
+.notification-read-all:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:0}
+@media (hover:hover) and (pointer:fine){.notification-read-all:hover:not(:disabled){color:var(--primary-700);text-decoration:underline}}
 /* Interruptor «Avisos con sonido» al pie (2026-11-22): fila de 48 px sobre línea fina, pista como el panel de reparto. Los pagos de Yape y Plin suenan aparte. */
 .notification-sound{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--size-48);padding:var(--space-2) var(--space-4);border:0;border-top:var(--stroke-1) solid var(--line);background:var(--surface);color:var(--ink-950);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:var(--transition-surface)}
 .notification-sound b{font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
@@ -27,29 +30,28 @@
 .notification-sound[aria-pressed=true]>i::after{transform:translateX(var(--size-16))}
 .notification-sound:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:calc(var(--stroke-2) * -1)}
 @media (hover:hover) and (pointer:fine){.notification-sound:hover{background:var(--cloud-50)}}
-/* Lista continua de borde a borde con líneas finas: sin tarjetas sueltas por aviso. Barra de desplazamiento fina como en los modales. */
-.notification-list{list-style:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ink-400-alpha-40) transparent}
-/* Fila: icono o logo | título y «origen · hace N» | monto (pagos) y punto sin leer. */
-.notification-item{display:grid;grid-template-columns:var(--size-40) minmax(0,1fr) auto;align-items:center;gap:var(--space-3);width:100%;min-height:var(--size-64);padding:var(--space-3) var(--space-4);border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;transition:background var(--duration-fast)}
-.notification-list li+li{border-top:var(--stroke-1) solid var(--line)}
-/* Jerarquía: sin leer con fondo índigo tenue, icono con el tono de su tipo, título en negrita y monto azul; leído neutro. */
-.notification-item[data-read=false]{background:var(--primary-50)}
+/* Lista de Dinely: sin líneas entre avisos, 6 px arriba y abajo. Barra de desplazamiento fina como en los modales. */
+.notification-list{list-style:none;max-height:var(--size-340);margin:0;padding:var(--space-1-5) 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ink-400-alpha-40) transparent}
+/* Fila: círculo (o billetera) | título, detalle y antigüedad | monto de los pagos. 10 × 18 px y 12 px entre columnas. */
+.notification-item{display:grid;grid-template-columns:var(--size-38) minmax(0,1fr) auto;align-items:start;gap:var(--space-3);width:100%;padding:var(--space-2-5) var(--size-18);border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;transition:background var(--duration-fast)}
 .notification-item:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:calc(var(--stroke-2) * -1)}
-@media (hover:hover) and (pointer:fine){.notification-item[data-read=false]:hover{background:var(--primary-100)}.notification-item[data-read=true]:hover{background:var(--cloud-50)}}
-.notification-item-copy{display:grid;gap:var(--space-0-5);min-width:0}
-.notification-item-copy b{min-width:0;color:var(--ink-950);font-size:var(--font-size-sm);font-weight:var(--weight-bold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
-.notification-item[data-read=true] .notification-item-copy b{font-weight:var(--weight-medium);color:var(--ink-700)}
-.notification-item-copy small{color:var(--ink-500);font-size:var(--font-size-xs);line-height:var(--line-height-snug);overflow-wrap:anywhere}
-/* Pago: quien pagó y «Yape · hace 5 min» en una línea cada uno; el monto manda a la derecha. */
+@media (hover:hover) and (pointer:fine){.notification-item:hover{background:var(--cloud-25)}}
+.notification-icon{display:inline-grid;flex:none;place-items:center;width:var(--size-38);height:var(--size-38);border-radius:50%;color:var(--brand-600);background:color-mix(in srgb,var(--brand-600) 12%,transparent)}
+.notification-icon[data-tone=purple]{color:var(--purple-600);background:color-mix(in srgb,var(--purple-600) 12%,transparent)}
+.notification-icon[data-tone=warning]{color:var(--warning-600);background:color-mix(in srgb,var(--warning-500) 14%,transparent)}
+.notification-icon[data-tone=info]{color:var(--sky-500);background:color-mix(in srgb,var(--sky-500) 12%,transparent)}
+.notification-icon[data-tone=danger]{color:var(--danger-500);background:color-mix(in srgb,var(--danger-500) 12%,transparent)}
+.notification-icon[data-tone=violet]{color:var(--digital-500);background:color-mix(in srgb,var(--digital-500) 12%,transparent)}
+/* Como Dinely: título 13 / 600 `ink-950`, detalle 12 `ink-400` y antigüedad 11 `ink-300` en su propia línea, interlineado 1,55. */
+.notification-item-copy{display:grid;min-width:0}
+.notification-item-copy b{min-width:0;color:var(--ink-950);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);line-height:1.3;overflow-wrap:anywhere}
+.notification-item-copy small{margin-top:var(--space-0-5);color:var(--ink-400);font-size:var(--font-size-xs);line-height:1.55;overflow-wrap:anywhere}
+.notification-item-copy time{margin-top:var(--space-1);color:var(--ink-300);font-size:var(--font-size-badge);line-height:1.55}
+/* Pago: quien pagó y la billetera en una línea cada uno; el monto manda a la derecha. */
 .notification-item[data-payment=true] .notification-item-copy :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.notification-item-end{display:inline-flex;align-items:center;gap:var(--space-2)}
-/* Leído: reserva el hueco del punto para que los montos queden en la misma columna. */
-.notification-item[data-read=true] .notification-item-end::after{content:"";width:var(--size-8)}
-.notification-amount{color:var(--ink-700);font-size:var(--font-size-base);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap}
-.notification-item[data-read=false] .notification-amount{color:var(--primary-600)}
-.notification-unread{flex:none;width:var(--size-8);height:var(--size-8);border-radius:var(--radius-pill);background:var(--primary-600)}
+.notification-amount{align-self:center;color:var(--ink-950);font-size:var(--font-size-base);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .notification-loading{display:grid;gap:var(--space-5);padding:var(--space-4)}
-.notification-loading>div{display:grid;grid-template-columns:var(--size-40) minmax(0,1fr);gap:var(--space-3);align-items:center}
+.notification-loading>div{display:grid;grid-template-columns:var(--size-38) minmax(0,1fr);gap:var(--space-3);align-items:center}
 .notification-loading span{display:grid;gap:var(--space-1-5)}
 .notification-state{margin:var(--space-4)}
 /* Aviso emergente: llega arriba a la derecha, bajo la barra superior y junto a la campana que lo originó; tocarlo abre el detalle (como en la lista),
@@ -57,7 +59,7 @@
    Entra y sale por arriba (salida más corta que la entrada). */
 .notification-toast{position:fixed;top:calc(var(--size-64) + var(--space-3));right:var(--space-6);z-index:var(--z-toast);width:min(var(--size-380),calc(100vw - var(--space-8)));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:var(--space-0-5);border:var(--stroke-1) solid var(--line-strong);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-4);overflow:hidden;transform-origin:top center;transition:var(--transition-surface);animation:notification-toast-in var(--duration-slow) var(--easing-out) both}
 .notification-toast[data-leaving=true]{pointer-events:none;animation:notification-toast-out var(--duration-fast) var(--easing-out) both}
-.notification-toast-main{display:grid;grid-template-columns:var(--size-40) minmax(0,1fr);align-items:start;gap:var(--space-3);min-width:0;min-height:var(--size-64);padding:var(--space-3-5) var(--space-2) var(--space-4) var(--space-3-5);border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;transition:background-color var(--duration-fast) var(--easing-out),var(--transition-press)}
+.notification-toast-main{display:grid;grid-template-columns:var(--size-38) minmax(0,1fr);align-items:start;gap:var(--space-3);min-width:0;min-height:var(--size-64);padding:var(--space-3-5) var(--space-2) var(--space-4) var(--space-3-5);border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;transition:background-color var(--duration-fast) var(--easing-out),var(--transition-press)}
 .notification-toast-main:active{transform:scale(var(--press-scale))}
 .notification-toast-main:focus-visible{outline:0;box-shadow:var(--ring-focus)}
 .notification-toast-copy{display:grid;gap:var(--space-1);min-width:0}
@@ -70,10 +72,12 @@
 .notification-toast-arrow{margin-left:auto;flex:none;color:var(--ink-400);transition:color var(--duration-fast) var(--easing-out),transform var(--duration-fast) var(--easing-out)}
 .notification-toast .notification-toast-close{width:var(--size-36);height:var(--size-36);margin:var(--space-2) var(--space-2) 0 0;border-color:transparent;border-radius:var(--radius-pill);background:transparent;color:var(--ink-500)}
 .notification-toast-track{position:absolute;left:0;right:0;bottom:0;height:var(--size-3);background:var(--cloud-100);pointer-events:none;overflow:hidden}
-.notification-toast-timer{display:block;width:100%;height:100%;background:var(--primary-500);transform-origin:left center;animation:notification-toast-timer linear both}
+.notification-toast-timer{display:block;width:100%;height:100%;background:var(--brand-600);transform-origin:left center;animation:notification-toast-timer linear both}
 .notification-toast[data-tone=purple] .notification-toast-timer{background:var(--purple-600)}
-.notification-toast[data-tone=peach] .notification-toast-timer{background:var(--warning-500)}
-.notification-toast[data-tone=sky] .notification-toast-timer{background:var(--sky-500)}
+.notification-toast[data-tone=warning] .notification-toast-timer{background:var(--warning-500)}
+.notification-toast[data-tone=info] .notification-toast-timer{background:var(--sky-500)}
+.notification-toast[data-tone=danger] .notification-toast-timer{background:var(--danger-500)}
+.notification-toast[data-tone=violet] .notification-toast-timer{background:var(--digital-500)}
 .notification-toast[data-paused=true] .notification-toast-timer{animation-play-state:paused}
 @media (hover:hover) and (pointer:fine){
  .notification-toast:hover{border-color:var(--primary-200)}
@@ -81,12 +85,13 @@
  .notification-toast-main:hover .notification-toast-arrow{color:var(--primary-600);transform:translateX(var(--space-0-5))}
  .notification-toast .notification-toast-close:hover{background:var(--cloud-100);color:var(--ink-800)}
 }
+@keyframes notification-popover-in{from{opacity:0;transform:translateY(var(--space-2))}}
 @keyframes notification-toast-in{from{opacity:0;transform:translateY(calc(var(--size-12) * -1)) scale(var(--press-scale))}}
 @keyframes notification-toast-out{to{opacity:0;transform:translateY(calc(var(--size-8) * -1)) scale(var(--press-scale))}}
 @keyframes notification-toast-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (max-width:600px){
  .notification-popover{position:fixed;top:var(--size-70);left:var(--space-4);right:var(--space-4);width:auto;max-height:calc(100dvh - var(--size-84));border-radius:var(--radius-sheet)}
- .notification-head .notification-read-all{height:var(--size-44)}
+ .notification-read-all{min-height:var(--size-44)}
  .notification-toast{top:var(--size-70);left:var(--space-4);right:var(--space-4);width:auto}
  .notification-toast .notification-toast-close{width:var(--size-44);height:var(--size-44);margin:var(--space-1-5) var(--space-1-5) 0 0}
 }

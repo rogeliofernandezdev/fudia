@@ -243,6 +243,15 @@ test("seguimiento en el chat: el mapa acompaña solo al reparto en curso y dice 
  assert.match(tracking.trackingHeadline(assigned),/El repartidor va a recogerlo/);
  const live=chatTracking({status:"en_camino",delivery:{...chatTracking().delivery,dispatchStatus:"picked_up",courier:{latitude:-12.08,longitude:-77.035},courierLocatedAt:"2026-11-14T10:00:00Z"}});
  assert.equal(tracking.courierNote(live,now),"Ubicación del repartidor actualizada hace unos segundos.");
+ // Peticiones mínimas: nunca con el pedido terminado, 5 s solo con repartidor en ruta, si no respaldo del canal.
+ assert.equal(tracking.trackingPollMs(chatTracking({status:"entregado"}),true),false,"entregado: deja de consultar");
+ assert.equal(tracking.trackingPollMs(chatTracking({status:"cancelado"}),false),false);
+ assert.equal(tracking.trackingPollMs(live,true),5000,"la posición del repartidor no llega por aviso");
+ assert.equal(tracking.trackingPollMs(assigned,true),5000,"el repartidor aceptado va camino al local");
+ assert.equal(tracking.trackingPollMs(chatTracking(),true),30000,"preparando: los pasos llegan por el canal del chat");
+ assert.equal(tracking.trackingPollMs(chatTracking(),false),5000,"sin canal consulta como antes");
+ assert.equal(tracking.trackingPollMs(undefined,true),30000);
+ assert.equal(tracking.trackingPollMs({available:false,code:"",status:"",channel:"",delivery:null},true),30000);
  assert.match(tracking.courierNote(live,now+5*60_000),/hace 6 minutos|hace 5 minutos/);
  assert.equal(tracking.trackingHeadline(live),"Tu pedido va en camino.");
  assert.match(tracking.trackingHeadline(chatTracking({status:"listo",channel:"recojo",delivery:null})),/listo para recoger/);
@@ -254,7 +263,8 @@ test("seguimiento en el chat: atajo «Seguir pedido» solo con pedido registrado
  assert.match(chat,/<IconRoute size=\{16\}\/>Seguir pedido/);
  assert.match(chat,/\{showTracking&&!showCart&&state\.trackable&&<OrderTracking qr=\{qr\}/);
  const view=read("src/modules/concierge-web/presentation/order-tracking.tsx");
- assert.match(view,/refetchInterval:5000/);
+ assert.match(view,/refetchInterval:query=>trackingPollMs\(query\.state\.data,live\)/,"el intervalo lo decide el estado del pedido y el canal");
+ assert.match(chat,/<OrderTracking qr=\{qr\} live=\{connected\}/,"el panel sabe si el canal del chat está conectado");
  assert.match(view,/<RouteMap origin=/);
  assert.match(read("src/modules/concierge-web/infrastructure/chat-bff.ts"),/"messages", "tracking"\]/);
  const map=read("src/design-system/maps/mapbox-route-provider.tsx");

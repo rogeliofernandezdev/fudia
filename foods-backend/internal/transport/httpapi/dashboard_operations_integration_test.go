@@ -412,6 +412,8 @@ func TestDashboardComparesSameTimeAndCountsEachOrderOnce(t *testing.T) {
 	dear := id(`INSERT INTO products(organization_id,sku,name,price) VALUES($1,'LOM','Lomo',40) RETURNING id`, s.OrganizationID)
 	ranked := order(55)
 	exec(`INSERT INTO order_items(organization_id,order_id,product_id,name,qty,unit_price) VALUES($1,$2,$3,'Té',3,5),($1,$2,$4,'Lomo',1,40)`, s.OrganizationID, ranked, cheap, dear)
+	// La garantía de reserva retenida es venta, pero no un plato: no entra en Destacados.
+	exec(`INSERT INTO order_items(organization_id,order_id,name,qty,unit_price,item_type) VALUES($1,$2,'Garantía de reserva no utilizada',1,90,'reservation_deposit')`, s.OrganizationID, ranked)
 	pay(ranked, 55, `now()`)
 
 	today := readDashboardTest(t, pool, s)
@@ -420,6 +422,13 @@ func TestDashboardComparesSameTimeAndCountsEachOrderOnce(t *testing.T) {
 	}
 	if len(today.TopProducts) != 2 || today.TopProducts[0]["name"] != "Lomo" {
 		t.Fatalf("top products must rank by revenue: %+v", today.TopProducts)
+	}
+	// «Destacados de hoy»: cada fila trae su producto del catálogo; sin foto, imageUrl es null.
+	if today.TopProducts[0]["productId"] != dear || today.TopProducts[1]["productId"] != cheap {
+		t.Fatalf("top products must carry their catalogue product: %+v", today.TopProducts)
+	}
+	if photo, present := today.TopProducts[0]["imageUrl"]; !present || photo != nil {
+		t.Fatalf("a product without photo must report imageUrl null: %+v", today.TopProducts)
 	}
 	week := readDashboardPeriodTest(t, pool, s, "7d")
 	if week.PaidOrders != 2 {

@@ -201,7 +201,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
           <button type="button" className="restaurant-chat-primary" disabled={disabled||!state.confirmationRef||(state.mode==="delivery"&&orderSummary?.total==null)} onClick={()=>act({name:"confirm_order",confirmation_ref:state.confirmationRef!})}>Confirmar pedido</button>
         </>}
       </section>}
-      {showTracking&&!showCart&&state.trackable&&<OrderTracking qr={qr} onClose={()=>setShowTracking(false)}/>}
+      {showTracking&&!showCart&&state.trackable&&<OrderTracking qr={qr} live={connected} onClose={()=>setShowTracking(false)}/>}
       <div ref={bottom}/>
     </div>
     {error&&<p className="restaurant-chat-alert" role="alert">{error.message} <button type="button" onClick={()=>void chat.refetch()}>Reintentar</button></p>}

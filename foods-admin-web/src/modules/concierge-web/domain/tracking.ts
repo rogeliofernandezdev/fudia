@@ -40,6 +40,29 @@ export function trackingHeadline(tracking:ChatTracking){
   }
 }
 
+/** Posición del repartidor: se consulta seguido solo mientras va al local o a la entrega. */
+export const TRACKING_COURIER_POLL_MS=5_000;
+/** Respaldo con el canal del chat conectado: los cambios de estado llegan como aviso. */
+export const TRACKING_LIVE_POLL_MS=30_000;
+/** Sin canal: el estado solo se conoce consultando. */
+export const TRACKING_POLL_MS=5_000;
+
+const FINISHED=new Set(["entregado","cancelado"]);
+const COURIER_MOVING=new Set(["accepted","picked_up"]);
+
+/**
+ * Cada cuánto vuelve a consultar el panel «Seguir pedido» (regla de peticiones
+ * mínimas): nunca con el pedido terminado; cada 5 s solo con un repartidor en
+ * ruta, porque su posición no llega por aviso; si no, el canal del chat avisa y la
+ * consulta queda de respaldo.
+ */
+export function trackingPollMs(tracking:ChatTracking|undefined,live:boolean):number|false{
+  if(tracking?.available&&FINISHED.has(tracking.status))return false;
+  const delivery=tracking?.available?tracking.delivery:null;
+  if(delivery&&(tracking?.status==="en_camino"||COURIER_MOVING.has(delivery.dispatchStatus)))return TRACKING_COURIER_POLL_MS;
+  return live?TRACKING_LIVE_POLL_MS:TRACKING_POLL_MS;
+}
+
 /** El mapa acompaña al reparto en curso; entregado o cancelado ya no lo necesita. */
 export function showsMap(tracking:ChatTracking){
   const delivery=tracking.delivery;

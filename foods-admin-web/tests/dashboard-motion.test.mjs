@@ -22,12 +22,12 @@ const all=(node,predicate)=>{const found=[];walk(node,item=>{if(predicate(item))
 
 test("el anillo de medios de pago reparte la circunferencia, agrupa desde el sexto medio y pinta cada medio con su tono de identidad",()=>{
  const {DonutChart}=charts();
- const items=[["card",50,"orange"],["cash",20,"green"],["yape",10,"violet"],["plin",10,"sky"],["transfer",6,"teal"],["other",4]].map(([key,value,tone])=>({key,label:key,value,detail:"1 cobro",tone}));
+ const items=[["card",50,"primary"],["cash",20,"green"],["yape",10,"violet"],["plin",10,"sky"],["transfer",6,"pink"],["other",4]].map(([key,value,tone])=>({key,label:key,value,detail:"1 cobro",tone}));
  const view=DonutChart({label:"Cobros",items,format:value=>`S/ ${value}`,empty:{icon:"payment",title:"Vacío",text:""}});
  const legend=all(view,node=>node.type==="li");
  assert.deepEqual(legend.map(node=>all(node,item=>item.type==="b")[0].props.children),["card","cash","yape","plin","Otros 2"]);
  const arcs=all(view,node=>node.type==="circle"&&node.props.className?.startsWith("dash-donut-arc"));
- assert.deepEqual(arcs.map(node=>node.props.className),["dash-donut-arc dash-tone-orange","dash-donut-arc dash-tone-green","dash-donut-arc dash-tone-violet","dash-donut-arc dash-tone-sky","dash-donut-arc dash-tone-gray"]);
+ assert.deepEqual(arcs.map(node=>node.props.className),["dash-donut-arc dash-tone-primary","dash-donut-arc dash-tone-green","dash-donut-arc dash-tone-violet","dash-donut-arc dash-tone-sky","dash-donut-arc dash-tone-gray"]);
  const total=2*Math.PI*46;
  const drawn=arcs.reduce((sum,node)=>sum+Number(node.props.strokeDasharray.split(" ")[0]),0);
  assert.ok(Math.abs(drawn+arcs.length*2-total)<.001,"Los arcos más sus separaciones cubren el anillo completo");
@@ -35,9 +35,10 @@ test("el anillo de medios de pago reparte la circunferencia, agrupa desde el sex
  assert.equal(all(view,node=>node.props?.["aria-label"]==="Cobros").length,1,"La leyenda es la lectura accesible");
  const empty=DonutChart({label:"Cobros",items:[],format:String,empty:{icon:"payment",title:"Sin cobros registrados",text:"t"}});
  assert.ok(all(empty,node=>node.type==="b"&&node.props.children==="Sin cobros registrados").length);
- for(const tone of ["blue","indigo","orange","green","violet","purple","sky","teal","rose","peach","navy","gray"]){
+ for(const tone of ["primary","green","violet","sky","pink","amber","gray"]){
   assert.ok(css.toString().includes(`.dash-donut-arc.dash-tone-${tone}{stroke:`),`arco ${tone}`);
-  assert.ok(css.toString().includes(`.dash-tone-${tone} .dash-bar-track i,.dash-donut-swatch.dash-tone-${tone}{background:`),`barra y muestra ${tone}`);
+  assert.ok(css.toString().includes(`.dash-tone-${tone} .dash-bar-track i{background:`),`barra ${tone}`);
+  assert.ok(css.toString().includes(`.dash-donut-swatch.dash-tone-${tone}{background:`),`muestra ${tone}`);
  }
 });
 

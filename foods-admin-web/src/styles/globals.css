@@ -190,6 +190,22 @@ p{text-wrap:pretty}
 /* Filtros en píldora: misma altura que el resto de controles, radio completo y tinte cuando filtran. */
 .ds-select.filter-chip{width:auto;min-width:0;border-color:var(--line-strong);border-radius:var(--radius-control);font-weight:var(--weight-semibold);color:var(--ink-700)}
 .ds-select.filter-chip:has(option:checked:not(:first-child)){border-color:var(--primary-200);color:var(--primary-700);background-color:var(--primary-50)}
+/* Lista desplegable con la paleta del sistema (2026-12-05): misma lectura que los buscadores react-select
+   —opción elegida en naranja con texto blanco y opción enfocada en naranja suave—, no el azul del sistema
+   operativo. Solo donde el navegador admite el select personalizable; los demás conservan la lista nativa. */
+@supports (appearance:base-select){
+ select:is(.ds-select,.form-grid select,.toolbar select),:is(.ds-select,.form-grid select,.toolbar select)::picker(select){appearance:base-select}
+ select:is(.ds-select,.form-grid select,.toolbar select){align-items:center}
+ :is(.ds-select,.form-grid select,.toolbar select)::picker-icon{display:none}
+ :is(.ds-select,.form-grid select,.toolbar select)::picker(select){margin-block:var(--space-1);padding:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);background:var(--surface);box-shadow:var(--elevation-1);overflow:hidden auto}
+ :is(.ds-select,.form-grid select,.toolbar select) option{min-height:var(--size-36);padding:var(--space-2) var(--space-2-5);color:var(--ink-700);background:var(--surface);font-size:var(--font-size-control);font-weight:var(--weight-semibold);cursor:pointer;outline:0}
+ :is(.ds-select,.form-grid select,.toolbar select) option::checkmark{display:none}
+ :is(.ds-select,.form-grid select,.toolbar select) option:focus-visible:not(:checked,:disabled){color:var(--ink-700);background:var(--primary-100)}
+ @media (hover:hover) and (pointer:fine){:is(.ds-select,.form-grid select,.toolbar select) option:hover:not(:checked,:disabled){color:var(--ink-700);background:var(--primary-100)}}
+ :is(.ds-select,.form-grid select,.toolbar select) option:checked{color:var(--surface);background:var(--primary-600)}
+ :is(.ds-select,.form-grid select,.toolbar select) option:disabled{color:var(--ink-400);cursor:not-allowed}
+ @media (pointer:coarse){:is(.ds-select,.form-grid select,.toolbar select) option{min-height:var(--size-44)}}
+}
 .switch-row{position:relative;display:grid;grid-template-columns:var(--size-36) 1fr;align-items:center;min-height:var(--size-52);padding:var(--space-2) var(--space-2-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile)}
 .switch-row input{position:absolute;opacity:0}
 .switch-row>span{width:var(--size-36);height:var(--size-22);padding:var(--space-0-5);border-radius:var(--radius-pill);background:var(--line-strong);transition:background-color var(--duration-fast) var(--easing-out)}

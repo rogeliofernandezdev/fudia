@@ -4,7 +4,7 @@ import "./kitchen.css";
 import {useEffect,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import type {LiveTopic} from "@/shared/live/live-state";
-import {Button,ErrorState,Icon,IconName,PageHeader,Skeleton,Tabs,type TabTone} from "@/design-system";
+import {Button,ChoiceGroup,ErrorState,Icon,IconName,PageHeader,Skeleton,Tabs,type TabTone} from "@/design-system";
 import {useFeedback,useSession} from "@/providers";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import type {KitchenResponse,KitchenStatus,KitchenTicket} from "../domain/types";
@@ -130,22 +130,19 @@ export function KitchenBoard(){
       description="Prepara y libera pedidos del local con una cola clara por estado."
       action={<div className="kitchen-header-tools">
         {attentionLabel&&<span className={`kitchen-attention${late>0?"":" is-due-soon"}`}><Icon name="alert" size={14}/>{attentionLabel}</span>}
-        {/* Estación: qué pantalla se opera (Cocina o Barra). No es un filtro de pedidos. */}
+        {/* Estación: qué pantalla se opera (Cocina o Barra). No es un filtro de pedidos: usa los botones de opción
+            del sistema (`ChoiceGroup`) para no confundirse con las pestañas del origen (2026-12-05). */}
         {(tickets.data?.destinationOptions?.length??0)>1&&<div className="kitchen-station">
-          <span className="kitchen-filter-label">Estación</span>
-          <Tabs className="kitchen-area-tabs" label="Estación de preparación" value={destination} onChange={setDestination} items={(tickets.data?.destinationOptions??[]).map(option=>({value:option.value,label:option.label,icon:destinationIcons[option.value]??"kitchen"}))}/>
+          <ChoiceGroup name="kitchen-station" label="Estación de preparación" value={destination} onChange={event=>setDestination(event.target.value)} options={(tickets.data?.destinationOptions??[]).map(option=>({value:option.value,label:option.label,icon:destinationIcons[option.value]??"kitchen"}))}/>
         </div>}
       </div>}
     />
 
-    {/* Filtro por origen del pedido (canal), con icono por canal; afecta solo la cola de esta estación.
-        Usa la `filter-pill` compartida con los periodos de Ventas: sin fondo y el elegido con anillo y check. */}
+    {/* Filtro por origen del pedido (canal); afecta solo la cola de esta estación. Tarjeta blanca con las
+        `Tabs` compartidas, como la cabecera del «Live Order Board» de Dinely (2026-12-05). */}
     <section className="kitchen-filters" aria-label="Filtrar por origen del pedido">
-      <span className="kitchen-filter-label">Origen del pedido</span>
-      {tickets.isPending?<Skeleton width="min(var(--size-320),100%)" height="var(--size-44)" radius="var(--radius-pill)"/>
-      :<div className="cmd-chips" role="group" aria-label="Origen del pedido">
-        {[{value:"",label:"Todos"},...(tickets.data?.channelOptions??[])].map(option=><button type="button" key={option.value} className="filter-pill" aria-pressed={channel===option.value} onClick={()=>setChannel(option.value)}>{channel===option.value?<span className="filter-pill-check" aria-hidden="true"><Icon name="check" size={14}/></span>:option.value&&<Icon name={channelIcons[option.value]??"receipt"} size={16}/>}{option.label}</button>)}
-      </div>}
+      {tickets.isPending?<Skeleton width="min(var(--size-320),100%)" height="var(--size-22)"/>
+      :<Tabs className="kitchen-channel-tabs" label="Origen del pedido" value={channel} onChange={setChannel} items={[{value:"",label:"Todos",icon:"receipt"},...(tickets.data?.channelOptions??[]).map(option=>({value:option.value,label:option.label,icon:channelIcons[option.value]??"receipt"}))]}/>}
     </section>
 
     <Tabs className="kitchen-mobile-tabs" label="Estado de las comandas" value={mobileLane} onChange={setMobileLane} items={lanes.map(lane=>({value:lane.status,label:lane.shortLabel,icon:lane.icon,tone:lane.tone,count:counts[lane.status]}))}/>
@@ -163,7 +160,7 @@ export function KitchenBoard(){
               const elapsed=elapsedMinutes(ticket,now);
               const elapsedText=formatElapsed(elapsed);
               const urgencyMeta=urgencyCopy(tone);
-              const subject=ticket.tableName?.toUpperCase()||ticket.customerName||channelLabel(ticket.channel)||"Pedido";
+              const subject=ticket.tableName||ticket.customerName||channelLabel(ticket.channel)||"Pedido";
               // Cada plato avanza solo y paso a paso; la comanda ofrece iniciar lo que espera o, con todo empezado, marcarla lista.
               const next=ticketNextStep(ticket);
               const nextLabel=next==="listo"?"Marcar listo":ticket.status==="preparando"?"Iniciar el resto":"Iniciar";

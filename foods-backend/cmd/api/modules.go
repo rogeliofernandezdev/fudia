@@ -198,7 +198,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 		PaymentMethods:    billinghttp.NewMethods(methods),
 		Floor:             servicehttp.NewFloor(serviceapp.NewFloor(servicepg.NewFloor(db), work, audit)),
 		Reservations:      servicehttp.NewReservations(reservations),
-		Reporting: reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo)).
+		Reporting: reporthttp.New(reportapp.New(reportpg.New(db), work, identityAdminRepo).WithProductPhotos(menu)).
 			WithReportService(reportapp.New(nil, database.NewUnitOfWork(reportDB), nil).
 				WithReports(reportpg.New(reportDB)).WithReportConcurrency(int(reportDB.Config().MaxConns))),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),

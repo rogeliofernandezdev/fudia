@@ -49,10 +49,11 @@ decisión del usuario del 2026-12-04.
 | Elevación | Paneles con borde `line` y sombra `--elevation-1` (0 1 px 2 px al 6 %) |
 | Menú lateral | Blanco, 260 px (230 px hasta 1100 px; 78 px contraído), borde derecho `line`. Marca en franja de 70 px con línea inferior: `fud` en `ink-950` y `IA` en `primary-600`, Plus Jakarta 22 / 800. Grupos en mayúsculas 10 / 700 `ink-300` con espaciado 0,12 em. Opción 14 / 500 `ink-600`, 10 × 12 px de relleno, icono de 18 px; hover `cloud-100`; activa en `--primary-gradient` con texto blanco y halo |
 | Barra superior | Blanca, 70 px (64 px hasta 820 px), línea inferior `line`, relleno lateral 24 px. Buscador de 42 px sobre `cloud-100` con radio 12 px; campana, selector de local y menú de apertura en mosaicos `cloud-100` de 44 px (área táctil mínima) |
+| Menú de perfil | Referencia [Dinely](https://demo.mycreativetemplates.com/dinely/orders-list.html): opción sobre blanco, hover sutil `cloud-25` (`#F8FAFC`), texto de acción `primary-700` e iconos neutros `ink-400`. Solo con puntero fino; foco de teclado con el mismo fondo y contorno global visible |
 | Encabezado de página | `PageHeader`: título 22 / 800 y, debajo, la ruta `Inicio › grupo del menú › página` en 13 px (`PageBreadcrumb`, alimentada por el shell con `PageTrailProvider`); la última miga en `primary-600`. Acciones a la derecha, centradas verticalmente |
 | Botones | 13 / 600, radio 10 px en escritorio y píldora en móvil (≤600 px). Primario en degradado naranja; secundario y neutro en contorno `line` con texto `ink-600` |
 | Tablas | Cabecera `cloud-25` `#F8FAFC` con texto `ink-600` 12 / 700 en mayúsculas (0,06 em) y línea inferior; filas de 52 px (56 px en táctil), celdas con 16 px laterales y separador inferior `line` |
-| Pestañas | Subrayadas: pista con línea inferior `line`, opción 13 / 600 `ink-400`, activa en `primary-600` con barra de 2 px. Sin icono visible. Contador en píldora 11 / 700 `cloud-100`; con `tone` el contador toma el tinte suave de su familia |
+| Pestañas | Subrayadas: pista con línea inferior `line`, opción 13 / 600 `ink-400`, activa en `primary-600` con barra de 2 px, siempre visible completa en toda pestaña activa (2026-12-05): la línea gris es una sombra interior de la pista (`box-shadow: inset`), no un borde, para que el desplazamiento horizontal no recorte la mitad de la barra. Sin icono visible. Contador en píldora 11 / 700 con tinte `ink-600` al 10 % (2026-12-05: `cloud-100` no se distinguía del fondo `cloud-50` y el número parecía suelto); con `tone` el contador toma el tinte suave de su familia |
 | Estados (`Status`) y `Tag` | Una sola variante: píldora 11 / 700 (`--font-size-badge`) con el color de la familia sobre su tinte al 12 % (14 % en naranja), sin punto ni icono. `solid` y `emphasis` se aceptan pero se ven igual. La matriz semántica (qué tono tiene cada estado) no cambia. `Tag` es la píldora gris `cloud-100` |
 | Modales | Cabecera blanca de 64 px con línea inferior `line`, título 20 / 700 `ink-950` y X destacada en naranja: cuadro de 44 px `primary-50` con borde `primary-200` e icono `primary-700` de 22 px (hover relleno `primary-600` con X blanca); fondo `navigation-950` al 55 % con desenfoque |
 | Paginación | Página activa y navegación fuerte en degradado naranja; navegación normal en contorno `line` |
@@ -150,7 +151,7 @@ al icono de incidencia; el punto rojo de la campana usa otra tonalidad.
 | Rojo coral legible | `danger-600` | `#BF2817` | Texto de error y hover del botón destructivo |
 | Rosado suave | `danger-50` | `#FFF2EF` | Fondo de error o cancelación persistida |
 | Ámbar legible | `warning-600` | `#9D5700` | Iconos y mensajes de advertencia |
-| Naranja vivo | `warning-500` | `#FD9F0A` | Carril «En preparación» de Cocina, con texto e icono blancos |
+| Naranja vivo | `warning-500` | `#FD9F0A` | Acento de «En preparación» en Cocina: avance del progreso, aro del plato y tinte de icono, contador y cabecera de comanda (desde 2026-12-05 con la receta del `Status` Preparando, sin cabecera sólida) |
 | Crema suave | `warning-100` | `#FFF0D8` | Fondo de estados pendientes o advertencias |
 
 Reglas:
@@ -186,14 +187,14 @@ Reglas:
   acompañar una etiqueta visible; no usarlo solo para comunicar información ni
   como control sin etiqueta. El valor por defecto sigue tenue. Rojo exige una
   intención real de egreso, caída o error.
-- Contador de la campana de avisos: única variante sólida roja fuera de las
-  acciones destructivas, aprobada el 2026-11-02 (como el punto rojo de la
-  campana en la referencia). Píldora `danger-600` con cifra blanca (máximo
-  «99+») y borde de 2 px `surface`, solo mientras haya avisos sin leer. No se
-  reutiliza en menús, pestañas ni estados; dentro del popover el aviso sin leer
-  se marca con un punto `primary-600` y título en negrita. Única extensión
-  (2026-11-21): la píldora «N nuevos» de la cabecera del popover usa el mismo
-  `danger-600` con texto blanco.
+- Contador de la campana de avisos (naranja desde 2026-12-04; antes rojo
+  `danger-600`): píldora `primary-600` con cifra blanca (máximo «99+») y borde
+  de 2 px `surface`, solo mientras haya avisos sin leer. Al señalar la campana o
+  con el desplegable abierto, cuando la campana se pinta naranja sólido, el
+  contador se invierte: fondo `surface` y cifra `primary-600`. Se mantiene el
+  número, no el punto de Dinely (confirmado 2026-12-04). No se reutiliza en
+  menús, pestañas ni estados. La píldora «N nuevos» del desplegable es la suave
+  roja de Dinely.
 - Transparencias por paso (`ink-950-alpha-8`, `primary-600-alpha-24`…), no
   porcentajes sueltos.
 
@@ -321,7 +322,7 @@ El movimiento comunica un cambio de estado, nunca adorna.
   `primary-100` con cifra `primary-700`. El color del canal o carril vive solo en el
   icono; Cocina conserva su contador en el color del carril (se lee a distancia). El mismo
   contador neutro rige los encabezados de lista con cifra (panel de reparto); quedan
-  fuera la campana de avisos y su «N nuevos» (rojo aprobado) y el contador del carrito;
+  fuera el contador naranja de la campana, su «N nuevos» (rojo suave) y el contador del carrito;
   en móvil (≤600 px) los contadores se ocultan en todas las pestañas para dejar
   el ancho a la etiqueta, que solo se parte con guion si una palabra no cabe sola.
   En móvil: altura mínima de 44 px y dos pestañas completas por grupo, del mismo
@@ -329,7 +330,8 @@ El movimiento comunica un cambio de estado, nunca adorna.
   de pestañas vecinas. Si el número es impar, la última queda sola en su grupo.
   Etiquetas largas pueden envolver; nunca truncarlas. Si una etiqueta se partiría en
   dos líneas en móvil, `TabItem.shortLabel` da su versión de una línea solo para
-  ≤600 px («Por denominaciones» → «Denominaciones» en Cerrar turno). No convertir la selección en un CTA sólido.
+  ≤600 px. No convertir la selección en un CTA sólido (las opciones de un mismo
+  formulario usan el grupo segmentado de Caja, no `Tabs`).
   Pestañas con significado propio llevan `tone` (`TabTone`, solo la combinación viva
   aprobada: `primary` `#0052FC`, `indigo` `#4654CD`, `orange` `#FD9F0A`, `green`
   `#03C056`, `violet` `#7C3AED`; no se agregan otros): conservan pista y selección
@@ -344,6 +346,16 @@ El movimiento comunica un cambio de estado, nunca adorna.
   `TabsBar` mantiene las acciones de la vista alineadas a la derecha en escritorio.
   En móvil, tabs a ancho completo y acciones en una fila debajo, nunca encima en
   `PageHeader`. Una acción llena su fila; dos se reparten en columnas iguales.
+- **Excepción Pedidos (Dinely, 2026-12-05):** las pestañas de canal encabezan la
+  tarjeta de la lista (`orders-card-tabs`, relleno 18 × 22 px sobre la pista gris)
+  y la búsqueda y el estado van debajo dentro de la misma tarjeta (10 px arriba,
+  18 px abajo, 22 px a los lados; 16 px en móvil). «Nuevo pedido» sube al
+  `PageHeader`, a la derecha del título, como «New order» en Dinely; en móvil
+  usa el botón de icono de 44 px del encabezado. En móvil (≤700 px) las
+  pestañas quedan fijas bajo la barra superior dentro de la tarjeta; por eso
+  `.orders-panel` recorta con `overflow:clip` (no crea contenedor de
+  desplazamiento) y `min-width:0` (la tabla de 580 px se desplaza dentro de su
+  contenedor sin ensanchar la página).
 - Filtros fijos en móvil (≤600 px): solo una fila de chips o pestañas de 44 px que
   filtra una lista larga y se cambia mientras se recorre (zonas del Salón, periodos
   de Ventas, canales de Pedidos). Queda fija bajo la barra superior (`top` igual a
@@ -426,8 +438,19 @@ se usan emojis ni glifos Unicode como iconos.
 
 La navegación comparte su selección con los accesos de Configuración mediante
 `navigationItemForPath`; la búsqueda y el menú móvil consumen el mismo catálogo.
-Cocina usa `chefHat`, Carta y productos `dish`, Mesas y zonas `grid`, Caja y turnos
-`cashShift` (reloj con importe), Delivery `truck` (sus pestañas: Pedidos `orders`, Proveedores `motorbike`, Tarifas `route`, Entregas fallidas `alert`),
+Iconos de Dinely (2026-12-05): Dinely no trae iconos propios, usa Tabler Icons
+(webfont 3.7, MIT), el mismo set de FudIA; no se descarga ni se copia ningún
+archivo, solo se eligen los mismos glifos. En el menú, las secciones
+equivalentes usan el glifo de Dinely mediante nombres propios de navegación,
+sin cambiar el significado de los nombres que ya usan las pantallas:
+Dashboard `dashboard` (`IconDashboard`), Pedidos `shoppingBagCheck`, Carta y
+productos `menuBook` (`IconNotebook`), Reservas `calendarEvent`, Clientes `users`,
+Ofertas y descuentos `speakerphone`, Inventario `package`, Caja y turnos `cash`,
+Informes `trendingUp`; Delivery `truck` y Mi restaurante `store` ya coincidían.
+Para no repetir glifos, Usuarios y roles usa `shieldLock` y Kárdex `ledger` pasa a
+`IconListDetails`. Las secciones sin equivalente en Dinely (Cobros, Salón, Cocina,
+Mesas y zonas, Recetas, etc.) conservan su icono.
+Cocina usa `chefHat`, Mesas y zonas `grid`, Delivery `truck` (sus pestañas: Pedidos `orders`, Proveedores `motorbike`, Tarifas `route`, Entregas fallidas `alert`),
 Personal y asistencias `userCheck`, Locales `mapPin`, Mi restaurante `store`,
 Países y WhatsApp `whatsapp`, Impuestos de plataforma
 `tax` (recibo con porcentaje, `IconReceiptTax`) y Concierge `chatbot`.
@@ -572,12 +595,24 @@ de página en `03_LAYOUTS.md`. Resumen:
   (`mail`), teléfono (`phone`), dirección (`mapPin`), documento (`badge`),
   búsqueda (`search`) y referencias (`invoice`). Fechas nativas no llevan icono
   propio porque el navegador ya muestra el suyo. Los importes usan el prefijo
-  de `MoneyInput`.
+  de `MoneyInput`; su campo interno (`.money-input>input.ds-input`) llena
+  siempre la altura del contenedor, también cuando un módulo lo agranda a 52 px,
+  sin espacio sobrante abajo (corrección 2026-12-05).
 - **Filtros en chip**: `Select chip` presenta el filtro con `--control-height`
   y el radio estándar de campos (`--radius-control`, sin píldora), con peso 600. Cuando filtra (opción
   distinta de la primera, normalmente «Todos») se tiñe en `primary-50` con
   borde `primary-200` y texto `primary-700`. Se usa en las barras de filtros
   de los listados; los selectores de formularios conservan su forma.
+- **Lista desplegable del select** (2026-12-05, aprobada): todo
+  `Select`/`.ds-select` abre su lista con la misma lectura que los buscadores
+  `createLookupSelectStyles`: opción elegida en `primary-600` con texto blanco,
+  opción enfocada o bajo el cursor en `primary-100` con `ink-700`, opciones
+  13 px / 600 con 8 × 10 px de relleno (alto 36 px; 44 px en táctil), lista con
+  borde `line`, radio `--radius-control` y `elevation-1`. Nunca el azul del
+  sistema operativo. Se logra con `appearance:base-select` dentro de
+  `@supports`, sin el icono ni el check propios del navegador (el campo
+  conserva su chevron y su valor centrado); donde no hay soporte se mantiene
+  la lista nativa.
 - **Interruptores de configuración** (`switch-row`): encendidos en azul
   operativo `primary-600`, apagados en `line-strong`, con perilla blanca.
   Representan una selección del formulario («Recomendar en la carta digital»,
@@ -609,13 +644,21 @@ de página en `03_LAYOUTS.md`. Resumen:
 - **`FormSection appearance="vivid"`** (aprobado 2026-11-25 exclusivamente para
   Caja y formularios con tabla): `IconTile` sólido de 32 px (`primary`, `brand`
   o `danger`), título 16 px / 700 `ink-950`, línea fina `line` bajo el título y
-  14 px hasta los campos. Una sección con un solo campo no lleva título: la
+  14 px hasta los campos. `aside` (2026-12-05) alinea a la derecha del título
+  un dato breve, como el `Status` del registro. Una sección con un solo campo no lleva título: la
   etiqueta del campo basta («Observación», «Nota»). Mantiene la altura única de
   control (38 px en escritorio).
 - **`ChoiceGroup`** reemplaza al select en elecciones únicas de hasta 5
   opciones (medio de pago, tipo de atención): botones de `--control-height` con
   icono; el elegido en `primary-50` con borde `primary-600`. Son radios nativos
   compatibles con `register`. En móvil, dos por fila y en píldora.
+  Variante `appearance="radio"` (2026-12-05): cada opción es un cuadro
+  (borde `line-strong`, radio de control, 44 px) con check circular, igual que
+  «Posición del símbolo»: círculo de 20 px con borde `line-strong` que al elegirlo
+  se rellena `primary-600` con check blanco de 14 px; el elegido toma `primary-50`
+  con borde `primary-600` y texto `primary-700`. Las opciones reparten todo el ancho disponible en columnas
+  iguales; en móvil, una por fila. Se usa cuando las opciones podrían
+  confundirse con botones de acción (asignación rápida de Cerrar lote).
 - **Error en campos con icono**: el anillo rojo de foco lo dibuja solo el
   contenedor `.ds-input-shell`; el `<input>` interno nunca repite otro anillo.
 - **Icono al inicio automático**: `FormField` deduce el icono de su etiqueta
@@ -722,12 +765,12 @@ Reglas de aplicación:
   píldoras sólidas por página saturaban la lista, y en Salón competían con el plato,
   que debe ser el único color pleno de la mesa ocupada. La familia de color de cada
   estado no cambia. Siguen en color pleno las piezas que no son píldoras de estado:
-  cabeceras de carril de Cocina, hitos del seguimiento (`IconTile vivid`), iconos de
+  hitos del seguimiento (`IconTile vivid`), iconos de
   estado por línea de producto, contadores de pestañas y gráficos del Dashboard.
 - Equilibrio por pantalla (crítica 2026-11-05, referencia Zillo): en Salón el
   casetón de la mesa apenas se tiñe (`primary-100` al 50 %, aprobado en vivo el
   2026-11-13) y el único color pleno de la mesa ocupada es el plato; en
-  Caja los flujos (fondo, ingresos, egresos) usan `IconTile vivid` azul, verde y
+  Caja los flujos (fondo, ingresos, egresos) usan `SummaryTiles` azul, verde y
   rojo, con fondos tenues menta y rosado para ingresos y egresos (reforzado por
   solicitud del usuario el 2026-11-06); los estados siguen suaves. En Cocina la cabecera y las cantidades
   del ticket son blancas y grises, el color vive en la cabecera del carril, «Por
@@ -843,25 +886,39 @@ de referencia (`design-system/detail-view.tsx`):
 
 ### Ventas: consulta del historial
 
-La consulta adapta los detalles operativos de la [referencia Zillo](https://www.behance.net/gallery/248955609/Zillo-Restaurant-POS-System)
-a la identidad FudIA **sin alterar su orden**: periodos, búsqueda y fechas
-personalizadas, franja compacta del total y tabla. No incorpora tarjetas de
-indicadores ni un segundo título de historial. La franja conserva importe,
-cantidad de ventas y promedio por pedido sobre una sola superficie. Son datos
-de todo el filtro, incluida la búsqueda, nunca sumas de la página visible.
-Sin ventas se omite el promedio; la carga usa un skeleton y un error oculta
-la franja para no mostrar cifras ficticias.
+Desde el 2026-12-05 (opción A aprobada) Ventas sigue el «Historial de pedidos»
+de Dinely:
 
-El historial usa `DataTable`.
-Conserva las ocho columnas, cabecera marino, importes alineados a la derecha,
-la columna Pedido con el tile estándar `row-icon` (34 px, `primary-100`/
-`primary-700`, icono `receipt` de 18 px) delante del código, como la primera
-columna de las demás tablas (el skeleton reproduce el mismo tile), y
-`Status` suave verde «Pagada». Toda fila abre el detalle; `RowActionButton` sigue
-siendo la entrada de teclado. En móvil se conserva la tabla nativa con columna
-de pedido fija y scroll horizontal accesible. Solo los periodos permanecen fijos
-bajo la barra del shell; indicadores, búsqueda y fechas siguen el scroll.
-La selección permite flechas, Home y End con una sola parada de Tab.
+1. **Indicadores** sobre la tarjeta: tres `StatCard` en una fila
+   (`.stat-grid.sales-stats`): «Ventas de hoy / de esta semana / …» (`cash`,
+   `primary`), «Pedidos cobrados» (`receipt`, `brand`) y «Promedio por pedido»
+   (`trendingUp`, `sky`). En Personalizado la etiqueta es «Ventas del periodo» y
+   la línea de contexto nombra el rango («Del 1 dic. al 4 dic.»). Son datos de
+   todo el filtro, incluida la búsqueda, nunca sumas de la página. Sin pedidos el
+   promedio es «—»; mientras carga cada cifra es un `Skeleton`; con error o rango
+   inválido las tres muestran «—». En ≤600 px Ventas ocupa la fila y las otras dos
+   comparten la suya con el icono sobre la etiqueta, para que quepa en una línea.
+2. **Cabecera de la tarjeta** (`sales-card-head`): `Tabs` compartidas de periodo
+   a la izquierda y buscador (`SearchField`, 280 px, borde `line-strong`) a la
+   derecha, con el relleno lateral de 22 px de Dinely. Las pestañas ocupan todo el
+   alto de la cabecera con el texto centrado y el buscador deja 18 px arriba y
+   abajo (cabecera de ~75 px): texto de las pestañas y buscador comparten eje y la
+   barra naranja de la activa se apoya en la línea gris que cruza la tarjeta. En
+   ≤1180 px el buscador baja bajo las pestañas. «Desde»/«Hasta» aparecen debajo
+   solo en Personalizado.
+3. **Tabla** (`DataTable`, seis columnas): Pedido (código `PED-…` y, debajo en
+   `ink-500` 12 px, la fecha del cobro), Cliente / mesa (cuadrito de 34 px con la
+   inicial: el número de la mesa en `brand-50`/`brand-600` o la primera letra del
+   cliente en `primary-50`/`primary-600`), Canal, Medio de pago (una `Tag` gris
+   por medio, regla 14), Total a la derecha y Acciones. Sin columna Estado: en
+   Ventas toda venta está pagada y «Pagada» repetido no aporta. Sin tile
+   `row-icon` en Pedido: el cuadrito del cliente es el único icono de la fila.
+
+Toda fila abre el detalle; `RowActionButton` sigue siendo la entrada de
+teclado. En móvil se conserva la tabla nativa con columna de pedido fija y
+scroll horizontal accesible. Solo las pestañas de periodo permanecen fijas bajo
+la barra del shell; indicadores, búsqueda y fechas siguen el scroll. Las
+pestañas compartidas aportan flechas, Inicio y Fin con una sola parada de Tab.
 
 ### Detalle de venta (organización)
 
@@ -989,9 +1046,13 @@ y por capas, sin franjas de metadatos.
 4. **Entrega** (`order-detail-context`): dirección, referencia y «Ver
    ubicación» bajo la tarjeta de contacto, solo en pedidos con entrega.
 5. **Seguimiento** («Progreso del pedido», `OrderTimeline`): hitos con círculo
-   de 32 px con `IconTile`: registro azul vivo, preparación con su tono semántico,
-   cuenta en celeste y pago confirmado en verde vivo. Cancelación usa coral;
-   los pendientes permanecen neutros. La línea es tenue y el hito actual lleva
+   de 32 px con `IconTile` vivo. Combinación de colores como la línea de tiempo
+   de Dinely (2026-12-05): todo hito **cumplido** en verde `brand-600`
+   (registro, preparación entregada, cuenta cerrada, pago completo, cierre), la
+   **cancelación** en rojo `danger-500` y el hito **en curso** con su propio tono
+   (preparación según la matriz, pago parcial verde); los pendientes permanecen
+   neutros. Antes el registro iba en el naranja de acción y se confundía con el
+   rojo de la cancelación. Forma, iconos y tamaños no cambian. La línea es tenue y el hito actual lleva
    contorno de foco visual sin reemplazar su tono. Hitos:
    «Pedido registrado» (hora de alta), estado de preparación actual, «Cuenta
    cerrada» solo en salón (hora de cierre), pago y «Mesa liberada» / «Pedido
@@ -1399,22 +1460,36 @@ de identidad/importes se apilan y las tablas tienen scroll horizontal controlado
 las acciones mantienen 44 px. El cierre ciego conserva el conteo sin revelar
 importes y presenta el informe después de confirmar.
 
-Composición del formulario de cierre (aprobada 2026-11-25, misma estructura con
-más aire y color): cabecera de 56 px; 24 px de aire bajo la cabecera y 20 px
-entre bloques. El cierre ciego no muestra importes (solo «Cierre ciego activo»);
-el cierre normal muestra siempre el resumen breve (`cash-close-summary`) justo
-antes del conteo, y la franja del informe de arriba deja solo «Cobrado en el
-turno» (`CashReportContent showCashAmounts={false}`) para no repetir egresos ni
-esperado. El resumen es una ficha con borde: etiquetas 12 px / 600 en caja normal, cifras 16 px / 700,
-Ingresos y Egresos con flecha verde y roja, y «Efectivo esperado» como única
-franja sólida `primary-600` con cifra blanca 22 px / 800; en ≤760 px pasa a filas
-etiqueta/valor con «+ Ingresos» en `brand-700` y «− Egresos» en `danger-600`.
-«Conteo de efectivo» usa `FormSection appearance="vivid"`; el efectivo contado
-es `numeric-value` (16 px / 700). «Diferencia» es una ficha tenue con la cifra
-22 px / 800 y una píldora sólida blanca: Caja cuadrada `brand-600`, Sobrante
-`primary-600`, Faltante `danger-500` (fondos `brand-100`, `primary-100`,
-`danger-50`). «Observación» va sin título de sección. El aviso final es una banda
-`warning-100` con texto e icono `warning-600`. El pie es blanco.
+Formularios de Caja con piezas de Dinely (aprobado 2026-12-05; reemplaza la
+composición del 2026-11-25 con franja azul sólida). Aplica a Registrar caja,
+Abrir turno, Registrar ingreso, Registrar gasto, Operaciones de caja y Cerrar
+turno:
+
+- Sin `FormSection`: los campos se agrupan por proximidad. La introducción
+  (`cash-dialog-intro`) es un subtítulo gris 12 px `ink-400`, sin fondo.
+- Montos (Fondo inicial, Monto, Efectivo contado) con `MoneyInput` y la clase
+  `cash-amount`: 52 px de alto, símbolo de la empresa (`useSettings`) en 18 px y
+  cifra en `font-display` 28 px / 800, el mismo campo de «Efectivo recibido» del
+  cobro.
+- Opciones excluyentes del formulario con el grupo segmentado de Dinely
+  (`cash-segmented`, radios nativos): un borde común `line`, radio de control,
+  divisores finos, 44 px de alto, texto 12 px / 600 y la opción elegida en
+  `primary-600` con texto blanco; hover `primary-50`. Se usa en «Conteo de
+  efectivo» (Monto total / Por denominaciones) y en el tipo de operación (Retiro /
+  Depósito / Transferencia), con etiqueta visible `cash-field-label` 12 px / 600.
+- Cerrar turno (cierre normal): resumen breve `cash-close-summary` como recibo:
+  ficha con borde, filas etiqueta `ink-500` / valor 600 (Fondo inicial; Ingresos
+  «+» en `brand-700`; Egresos «−» en `danger-600`) y «Efectivo esperado» bajo una
+  línea punteada, con etiqueta 12 px / 700 en mayúsculas `ink-300` y cifra
+  `font-display` 28 px / 800 `ink-950` (22 px en móvil). La franja del informe
+  de arriba deja solo «Cobrado en el turno»
+  (`CashReportContent showCashAmounts={false}`). El cierre ciego no muestra
+  importes (solo «Cierre ciego activo»).
+- «Diferencia» es una fila entre líneas finas: etiqueta `ink-400` a la izquierda
+  y, a la derecha, `Status` (Caja cuadrada `green`, Sobrante `blue`, Faltante
+  `red`) junto a la cifra 16 px / 800 `ink-950`. «Observación» va sin título de
+  sección. El aviso final es una banda `warning-100` con texto e icono
+  `warning-600`. El pie es blanco.
 
 El modal de cierre limita su altura al viewport dinámico, incluidos los márgenes
 del fondo. Cabecera y pie con «Cerrar turno» siempre permanecen visibles;
@@ -1446,7 +1521,8 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   un botón verde propio. Etiquetas en caja normal, espaciado de 16 px y altura
   única de control. Su carga, error, vacío y adaptación móvil se especifican
   en `03_LAYOUTS.md`.
-- Dashboard separa el análisis del periodo (Hoy / 7 / 30 días) de la operación en vivo y los pendientes por revisar, y muestra cada dato una sola vez.
+- Dashboard (portada Dinely, 2026-12-05): accesos rápidos, destacados con foto, indicadores del periodo con el saldo en vivo «Por cobrar», ventas con medios de pago, pedidos recientes con «Ahora mismo» y ventas por categoría y por canal; cada dato una sola vez (ver «Directorios maestros»).
+  El periodo del Dashboard es, desde el 2026-12-05, un menú en la cabecera (botón «Hoy» de Dinely; ver «Portada Dinely»), no una fila de pestañas. Regla general: toda pestaña activa lleva ese subrayado; las píldoras de filtro (`filter-pill`) no son pestañas y conservan su forma.
 - Una pantalla de gestión no repite el mismo dato en varios lugares. Si el total
   ya aparece en el tab y el rango en la paginación, no se añaden tarjetas de
   resumen que lo repitan.
@@ -1583,17 +1659,19 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   API, invalidaciones y flujo de historial permanecen independientes del layout.
 - Cocina separa dos ideas distintas, nunca en la misma barra ni con combos sin
   etiqueta: **Estación** (qué pantalla se opera) en la cabecera, junto al título,
-  con las `Tabs` compartidas «Cocina | Barra» (solo si el API ofrece más de una;
-  cambia la cola y el título), y **Origen del pedido** (canal) como filtro sobre
-  los carriles (`kitchen-filters`, como los controles del Salón) con la misma
-  píldora de filtro que los periodos de Ventas (`filter-pill`, 2026-11-06): sin
-  fondo, contorno `primary-300`, la elegida con anillo `primary-600` y check
-  sólido; «Todos» primero, una píldora por tipo de atención de `channelOptions`
-  (Salón `utensils`, Recojo `box`, Delivery `truck`; los pedidos QR por WhatsApp
-  van en Salón). «N con demora» acompaña a la estación.
-  Hasta 1024 px la estación baja bajo el título; en ≤760 px ocupa todo el ancho y
-  los chips se deslizan conservando su alto de 44 px (`flex:none` en columna);
-  nunca hay scroll horizontal de página. **Excepción a las pestañas móviles de dos
+  con los botones de opción del sistema (`ChoiceGroup` «Cocina | Barra», 2026-12-05;
+  antes `Tabs` con la etiqueta visible «Estación», que se confundía con una pestaña
+  más): la elegida con borde `primary-600`, fondo `primary-50` y texto `primary-700`,
+  la otra blanca con borde `line-strong`; el nombre «Estación de preparación» queda en
+  `aria-label` (solo si el API ofrece más de una; cambia la cola y el título). **Origen
+  del pedido** (canal) es un filtro sobre los carriles: `Tabs` compartidas dentro de
+  una tarjeta blanca (`kitchen-filters`); «Todos» primero y una pestaña por tipo de
+  atención de `channelOptions` (Salón `utensils`, Recojo `box`, Delivery `truck`; los
+  pedidos QR por WhatsApp van en Salón). Así estación (botones con borde) y origen
+  (pestañas subrayadas) nunca comparten forma. «N con demora» acompaña a la estación.
+  Hasta 1024 px la estación baja bajo el título; en ≤760 px ocupa todo el ancho, las
+  dos estaciones reparten la fila y las pestañas del origen se deslizan dentro de su
+  tarjeta; nunca hay scroll horizontal de página. **Excepción a las pestañas móviles de dos
   en dos:** los tres carriles de Cocina (`kitchen-mobile-tabs`) se ven siempre
   juntos en columnas iguales, sin pares deslizables ni hueco de relleno, porque
   el cocinero necesita ver los tres estados a la vez. Cada pestaña usa el `tone`
@@ -1621,12 +1699,43 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   opciones elegidas del plato (término, acompañamiento…) se listan como líneas
   «Grupo: opción» igual que las elecciones de un menú, separadas de la nota del mozo.
 - Cocina usa un KDS de tres carriles operativos: «Por preparar», «En preparación»
-  y «Por entregar». Cada carril es un panel neutro `cloud-50/surface`
-  con borde estándar; el color semántico se limita al acento de estado, icono,
-  contador y etiquetas: índigo para «Por preparar», naranja para «En preparación»,
-  morado para «Por entregar» y rojo vivo exclusivamente para «Por vencer» o «Con demora» (el naranja ya pertenece a «En preparación»). El cuerpo del carril permanece neutro y la cabecera completa usa un fondo vivo: `kds-pending` (`indigo-600`) para «Por preparar», `kds-cooking` (`warning-500`, `#FD9F0A`) para «En preparación» y `kds-ready` (`purple-600`, `#681A92`, con tinte `kds-ready-soft`) para «Por entregar». Los tres usan título y descripción en blanco (`surface`), sin tinta oscura, según el patrón blanco + color vivo aprobado el 2026-11-05. Icono y contador se apoyan en `surface` y usan el tono oscuro de su familia (`kds-*-dark`). El aviso «N con demora» es una píldora sólida `danger-500` con texto blanco; el tiempo de la comanda «Por vencer» usa fondo `danger-50` y texto `danger-700`, y «Con demora» añade borde `danger-500`, siempre con icono `danger-500` y etiqueta explícita. El violeta digital no aparece en Cocina: identifica WhatsApp; el morado `#681A92` es solo «Por entregar». Esta diferencia cromática debe ser evidente incluso al escanear la pantalla rápidamente. No se añaden franjas superiores ni barras laterales de color. Los nombres de mesa se muestran en mayúsculas (`MESA 1`, `MESA 2`) para facilitar el escaneo; nombres de clientes y otros identificadores conservan su escritura original. Los botones que cambian el flujo son
-  acciones primarias azules; el verde no se usa como CTA antes de confirmar el
-  éxito. Las tarjetas son densas, con borde `line`, radio de 14 px y sin
+  y «Por entregar». Desde el 2026-12-05 (opción A + tarjeta E aprobadas) sigue el
+  «Live Order Board» y el «Kitchen Display» de Dinely:
+  - **Carril:** columna blanca (`surface`) de radio 16 con borde `line` y cabecera
+    blanca con línea inferior. Cada carril usa **el mismo color que su estado en las
+    tablas** (`Status`): «POR PREPARAR» = Confirmado (`blue`, `indigo-600`), «EN
+    PREPARACIÓN» = Preparando (`orange`, texto `warning-600` sobre `warning-500`) y
+    «POR ENTREGAR» = Por entregar (`purple`, `purple-600`). El título va en
+    mayúsculas 13 / 800 con el color de texto de la píldora; debajo, la descripción
+    en `ink-500` 12 px («Pedidos nuevos», «Trabajo activo», «Esperando entrega»; es
+    importante y no se quita). Icono y contador son cuadritos simétricos de 30 px con
+    radio 10 (contador 12 / 800); título y descripción (interlineado 1,2) ocupan
+    exactamente esos 30 px, así icono, texto y contador cuadran en una misma banda. Ambos
+    usan la misma receta que la píldora (tinte al 12 %, naranja al 14 %). El cuerpo
+    del carril lleva el tono 50 de su familia (al 5–6 % sobre `surface`), como las
+    columnas del «Live Order Board» de Dinely (`#FFFAF0`, `#F0F9FF`, `#FAF5FF`).
+    Cambiar el color de un estado obliga a cambiar juntos `globals.css` y este carril.
+  - **Comanda:** tarjeta blanca de radio 16 con borde `line` y `elevation-1`. Su cabecera lleva el
+    tinte de su estado (índigo al 10 %, naranja al 14 %, morado al 10 % sobre
+    `surface`), identidad a la izquierda y tiempo a la derecha (baja a otra
+    línea si no cabe). La cantidad es texto fuerte «1×», sin círculo; la pista del
+    progreso es `cloud-100` con el avance en `kds-cooking`; el plato empezado
+    muestra un aro naranja sobre blanco.
+  - **Filtro «Origen del pedido»:** `Tabs` compartidas dentro de una tarjeta blanca
+    con relleno lateral de 22 px; la etiqueta visible se omite y el nombre queda en
+    `aria-label`.
+  - **Urgencia:** rojo exclusivamente para «Por vencer» o «Con demora» (el naranja
+    ya pertenece a «En preparación»). El aviso «N con demora» es una píldora suave
+    `danger-100` con texto `danger-700`; el tiempo «Con demora» es una píldora
+    `danger-100` / `danger-700` y «Por vencer» un contorno `danger-500` sobre
+    blanco con texto `danger-700`, siempre con icono y etiqueta explícita. «A
+    tiempo» y «Por entregar» van sobre blanco con el tono oscuro de su carril.
+  El violeta digital no aparece en Cocina: identifica WhatsApp; el morado
+  `#681A92` es solo «Por entregar». No se añaden franjas superiores ni barras
+  laterales de color. Los nombres de mesa conservan su escritura («Mesa 1»), igual
+  que los de clientes. Los botones que cambian el flujo son
+  acciones primarias naranjas; el verde no se usa como CTA antes de confirmar el
+  éxito. Las tarjetas son densas, con borde `line`, radio de 16 px y sin
   sombras o transformaciones decorativas que compitan con la información.
   El tiempo nunca se muestra como minutos de cuatro cifras: se formatea como
   minutos, horas/minutos o días/horas según corresponda. La urgencia siempre
@@ -1638,8 +1747,8 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   preparación» cada plato pendiente muestra bajo su nombre una
   cuenta regresiva desde que su estación lo empezó («Faltan 11 de 15 min»; «Falta 1
   de 15 min»): naranja `kds-cooking-dark` con icono `clock` a tiempo, texto
-  `danger-700` con icono `alert` en su último cuarto, y al vencer píldora sólida
-  `danger-500` con texto blanco («Tiempo cumplido», «Demora 3 min»). Siempre en una
+  `danger-700` con icono `alert` en su último cuarto, y al vencer píldora suave
+  `danger-100` con texto `danger-700` («Tiempo cumplido», «Demora 3 min»). Siempre en una
   línea; el plato listo o sin tiempo definido no lleva contador. El reloj de la
   comanda en preparación cuenta desde el primer plato empezado (marcar platos no lo
   reinicia) y su urgencia es la del plato más atrasado, para que la cabecera nunca diga
@@ -2009,18 +2118,28 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   importe porque ya está en el visor. Bloquea cierre/envíos mientras registra y
   guarda únicamente tras la acción explícita del usuario. El ojo de la tabla sigue
   abriendo el detalle sin añadir otro botón de cobro.
-- **Cobro en dos columnas (2026-11-03):** a la izquierda, un visor fijo en
-  `navigation-900` con «Saldo a cobrar» (o «Total a cobrar» si hay propina o pago
-  parcial) en 48 px y blanco, una línea por dato de apoyo (pagado, propina,
-  pendiente) en `navigation-text`, el recuadro «Vuelto» / «Falta» y, abajo tras una
-  línea fina, «Atendió: <mozo>» (si la atención tiene mozo) y «Caja: <caja>».
-  El recuadro usa `navigation-950` con «—» mientras no hay efectivo; Vuelto
-  `brand-100` / `brand-800` y Falta `warning-100` / `warning-800`. A la derecha,
-  en este orden: caja (si hay varias), «Medio de pago», «Efectivo recibido» con
-  montos rápidos (o «Número de operación» si no es efectivo, con placeholder
-  «Ej. 356723774»), «Propina» y «Cobrar solo una
-  parte» plegados con `FormDisclosure`, y al final el comprobante. Solo la columna
-  derecha se desplaza. Los números ingresados se consultan en el detalle de
+- **Cobro en dos columnas (2026-11-03; piezas Dinely 2026-12-05):** a la
+  izquierda, un resumen fijo tipográfico (variante E aprobada 2026-12-05) en
+  `surface` con línea fina a la derecha, sin tarjetas ni iconos: el saldo manda
+  por tamaño. Arriba y alineado a la derecha (con la columna de valores), «Saldo
+  a cobrar» (o «Total a cobrar» si hay propina o pago parcial) con etiqueta
+  12 px / 700 en mayúsculas `ink-300` y cifra 48 px / 800 en `font-display`
+  `ink-950` (negro; pedido 2026-12-05); debajo, una línea por dato de apoyo (pagado,
+  propina, pendiente) en 12 px `ink-400` y una línea fina. Siguen filas de recibo
+  de Dinely (`dn-stat-mini`: 48 px, línea fina inferior, etiqueta 13 px
+  `ink-400` a la izquierda y valor 700 a la derecha): «Vuelto» / «Falta» (cifra
+  16 px / 800; «—» en `ink-300` mientras no hay efectivo, vuelto en `brand-700`,
+  falta en `warning-600`), «Caja» (solo si hay una caja) y «Atendió» con avatar de
+  iniciales de 26 px en `primary-100` / `primary-600` antes del nombre.
+  A la derecha,
+  en este orden: caja (si hay varias), «Medio de pago» y «Efectivo recibido» como
+  etiquetas de 13 px / 600 sin `FormSection` ni icono, montos rápidos
+  (o «Número de operación» si no es efectivo, con placeholder
+  «Ej. 356723774»), «Propina» y «Cobrar solo una parte» plegados con
+  `FormDisclosure` presentados como filas de Dinely (línea fina arriba y abajo,
+  título 400 `ink-500` a la izquierda, resumen 700 y flecha a la derecha), y al
+  final el comprobante. Solo la columna derecha se desplaza. Los números
+  ingresados se consultan en el detalle de
   Pedidos y Salón bajo «Número de operación», con su medio de pago, antes de las
   pestañas; se muestran todos los cobros con número, también en pagos parciales.
   Los pagos sin número no añaden campos vacíos. Ventas usa la misma etiqueta
@@ -2028,16 +2147,19 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   nombre y marca de check al elegirlos; el efectivo es verde (`brand`) y los demás
   toman `peach`, `digital`, `sky`, `teal` y `rose` según su orden en el catálogo
   (`paymentMethodTones`), nunca por nombre. Los montos rápidos son «Exacto» y los
-  siguientes redondeos 1-2-5 (`cashSuggestions`), en píldoras de 44 px. No hay
+  siguientes redondeos 1-2-5 (`cashSuggestions`) en un grupo segmentado de
+  Dinely (`dn-btn-group`): un borde común `line` con radio 10 px, divisores
+  finos, 44 px de alto, 12 px / 600 y la opción elegida en `primary-600` sólido
+  con texto blanco; mantiene 4 columnas también en móvil. No hay
   teclado numérico en pantalla: el campo usa el teclado decimal del dispositivo.
-  El campo «Monto entregado por el cliente» mide 52 px con la cifra en 28 px /
+  El campo «Efectivo recibido» mide 52 px con la cifra en 28 px /
   800, sin relleno vertical, para que el número llene el campo centrado.
-  En ≤620 px se apila: el visor queda fijo arriba y compacto. Primera fila: importe
-  a la izquierda y vuelto a la derecha en una columna de 140 px; tras una línea
-  fina, el mozo a la izquierda y la caja en esa misma columna de 140 px (alineada
-  con el vuelto, aunque no haya mozo), solo con icono y nombre (las etiquetas «Atendió:» y «Caja:»
-  quedan para lectores de pantalla) y recortados con puntos suspensivos. Solo se
-  desplaza la captura; medios y montos rápidos en 2 columnas.
+  En ≤620 px se apila: el resumen queda fijo arriba y compacto, con línea fina
+  debajo. Primera fila: el saldo a la izquierda (cifra 28 px en negro, sin datos de apoyo)
+  y el vuelto a la derecha (etiqueta encima, cifra 18 px). Tras una línea fina, el
+  mozo (avatar y nombre) a la izquierda y la caja a la derecha, solo con sus
+  valores («Atendió» y «Caja» quedan para lectores de pantalla) y recortados con
+  puntos suspensivos. Solo se desplaza la captura; medios de pago en 2 columnas.
 - La configuración presenta la jerarquía Empresa → Perfiles por país → Locales.
   País, moneda e impuesto se editan en el perfil fiscal de la empresa; cada local
   selecciona un perfil existente. No se duplican valores por local.
@@ -2261,34 +2383,52 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   activación y desactivación de cualquier registro (producto, categoría, etc.)
   se maneja exclusivamente desde el botón de acción de la tabla. Los
   formularios de edición no incluyen switches de estado activo/inactivo.
-- Notificaciones viven en un popover compacto desde la campana, con contador,
-  categoría visual, tiempo y enlace al historial. Jerarquía: un aviso sin leer
-  tiene fondo `primary-50`, título en negrita, punto azul e `IconTile` (40 px)
-  con el tono de su tipo (`noticeTone`: listo `brand`, cuenta pedida `peach`,
-  llamado `sky`, pedidos nuevos `primary`); uno leído va sin fondo, con título
-  medio `ink-700` e icono `neutral`.
-- Lista de avisos (2026-11-20, monto protagonista 2026-11-21): una sola lista
-  continua de borde a borde, avisos separados por una línea fina `line` (sin
-  tarjetas sueltas ni grupos «Nuevos/Anteriores»); el fondo `primary-50` del
-  sin leer ocupa toda la fila. Cabecera `navigation-900` como los modales:
-  título «Avisos» blanco, píldora «N nuevos» (`danger-600`, solo con avisos sin
-  leer), «Marcar como leídos» como acción de texto blanca y la X blanca; hover
-  `surface-alpha-16` solo en «Marcar como leídos» (la X no cambia al
-  señalarla, como la de los modales), foco con contorno blanco; sin icono antes
-  del título.
-  Cada fila: icono o logo (40 px) | título y «origen · hace N» | monto y punto
-  sin leer. Los avisos de pago se leen como un movimiento: título = quien pagó
-  (o «Pago recibido» sin remitente), debajo «Yape · hace 5 min» (una línea cada
-  uno, con elipsis) y a la derecha el monto 16 px negrita con cifras tabulares,
-  `primary-600` sin leer y `ink-700` leído (`noticePaymentSummary`). La billetera
-  no usa logotipo: es un círculo lleno de 40 px con su nombre en minúsculas,
-  blanco, cursiva y negrita («yape», «plin»), como en el boceto aprobado
-  (2026-11-21). Colores `--wallet-yape` (#742284) y `--wallet-plin` (#00b8c8);
-  el círculo es decorativo y la billetera se nombra en texto debajo del título. Los demás avisos muestran su título y «detalle ·
-  hace N». El monto usa el símbolo de la moneda del catálogo («S/»), nunca el
-  código ISO («PEN»). Filas de 64 px mínimo; en móvil «Marcar como leídos» mide
-  44 px de alto. Barra de desplazamiento fina como en los modales; el foco del
-  teclado de la fila es un contorno interior de 2 px `primary-600`.
+- Notificaciones viven en un desplegable desde la campana. **Patrón Dinely
+  (2026-12-04, sustituye la cabecera azul marino, el punto sin leer y las
+  líneas entre filas):** panel blanco de 320 px, 16 px bajo la campana, borde
+  `line`, `radius-card` 16 px y sombra `0 12px 30px` `ink-950` al 12 %; entra
+  subiendo 8 px con fundido. Cabecera blanca con línea inferior `line` y relleno
+  14 × 18 px: «Avisos»
+  14 / 700 `ink-950`, píldora suave roja «N nuevos» (`danger-500` sobre su tinte
+  al 12 %, solo con avisos sin leer) y «Marcar como leídos» como texto naranja
+  `primary-600` de 12 px alineado a la derecha (44 px de alto en móvil). Sin
+  icono antes del título y **sin X**, como Dinely: se cierra con la campana,
+  Escape o tocando fuera. La campana abierta o señalada se pinta naranja sólido
+  `primary-600` con el icono blanco, como el botón de icono de Dinely.
+- Lista de avisos: máximo 340 px con desplazamiento, sin líneas entre filas,
+  6 px arriba y abajo. Cada fila
+  10 × 18 px con 12 px entre columnas: círculo de 38 px (o billetera) | título
+  13 / 600 `ink-950` (interlineado 1,3), detalle 12 px `ink-400` y antigüedad
+  11 px `ink-300` (`#94A3B8`, como Dinely) en su propia línea, ambos con
+  interlineado 1,55 | monto de los pagos. Las filas son blancas, leídas o no,
+  como el desplegable de Dinely: lo nuevo se cuenta en «N nuevos» y cada fila
+  sin leer anuncia «Sin leer» solo a lectores de pantalla. Hover `cloud-25`.
+- Icono de cada aviso (iconos Tabler, como Dinely): círculo suave con el color
+  de su tono sobre su tinte al 12 % (ámbar al 14 %) e icono de 16 px. El tono no
+  cambia al leerlo. `noticeTone`: pedido nuevo (mesa `tables`, mostrador
+  `store`, delivery `motorbike`, recojo `shoppingBag`) en verde `brand-600`;
+  listo para entregar `checks` en morado `purple-600` (Por entregar); cuenta
+  pedida `receipt` y cuenta sin cerrar `hourglass` en ámbar `warning-600`; llama
+  al mozo `handStop` en celeste `sky-500`; delivery sin repartidor `motorbike`,
+  recojo atrasado `clockAlert` y reserva cancelada por no llegar `calendarX` en
+  rojo `danger-500`; pago sin billetera reconocida `wallet` en violeta
+  `digital-500`. El aviso emergente usa el mismo círculo y su barra de tiempo
+  toma el color del tono.
+- Pagos como movimiento (2026-11-21): título = quien pagó (o «Pago recibido»
+  sin remitente), debajo la billetera («Yape», una línea cada uno, con elipsis)
+  y a la derecha el monto 16 px negrita `ink-950` con cifras tabulares
+  (`noticePaymentSummary`). La billetera no usa logotipo: es un círculo lleno
+  con su nombre en minúsculas, blanco, cursiva y negrita («yape», «plin»).
+  Colores `--wallet-yape` (#742284) y `--wallet-plin` (#00b8c8); el círculo es
+  decorativo y la billetera se nombra en texto debajo del título. El monto usa
+  el símbolo de la moneda del catálogo («S/»), nunca el código ISO («PEN»).
+  Barra de desplazamiento fina como en los modales; el foco del teclado de la
+  fila es un contorno interior de 2 px `primary-600`.
+- Interruptor «Avisos con sonido» al pie (2026-11-22, se mantiene con Dinely
+  por decisión del 2026-12-04): fila de 48 px sobre línea fina `line`,
+  etiqueta 13 / 600 `ink-950` y pista 40 × 24 (`primary-600` encendida) con
+  perilla de 20 px, como el panel de reparto; hover `cloud-50`. Los pagos Yape
+  y Plin conservan su sonido.
 - Aviso emergente (2026-11-04, posición y pulido 2026-11-14): solo cuando llega
   un aviso nuevo con la campana cerrada, **arriba a la derecha**, 12 px bajo la
   barra superior y junto a la campana que lo originó (380 px; en móvil a todo el
@@ -2298,7 +2438,7 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   antigüedad («Ahora») a la derecha, detalle en máximo dos líneas y, si llegan
   varios, «y N avisos más» en `primary-700`. Entra desde arriba
   (`--duration-slow`, `--easing-out`) y sale hacia arriba más rápido
-  (`--duration-fast`). Una barra fina `primary-500` muestra los 8 s restantes;
+  (`--duration-fast`). Una barra fina del color del tono del aviso muestra los 8 s restantes;
   el tiempo y la barra se detienen al señalarlo, enfocarlo o con la pestaña
   oculta, y continúan donde quedaron. Un aviso nuevo reemplaza al visible y
   reinicia entrada y tiempo. Sin botón «Ver»; el móvil vibra
@@ -2926,202 +3066,183 @@ natural. Respetar contraste, foco de teclado, estados de carga y sesión activa.
 ## Directorios maestros
 
 El dashboard usa términos cotidianos del restaurante: «Ventas»,
-«Pedidos», «Promedio», «Evolución de ventas», «Lo más
-vendido», «Ahora mismo», «Saldo por cobrar», «Pedidos activos» y «Por revisar».
-No muestra «Ventas netas» ni «Ticket promedio», ni referencias a devoluciones.
-Los nombres técnicos `salesNet` y `averageTicket` se conservan en el contrato de
-API.
+«Pedidos», «Promedio», «Por cobrar», «Evolución de ventas», «Medios de pago»,
+«Pedidos recientes», «Ahora mismo», «Pedidos activos», «Por revisar»,
+«Destacados de hoy», «Ventas por categoría» y «Ventas por canal». No muestra «Ventas netas» ni «Ticket promedio», ni
+referencias a devoluciones. Los nombres técnicos `salesNet` y `averageTicket` se
+conservan en el contrato de API.
 
-**Cada dato aparece una sola vez** (aprobado 2026-11-19, opción B «separar
-periodo y ahora»). La pantalla tiene dos zonas con tiempos distintos que no se
-mezclan: arriba y en la columna principal, el **periodo** elegido (Hoy / 7 días /
-30 días); en la columna lateral, **Ahora mismo**, que siempre es actual. Un único
-selector filtra el periodo; a su derecha se dice una sola vez la base de la
-comparación («Comparado con el miércoles pasado a esta hora», «Comparado con los 7 días
-anteriores»), solo cuando hay alguna variación que mostrar. No se repite:
+**Portada Dinely (rediseño completo aprobado 2026-12-05, opción A).** Reemplaza la
+estructura anterior (indicadores + columna lateral fija). Valores medidos con
+`getComputedStyle` en la portada de la referencia; no se copian textos, imágenes ni
+código. Orden de arriba abajo:
 
-- El periodo: las tarjetas no llevan «HOY» ni «Ventas · Hoy»; lo dice el selector.
-- El total de ventas: vive en el indicador Ventas; el anillo de medios de pago no
-  lo repite al centro y no hay minigráfico que duplique «Evolución de ventas».
-- La cantidad de pedidos: es «Pedidos»; medios de pago muestran importe y
-  participación, sin «N cobros». Cada canal suma además sus pedidos y promedio
-  («12 pedidos · promedio S/ 33.00», 2026-11-20) con la misma definición de
-  «Pedidos», así la suma de canales es el indicador.
-- Los pedidos por cobrar: solo bajo «Saldo por cobrar» («3 pedidos · 2 con pago
-  parcial»; sin «0 con pago parcial»). Atención no repite «Sin pagar».
-- La cocina: solo en el bloque Cocina (Por preparar, En preparación, Por entregar).
-- El acceso a Ventas: solo la flecha ↗ del indicador Ventas; la cabecera no lleva
-  «Ver ventas».
-- Textos que repiten la etiqueta («Por pedido cobrado», «Insumos en mínimo o
-  agotados», «Se actualiza cada 30 s» junto a «En vivo»).
-- Iconos: solo los tres indicadores llevan icono; cabeceras de tarjeta, bloques de
-  «Ahora mismo» y filas «Por revisar» van sin icono.
+1. **Cabecera** (apertura de la portada Dinely, 2026-12-05). «Hola, {nombre}» sin
+   la ruta de navegación (`PageHeader breadcrumb={false}`: el Dashboard es la
+   portada y la ruta no orienta) y, debajo, la base de comparación dicha una
+   sola vez («Comparado con el miércoles pasado a esta hora», «… los 7 días
+   anteriores»; sin base no hay texto). El local no se repite: ya está en la barra
+   superior. A la derecha, dos acciones contiguas: el **periodo** (botón
+   secundario con calendario, «Hoy» / «7 días» / «30 días» y chevron; abre un menú
+   de opciones excluyentes `menuitemradio` de 44 px, con la activa en
+   `primary-50` / `primary-600` y check; se cierra al elegir, con Escape o al hacer
+   clic fuera) y, solo con `orders.manage`, el primario «+ Nuevo
+   pedido» que abre el alta manual de Pedidos (`/orders?new=1`, el parámetro se
+   consume al abrir). En móvil (≤600 px) las acciones bajan a su propia fila:
+   el periodo ocupa el ancho libre con su texto y Nuevo pedido queda como icono
+   de 44 px. Sin «Exportar» (retirado el 2026-12-05): los reportes exportan.
+2. **Accesos rápidos** (título 18 / 800 `font-display` y, debajo, «Ve directo a lo
+   que necesitas» 12 `ink-500`). Mosaicos de 16 px de radio,
+   22 px de aire, degradado suave de su tono, icono blanco de 24 px en un cuadrado
+   de 48 px (radio 14) con degradado y sombra `0 8 16` del tono al 30 %, nombre
+   14 / 700 centrado y en una línea, con una segunda línea 12 `ink-500` (Alta y
+   estado, Mesas en vivo, Comandas, Cobrar cuentas, Turno y arqueo, Agenda del
+   día; cabe en una línea también a 390 px). Sin «Personalizar»: no hay preferencia que guardar. Al pasar el cursor suben 3 px con
+   `elevation-2` y borde `primary-600`. Destinos con tono fijo, para que el color no
+   cambie si falta otro: Pedidos naranja, Salón verde, Cocina celeste, Cobros
+   violeta, Caja ámbar y Reservas rosa. Solo aparecen los que el usuario puede
+   abrir (mismas reglas del menú) y no dependen de los datos: se ven también
+   durante la carga y el error. Seis columnas; tres en ≤1180 px y en móvil (3 × 2,
+   aire 14 px, icono 40 px).
+3. **Destacados** (Dinely «Today's spotlight», 2026-12-05). «Destacados de hoy»
+   (en 7 y 30 días, «Destacados · 7 días») con «Los platos que más se venden» 12
+   `ink-300` debajo y, con acceso a Carta y productos, «Ver carta» a la derecha.
+   Tarjeta con el degradado `spotlight-surface` (naranja tenue que se funde en
+   blanco) y cinco platos: una fila de cinco en escritorio, 3 + 2 en ≤1180 px y,
+   en ≤760 px, el primero a todo el ancho y los otros cuatro en 2 × 2. Tarjeta blanca de 16 px
+   de radio con `elevation-food`, foto de 120 px (100 px en móvil) en `cover` y, sin
+   foto, un recuadro neutro con icono (nunca una imagen inventada); la posición
+   «#1…#5» en píldora naranja 11 / 700 arriba a la izquierda; nombre 13 / 700 en
+   una línea; importe vendido 14 / 800 `primary-600` y unidades 11 / 700
+   `warning-600` («11 und.») a los lados. La foto llega firmada por el backend
+   (`topProducts[].imageUrl`, versión mediana). Es el único lugar del panel con el
+   ranking de productos.
+4. **Indicadores** (`dn-stat`). Cuatro tarjetas blancas de 16 px de radio, 22 px de
+   aire y `elevation-1`: icono blanco en un círculo de 52 px con degradado del tono,
+   etiqueta 12 / 700 en mayúsculas (espaciado 0.08em) `ink-300` y cifra 26 / 800
+   `font-display` con números tabulares. **Ventas** va en el degradado naranja
+   (`stat-orange`, sin borde, todo en blanco, círculo blanco al 24 %) con la flecha
+   ↗ a Ventas, la variación, «Antes: {importe}» y, solo en «Hoy», el ritmo del día
+   («62 % de lo vendido el jueves completo») con una pista blanca de 6 px.
+   **Pedidos** (verde), **Promedio** (violeta) y **Por cobrar** (ámbar, saldo en
+   vivo sin variación, con «3 pedidos · 2 con pago parcial» debajo). La variación es
+   texto 12 / 700 verde `brand-600` o rojo `danger-500` con flecha, sin pastilla.
+   Cuatro columnas; dos en ≤1180 px; en móvil Ventas y Por cobrar ocupan la fila y
+   Pedidos y Promedio la comparten (cifra 20 px). Las etiquetas caben en una línea.
+5. **Evolución de ventas + Medios de pago** (2/3 + 1/3). Tarjetas `dn-card`:
+   cabecera de 18 × 22 px con línea inferior y título 15 / 700. La onda del periodo
+   es naranja `primary-600` de 3 px con área degradada; la comparación, la línea
+   violeta `digital-500` de 2 px detrás (segunda serie de Dinely), con leyenda de
+   puntos. A la derecha del título, cuándo fue el pico («Hora pico 13:00»). El
+   anillo de medios de pago (176 px, trazo 16) pinta cada medio por identidad: el
+   efectivo en naranja de acción y los digitales por su orden en el catálogo en
+   verde, violeta, celeste, rosa y ámbar; fuera del catálogo y «Otros N», `ink-300`.
+   Sin total al centro.
+6. **Pedidos recientes, categorías y canales + Ahora mismo** (2/3 + 1/3, sin
+   huecos, 2026-12-05). La columna izquierda apila «Pedidos recientes» y, debajo,
+   «Ventas por categoría» y «Ventas por canal» en mitades; la derecha es «Ahora
+   mismo». Las dos columnas terminan a la misma altura: categorías y canales se
+   estiran hasta el pie de «Ahora mismo» (y «Ahora mismo» hasta el de la izquierda
+   si es más corto), sin espacios vacíos entre tarjetas. En ≤1180 px todo pasa a
+   una columna en este orden: Pedidos recientes, Ahora mismo, Ventas por
+   categoría y Ventas por canal. «Pedidos recientes» (solo con
+   Pedidos contratado y acceso) lee los seis últimos del mismo listado de Pedidos
+   (`listOrders`, refresco de 10 s) y los muestra en la `DataTable` compartida:
+   código `PED-…` y «hace N min», mesa o cliente con el icono de su canal en un
+   círculo tenue de 34 px, `Status` central del pedido, total y el botón «Ver» que
+   abre el detalle en Pedidos (`?orderId=`). Cabecera con «Ver todos». Tiene
+   skeleton, error con reintento y vacío («Sin pedidos en curso»).
+   «Ahora mismo» agrupa la operación en vivo por área (Atención, Mesas, Cocina,
+   Delivery, Caja, según los módulos contratados): título del área 12 / 700 en
+   mayúsculas `ink-300` con chevron a su pantalla, y cada cifra en una fila de 36 px
+   con el punto de 8 px del tono de su estado y el valor 13 / 700 `ink-950`. La
+   cabecera lleva la píldora verde «En vivo» con pulso. Al pie, «Por revisar» como
+   avisos ámbar tenues de 44 px (`warning-50`, borde `warning-200`) enlazados a su
+   pantalla; sin pendientes, «Sin pendientes por revisar» con check. Si no hay
+   «Pedidos recientes», categorías y canales quedan solos a la izquierda.
+7. **Ventas por categoría + Ventas por canal** (mitades, bajo Pedidos recientes). Las categorías usan la
+   fila de «Best sellers»: posición en un mosaico `primary-100` de 46 px, nombre
+   14 / 700, unidades 12 debajo e importe 14 / 800 `primary-600`; sin barra ni
+   pestañas (los productos viven en «Destacados»). Muestra cinco y agrupa el resto
+   en «Otras N categorías» sin número. Canales como barras `dn-progress` de 8 px con degradado del tono:
+   Salón naranja, Recojo y Mostrador ámbar, Delivery verde, WhatsApp violeta.
 
-- **Indicadores del periodo** (patrón Zillo, aprobado 2026-11-06; tres desde
-  2026-11-19). Tres tarjetas con la etiqueta de 13 px / 700 `ink-700` arriba a la
-  izquierda (la flecha ↗ a su lado solo en Ventas), el icono en un círculo vivo de
-  40 px arriba a la derecha y la cifra de 36 px con números tabulares debajo:
-  «Ventas», «Pedidos» y «Promedio» (2026-11-20: las etiquetas largas se cortaban a
-  390 y 427 px). Ventas es la protagonista
-  por ancho: columna 1.4 veces más ancha. En móvil las cifras bajan a 28 px. Las
-  etiquetas caben en una sola línea. «Pedidos activos» no es un indicador del
-  periodo: es operación en vivo y vive en «Ahora mismo».
-- **Tono por indicador.** Ventas en verde restaurante (`brand`), Pedidos
-  en azul operativo (`primary`) y Promedio en violeta digital
-  (`digital`). El tono solo colorea el círculo del icono (`IconTile vivid`, icono
-  blanco), un tinte de esquina (tono 100 al 60 % que se funde con la superficie
-  al 70 %) y el borde (tono 100). Las cifras siguen en `ink-950` y la variación
-  conserva su verde o rojo propio; no es un estado ni se reutiliza fuera del
-  mosaico.
-- **Variación.** Cada indicador lleva una pastilla con el porcentaje y signo (+/−)
-  en verde o rojo tenue, con flecha ascendente, descendente o signo menos (sin
-  depender solo del color); Ventas añade a su lado «Antes: {importe}». La base de
-  comparación no se repite en cada tarjeta: está junto al selector. «Hoy» se
-  compara con el mismo día de la semana anterior **hasta la misma hora**; 7 y 30
-  días, con la ventana anterior de igual duración cortada al mismo instante
-  (2026-11-20: antes se comparaba el día en curso con un día completo y al abrir
-  todo marcaba −100 %). Sin pedidos en el periodo no hay variación de Promedio.
-  Solo en «Hoy», Ventas añade el **ritmo del día** (2026-11-20): «62 % de lo
-  vendido el jueves completo» con una barra fina, lo cobrado hasta ahora frente al
-  día completo de la semana pasada; sin ventas ese día no aparece.
-  Si el periodo de comparación no tuvo ventas no hay
-  porcentaje posible: se omiten la variación, el importe anterior y la base de
-  comparación (sin textos del tipo «Sin ventas para comparar» ni descripciones de
-  relleno). En ≤1180 px Ventas ocupa su fila y las otras dos comparten la suya.
-- **Evolución de ventas.** Tarjeta a ancho completo de la columna principal, con
-  solo el título y, a la derecha, cuándo fue el pico («Hora pico 13:00», «Mejor
-  día …»); el importe del pico ya está rotulado en el gráfico. Las ventas del
-  periodo como onda azul (`primary-600`) con curva suave monótona (sin picos ni
-  valles inventados), línea de 3 px con un brillo suave y degradado que se
-  desvanece hacia la base. Detrás, en el mismo eje, el periodo de comparación
-  completo como línea rosa `rose-700` de 2 px sin relleno (2026-11-20), con una
-  leyenda arriba («Hoy» / «Miércoles pasado», «Últimos 7 días» / «7 días
-  anteriores»); en «Hoy» la onda se detiene en la hora en curso y las horas
-  siguientes solo muestran la comparación. Sin promedios ni metas.
-  Por horas para «Hoy» y por días para 7 y 30 días. En «Hoy» la hora en curso
-  lleva un punto que late (pulso de 1600 ms). El cursor guía muestra importe y
-  pedidos con cobro del tramo y, separado por una línea, el importe de la
-  comparación; las flechas del teclado lo recorren y una tabla
-  oculta (dentro de un contenedor `sr-only`, nunca la tabla con esa clase) replica
-  los datos para lectores de pantalla.
-- **Desgloses.** Dos tarjetas lado a lado (una columna en ≤760 px): «Ventas por
-  canal» como barras horizontales de una sola serie con importe y participación,
-  y «Medios de pago» como anillo de participación de 150 px, sin total al centro,
-  con una leyenda (muestra, medio, importe y porcentaje) que es su lectura
-  accesible; el anillo es decorativo. **Combinación elegida por el dueño en el
-  editor de paleta (2026-11-20, tras varias propuestas rechazadas; no cambiarla sin
-  aprobación):** todos los canales en `indigo-600`; medios de pago con color por
-  identidad, nunca por posición: el que afecta caja (efectivo) en `digital-500`
-  —excepción aprobada a la regla del violeta exclusivo de WhatsApp, solo en este
-  anillo— y los digitales por su orden en el catálogo operativo: `teal-500`,
-  `sky-500`, `indigo-600`, `navigation-900`, `peach-700`; fuera del catálogo y
-  «Otros N», `ink-300`. El API entrega `affectsCash` y `digitalIndex` para no
-  adivinar por el nombre. Desde
-  el sexto medio agrupa el resto en «Otros N». Canales y medios
-  usan las etiquetas que entrega el API.
-- **Lo más vendido.** Un solo ranking con `Tabs` Productos | Categorías en la
-  cabecera (en ≤520 px las pestañas bajan y ocupan el ancho). Ambas vistas usan la
-  misma fila: posición, nombre, unidades, importe y barra relativa al primero;
-  ambas se ordenan por importe, así la barra mide lo mismo que el orden. Barras y
-  posición 1 en azul (`primary-600`); el ritmo del día usa `brand-600`.
-  Categorías muestra cinco y agrupa el resto en «Otras N categorías», sin número
-  de posición.
-- **Ahora mismo.** Un solo panel lateral, fijo al desplazarse en escritorio:
-  cabecera con «En vivo» (pulso de 1600 ms), «Saldo por cobrar» destacado con sus
-  pedidos debajo. Cada cifra va en una píldora suave con el tono de su estado
-  (tinte 100 + texto legible de la familia): Pedidos activos y Ocupadas
-  `primary-100`/`primary-700`, Libres y Efectivo en caja `brand-100`/`brand-700`,
-  En preparación y Por despachar `warning-100`/`warning-800`, Por
-  preparar `indigo-100`/`indigo-700`, Por entregar `purple-100`/`purple-600`, En
-  camino `cloud-150`/`navigation-900`; las cifras sin estado (reservas, tiempos,
-  turnos) en `cloud-100`/`ink-800`; bloques Atención (Pedidos activos, Reservas de hoy), Mesas
-  (Ocupadas «N de M», Libres, Tiempo promedio y Más tiempo «Mesa 04 · 1 h 35 min», medidos
-  desde el primer pedido aún activo de cada mesa, con la misma ocupación del plano
-  del Salón —incluye pedidos por QR—; un nombre que ya dice «Mesa» no se repite;
-  sin mesas ocupadas no hay tiempos), Cocina, Delivery y Caja según los módulos contratados, y al pie «Por
-  revisar» (Stock crítico —«Sin stock» + «Stock bajo» de Inventario, con el
-  mínimo del local—, Compras por aprobar, Productos agotados) como filas de
-  44 px con el nombre, el conteo en pastilla `warning-50` y chevron; sin
-  pendientes, una línea con check «Sin pendientes por revisar». Bajo 1180 px el
-  panel pasa debajo del análisis y sus bloques se reparten en dos columnas
-  separadas por una línea de 1 px; en ≤760 px vuelven a una.
-- **Movimiento.** Cada animación comunica que el dato apareció o cambió:
-  - Entrada única al montar: cada tarjeta sube 8 px y se funde en 280 ms
-    (`easing-out`), escalonada 50 ms en orden de lectura (indicadores, tendencia,
-    desgloses, ranking; «Ahora mismo» acompaña a la tendencia).
-  - Cifras de indicadores y Saldo por cobrar cuentan en 650 ms (desaceleración
-    cúbica) desde 0 al aparecer y desde el valor anterior al actualizarse. El
-    lector de pantalla recibe solo el valor final.
-  - Las barras (canales y ranking) ocupan toda la pista y se desplazan con
-    `transform`, nunca con `width`: crecen desde la izquierda al aparecer,
-    escalonadas 60 ms por fila, y transicionan 280 ms al cambiar de valor.
-  - La onda crece desde la base al aparecer y, cuando llegan datos nuevos (otro
-    periodo o el refresco de 30 s), se transforma en 750 ms desde la serie que
-    estaba en pantalla en lugar de redibujarse; si cambia la cantidad de tramos
-    (horas ↔ días), la serie anterior se reparte por interpolación. El eje usa el
-    máximo final. El pico y el punto en vivo se ocultan mientras la línea se
-    mueve y se funden al asentarse; con el cursor activo solo se ocultan.
-  - El anillo de medios de pago entra con un giro corto y fundido al aparecer y al
-    cambiar de periodo.
-  - Con `prefers-reduced-motion: reduce` no hay entradas, conteos, crecimientos,
-    transformaciones ni pulsos: los valores finales aparecen directamente.
+Las filas de dos tarjetas pasan a una columna en ≤1180 px (2/3 + 1/3) y en ≤760 px
+(mitades). Los tonos y degradados del panel son tokens de `variables.css`
+(`--tile-*`, `--glyph-*`, `--stat-*`, `pink-*`, `sky-400`, `digital-400`,
+`warning-400`, `brand-400`): identidad decorativa, nunca estados.
+
+**Cada dato aparece una sola vez.** El periodo lo dice el selector (las tarjetas no
+llevan «HOY»); el total de ventas vive en Ventas y el anillo no lo repite; la
+cantidad de pedidos es «Pedidos» y cada canal suma sus pedidos y promedio («12
+pedidos · promedio S/ 33.00»); el saldo y los pedidos por cobrar solo en «Por
+cobrar» (sin «0 con pago parcial»); la cocina solo en el bloque Cocina; el acceso a
+Ventas solo con la flecha del indicador. Sin base de comparación no hay variación,
+importe anterior ni base (sin textos de relleno). Sin pedidos en el periodo no hay
+variación de Promedio. «Hoy» se compara con el mismo día de la semana anterior
+**hasta la misma hora**; 7 y 30 días, con la ventana anterior de igual duración
+cortada al mismo instante.
+
+- **Gráfico.** Por horas para «Hoy» y por días para 7 y 30 días; curva suave
+  monótona; en «Hoy» la onda se detiene en la hora en curso, que late (1600 ms), y
+  las siguientes solo muestran la comparación. El cursor muestra importe, pedidos
+  con cobro y la comparación del tramo; las flechas del teclado lo recorren y una
+  tabla oculta (dentro de un contenedor `sr-only`) replica los datos.
+- **Movimiento.** Entrada única al montar (sube 8 px y se funde en 280 ms,
+  escalonada 50 ms en orden de lectura); cifras que cuentan en 650 ms; barras que
+  se desplazan con `transform`, nunca con `width`; la onda crece desde la base y se
+  transforma en 750 ms entre series; el anillo entra con un giro corto. Con
+  `prefers-reduced-motion: reduce` no hay entradas, conteos, crecimientos,
+  transformaciones, pulsos ni elevación de los accesos.
 
 Distingue «Pedidos» (pedidos que se terminaron de pagar en el periodo; cada uno
-cuenta una sola vez) de «Saldo por cobrar» (pedidos sin pagar o parcialmente
-pagados, incluso de días anteriores). El promedio corresponde al importe total de
-esos pedidos.
-Las ventas reflejan los movimientos de cobro del periodo, también pagos parciales.
-La fecha procede del backend en la zona del local. La consulta se actualiza cada
-30 segundos y su clave incluye empresa, local y periodo; al cambiar de periodo se
-conserva el render anterior atenuado hasta recibir los datos, y las etiquetas
-siguen al periodo de los datos mostrados. Las secciones respetan los módulos
-contratados y los enlaces usan las mismas reglas de menú y permisos del shell.
-El efectivo de cajas ciegas no autorizado muestra «Importe reservado», nunca cero.
-Los pendientes de disponibilidad/abastecimiento no repiten las colas de cocina.
-La carga reproduce la misma estructura con skeleton (tres indicadores, tendencia,
-dos desgloses, ranking y el panel «Ahora mismo»); el error es recuperable y no
-reemplaza datos por ceros. En 390 px todo se apila, el selector ocupa el ancho
-con botones de 44 px y el gráfico conserva el eje X sin desbordar.
+cuenta una sola vez) de «Por cobrar» (pedidos sin pagar o parcialmente pagados,
+incluso de días anteriores). El promedio corresponde al importe total de esos
+pedidos. Las ventas reflejan los movimientos de cobro del periodo, también pagos
+parciales. La fecha procede del backend en la zona del local. La consulta se
+actualiza cada 30 segundos y su clave incluye empresa, local y periodo; al cambiar
+de periodo se conserva el render anterior atenuado hasta recibir los datos. Las
+secciones respetan los módulos contratados y los enlaces usan las mismas reglas de
+menú y permisos del shell. El efectivo de cajas ciegas no autorizado muestra
+«Importe reservado», nunca cero. La carga reproduce la estructura con skeleton
+(accesos reales, cinco platos, cuatro indicadores, tendencia, anillo, filas y «Ahora mismo»); el
+error es recuperable, conserva los accesos y no reemplaza datos por ceros. En
+390 px todo se apila, las acciones de la cabecera conservan 44 px y el gráfico
+conserva el eje X sin desbordar.
 
 Ventas ofrece periodos rápidos de un toque (Hoy, Esta semana, Este mes,
-Mes anterior, Personalizado; `radiogroup` con la píldora de filtro compartida
-`filter-pill` de `design-system/styles/filter-pill.css`, la misma del origen en
-Cocina: sin fondo, contorno
-`primary-300` y texto `primary-700`; el elegido se ve igual que el hover
-(contorno `primary-600` de 2 px, también sin fondo) y suma un check sólido
-`primary-600` de 18 px; fila deslizable de 44 px en móvil), búsqueda y «Desde»/«Hasta» con controles
+Mes anterior, Personalizado) con las `Tabs` compartidas en la cabecera de la
+tarjeta (2026-12-05; antes, píldoras `filter-pill`), búsqueda y «Desde»/«Hasta» con controles
 homologados. El buscador no lleva etiqueta visible «Buscar»: el placeholder
-«Buscar pedido, cliente o mesa…» lo nombra, como en los demás listados; en
-Personalizado se alinea con los campos de fecha. Los periodos son la primera fila del panel; en móvil quedan
-fijos bajo la barra superior mientras se recorre la lista, con fondo `surface` y
-una línea inferior `cloud-100` que los separa de las filas (el panel usa
-`overflow:clip` para no anular el `sticky`); búsqueda, fechas y total siguen el scroll. Abre en **Hoy**. Los periodos se calculan con la fecha y
+«Buscar pedido, cliente o mesa…» lo nombra, como en los demás listados. En móvil
+las pestañas quedan fijas bajo la barra superior mientras se recorre la lista,
+con fondo `surface` (el panel usa `overflow:clip` para no anular el `sticky`);
+búsqueda, fechas e indicadores siguen el scroll. Abre en **Hoy**. Los periodos se calculan con la fecha y
 la **zona horaria del local activo** (`sales-periods.ts`, `Intl` con
 `location.timezone`, nunca la del navegador), la semana empieza el lunes y se
 recalculan al pasar la medianoche local. «Desde» y «Hasta» solo se muestran
 en «Personalizado» (al elegirlo parten del rango del periodo anterior); con un
-periodo rápido no aparecen y el buscador ocupa la fila, porque la franja del
-total ya nombra el periodo. El rango es opcional: admite una
+periodo rápido no aparecen, porque la pestaña activa ya nombra el periodo. El rango es opcional: admite una
 sola fecha e incluye todo el día final según la zona del local. Cada venta se
 fecha por su **último cobro** (`paidAt`), el mismo criterio del Dashboard
 («Pedidos») y de Caja: un pedido registrado anoche y cobrado hoy es venta de hoy
-(confirmado 2026-11-22). La columna «Fecha» muestra ese cobro y la lista se
+(confirmado 2026-11-22). La fecha bajo el código del pedido muestra ese cobro y la lista se
 ordena por él, del más reciente; un pedido sin cobros (total cero) usa su fecha
 de registro. El detalle conserva la fecha de registro. Un pedido pagado en partes
 en días distintos aparece completo el día en que terminó de pagarse, mientras la
 tarjeta Ventas del Dashboard reparte cada cobro en su día. Bajo «Hasta» vacío se lee «Vacío: hasta
-hoy» porque el calendario nativo no admite otro texto. Sobre la tabla, una franja
-muestra el total del periodo (cobrado neto de **todo** el filtro, no solo la
-página; importe en `primary-700` como único protagonista), el número de ventas y
-el ticket promedio, con skeleton mientras carga. Cambiar un filtro reinicia
+hoy» porque el calendario nativo no admite otro texto. Los indicadores sobre la
+tarjeta muestran el total del periodo (cobrado neto de **todo** el filtro, no solo
+la página), los pedidos cobrados y el promedio por pedido, con skeleton mientras
+carga. Cambiar un filtro reinicia
 la paginación. «Limpiar fechas» (solo en Personalizado) conserva la búsqueda. Un rango invertido muestra
 error junto al campo y no consulta el API; el vacío filtrado distingue que no
 hay coincidencias de que todavía no existen ventas.
 
 Ventas incorpora la acción homologada de ojo con tooltip «Ver detalle de la
 venta». Su tabla incluye «Medio de pago», con nombres reales del catálogo recibidos
-en el listado; los pagos divididos muestran todos los medios, separados por « · »,
-sin repetirlos ni hacer consultas por fila. Móvil conserva este dato a ancho completo
+en el listado; los pagos divididos muestran todos los medios, una `Tag` gris por
+medio, sin repetirlos ni hacer consultas por fila. Móvil conserva este dato a ancho completo
 y el skeleton reproduce la misma columna y distribución. Sin cobros vigentes se
 muestra «—», nunca un medio supuesto. Los pagos totalmente devueltos no se cuentan.
 La acción homologada está disponible en cada fila y tarjeta móvil. El modal es
@@ -3451,16 +3572,16 @@ mientras el despacho siga en Delivery Fudia.
   `icon={false}`: el navegador ya muestra su icono), Personas con
   `NumberStepper` táctil a todo el ancho de su columna | «Duración de la mesa»
   (`MoneyInput` con sufijo «min» y accesos rápidos `60` / `90` / `120`), Mesa a
-  todo el ancho; ficha de política del local de solo lectura sobre `cloud-50`
-  con divisor vertical (`Tolerancia de llegada` con icono `sky` y `Garantía` con
-  icono `warning` si cobra o `neutral` sin costo, mismos tonos que *Detalle de
-  reserva*) y Notas (opcional) a todo el ancho. Sobre `ModalFooter` vive una
+  todo el ancho; política del local de solo lectura en `SummaryTiles` (desde
+  2026-12-05, antes ficha `cloud-50` con divisor): `Tolerancia de llegada` en
+  `sky` y `Garantía` en `warning` si cobra o `neutral` sin costo, mismos tonos
+  que *Detalle de reserva*, con la leyenda «Política del local» debajo; y Notas (opcional) a todo el ancho. Sobre `ModalFooter` vive una
   franja fija de resumen en vivo (patrón *Traslado*) con icono `calendar`, fecha,
   píldora `brand` cuando hay mesa asignada, píldora `warning` si aplica garantía
   y ficha `primary-100` con el rango horario calculado (`HH:MM – HH:MM`).
   Tolerancia y garantía ya no se ingresan por cada reserva: se configuran una
   sola vez en **Locales › Editar local › Reservas** y se aplican automáticamente
-  a toda reserva nueva. Ancho de 720 px como «Nuevo gasto». Regla general: un
+  a toda reserva nueva. Ancho de 720 px. Regla general: un
   formulario corto (≈10 campos o menos) no lleva `FormSection` con título; las
   secciones con título quedan para formularios largos. En móvil Fecha y Hora
   comparten fila; el resto ocupa el ancho. Ninguna sección repite el título de
@@ -3659,8 +3780,9 @@ se recibió mercadería de esta orden.». El cuerpo del detalle usa
 
 ### Composición de Caja y turnos
 
-Igual que Compras, Gastos y Pedidos, la `TabsBar` (Cajas · Turnos y «Registrar
-caja») va entre el `PageHeader` y el panel, nunca dentro de él: así hereda el
+Igual que Compras y Gastos, la `TabsBar` (Cajas · Turnos y «Registrar
+caja») va entre el `PageHeader` y el panel, nunca dentro de él (Pedidos es la
+excepción desde el 2026-12-05: sus pestañas encabezan la tarjeta, como Dinely): así hereda el
 aire de la página y no toca los bordes del panel. Dentro del panel, el resumen
 operativo, el encabezado y la grilla comparten un solo margen interno: 20 px en
 escritorio y 12 px en móvil (≤760 px). El encabezado de la grilla es un `h2`
@@ -3671,38 +3793,49 @@ usan 14 px, por encima de sus etiquetas y metadatos de 12 px. La pantalla no mue
 código técnico del turno (`CAJ-…`): el turno se identifica por su caja, cajero y
 apertura, también en el aviso «Turno iniciado» y en los nombres accesibles.
 
-El resumen operativo usa superficie blanca, una línea inferior `line` e icono
-verde vivo cuando hay turnos abiertos (azul si no hay); el dato «N cajas operando» identifica la operación sin una etiqueta
-redundante encima. Las métricas se separan con líneas finas y el efectivo usa
-`primary-700`, mientras Turnos abiertos usa `brand-700`. La grilla ajusta sus columnas al ancho disponible, con mínimo de
+El resumen operativo (opción A aprobada 2026-12-05, como «Registrar lote
+preparado») usa `SummaryTiles`: Cajas activas `neutral` (`register`), Turnos
+abiertos `brand` (`clock`) y Efectivo esperado `primary` (`cash`; «Efectivo de tu
+turno» si el usuario solo ve su turno, «Cierre ciego» si algún esperado está
+oculto). Sin texto «N cajas operando» ni línea inferior: las fichas ya dicen el
+dato. En ≤680 px se apilan a todo el ancho. La grilla ajusta sus columnas al ancho disponible, con mínimo de
 440 px por caja, limitado al 100 % en móvil. Usa `auto-fill` para reservar las
 columnas disponibles: una sola caja conserva el mismo ancho que tendría al
 agregar más cajas, sin expandirse a todo el panel. No hay layout especial por
 ser la única caja. Las nuevas cajas ocupan las columnas libres y luego otra fila.
 Las tarjetas se alinean al inicio, sin estirar cajas disponibles hasta la altura
-de las abiertas. Cada caja abierta conserva saldo y datos en dos columnas
-internas y su propio flujo y acciones; en móvil se apilan. La tarjeta tiene
-borde neutro, sin sombra ni contorno azul de selección. Su icono es verde vivo
-con turno abierto, azul vivo si está disponible y neutro si está inactiva.
+de las abiertas. La tarjeta tiene borde neutro, sin sombra ni contorno azul de
+selección.
 
-La cifra grande se rotula «Efectivo esperado» (no «Saldo esperado»): es lo que
-debe haber en el cajón, 28 px / 700 en azul. Cuando el turno cobró por medios
-que no entran al cajón (Yape, Plin, tarjeta…; `affects_cash=false`), debajo va
-«Total del turno» (etiqueta 12 px `ink-500` encima del importe 14 px / 700
-`ink-950`, apilados para no partirse en la columna angosta) =
-efectivo esperado + otros medios, y luego el número de movimientos. Sin otros
-medios el total no se muestra porque coincidiría con el efectivo. Cajero,
-Equipo actual, Apertura y Día operativo se organizan como etiquetas y valores
-alineados, conservando la fecha y hora de apertura. Los flujos mantienen
-etiqueta a la izquierda e importe a la derecha con cifras tabulares y se leen
-como la cuenta del dinero: Fondo inicial + Ingresos − Egresos = efectivo; Pagos
-digitales suma al total. Fondo inicial usa azul, Ingresos verde y Egresos
-rojo, con `IconTile vivid` y fondos menta `brand-50` y rosado `danger-50` en los
-dos últimos; debajo de Egresos, una sola fila «Pagos digitales» que suma
-todos los medios no efectivo (Yape, Plin, tarjeta, transferencia…), sin una
-fila por medio, con `IconTile payment` violeta digital, fondo `digital-50` e
-importe `digital-700` con signo +; solo aparece si hubo cobros por esos medios. Los importes usan la tinta oscura de cada
-familia y conservan los signos. El API entrega `otherMethods` (neto de
+Ficha de caja como «Registrar lote preparado» (opción A aprobada 2026-12-05;
+reemplaza la tarjeta de Dinely con cifra grande y filas `dn-stat-mini`):
+
+- Cabecera de ancho completo (16 / 20 px, línea fina inferior) como la
+  `FormSection vivid`: `IconTile` `register` naranja `vivid` de 32 px (gris suave
+  si la caja está inactiva), nombre 16 px / 700 y, con turno abierto, subtítulo
+  con «Apertura» y «Día operativo» (etiqueta `ink-300`, valor `ink-500`, 12 px,
+  separados por espacio). A la derecha, `Status` y las acciones de
+  administración. En ≤520 px las acciones bajan a su propia fila.
+- Fila del cajero: avatar de iniciales de 44 px en `primary-100` /
+  `primary-600`, nombre 14 px / 700 y debajo «Equipo: …» o «Sin usuarios
+  asignados» seguido de «· N movimientos» en 12 px `ink-300`. Sin cifra grande
+  a la derecha: el esperado vive en su ficha.
+- Cifras del turno con `SummaryTiles` en dos columnas (en ≤760 px se apilan a
+  todo el ancho para que ninguna etiqueta se recorte):
+  Fondo inicial `sky` (`wallet`), Ingresos «+» `brand` (`plus`), Egresos «−»
+  `danger` (`minus`), Pagos digitales «+» `purple` (`payment`) y Total del turno
+  `neutral` (`ledger`) solo si hubo cobros que no entran al cajón, y al final
+  Efectivo esperado `primary` (`cash`). Mismos iconos y tonos que el resumen de
+  «Detalle del turno». En cierre ciego no hay fichas: solo el aviso con candado.
+- Pie blanco con línea fina superior.
+
+La ficha naranja se rotula «Efectivo esperado» (no «Saldo esperado»): es lo que
+debe haber en el cajón. «Total del turno» = efectivo esperado + otros medios
+(Yape, Plin, tarjeta…; `affects_cash=false`); sin otros medios no se muestra
+porque coincidiría con el efectivo. Los flujos se leen como la cuenta del dinero:
+Fondo inicial + Ingresos − Egresos = efectivo; Pagos digitales suma al total en
+una sola fila para todos los medios no efectivo, sin una fila por medio.
+El API entrega `otherMethods` (neto de
 reversos) y `totalAmount`; ambos se omiten en cierre ciego sin permiso, igual
 que el esperado. «Turno abierto», «Disponible» e «Inactiva» siguen usando
 `Status` suave, sin cambiar sus tonos.
@@ -3745,13 +3878,34 @@ protagonista, Día operativo, Cajero (o «Abierto por» si está cerrado) con
 «Apertura» en `small`, y Equipo actual en un turno abierto o «Cerrado por» con
 «Cierre» en uno cerrado; nunca un «En curso» inventado. Las notas de apertura y
 cierre usan la tarjeta `modal-detail-notes`. «Movimientos» es una sección con
-`modal-section-title` + `modal-section-rule` y el conteo a la derecha; cada
-movimiento es una fila de `ModalItemList` (icono + o − en tono verde o rojo
-tenue, motivo, «Ingreso · Origen · Usuario», fecha y nota; importe a la derecha
-en verde o rojo), no una tabla. El pie fijo `modal-summary` («Resumen de caja» y
-estado Abierto/Cerrado) muestra Fondo inicial, Ingresos, Egresos y, al cerrar,
-Contado y Diferencia (color solo si hay sobrante o faltante) en tres columnas
-(dos en móvil); «Esperado» es el total azul. «Ver informe y PDF» es una acción
+`modal-section-title` + `modal-section-rule` y el conteo a la derecha.
+
+Movimientos y montos (aprobado 2026-12-05, «Movimientos 2» y fichas de color; propios de
+Caja, sin cambiar `DetailTimeline` ni `modal-summary-lines` de pedido, venta y
+reserva):
+
+- Los movimientos son una línea como «Progreso del pedido» (`cash-detail-timeline`):
+  `IconTile vivid` redondo de 32 px por origen (Venta `receipt`, Devoluciones
+  `undo`, Retiro `arrowUpRight`, Depósito `arrowDownRight`, Transferencias
+  `transfer`, Gasto `wallet`, Garantía de reserva `calendarEvent`, Ajuste `edit`,
+  manual `plus`/`minus`), verde `brand` si es ingreso y rojo `danger` si es
+  egreso, unidos por una línea de 2 px `line-strong`. Concepto 14 px / 700;
+  debajo, fecha · origen · usuario en 12 px `ink-500` (el tipo «Ingreso/Egreso»
+  queda para lectores de pantalla porque el color, el icono y el signo ya lo
+  dicen) y la nota si existe. Importe 14 px / 700 a la derecha con signo «+»
+  `brand-700` o «−» `danger-600`.
+- El título «Movimientos» lleva `IconTile vivid` naranja (`primary`, `ledger`),
+  como las secciones de formulario («Datos del lote»).
+- El pie fijo (`modal-summary cash-detail-summary`, sin título visible) usa
+  `SummaryTiles` (regla «Resumen de cifras con color», corrección 2026-12-05 tras
+  la cuenta del dinero): Fondo inicial `sky` (`wallet`), Ingresos `brand`
+  (`plus`, «+»), Egresos `danger` (`minus`, «−») y Efectivo esperado `primary`
+  (`cash`), el naranja de la pantalla. Un turno cerrado suma Efectivo contado
+  `indigo` (`checklist`) y la diferencia rotulada «Caja cuadrada» `brand`
+  (`circleCheck`), «Sobrante» `sky` o «Faltante» `danger` (`alert`); con seis
+  fichas van en dos filas de tres. En ≤760 px, dos columnas.
+
+«Ver informe y PDF» es una acción
 de consulta: botón `secondary` con icono `eye` en `ModalFooter`. En móvil el
 modal ocupa toda la pantalla.
 
@@ -3814,6 +3968,38 @@ cartera o el error con Reintentar. La ficha de detalle agrega una sección de so
 lectura; el formulario de la empresa ofrece uso, origen del tope, tokens Lite/Flash,
 historial de 6 meses (vacío «Aún no hay historial») y la excepción Usar el del
 plan / Tope propio / Ilimitado.
+
+### Resumen de cifras con color: `SummaryTiles` (2026-12-05)
+
+Regla: todo resumen de cifras dentro de un formulario o modal (dos o más datos
+calculados o de solo lectura, antes en una franja gris) usa `SummaryTiles` del
+design system: una tarjeta por dato con fondo 8 % y borde 20 % de su tono
+(`warning` 10 % / 24 %; `neutral` sobre `cloud-50`), `IconTile` suave `sm` y
+cifra 14 px / 700 en el tono oscuro de la familia; etiqueta 12 px / 600
+`ink-600` en una línea. En escritorio van en una fila; en ≤680 px se apilan a
+todo el ancho. Tonos: `primary`, `brand`, `sky`, `danger`, `warning`, `indigo`,
+`purple`, `neutral`. No aplica a los resúmenes que ya tienen su diseño de color
+aprobado (Cerrar turno, resultado del ajuste de inventario, barra de cuadre).
+
+- **Registrar lote preparado:** «Máximo según stock» en `brand` (`package`), que
+  pasa a `danger` (`alert`) cuando las porciones superan el stock o no alcanza
+  para ninguna; «Costo por porción» en `sky` (`tag`) y «Costo del lote» en
+  `primary` (`cash`).
+- **Cerrar lote:** el plato y su fecha encabezan como texto; «Porciones por
+  cerrar» en `primary` (`hourglass`) y «Costo fijo por porción» en `sky`
+  (`tag`). Merma, Consumo de personal y Guardar para mañana son campos normales
+  del formulario, como en los demás modales: sin tarjeta, borde ni color propio
+  (2026-12-05, el usuario lo vio muy cargado); su ayuda va en `ink-500`.
+  La asignación rápida («Todo a merma», «Todo a personal», «Todo para mañana»)
+  es un `ChoiceGroup appearance="radio"` (cuadros con radio a todo el ancho): la opción queda marcada
+  mientras todo el sobrante esté en ese destino y se desmarca al repartirlo a mano.
+- **Detalle del pago:** «Monto recibido» `brand` (`cash`) y «Medio de pago»
+  con el círculo de Yape/Plin en lugar del icono (`media`), tono `purple` o `sky`.
+- **Caja y turnos › Cajas:** resumen operativo y cifras de cada turno (ver
+  «Composición de Caja y turnos»); es una pantalla, no un modal, y sigue la
+  misma regla.
+- **Nueva reserva:** política del local con Tolerancia `sky` y Garantía
+  `warning` o `neutral` (ver Reservas).
 
 ### Opciones al pedir (Carta y productos)
 
@@ -4159,6 +4345,13 @@ de billetera, monto, estado, remitente y hora de recepción, seguido de la
 selección y revisión del pedido. La consulta es de solo lectura y no lleva pie ni botón «Asociar a
 pedido»: esa acción ya existe en la fila (enlace) y en el aviso flotante, que
 abre directo la asociación (ajuste solicitado por el usuario, 2026-11-19).
+Desde el 2026-12-05 «Detalle del pago» sigue el modelo de «Registrar lote
+preparado»: una `FormSection appearance="vivid"` «Datos del pago» (`wallet`
+naranja) con el `Status` del pago a la derecha del título (`aside`) y los cuatro
+datos en dos columnas (`DetailFacts`), seguida de `SummaryTiles`: «Monto
+recibido» en `brand` (`cash`) y «Medio de pago» con el círculo de la billetera
+(`PayProviderTag appearance="circle"` como `media`), en `purple` para Yape y
+`sky` para Plin. «Asociar pago a pedido» conserva su resumen compacto.
 Ambas vistas abren con una tarjeta suave (`cloud-50`, `radius-card`). La
 consulta muestra billetera, monto y estado, y debajo `DetailFacts` de dos
 columnas (Remitente · Número de operación, Teléfono de origen · Fecha y hora).
@@ -4245,7 +4438,18 @@ detectados»), los dispositivos se vinculan en el formulario de cada local
   vacío («Un administrador puede crearlas en Caja › Gastos › Categorías»). El
   gasto aparece en el turno (origen «Gasto») y en Caja › Gastos con «Efectivo ·
   {caja}» como medio de pago. «Nuevo gasto» en la pestaña no ofrece medios de
-  efectivo y lo dice en una línea `field-help`. Anular un gasto en efectivo
+  efectivo y lo dice en una línea `field-help`. Sus medios se cargan como en
+  Caja: `payment-methods/operational?usage=expenses` (Configuración › Medios de
+  pago), sin nombres ni iconos fijos en el frontend; se omiten los que tienen
+  `affectsCash` y se muestran con `PaymentMethodPicker` (las tarjetas de Cobros,
+  icono y tono según `affectsCash`), con skeleton mientras cargan, error con
+  Reintentar y aviso si no hay medios activos para gastos. El primero queda
+  preseleccionado. Estructura (2026-12-05, como «Registrar lote
+  preparado»): `Modal size="md"` (640 px) con `ModalForm`, `ModalBody` y
+  `ModalCancel`; una sola `FormSection` `vivid` naranja «Datos del gasto»
+  (`receipt`) con Categoría, Fecha, Descripción, Importe (`MoneyInput`),
+  Referencia, Medio de pago (`PaymentMethodPicker` con etiqueta visible) y Notas; sin
+  secciones suaves de colores distintos. Anular un gasto en efectivo
   solo es posible con su turno abierto: el importe vuelve al turno (origen
   «Gasto anulado»); con el turno cerrado no hay botón de anular. Sin el módulo
   `costos` (Emprende) el turno conserva «Egreso» con motivo libre. Los egresos

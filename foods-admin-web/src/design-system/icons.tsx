@@ -10,10 +10,10 @@ import {
   IconListCheck, IconMessageChatbot, IconPhone, IconPlug, IconPlus, IconPower, IconQrcode, IconReceipt, IconReceiptTax, IconRefresh, IconRoute, IconSalad, IconSearch,
   IconSend, IconSettings, IconShare, IconShoppingBag, IconShoppingCart, IconSoup, IconStack2, IconStar, IconTag,
   IconToggleLeftFilled, IconToggleRightFilled, IconToolsKitchen2, IconTrash, IconTruck, IconUpload, IconUser, IconUserCheck,
-  IconUsers, IconVolume, IconWallet, IconX, IconArrowUpRight, IconArrowDownRight, IconFlame, IconChecks, IconMotorbike, IconBrandWhatsapp, IconBrandAndroid, IconBrandApple, type Icon as TablerIcon,
+  IconUsers, IconVolume, IconWallet, IconX, IconArrowUpRight, IconArrowDownRight, IconFlame, IconChecks, IconMotorbike, IconBrandWhatsapp, IconBrandAndroid, IconBrandApple, IconHandStop, IconClockExclamation, IconCalendarX, IconDashboard, IconShoppingBagCheck, IconCalendarEvent, IconPackage, IconTrendingUp, IconSpeakerphone, IconShieldLock, IconListDetails, type Icon as TablerIcon,
 } from "@tabler/icons-react";
 
-export type IconName = "info"|"grid"|"sales"|"receipt"|"menu"|"utensils"|"chefHat"|"cookingPot"|"kitchen"|"combo"|"stock"|"truck"|"users"|"store"|"settings"|"search"|"bell"|"plus"|"minus"|"chevron"|"chevronLeft"|"chevronUp"|"chevronDown"|"filter"|"download"|"upload"|"alert"|"check"|"clock"|"box"|"logout"|"eye"|"eyeOff"|"lock"|"mail"|"edit"|"power"|"toggleOn"|"toggleOff"|"circleCheck"|"circleMinus"|"circleSlash"|"save"|"refresh"|"close"|"panelCollapse"|"panelExpand"|"qr"|"share"|"trash"|"arrowRightCircle"|"payment"|"cancel"|"availability"|"ledger"|"building"|"contract"|"mapPin"|"userCheck"|"register"|"orders"|"tables"|"layout"|"cash"|"calendar"|"phone"|"kiosk"|"gauge"|"cart"|"route"|"link"|"bike"|"user"|"heart"|"star"|"badge"|"tag"|"wallet"|"pie"|"phoneApp"|"percent"|"tax"|"layers"|"plug"|"chat"|"login"|"key"|"lightbulb"|"undo"|"transfer"|"invoice"|"dish"|"note"|"send"|"shoppingBag"|"salad"|"dessert"|"drink"|"arrowUpRight"|"arrowDownRight"|"flame"|"checks"|"motorbike"|"whatsapp"|"cashShift"|"apps"|"checklist"|"chatbot"|"android"|"apple"|"volume"|"hourglass";
+export type IconName = "info"|"grid"|"sales"|"receipt"|"menu"|"utensils"|"chefHat"|"cookingPot"|"kitchen"|"combo"|"stock"|"truck"|"users"|"store"|"settings"|"search"|"bell"|"plus"|"minus"|"chevron"|"chevronLeft"|"chevronUp"|"chevronDown"|"filter"|"download"|"upload"|"alert"|"check"|"clock"|"box"|"logout"|"eye"|"eyeOff"|"lock"|"mail"|"edit"|"power"|"toggleOn"|"toggleOff"|"circleCheck"|"circleMinus"|"circleSlash"|"save"|"refresh"|"close"|"panelCollapse"|"panelExpand"|"qr"|"share"|"trash"|"arrowRightCircle"|"payment"|"cancel"|"availability"|"ledger"|"building"|"contract"|"mapPin"|"userCheck"|"register"|"orders"|"tables"|"layout"|"cash"|"calendar"|"phone"|"kiosk"|"gauge"|"cart"|"route"|"link"|"bike"|"user"|"heart"|"star"|"badge"|"tag"|"wallet"|"pie"|"phoneApp"|"percent"|"tax"|"layers"|"plug"|"chat"|"login"|"key"|"lightbulb"|"undo"|"transfer"|"invoice"|"dish"|"note"|"send"|"shoppingBag"|"salad"|"dessert"|"drink"|"arrowUpRight"|"arrowDownRight"|"flame"|"checks"|"motorbike"|"whatsapp"|"cashShift"|"apps"|"checklist"|"chatbot"|"android"|"apple"|"volume"|"hourglass"|"handStop"|"clockAlert"|"calendarX"|"dashboard"|"shoppingBagCheck"|"menuBook"|"calendarEvent"|"package"|"trendingUp"|"speakerphone"|"shieldLock";
 /** Tamaños homologados: 14 junto a texto de 12–13 px, 16 en chips y pestañas, 18 en acciones, 20 en navegación, 24 en estados vacíos. */
 export type IconSize=14|16|18|20|24|28|32|36|40|48;
 
@@ -25,6 +25,9 @@ export type IconSize=14|16|18|20|24|28|32|36|40|48;
  * `IconName`, de modo que cambiar un glifo se hace únicamente aquí.
  */
 const glyphs: Record<IconName, TablerIcon> = {
+  // Glifos Tabler que usa el menú de Dinely (2026-12-05) para las secciones equivalentes.
+  dashboard:IconDashboard, shoppingBagCheck:IconShoppingBagCheck, menuBook:IconNotebook, calendarEvent:IconCalendarEvent, package:IconPackage,
+  trendingUp:IconTrendingUp, speakerphone:IconSpeakerphone, shieldLock:IconShieldLock,
   cashShift:IconClockDollar, apps:IconApps, checklist:IconListCheck, chatbot:IconMessageChatbot,
   info:IconInfoCircle, grid:IconLayoutGrid, sales:IconChartBar, receipt:IconReceipt, menu:IconMenu2,
   utensils:IconToolsKitchen2, chefHat:IconChefHat, cookingPot:IconSoup, kitchen:IconSoup, combo:IconLayoutBoardSplit,
@@ -36,9 +39,9 @@ const glyphs: Record<IconName, TablerIcon> = {
   circleSlash:IconBan, save:IconDeviceFloppy, refresh:IconRefresh, close:IconX, panelCollapse:IconLayoutSidebarLeftCollapse,
   panelExpand:IconLayoutSidebarLeftExpand, qr:IconQrcode, share:IconShare, trash:IconTrash,
   arrowRightCircle:IconCircleArrowRight, payment:IconCreditCard, cancel:IconCircleX, availability:IconClipboardCheck,
-  ledger:IconNotebook, building:IconBuilding, contract:IconContract, mapPin:IconMapPin, userCheck:IconUserCheck,
+  ledger:IconListDetails, building:IconBuilding, contract:IconContract, mapPin:IconMapPin, userCheck:IconUserCheck,
   register:IconCashRegister, orders:IconClipboardList, tables:IconArmchair, layout:IconLayout, cash:IconCash,
-  calendar:IconCalendar, phone:IconPhone, kiosk:IconDeviceDesktop, gauge:IconGauge, cart:IconShoppingCart, route:IconRoute,
+  calendar:IconCalendar, calendarX:IconCalendarX, handStop:IconHandStop, clockAlert:IconClockExclamation, phone:IconPhone, kiosk:IconDeviceDesktop, gauge:IconGauge, cart:IconShoppingCart, route:IconRoute,
   link:IconLink, bike:IconBike, user:IconUser, heart:IconHeart, star:IconStar, badge:IconId, tag:IconTag, wallet:IconWallet,
   pie:IconChartPie, phoneApp:IconDeviceMobile, android:IconBrandAndroid, apple:IconBrandApple, percent:IconPercentage, tax:IconReceiptTax, layers:IconStack2, plug:IconPlug,
   chat:IconMessageCircle, login:IconLogin, key:IconKey, lightbulb:IconBulb, undo:IconArrowBackUp,

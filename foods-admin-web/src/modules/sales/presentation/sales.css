@@ -1,45 +1,51 @@
 .sales-panel{min-width:0;overflow:hidden}
-.sales-filters{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,var(--size-180))) auto;align-items:start;gap:var(--space-3);padding:var(--space-4) var(--space-5) var(--space-5)}
+/* Opción A (2026-12-05), como el historial de pedidos de Dinely: tres StatCard sobre la tarjeta. */
+.sales-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Cabecera de la tarjeta: pestañas de periodo a la izquierda y buscador a la derecha (relleno lateral 22 px de
+   Dinely); la línea gris recorre todo el ancho y la barra naranja de la pestaña activa se apoya en ella.
+   Simetría (2026-12-05): las pestañas ocupan todo el alto de la cabecera con el texto centrado, así su texto y
+   el buscador comparten el mismo eje; el buscador deja 18 px arriba y abajo (cabecera de ~75 px como Dinely). */
+.sales-card-head{display:flex;align-items:stretch;gap:var(--space-4);min-width:0;padding:0 var(--size-22);box-shadow:inset 0 calc(var(--stroke-1) * -1) 0 var(--line)}
+.sales-periods{display:flex;flex:1 1 auto;min-width:0}
+.sales-periods .ds-tabs{box-shadow:none}
+/* Borde `line-strong` para que el buscador se distinga sobre la tarjeta blanca. */
+.sales-search{flex:0 1 var(--size-280);align-self:center;min-width:0;margin-block:var(--size-18)}
+.ds-input-shell.sales-search:not(:focus-within){border-color:var(--line-strong)}
+/* Rango personalizado: solo en «Personalizado», bajo la cabecera. */
+.sales-filters{display:grid;grid-template-columns:repeat(2,minmax(0,var(--size-180))) auto;justify-content:start;align-items:start;gap:var(--space-3);padding:var(--space-4) var(--size-22)}
 .sales-filters>.form-field{min-width:0;margin:0}
 .sales-filters .form-field-label{line-height:var(--line-height-snug)}
 .sales-filters>.button{margin-top:calc(var(--font-size-label) * var(--line-height-snug) + var(--space-1-5));white-space:nowrap}
-/* Periodos rápidos: `filter-pill` compartida (design-system/styles/filter-pill.css), la misma del origen en Cocina.
-   Las fechas quedan para rangos personalizados. */
-.sales-periods{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-4) var(--space-5) 0}
-/* Sin fechas (periodo rápido) el buscador ocupa toda la fila. */
-.sales-filters:not(.is-custom) .sales-search{grid-column:1/-1}
-/* El buscador no lleva etiqueta visible (el placeholder la nombra); en Personalizado se alinea con los campos de fecha. */
-@media(min-width:901px){.sales-filters.is-custom>.sales-search{margin-top:calc(var(--font-size-label) * var(--line-height-snug) + var(--space-1-5))}}
-/* Franja compacta original: total de todo el filtro, después de la búsqueda. */
-.sales-period-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);padding:var(--space-3-5) var(--space-5);border-top:var(--stroke-1) solid var(--line);border-bottom:var(--stroke-1) solid var(--line);background:var(--cloud-25)}
-.sales-period-summary>span{color:var(--ink-700);font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
-.sales-period-summary>strong{color:var(--primary-700);font-size:var(--font-size-xl);font-weight:var(--weight-heavy);letter-spacing:var(--letter-spacing-tight);line-height:var(--line-height-tight);overflow-wrap:anywhere}
-.sales-period-summary>small{color:var(--ink-500);font-size:var(--font-size-sm)}
-.sales-period-summary>small b{color:var(--ink-800);font-weight:var(--weight-semibold)}
-.sales-summary-skeleton{display:block;width:var(--size-150);height:var(--size-22);border-radius:var(--radius-chip);background:linear-gradient(90deg,var(--cloud-100) 20%,var(--primary-25) 42%,var(--cloud-100) 64%) 0 0/220% 100%;animation:shimmer var(--duration-ambient-long) ease-in-out infinite}
 .sales-skeleton td{height:var(--table-row-height)}
 .sales-skeleton i,.sales-skeleton b,.sales-skeleton span{display:block;background:linear-gradient(90deg,var(--cloud-100),var(--primary-25),var(--cloud-100));background-size:200% 100%;animation:sales-shimmer var(--duration-ambient) infinite}
 .sales-skeleton td>i{width:var(--size-72);height:var(--size-10);border-radius:var(--radius-control)}
-.sales-skeleton-name{align-items:center;gap:var(--space-2-5);display:flex}
-.sales-skeleton-name>span{flex:0 0 var(--size-34);width:var(--size-34);height:var(--size-34);border-radius:var(--radius-tile)}
-.sales-skeleton-name>div{gap:var(--space-1-5);display:grid}
-.sales-skeleton-name b{width:var(--size-88);height:var(--size-11);border-radius:var(--radius-control)}
-.sales-skeleton-name i{width:var(--size-62);height:var(--size-8);border-radius:var(--radius-control)}
-.sales-skeleton-customer{gap:var(--space-1-5);display:grid}
-.sales-skeleton-customer b{width:var(--size-120);height:var(--size-10);border-radius:var(--radius-control)}
-.sales-skeleton-customer i{width:var(--size-86);height:var(--size-8);border-radius:var(--radius-control)}
-.sales-skeleton-status{width:var(--size-64);height:var(--size-24);border-radius:var(--radius-sheet)!important}
+.sales-skeleton-order{display:grid;gap:var(--space-1-5)}
+.sales-skeleton-order b{width:var(--size-100);height:var(--size-11);border-radius:var(--radius-control)}
+.sales-skeleton-order i{width:var(--size-120);height:var(--size-8);border-radius:var(--radius-control)}
+.sales-skeleton-customer{display:flex;align-items:center;gap:var(--space-2-5)}
+.sales-skeleton-customer>span{flex:0 0 var(--size-34);width:var(--size-34);height:var(--size-34);border-radius:var(--radius-tile)}
+.sales-skeleton-customer>div{display:grid;gap:var(--space-1-5)}
+.sales-skeleton-customer b{width:var(--size-100);height:var(--size-10);border-radius:var(--radius-control)}
+.sales-skeleton-customer i{width:var(--size-72);height:var(--size-8);border-radius:var(--radius-control)}
+.sales-skeleton-tag{width:var(--size-64);height:var(--size-22);border-radius:var(--radius-pill)}
 .sales-skeleton-action{width:var(--control-height);height:var(--control-height);border-radius:var(--radius-control);margin:auto}
-.sales-table-wrap .sales-table{min-width:var(--size-900)}
+.sales-table-wrap .sales-table{min-width:var(--size-760)}
 .sales-row{cursor:pointer}
-/* Identidad de la fila: tile estándar `row-icon` (34 px, `primary-100`/`primary-700`) y código del pedido. */
-.sales-order-code{display:inline-flex;align-items:center;color:var(--ink-950)}
-.sales-order-code>.row-icon{flex:none}
+/* Pedido con su fecha debajo en gris: sin columna Fecha ni columna Estado (toda venta está pagada). */
+.sales-order{display:grid;gap:var(--space-0-5)}
+.sales-order b{color:var(--ink-950)}
+.sales-order time{color:var(--ink-500);font-size:var(--font-size-xs);white-space:nowrap}
+/* Cliente o mesa con cuadrito de inicial, como los avatares de Dinely: cliente en naranja suave, mesa en verde suave. */
+.sales-customer-cell{display:flex;align-items:center;gap:var(--space-2-5);min-width:0}
+.sales-customer-cell>span:last-child{display:grid;gap:var(--space-0-5);min-width:0}
+.sales-avatar{display:grid;flex:none;place-items:center;width:var(--size-34);height:var(--size-34);border-radius:var(--radius-tile);background:var(--primary-50);color:var(--primary-600);font-size:var(--font-size-md);font-weight:var(--weight-bold)}
+.sales-avatar.is-table{background:var(--brand-50);color:var(--brand-600)}
 .sales-customer{display:block;max-width:var(--size-220);color:var(--ink-950);overflow-wrap:anywhere;white-space:normal}
 .sales-customer-name{max-width:var(--size-220);overflow-wrap:anywhere;white-space:normal}
 .sales-row-total{color:var(--ink-950)}
-.sales-table :is(th,td):nth-child(6){text-align:right}
-.sales-payment-methods{display:block;max-width:var(--size-220);white-space:normal;overflow-wrap:anywhere}
+.sales-table :is(th,td):nth-child(5){text-align:right}
+/* Medio de pago como etiqueta gris `Tag` (regla 14: los atributos no llevan color). */
+.sales-payment-methods{display:flex;flex-wrap:wrap;gap:var(--space-1)}
 
 /* Owner: Sales — detalle de consulta con el patrón de Detalle de pedido (`order-detail.css`):
    identidad, tarjeta de cliente, pestañas y paneles remetidos; resumen y acción fijos al pie. */
@@ -71,25 +77,37 @@
 .sales-detail-totals.is-paid .modal-summary-total strong{color:var(--amount-paid)}
 .sales-detail-skeleton-copy{min-width:0;display:grid;align-content:center;gap:var(--space-1-5)}
 .sales-detail-skeleton-action.ds-skeleton{width:var(--size-220);height:var(--control-height);border-radius:var(--radius-control)}
+/* Pestañas (≈507 px) y buscador (280 px) caben en una fila desde 1180 px con el menú abierto; antes, el buscador baja. */
+@media(max-width:1180px){
+ .sales-card-head{flex-direction:column;gap:var(--space-3);padding:var(--space-2) var(--size-22) var(--space-3);box-shadow:none}
+ .sales-periods .ds-tabs{box-shadow:inset 0 calc(var(--stroke-1) * -1) 0 var(--line)}
+ .sales-search{flex:none;align-self:stretch;margin-block:0}
+ .sales-filters{padding-top:0;border-bottom:var(--stroke-1) solid var(--line)}
+}
 @media(max-width:900px){
  .sales-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
- .sales-search{grid-column:1/-1}
  .sales-filters>.button{grid-column:1/-1;justify-self:end;margin-top:0}
 }
 @media(max-width:700px){
  .sales-detail-body{flex:1 1 auto}
 }
 @media(max-width:600px){
- /* Móvil: periodos en una fila deslizable de 44 px, fija bajo la barra superior mientras se recorre
-    la lista (patrón de las zonas del Salón); búsqueda, fechas y total siguen el scroll. `clip` no crea
-    contenedor de scroll, así el panel conserva su recorte sin anular el `sticky`. */
+ /* Móvil: las pestañas de periodo quedan fijas bajo la barra superior mientras se recorre la lista (patrón de
+    Pedidos); el buscador y el rango siguen el scroll. `clip` no crea contenedor de scroll, así el panel conserva
+    su recorte sin anular el `sticky`. La cabecera se disuelve para que el `sticky` use toda la tarjeta. */
  .sales-panel{overflow:clip}
- .sales-periods{position:sticky;top:var(--size-64);z-index:var(--z-raised);flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:var(--space-3) var(--space-4) var(--space-2);scroll-padding-inline:var(--space-4);background:var(--surface);box-shadow:0 var(--stroke-1) 0 var(--cloud-100)}
- .sales-period-summary{padding-inline:var(--space-4)}
- /* Columna fija: 12 px de relleno + tile de 34 px y su separación + código completo, sin tocar el borde. */
- .sales-table-wrap .sales-table :is(th,td):first-child{min-width:var(--size-200);max-width:var(--size-208)}
- .sales-table-wrap .sales-table td:first-child b{max-width:var(--size-138)}
- .sales-filters{grid-template-columns:minmax(0,1fr);padding:var(--space-3) var(--space-4) var(--space-4)}
+ /* Ventas a todo el ancho; Pedidos y Promedio en dos columnas con el icono sobre la etiqueta (como Dinely),
+    así la etiqueta cabe en una línea. */
+ .sales-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sales-stats>:first-child{grid-column:1/-1}
+ .sales-stats>:not(:first-child) .stat-card-head{flex-direction:column;align-items:flex-start;gap:var(--space-2)}
+ .sales-stats>:not(:first-child) .stat-card-head small{width:100%}
+ .sales-card-head{display:contents}
+ .sales-periods{position:sticky;top:var(--size-64);z-index:var(--z-raised);padding:var(--space-2) var(--space-4) 0;background:var(--surface)}
+ .sales-search{margin:var(--space-3) var(--space-4)}
+ /* Columna fija: código y fecha completos, sin tocar el borde. */
+ .sales-table-wrap .sales-table :is(th,td):first-child{min-width:var(--size-160);max-width:var(--size-180)}
+ .sales-filters{grid-template-columns:minmax(0,1fr);padding:0 var(--space-4) var(--space-4)}
  .modal-backdrop:has(.sales-detail-modal){padding:0}
  .crud-modal.sales-detail-modal{width:100%;max-height:calc(100dvh - var(--space-4) - var(--safe-area-top))}
  .sales-detail-body{padding:var(--space-4)}
@@ -97,4 +115,4 @@
  .sales-detail-skeleton-action.ds-skeleton{width:100%;height:var(--size-48);border-radius:var(--radius-pill)}
 }
 @keyframes sales-shimmer{to{background-position:-200% 0}}
-@media(prefers-reduced-motion:reduce){.sales-summary-skeleton,.sales-skeleton i,.sales-skeleton b,.sales-skeleton span{animation:none}}
+@media(prefers-reduced-motion:reduce){.sales-skeleton i,.sales-skeleton b,.sales-skeleton span{animation:none}}

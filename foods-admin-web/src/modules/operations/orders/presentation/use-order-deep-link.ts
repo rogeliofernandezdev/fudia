@@ -18,3 +18,21 @@ export function useOrderDeepLink(orderId:string|undefined,open:(id:string)=>void
     router.replace(pathname,{scroll:false});
   },[orderId,pathname,router]);
 }
+
+/**
+ * `?new=1` (acción «Nuevo pedido» del Dashboard) abre el alta manual en cuanto el
+ * formulario puede usarse y consume el parámetro, igual que `?orderId=`.
+ */
+export function useCreateDeepLink(requested:boolean,ready:boolean,open:()=>void){
+  const router=useRouter();
+  const pathname=usePathname();
+  const pending=useRef(requested);
+  const openRef=useRef(open);
+  useEffect(()=>{openRef.current=open});
+  useEffect(()=>{
+    if(!pending.current||!ready)return;
+    pending.current=false;
+    openRef.current();
+    router.replace(pathname,{scroll:false});
+  },[ready,pathname,router]);
+}

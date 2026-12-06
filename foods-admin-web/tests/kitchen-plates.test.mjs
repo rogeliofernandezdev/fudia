@@ -65,7 +65,7 @@ test("cada plato empieza solo y avanza paso a paso, sin saltar estados",()=>{
   assert.ok(board.includes('"Iniciar el resto"'),"con un plato en marcha, «Iniciar» empieza solo lo que falta");
   assert.ok(board.includes("status:step"),"el toque usa el siguiente paso del plato");
   const css=read("src/modules/operations/kitchen/presentation/kitchen.css");
-  assert.ok(css.includes(".kitchen-plate[data-state=preparando] .kitchen-plate-check{border-color:var(--kds-cooking);background:var(--kds-cooking-soft)}"));
+  assert.ok(css.includes(".kitchen-plate[data-state=preparando] .kitchen-plate-check{border-color:var(--kds-cooking);background:var(--surface)}"));
 });
 
 test("el tablero marca platos con check circular, progreso y reversión con error",()=>{
@@ -90,7 +90,8 @@ test("el check y la barra usan el naranja del carril En preparación, con tokens
   assert.ok(css.includes(".kitchen-plate[data-ready=true] .kitchen-plate-check{border-color:var(--kds-cooking);background:var(--kds-cooking);color:var(--surface)}"));
   assert.ok(css.includes("text-decoration:line-through"),"el plato listo se tacha");
   assert.match(css,/\.kitchen-progress-track i\{[^}]*background:var\(--kds-cooking\)/);
-  assert.match(css,/\.kitchen-lane\[data-status="preparando"\] \.kitchen-ticket-item>b\{background:var\(--kds-cooking-soft\);color:var\(--kds-cooking-dark\)\}/,"la cantidad conserva el círculo del color de su carril");
+  assert.match(css,/\.kitchen-ticket-item>b\{[^}]*color:var\(--ink-950\)/,"la cantidad es texto fuerte");
+  assert.equal(/\.kitchen-ticket-item>b\{[^}]*background/.test(css)||css.includes("] .kitchen-ticket-item>b{"),false,"la cantidad no lleva círculo de color (Dinely «2×»)");
   assert.equal(/#[0-9a-f]{3,6}\b|rgba?\(/i.test(css),false);
 });
 

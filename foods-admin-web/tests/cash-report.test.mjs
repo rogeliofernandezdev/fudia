@@ -39,6 +39,7 @@ test("cerrar exige botón explícito, bloquea doble envío y espera el API",asyn
   if(name.endsWith("cash-schema"))return schema;
   if(name==="@/design-system")return new Proxy({},{get:(_,key)=>String(key)});
   if(name==="@/design-system/dialog")return{Dialog:"Dialog"};
+  if(name==="@/providers/settings-context")return{useSettings:()=>({currencySymbol:"S/",currencyPosition:"before",currencyDecimals:2})};
   if(name.endsWith("cash-report-content"))return{CashReportContent:"CashReportContent"};
   if(name.endsWith("cash-api"))return{listCashExpenseCategories:async()=>({items:[]})};
   if(name.endsWith("shift-attribution"))return{};return require(name);

@@ -22,7 +22,9 @@ test("con el módulo costos, el egreso del turno es un gasto con categoría",()=
 
 test("la pestaña Gastos no registra efectivo y anula según el turno de origen",()=>{
  const panel=read("src/modules/expenses/presentation/expenses-page.tsx");
- assert.match(panel,/paymentOptions\.filter\(option=>!cashMethods\.includes\(option\.value\)\)/);
+ assert.match(panel,/const options=\(methods\?\?\[\]\)\.filter\(method=>!method\.affectsCash\);/,"los medios salen del catálogo y omiten los que mueven efectivo según affectsCash");
+ assert.ok(read("src/modules/expenses/infrastructure/expenses-api.ts").includes('"payment-methods/operational?usage=expenses"'),"carga los medios igual que Caja");
+ assert.equal(/tarjeta\|card|yape\|plin/.test(panel),false,"sin nombres de medios fijos en el frontend");
  assert.ok(panel.includes("Los gastos en efectivo se registran desde el turno, en Caja › Cajas."));
  assert.match(panel,/\(!expense\.cashRegisterName\|\|expense\.cashShiftOpen\)/,"sin anular con el turno cerrado");
  assert.ok(panel.includes("el importe volverá al efectivo del turno de"));

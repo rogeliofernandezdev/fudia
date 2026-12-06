@@ -2,6 +2,7 @@ export {Icon, type IconName, type IconSize} from "./icons";
 export {IconTile, type IconTileTone} from "./icon-tile";
 export {DocumentButton} from "./document-button";
 export {StatCard} from "./stat-card";
+export {SummaryTiles, type SummaryTile, type SummaryTileTone} from "./summary-tiles";
 export {FormSection, ChoiceGroup, type ChoiceOption} from "./form-section";
 export {DetailHero, DetailContact, DetailFacts, DetailTimeline, type DetailFact, type DetailStep} from "./detail-view";
 export {Logo} from "./logo";

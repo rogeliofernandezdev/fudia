@@ -63,11 +63,17 @@ export function noticePaymentId(target:string|undefined,notice:Pick<StaffNotice,
  return notice.kind==="pay_detected"&&target===pageRoutes.cash&&notice.payNotificationId?notice.payNotificationId:null;
 }
 
-/** Tono del icono de cada aviso sin leer, alineado con la matriz de estados: listo = morado (Por entregar),
- *  cuenta pedida y cuenta anterior sin cerrar = naranja tenue (Por cobrar), llamado = celeste; pedidos nuevos usan el índigo de la marca. */
-export type NoticeTone="primary"|"purple"|"peach"|"sky";
+/** Tono del círculo de cada aviso con la paleta suave de Dinely (2026-12-04): pedido nuevo = verde, listo = morado
+ *  (Por entregar), cuenta pedida o sin cerrar = ámbar, llamado = celeste, delivery atrasado o sin repartidor y reserva
+ *  cancelada = rojo, pago = violeta digital. El tono no cambia al leerlo, como en la referencia. */
+export type NoticeTone="success"|"purple"|"warning"|"info"|"danger"|"violet";
 export function noticeTone(kind:StaffNotice["kind"]):NoticeTone{
- return kind==="order_ready"?"purple":kind==="bill_requested"||kind==="stale_account"||kind==="delivery_unassigned"||kind==="delivery_pickup_delayed"||kind==="pay_detected"?"peach":kind==="assistance_requested"?"sky":"primary";
+ if(kind==="order_ready")return "purple";
+ if(kind==="bill_requested"||kind==="stale_account")return "warning";
+ if(kind==="assistance_requested")return "info";
+ if(kind==="delivery_unassigned"||kind==="delivery_pickup_delayed"||kind==="reservation_no_show")return "danger";
+ if(kind==="pay_detected")return "violet";
+ return "success";
 }
 
 /**

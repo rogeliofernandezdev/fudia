@@ -144,6 +144,15 @@ instantánea. Cualquier error de lectura responde 503, nunca listas vacías fals
 ventana de `salesNet`, `paidOrders`, `averageTicket`, `topProducts`, `trend` y los
 desgloses `salesByChannel`, `salesByPaymentMethod` y `salesByCategory`.
 `hourlySales`, reservas y `operations` siempre son del momento actual.
+`topProducts`, `salesByCategory` y el reporte de Productos solo cuentan líneas de
+carta (`item_type` `product` o `combo`): la garantía de reserva retenida suma en
+Ventas, pero no es un plato ni tiene categoría (como en Rentabilidad).
+Cada fila de `topProducts` trae `productId` (el producto del catálogo más vendido
+con ese nombre; `null` para ítems sin producto) e `imageUrl`: la versión mediana
+de la foto, firmada por el catálogo mediante el contrato publicado
+`menu/contracts.ProductPhotos` **después** de cerrar la instantánea (la firma es
+E/S remota). La foto es opcional: si el almacenamiento no responde se conserva la
+URL guardada o `null`, sin fallar el resumen.
 `paidOrders` cuenta pedidos no cancelados cuyos cobros, netos de devoluciones,
 cubren el total y cuyo último cobro cae en la ventana: cada pedido cuenta una sola
 vez, en el periodo en que se terminó de pagar, aunque tenga abonos de días

@@ -57,7 +57,9 @@ test("Productos y Mesas usan Tabs; no conservan implementación ni CSS de pesta�
 });
 test("pestañas subrayadas: línea gris, activa naranja con barra inferior, sin icono y contadores en píldora suave",()=>{
  const css=sheet("design-system/styles/tabs.css");
- assert.equal(declaration(css,".ds-tabs","border-bottom"),"var(--stroke-1) solid var(--line)");
+ assert.equal(declaration(css,".ds-tabs","box-shadow"),"inset 0 calc(var(--stroke-1) * -1) 0 var(--line)","línea gris como sombra interior");
+ assert.equal(declaration(css,".ds-tabs","border-bottom"),undefined,"sin borde que recorte la barra activa");
+ assert.equal(declaration(css,".ds-tabs button","margin-bottom"),undefined,"la barra de 2 px queda completa dentro de la pista desplazable");
  assert.equal(declaration(css,".ds-tabs","background"),undefined,"sin pista de fondo");
  assert.equal(declaration(css,".ds-tabs","border-radius"),undefined,"sin pista en píldora");
  assert.equal(declaration(css,".ds-tabs","padding"),"0");
@@ -72,7 +74,7 @@ test("pestañas subrayadas: línea gris, activa naranja con barra inferior, sin 
  assert.equal(declaration(css,".ds-tabs button>svg","display"),"none","el icono sigue en la API pero no se dibuja");
  assert.equal(declaration(css,".ds-tabs b","border-radius"),"var(--radius-pill)");
  assert.equal(declaration(css,".ds-tabs b","font-size"),"var(--font-size-badge)");
- assert.equal(declaration(css,".ds-tabs b","background"),"var(--cloud-100)");
+ assert.equal(declaration(css,".ds-tabs b","background"),"color-mix(in srgb,var(--ink-600) 10%,transparent)","el contador se distingue del fondo cloud-50 de la página");
  assert.equal(declaration(css,".ds-tabs b","color"),"var(--ink-600)");
  assert.equal(declaration(css,".ds-tabs b[data-empty]","color"),"var(--ink-300)");
  assert.equal(declaration(css,".ds-tabs button.active>b","background"),undefined,"la pestaña activa no recolorea su contador");
@@ -91,7 +93,8 @@ test("la barra compartida alinea acciones en escritorio y les da una fila comple
  assert.equal(declaration(css,".ds-tabs-bar>:first-child","width","(width<=600px)"),"100%");
  assert.equal(declaration(css,".ds-tabs-actions","width","(width<=600px)"),"100%");
  assert.equal(declaration(css,".ds-tabs-actions .button","flex","(width<=600px)"),"1 1 var(--size-150)");
- for(const file of ["operations/orders/presentation/orders-manager.tsx","menu/products/presentation/catalog-manager.tsx","operations/tables/presentation/tables-manager.tsx","operations/cash/presentation/cash-page.tsx","supply/purchases/presentation/purchases-page.tsx","identity/presentation/users-roles-manager.tsx","platform/presentation/platform-plans-page.tsx"]){
+ // Pedidos sale de esta lista (2026-12-05): sus pestañas van dentro de la tarjeta y la acción en la cabecera.
+ for(const file of ["menu/products/presentation/catalog-manager.tsx","operations/tables/presentation/tables-manager.tsx","operations/cash/presentation/cash-page.tsx","supply/purchases/presentation/purchases-page.tsx","identity/presentation/users-roles-manager.tsx","platform/presentation/platform-plans-page.tsx"]){
   assert.match(read(`modules/${file}`),/<TabsBar (sticky )?action=/);
  }
 });
@@ -111,7 +114,14 @@ test("filtros de listas largas quedan fijos en móvil bajo la barra superior",()
  assert.equal(declaration(tabs,".ds-tabs-bar.is-sticky","display","(width<=600px)"),"contents");
  assert.equal(declaration(tabs,".ds-tabs-bar.is-sticky>.ds-tabs-sticky","position","(width<=600px)"),"sticky");
  assert.equal(declaration(tabs,".ds-tabs-bar.is-sticky>.ds-tabs-sticky","top","(width<=600px)"),"var(--size-64)");
- assert.match(read("modules/operations/orders/presentation/orders-manager.tsx"),/<TabsBar sticky action=/);
+ // Pedidos (Dinely, 2026-12-05): las pestañas de canal encabezan la tarjeta y se fijan en móvil dentro de ella.
+ assert.match(read("modules/operations/orders/presentation/orders-manager.tsx"),/<section className="panel management standardized-management orders-panel"[^>]*>\s*\{\/\*[^*]*\*\/\}\s*<div className="orders-card-tabs">/,"pestañas de canal arriba dentro de la tarjeta");
+ assert.match(read("modules/operations/orders/presentation/orders-manager.tsx"),/<PageHeader title="Pedidos"[^>]*action=\{canManage\?<Button icon="plus"/,"«Nuevo pedido» va en la cabecera, como Dinely");
+ const orders=sheet("modules/operations/styles/orders.css");
+ assert.equal(declaration(orders,".orders-card-tabs","position","(max-width:700px)"),"sticky");
+ assert.equal(declaration(orders,".orders-card-tabs","top","(max-width:700px)"),"var(--size-64)");
+ assert.equal(declaration(orders,".orders-panel","overflow"),"clip","recorta sin crear contenedor de desplazamiento para que el sticky funcione");
+ assert.equal(declaration(orders,".orders-panel","min-width"),"0","la tabla no ensancha la página");
  for(const file of ["operations/cash/presentation/cash-page.tsx","menu/products/presentation/catalog-manager.tsx"])assert.doesNotMatch(read(`modules/${file}`),/<TabsBar sticky/,"las pestañas de secciones no se fijan");
  const sales=sheet("modules/sales/presentation/sales.css");
  assert.equal(declaration(sales,".sales-periods","position","(max-width:600px)"),"sticky");
@@ -131,7 +141,7 @@ test("pestañas móviles se deslizan en horizontal, sin pares forzados, con etiq
  assert.equal(declaration(css,".ds-tab-label-long","display","(width<=600px)"),"none");
  assert.equal(declaration(css,".ds-tab-label-short","display","(width<=600px)"),"inline");
  assert.equal(declaration(css,".ds-tabs b","display"),"grid");
- assert.equal(declaration(css,".ds-tabs b","display","(width<=600px)"),undefined,"los contadores también se ven en móvil");
+ assert.equal(declaration(css,".ds-tabs b","display","(width<=600px)"),"none","en móvil las pestañas no muestran contador (2026-12-05)");
  assert.equal(declaration(css,".ds-tabs button","min-height"),"var(--size-44)");
  assert.equal(declaration(css,".ds-tabs button","min-width"),"max-content");
  assert.equal(declaration(css,".ds-tabs","overflow-x"),"auto");
@@ -219,4 +229,30 @@ test("el modal del QR de mesa no muestra la URL técnica; compartir y descargar 
  assert.doesNotMatch(tables,/<span>\{qrUrl\}<\/span>/);
  assert.match(tables,/url:qrUrl/,"Compartir conserva el enlace");
  assert.doesNotMatch(read("modules/operations/styles/table-qr.css"),/\.qr-url/,"sin estilos huérfanos");
+});
+
+test("la lista del select usa la paleta del sistema: elegida en naranja y enfocada en naranja suave",()=>{
+ const css=read("styles/globals.css");
+ const block=css.slice(css.indexOf("@supports (appearance:base-select)"));
+ assert.match(block,/option:checked\{color:var\(--surface\);background:var\(--primary-600\)\}/);
+ assert.match(block,/option:focus-visible:not\(:checked,:disabled\)\{color:var\(--ink-700\);background:var\(--primary-100\)\}/);
+ assert.match(block,/@media \(hover:hover\) and \(pointer:fine\)\{[^}]*option:hover:not\(:checked,:disabled\)\{color:var\(--ink-700\);background:var\(--primary-100\)\}/,"hover solo con puntero fino");
+ assert.match(block,/option::checkmark\{display:none\}/,"sin el check propio del navegador");
+ assert.match(block,/select:is\(\.ds-select[^{]*\{align-items:center\}/,"el valor queda centrado en el campo");
+ assert.match(block,/@media \(pointer:coarse\)\{[^}]*option\{min-height:var\(--size-44\)\}/,"área táctil de 44 px");
+});
+
+test("el periodo del Dashboard es un menú de la cabecera con opción activa en naranja tenue",()=>{
+ const css=read("modules/dashboard/presentation/dashboard.css");
+ assert.match(css,/\.dash-period-popover\{[^}]*z-index:var\(--z-popover\)/);
+ assert.match(css,/\.dash-period-popover button\{[^}]*min-height:var\(--size-44\)/,"área táctil de 44 px");
+ assert.match(css,/\.dash-period-popover button\.active\{background:var\(--primary-50\);color:var\(--primary-600\)\}/);
+ assert.match(css,/\.page-header-actions \.button\.dash-period-trigger\{[^}]*width:100%[^}]*font-size:var\(--font-size-sm\)/,"en móvil el periodo conserva su texto y ocupa el ancho libre");
+ assert.doesNotMatch(css,/\.dash-periods/,"sin la fila de pestañas anterior");
+ assert.match(css,/\.dash-food-thumb\{[^}]*height:var\(--size-120\);overflow:hidden/,"la foto no se sale de su recuadro");
+ assert.match(css,/\.dash-food-thumb img\{position:absolute;inset:0;width:100%;height:100%;object-fit:cover\}/,"la foto llena el recuadro sin empujar el nombre ni el importe");
+ assert.match(css,/\.dash-stack\{display:flex;flex-direction:column;gap:var\(--space-4\);min-width:0\}/,"pedidos, categorías y canales se apilan junto a «Ahora mismo»");
+ assert.match(css,/\.dash-stack-fill\{flex:1 1 auto\}/,"categorías y canales llenan hasta el pie: sin hueco bajo Pedidos recientes");
+ assert.doesNotMatch(css,/\.dash-row\.top\{/,"la fila ya no deja que cada tarjeta termine a su altura");
+ assert.match(css,/\.dash-stack\{display:contents\}\s+\.dash-split>\.dash-now\{order:2\}\s+\.dash-stack-fill\{order:3\}/,"en una columna, «Ahora mismo» sigue a Pedidos recientes");
 });

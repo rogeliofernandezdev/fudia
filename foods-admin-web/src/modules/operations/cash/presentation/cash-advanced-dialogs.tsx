@@ -3,11 +3,12 @@ import {Dialog} from "@/design-system/dialog";
 import {useMemo,useState} from "react";
 import dynamic from "next/dynamic";
 import {useForm,useWatch} from "react-hook-form";
-import {Button,EmptyState,ErrorState,FormField,Icon,Input,Select,Skeleton,Textarea,ModalHeader,ModalFooter} from "@/design-system";
+import {Button,EmptyState,ErrorState,FormField,Icon,Input,MoneyInput,Select,Skeleton,Textarea,ModalHeader,ModalFooter} from "@/design-system";
 import {cashOperationResolver} from "../domain/cash-schema";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {availableCashCollaborators} from "../domain/collaborators";
 import {useSession} from "@/providers";
+import {useSettings} from "@/providers/settings-context";
 import type {CashOperationDraft,CashRegister,CashShift,CashShiftUser,CashUserOption} from "../domain/types";
 
 const CashCollaboratorSearch=dynamic(()=>import("./cash-collaborator-search").then(module=>module.CashCollaboratorSearch),{ssr:false,loading:()=><Skeleton height="var(--control-height)"/>});
@@ -42,6 +43,7 @@ export function CashTeamDialog({shift,users,options,loading,error,retrying,retry
 
 export function CashOperationDialog({shift,registers,busy,close,save}:{shift:CashShift;registers:CashRegister[];busy:boolean;close:()=>void;save:(draft:CashOperationDraft,operationKey:string)=>void}){
   const targets=registers.filter(item=>item.openShift&&item.openShift.id!==shift.id);
+  const currency=useSettings();
   // Clave del intento: reintenta sin duplicar el depósito, retiro o transferencia.
   const[operationKey]=useState(()=>newOperationKey());
   const{control,register,handleSubmit,formState:{errors}}=useForm<CashOperationDraft>({
@@ -57,21 +59,22 @@ export function CashOperationDialog({shift,registers,busy,close,save}:{shift:Cas
     <ModalHeader title={<>{"Operación de caja"} · {shift.cashRegisterName}</>} titleId="cash-operation-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
     <form onSubmit={handleSubmit(draft=>save(draft,operationKey))} noValidate inert={busy}>
       <div className="cash-dialog-body">
-        <FormField label="Operación">
-          <Select {...register("operationType")}>
-            <option value="cash_pull">Retiro de efectivo</option>
-            <option value="deposit">Depósito</option>
-            <option value="transfer">Transferencia entre cajas</option>
-          </Select>
-        </FormField>
+        <div className="cash-field-group">
+          <p className="cash-field-label" id="cash-operation-type-label">Operación</p>
+          <div className="cash-segmented" role="radiogroup" aria-labelledby="cash-operation-type-label">
+            <label><input type="radio" value="cash_pull" {...register("operationType")}/><span>Retiro</span></label>
+            <label><input type="radio" value="deposit" {...register("operationType")}/><span>Depósito</span></label>
+            <label><input type="radio" value="transfer" {...register("operationType")}/><span>Transferencia</span></label>
+          </div>
+        </div>
         {type==="transfer"&&<FormField label="Caja de destino" error={errors.targetShiftId?.message}>
           <Select {...register("targetShiftId")}>
             <option value="">{targets.length?"Selecciona una caja con turno abierto":"No hay otra caja operando"}</option>
             {targets.map(item=><option value={item.openShift!.id} key={item.id}>{item.name}</option>)}
           </Select>
         </FormField>}
-        <FormField label="Monto" error={errors.amount?.message}>
-          <Input type="number" min="0.01" step="0.01" inputMode="decimal" {...register("amount")} placeholder="0.00"/>
+        <FormField className="cash-amount" label="Monto" error={errors.amount?.message}>
+          <MoneyInput symbol={currency.currencySymbol} position={currency.currencyPosition} {...register("amount")} aria-invalid={Boolean(errors.amount)} placeholder="0.00"/>
         </FormField>
         <FormField label="Motivo" error={errors.reason?.message}>
           <Input maxLength={120} {...register("reason")} placeholder={type==="deposit"?"Ej. Depósito de seguridad":type==="transfer"?"Ej. Reposición de cambio":"Ej. Retiro preventivo"}/>

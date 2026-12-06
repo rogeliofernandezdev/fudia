@@ -21,8 +21,16 @@ export type LiveTopics=readonly LiveTopic[]|((query:Query)=>readonly LiveTopic[]
  * se refresca al llegar uno de sus temas y su consulta periódica baja a
  * `LIVE_FALLBACK_MS` (respaldo por si se pierde un aviso); sin canal, consulta
  * con `poll` como siempre. No se combina con un `refetchInterval` propio.
+ *
+ * `liveThrottle` (ms) agrupa los avisos de una consulta pesada: si su dato tiene
+ * menos de esa edad, el aviso no relee al momento sino una sola vez al cumplirse
+ * el plazo, aunque lleguen varios avisos (regla de peticiones mínimas).
+ *
+ * `liveWhileHidden` mantiene la relectura por aviso con la pestaña oculta: solo
+ * para las consultas que alertan con sonido (campana y pagos detectados), que
+ * deben sonar aunque nadie esté mirando el panel.
  */
-export type LiveQueryMeta={live?:LiveTopics;poll?:LivePoll};
+export type LiveQueryMeta={live?:LiveTopics;poll?:LivePoll;liveThrottle?:number;liveWhileHidden?:boolean};
 
 declare module "@tanstack/react-query" {
   interface Register {queryMeta:LiveQueryMeta&Record<string,unknown>}
@@ -30,6 +38,12 @@ declare module "@tanstack/react-query" {
 
 /** Respaldo con el canal conectado: el aviso llega en menos de un segundo. */
 export const LIVE_FALLBACK_MS=60_000;
+
+/**
+ * Al conectar el canal solo se releen las consultas con datos de más de esta edad:
+ * lo recién cargado al abrir la página no se pide dos veces.
+ */
+export const LIVE_RESYNC_GRACE_MS=15_000;
 
 let connected=false;
 
@@ -47,6 +61,20 @@ export function liveRefetchInterval(query:Query):number|false{
   const value=typeof poll==="function"?poll(query):poll;
   if(!value)return false;
   return connected&&topicsOf(query).length?Math.max(value,LIVE_FALLBACK_MS):value;
+}
+
+/** Milisegundos que faltan para que un aviso pueda releer la consulta (0: ya puede). */
+export function liveThrottleWait(query:Query,now=Date.now()){
+  const throttle=query.meta?.liveThrottle;
+  const updated=query.state.dataUpdatedAt;
+  if(!throttle||!updated)return 0;
+  return Math.max(0,updated+throttle-now);
+}
+
+/** ¿Hay que releerla al conectar? Solo si su dato es más viejo que `LIVE_RESYNC_GRACE_MS` (o aún no tiene). */
+export function needsLiveResync(query:Query,now=Date.now()){
+  const updated=query.state.dataUpdatedAt;
+  return !updated||now-updated>=LIVE_RESYNC_GRACE_MS;
 }
 
 /** ¿La consulta es en vivo y depende de alguno de los temas avisados? Sin temas: cualquiera en vivo. */

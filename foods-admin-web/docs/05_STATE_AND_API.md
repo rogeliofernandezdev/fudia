@@ -295,6 +295,27 @@ confirmados (`orders`, `kitchen`, `payments`, `cash`, `notices`, `pay`,
 `inventory`, `purchases` y `access`) y solo invalida las consultas que los
 declararon.
 
+Peticiones mínimas (regla 16 de `AGENTS.md`, 2026-12-05):
+
+- Al conectar o reconectar el canal se releen solo las consultas con más de 15 s
+  (`LIVE_RESYNC_GRACE_MS`): lo recién cargado al abrir la pantalla no se pide dos
+  veces. Tras un corte más largo sí se relee todo lo suscrito.
+- Las consultas pesadas declaran `meta.liveThrottle` (ms): los avisos que llegan
+  dentro de esa ventana desde la última lectura se agrupan en una sola relectura
+  diferida (un temporizador por consulta), en vez de una por evento. El resumen
+  del Dashboard usa 15 s y Pedidos recientes 5 s; Cocina, Salón y Cobros siguen
+  inmediatos porque el personal actúa sobre ellos.
+- `poll` es solo respaldo: con el canal conectado baja a `LIVE_FALLBACK_MS`
+  (60 s) por si se pierde un aviso, y vuelve a su intervalo si el canal cae.
+- Con la pestaña oculta (otra pestaña, ventana minimizada o pantalla bloqueada)
+  los avisos no releen las pantallas: solo las marcan como desactualizadas
+  (`refetchType:"none"`) y el respaldo no corre en segundo plano. Excepción: las
+  alertas con sonido declaran `meta.liveWhileHidden` y se releen siempre: la
+  campana (`notices`) y los pagos detectados de Fudia Pay (`pay`), para que un
+  pedido o un pago nuevo suene aunque nadie mire el panel. Al volver a la
+  pestaña se relee una sola vez lo marcado. Cambiar de pantalla dentro del panel
+  ya no releía: las consultas de pantallas cerradas solo quedan marcadas.
+
 - Inventario y Kardex escuchan `inventory`: releen el stock y los movimientos
   persistidos; el cliente nunca suma, resta ni inventa un movimiento. Una compra
   creada sin recepción solo avisa `purchases`; al recibirla avisan también
@@ -369,6 +390,13 @@ mientras el local responde, 30 s en reposo); sin canal conserva el sondeo de
 siempre (1,2 s / 4 s / 12 s). El canal reintenta con espera creciente y variación
 aleatoria (5 → 60 s) y no se reabre si la sesión venció (`expired`). Enviar sigue
 siendo `POST …/messages`.
+
+«Seguir pedido» (`['web-chat-tracking', qr]`, 2026-12-05): solo consulta con su
+panel abierto. El mismo aviso `change` lo relee, porque enviado a cocina, listo y
+en camino escriben en el chat. `trackingPollMs` decide el resto: nada con el
+pedido entregado o cancelado; 5 s solo con un repartidor en ruta (aceptado,
+recogido o en camino), porque su posición no llega por aviso; si no, 30 s de
+respaldo con canal (cubre «Entregado», que no escribe en el chat) y 5 s sin canal.
 
 ## Fechas de venta en Menús y combos
 

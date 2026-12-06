@@ -145,6 +145,42 @@
   --rose-100: #fdecf3;
   --rose-700: #a8336a;
 
+  /* Dashboard (Dinely, 2026-12-05): tonos y degradados medidos en la portada de la referencia
+     (accesos rápidos, indicadores, barras y anillo). Identidad decorativa; nunca estados. */
+  --pink-50: #fdf2f8;
+  --pink-100: #fce7f3;
+  --pink-400: #f472b6;
+  --pink-500: #ec4899;
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --sky-400: #38bdf8;
+  --digital-25: #faf5ff;
+  --digital-400: #a78bfa;
+  --warning-400: #fbbf24;
+  --brand-400: #34d399;
+  --emerald-500: #14b8a6;
+  --primary-150: #ffe6d6;
+  --primary-stat-end: #ff8a3d;
+  --tile-orange: linear-gradient(135deg, var(--primary-50), var(--primary-150));
+  --tile-green: linear-gradient(135deg, var(--brand-50), var(--brand-100));
+  --tile-sky: linear-gradient(135deg, var(--blue-50), var(--blue-100));
+  --tile-violet: linear-gradient(135deg, var(--digital-25), var(--digital-100));
+  --tile-amber: linear-gradient(135deg, var(--warning-100), var(--warning-200));
+  --tile-pink: linear-gradient(135deg, var(--pink-50), var(--pink-100));
+  --glyph-orange: var(--primary-gradient);
+  --glyph-green: linear-gradient(135deg, var(--brand-600), var(--emerald-500));
+  --glyph-sky: linear-gradient(135deg, var(--sky-500), var(--sky-400));
+  --glyph-violet: linear-gradient(135deg, var(--digital-500), var(--digital-400));
+  --glyph-amber: linear-gradient(135deg, var(--warning-500), var(--warning-400));
+  --glyph-pink: linear-gradient(135deg, var(--pink-500), var(--pink-400));
+  --stat-orange: linear-gradient(135deg, var(--primary-600), var(--primary-stat-end));
+  /* Dashboard › Destacados (Dinely «spotlight»): tarjeta con un toque naranja que se funde en blanco y tarjeta de plato elevada. */
+  --spotlight-surface: linear-gradient(135deg, var(--primary-50) 0%, var(--surface) 60%);
+  --elevation-food: 0 8px 24px var(--ink-950-alpha-6);
+  --stat-green: linear-gradient(135deg, var(--brand-600), var(--brand-400));
+  --stat-violet: linear-gradient(135deg, var(--digital-500), var(--digital-400));
+  --stat-amber: linear-gradient(135deg, var(--warning-500), var(--warning-400));
+
   /* Advertencia y notas */
   --warning-50: #fffbeb;
   --warning-100: #fef3c7;
@@ -166,6 +202,7 @@
   /* Transparencias por paso */
   --ink-400-alpha-40: color-mix(in srgb, var(--ink-400) 40%, transparent);
   --ink-950-alpha-4: color-mix(in srgb, var(--ink-950) 4%, transparent);
+  --ink-950-alpha-6: color-mix(in srgb, var(--ink-950) 6%, transparent);
   --ink-950-alpha-8: color-mix(in srgb, var(--ink-950) 8%, transparent);
   --ink-950-alpha-12: color-mix(in srgb, var(--ink-950) 12%, transparent);
   --ink-950-alpha-16: color-mix(in srgb, var(--ink-950) 16%, transparent);

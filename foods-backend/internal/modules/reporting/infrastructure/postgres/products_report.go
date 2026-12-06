@@ -19,7 +19,8 @@ lines AS MATERIALIZED (
   FROM order_items oi JOIN paid_orders po ON po.id=oi.order_id
   LEFT JOIN products pr ON pr.id=oi.product_id AND pr.organization_id=oi.organization_id
   LEFT JOIN menu_categories mc ON mc.id=pr.category_id AND mc.organization_id=pr.organization_id
-  WHERE oi.organization_id=$1
+  -- La garantía de reserva retenida no es un producto (igual que Rentabilidad).
+  WHERE oi.organization_id=$1 AND oi.item_type IN ('product','combo')
 ),
 products_ranked AS (
   SELECT product_id, name, category_name, sum(qty) AS quantity, sum(revenue) AS revenue,

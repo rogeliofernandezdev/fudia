@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,EmptyState,ErrorState,FormField,Icon,IconTile,Modal,ModalBody,ModalFooter,SearchField,Select,Skeleton,Status,Tag,type IconName,type IconTileTone} from "@/design-system";
+import {Button,EmptyState,ErrorState,FormField,FormSection,Icon,IconTile,Modal,ModalBody,ModalFooter,SearchField,Select,Skeleton,Status,SummaryTiles,Tag,type IconName,type IconTileTone} from "@/design-system";
 import {DetailFacts} from "@/design-system/detail-view";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
@@ -116,7 +116,7 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
   const exact=(value?:string|null)=>value!==undefined&&value!==null&&Number(value)===amount;
 
   return <Modal title={associating?"Asociar pago a pedido":"Detalle del pago"} className="pay-detail-modal" busy={associate.isPending} onClose={onClose}>
-    <ModalBody className="pay-detail-body">
+    <ModalBody className={associating?"pay-detail-body":"pay-detail-body is-detail"}>
       {/* Al asociar (boceto A «Barra de cobertura», 2026-11-22) el resumen reúne
           billetera, monto, remitente y hora en una sola tarjeta: el estado
           siempre es «Detectado» y no se repite. */}
@@ -124,17 +124,24 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
         <PayProviderTag provider={notification.provider} appearance="circle"/>
         <dl className="pay-detail-amount"><dt>Monto recibido</dt><dd>{money(notification.amount)}</dd></dl>
         <p className="pay-detail-sender"><strong>{notification.senderName||"Sin remitente"}</strong><time dateTime={notification.occurredAt}>{dateTime(notification.occurredAt)}</time></p>
-      </section>:<section className="pay-detail-summary" aria-label="Resumen del pago">
-        <PayProviderTag provider={notification.provider} appearance="circle"/>
-        <dl className="pay-detail-amount"><dt>Monto recibido</dt><dd>{money(notification.amount)}</dd></dl>
-        <Status tone={meta.tone} icon={notification.status==="associated"?"circleCheck":undefined}>{meta.label}</Status>
-      </section>}
-      {!associating&&<DetailFacts label="Datos del pago" items={[
-        {label:"Remitente",value:notification.senderName||"Sin remitente"},
-        {label:"Número de operación",value:notification.operationNumber||"No informado"},
-        {label:"Teléfono de origen",value:notification.deviceName||"No informado"},
-        {label:"Fecha y hora",value:<time dateTime={notification.occurredAt}>{dateTime(notification.occurredAt)}</time>},
-      ]}/>}
+      </section>:<>
+        {/* Modelo «Registrar lote preparado» (2026-12-05): sección vivid con los
+            datos y el estado a la derecha del título; las cifras van en SummaryTiles,
+            con el tono de la billetera (Yape violeta, Plin celeste) y su círculo. */}
+        <FormSection icon="wallet" title="Datos del pago" appearance="vivid" bare
+          aside={<Status tone={meta.tone} icon={notification.status==="associated"?"circleCheck":undefined}>{meta.label}</Status>}>
+          <DetailFacts label="Datos del pago" items={[
+            {label:"Remitente",value:notification.senderName||"Sin remitente"},
+            {label:"Número de operación",value:notification.operationNumber||"No informado"},
+            {label:"Teléfono de origen",value:notification.deviceName||"No informado"},
+            {label:"Fecha y hora",value:<time dateTime={notification.occurredAt}>{dateTime(notification.occurredAt)}</time>},
+          ]}/>
+        </FormSection>
+        <SummaryTiles label="Resumen del pago" items={[
+          {key:"amount",label:"Monto recibido",value:money(notification.amount),icon:"cash",tone:"brand"},
+          {key:"wallet",label:"Medio de pago",value:payProviderLabel[notification.provider],icon:"wallet",tone:notification.provider==="plin"?"sky":"purple",media:<PayProviderTag provider={notification.provider} appearance="circle" decorative/>},
+        ]}/>
+      </>}
 
       {associating?<section aria-label="Asociar pago a pedido" className="pay-associate">
         <div className={view==="detail"?"sr-only":"pay-associate-heading"}>

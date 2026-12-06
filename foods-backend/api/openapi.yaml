@@ -4086,9 +4086,11 @@ components:
         total: { type: string, description: Importe neto cobrado durante la hora }
     DashboardTopProduct:
       type: object
-      required: [name, qty, revenue]
+      required: [name, qty, revenue, productId, imageUrl]
       properties:
         name: { type: string }
+        productId: { type: [string, "null"], format: uuid, description: Producto del catálogo de la fila (el más vendido con ese nombre); null para ítems sin producto }
+        imageUrl: { type: [string, "null"], description: Foto legible del producto (versión mediana firmada por el catálogo); null si no tiene foto o el almacenamiento no responde }
         qty: { type: string, description: Cantidad cobrada del producto }
         revenue: { type: string, description: Importe de los pedidos pagados por completo en el periodo; los productos se ordenan por este importe }
     DashboardPeriod:

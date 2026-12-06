@@ -58,12 +58,13 @@ export const Textarea=forwardRef<HTMLTextAreaElement,TextareaHTMLAttributes<HTML
  * `back` enlaza a la ruta padre, `meta` muestra un estado junto al título y `action` admite una acción
  * primaria y, como máximo, una secundaria. Los filtros nunca van en el encabezado.
  */
-export function PageHeader({title,description,action,back,meta}:{title:string;description?:ReactNode;action?:ReactNode;back?:{href:string;label:string};meta?:ReactNode}){
+/** `breadcrumb={false}`: páginas de inicio (Dashboard) que no muestran la ruta Inicio › Grupo › Página. */
+export function PageHeader({title,description,action,back,meta,breadcrumb=true}:{title:string;description?:ReactNode;action?:ReactNode;back?:{href:string;label:string};meta?:ReactNode;breadcrumb?:boolean}){
  return <header className="page-header">
   <div className="page-header-copy">
    {back&&<Link className="page-header-back" href={back.href}><Icon name="chevronLeft" size={16}/>{back.label}</Link>}
    <div className="page-header-title"><h1>{title}</h1>{meta}</div>
-   <PageBreadcrumb title={title}/>
+   {breadcrumb&&<PageBreadcrumb title={title}/>}
    {description&&<p>{description}</p>}
   </div>
   {action&&<div className="page-header-actions">{action}</div>}

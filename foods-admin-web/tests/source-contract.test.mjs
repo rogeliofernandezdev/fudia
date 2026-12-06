@@ -343,7 +343,7 @@ test("caja separa cajas fisicas de sus turnos",()=>{
   assert.ok(dialogs.includes("denominationsForCurrency"),"Las denominaciones se adaptan a la moneda configurada");
   assert.ok(advancedDialogs.includes("CashTeamDialog"),"Caja administra el equipo asignado al turno");
   assert.ok(advancedDialogs.includes("CashOperationDialog"),"Caja separa retiros depósitos y transferencias de movimientos manuales");
-  assert.ok(advancedDialogs.includes("Transferencia entre cajas"),"Las transferencias de efectivo tienen un flujo explícito");
+  assert.ok(advancedDialogs.includes('<input type="radio" value="transfer" {...register("operationType")}/><span>Transferencia</span>'),"Las transferencias de efectivo tienen un flujo explícito en el grupo segmentado");
 
   assert.ok(api.includes('"cash-registers"'),"Frontend consulta y crea cajas del local");
   assert.ok(api.includes("updateCashRegister"),"Frontend permite renombrar cajas");
@@ -434,27 +434,38 @@ test("cocina mantiene jerarquia KDS y semantica de color",()=>{
   assert.equal(kitchen.includes('kind={next==="listo"?"success":"primary"}'),false,"Verde queda reservado al estado listo");
   assert.ok(kitchen.includes("kitchen-skeleton-head"),"El skeleton reproduce la tarjeta de comanda");
   assert.ok(kitchen.includes("kitchen-skeleton-items"),"El skeleton conserva líneas de productos");
-  assert.ok(kitchen.includes('status:"preparando",label:"EN PREPARACIÓN",shortLabel:"Preparando",description:"Trabajo activo",icon:"cookingPot"'),"En preparación usa una olla humeante como señal visual");
+  assert.ok(kitchen.includes('status:"preparando",label:"EN PREPARACIÓN",shortLabel:"Preparando",description:"Trabajo activo",icon:"cookingPot"'),"En preparación usa una olla humeante como señal visual, en caja normal (Dinely)");
+  assert.ok(kitchen.includes('<span className="kitchen-lane-copy"><h2>{lane.label}</h2><small>{lane.description}</small></span>'),"Cada carril conserva su descripción bajo el título («Pedidos nuevos»)");
   assert.ok(kitchen.includes('icon={next==="listo"?"check":"cookingPot"}'),"La acción Iniciar usa la misma metáfora de preparación");
-  assert.ok(css.includes('.kitchen-lane{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--cloud-50)'),"Cada carril es un panel operativo neutro con el radio de tarjeta (16 px)");
-  assert.ok(css.includes('.kitchen-lane[data-status="confirmado"]>header{background:var(--kds-pending)}'),"Por preparar usa azul sólido del patrón");
-  assert.ok(css.includes('.kitchen-lane[data-status="preparando"]>header{background:var(--kds-cooking)}'),"En preparación usa naranja sólido del patrón");
-  assert.ok(css.includes('.kitchen-lane[data-status="listo"]>header{background:var(--kds-ready)}'),"Listo usa brand-600 como fondo");
-  assert.equal(/\.kitchen-lane\[data-status="listo"\]>header (?:h2|small)\{/.test(css),false,"Ningún carril mezcla tinta oscura: todos llevan texto blanco");
-  assert.ok(css.includes('.kitchen-lane>header h2{overflow:hidden;margin:0;color:var(--surface)'),"Los títulos de carril usan texto blanco");
+  assert.ok(css.includes('.kitchen-lane{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface)'),"Cada carril es una columna blanca con el radio de tarjeta (16 px), como el Live Order Board de Dinely");
+  assert.ok(css.includes('.kitchen-lane>header h2{overflow:hidden;margin:0;color:inherit;'),"El título del carril toma el tono oscuro de su carril");
+  assert.ok(css.includes('.kitchen-lane>header small{overflow:hidden;color:var(--ink-500)'),"La descripción del carril va en gris bajo el título");
+  // Cada carril usa el mismo color que su `Status` en las tablas (globals.css): texto, tinte de píldora y tono 50.
+  const globals=read("src/styles/globals.css");
+  for(const [status,token,ink,mix,tone] of [["confirmado","indigo-600","indigo-600","12%","blue"],["preparando","warning-500","warning-600","14%","orange"],["listo","purple-600","purple-600","12%","purple"]]){
+    assert.ok(globals.includes(`.status.${tone}{color:var(--${ink});background:color-mix(in srgb,var(--${token}) ${mix},transparent)}`),`el Status ${tone} usa la misma receta`);
+    assert.ok(css.includes(`.kitchen-lane[data-status="${status}"]>header{color:var(--${ink})}`),`el título de ${status} toma el color de su Status`);
+    assert.ok(css.includes(`.kitchen-lane[data-status="${status}"] :is(.kitchen-lane-icon,header>b){background:color-mix(in srgb,var(--${token}) ${mix},transparent)}`),`icono y contador de ${status} con el tinte de su Status`);
+    assert.ok(css.includes(`.kitchen-lane[data-status="${status}"] .kitchen-lane-list{background:color-mix(in srgb,var(--${token}) `),`el cuerpo de ${status} usa el tono 50 de su familia (Dinely)`);
+    assert.ok(css.includes(`.kitchen-lane[data-status="${status}"] :is(.kitchen-ticket-head,.kitchen-skeleton-head){background:color-mix(in srgb,var(--${token}) `),`la cabecera de la comanda en ${status} lleva el tinte de su estado`);
+  }
   assert.equal(css.includes("border-left:4px solid transparent"),false,"Los carriles no usan barra lateral de color");
   assert.equal(css.includes(".kitchen-lane::before"),false,"Los carriles no usan franja superior de color");
-  assert.ok(kitchen.includes("ticket.tableName?.toUpperCase()"),"Los nombres de mesa se muestran en mayúsculas");
-  assert.match(css,/\.kitchen-progress-track\{[^}]*background:var\(--kds-cooking-soft\)\}/,"El progreso usa el tinte del carril En preparación con tokens del sistema");
+  assert.equal(kitchen.includes("toUpperCase()"),false,"Los nombres de mesa conservan su escritura (Dinely, 2026-12-05)");
+  assert.match(css,/\.kitchen-progress-track\{[^}]*background:var\(--cloud-100\)\}/,"La pista del progreso es gris; solo el avance lleva el naranja del carril");
   assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking:var(--warning-500)"),"En preparación usa el ámbar vivo de advertencia");
   assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking-dark:var(--warning-600)"),"El acento de preparación usa ámbar legible");
   assert.ok(read("src/styles/variables.css").replace(/\s+/g,"").includes("--kds-cooking-soft:var(--warning-100)"),"El fondo de preparación usa crema suave");
-  assert.ok(css.includes(".kitchen-ticket-time.late{background:var(--danger-500);border-color:var(--danger-500);color:var(--surface)}"),"Con demora: rojo sólido; el naranja pertenece a En preparación");
+  assert.ok(css.includes(".kitchen-ticket-time.late{background:var(--danger-100);border-color:var(--danger-100);color:var(--danger-700)}"),"Con demora: píldora roja suave; el naranja pertenece a En preparación");
   assert.ok(css.includes(".kitchen-ticket-time.warning{background:var(--surface);border-color:var(--danger-500);color:var(--danger-700)}"),"Por vencer: solo contorno rojo, distinto de Con demora");
-  assert.ok(css.includes('.kitchen-lane[data-status="preparando"] .kitchen-ticket-head{background:var(--kds-cooking-soft)}'),"la cabecera del ticket conserva el tinte de su carril");
+  assert.match(css,/\.kitchen-ticket-head\{[^}]*justify-content:space-between;[^}]*border-bottom:1px solid var\(--line\)/,"la cabecera de la comanda separa identidad y tiempo, con línea inferior");
   const lateRules=css.split("\n").filter(line=>/\.(?:late|warning)\b/.test(line));
   assert.equal(lateRules.some(line=>line.includes("warning-")),false,"La urgencia no reutiliza el naranja del carril");
-  assert.ok(css.includes(".kitchen-attention{")&&/\.kitchen-attention\{[^}]*background:var\(--danger-500\);color:var\(--surface\)/.test(css),"«N con demora» es una píldora roja viva con texto blanco");
+  assert.ok(css.includes(".kitchen-attention{")&&/\.kitchen-attention\{[^}]*background:var\(--danger-100\);color:var\(--danger-700\)/.test(css),"«N con demora» es una píldora roja suave (Dinely)");
+  assert.ok(kitchen.includes('<Tabs className="kitchen-channel-tabs" label="Origen del pedido"'),"El origen del pedido usa las Tabs compartidas");
+  assert.ok(kitchen.includes('<ChoiceGroup name="kitchen-station" label="Estación de preparación" value={destination}'),"La estación usa los botones de opción del sistema, no pestañas");
+  assert.equal(/kitchen-area-tabs|kitchen-filter-label/.test(kitchen+css),false,"La estación no lleva etiqueta visible ni Tabs que la confundan con el origen");
+  assert.equal(kitchen.includes("filter-pill"),false,"Cocina ya no usa filter-pill");
   assert.ok(kitchen.includes('icon:"cookingPot",tone:"orange"'),"La pestaña móvil de En preparación usa el tono naranja del carril");
   const tabsCss=read("src/design-system/styles/tabs.css");
   assert.ok(read("src/modules/operations/kitchen/presentation/kitchen.css").includes(".ds-tabs.kitchen-mobile-tabs button.tone-orange>b{background:var(--warning-500)}"),"En Cocina el contador toma el color vivo de su carril");
@@ -564,8 +575,8 @@ test("reportes y ventas usan skeleton con forma final",()=>{
   assert.equal(dashboard.includes("Cargando datos reales…"),false,"Reportes no usa un estado de carga genérico");
 
   assert.ok(sales.includes("<SalesTableSkeleton/>"),"Ventas usa skeleton dedicado durante la carga");
-  assert.ok(sales.includes("<th>Pedido</th><th>Cliente / mesa</th><th>Canal</th><th>Medio de pago</th><th>Fecha</th><th>Total</th><th>Estado</th>"),"Ventas conserva la cabecera final durante la carga");
-  assert.ok(sales.includes("sales-skeleton-name")&&sales.includes("sales-skeleton-customer")&&sales.includes("sales-skeleton-status"),"Ventas reproduce la estructura de las filas reales");
+  assert.equal(sales.split("<th>Pedido</th><th>Cliente / mesa</th><th>Canal</th><th>Medio de pago</th><th>Total</th><th>Acciones</th>").length,3,"Ventas conserva la cabecera final durante la carga");
+  assert.ok(sales.includes("sales-skeleton-order")&&sales.includes("sales-skeleton-customer")&&sales.includes("sales-skeleton-tag"),"Ventas reproduce la estructura de las filas reales");
   assert.ok(salesCss.includes("@keyframes sales-shimmer"),"Ventas define shimmer del skeleton");
   assert.equal(sales.includes("Cargando ventas…"),false,"Ventas no usa un estado de carga genérico");
 });
@@ -600,8 +611,8 @@ test("reservas respeta el contrato de formularios y jerarquia del modal",()=>{
   assert.ok(modal.includes('symbol="min" position="after"'),"Los minutos van como sufijo del campo");
   assert.doesNotMatch(modal,/register\("toleranceMinutes"\)|register\("depositEnabled"\)|register\("depositAmount"\)/,"Tolerancia y garantía se configuran una sola vez en Locales, no en cada reserva");
   assert.ok(modal.includes("Política del local"),"La reserva informa la política aplicada en solo lectura");
-  assert.ok(css.includes(".reservation-policy-summary{")&&css.includes("background:var(--cloud-50)"),"Ficha de política del local sobre cloud-50 (patrón Reajuste)");
-  assert.ok(modal.includes('tone="sky"')&&modal.includes('tone={initial.depositEnabled?"warning":"neutral"}'),"Tolerancia (sky) y Garantía (warning/neutral) coinciden con Detalle de reserva");
+  assert.ok(modal.includes('<SummaryTiles label="Política de reservas del local"'),"Política del local en tarjetas con color (SummaryTiles, 2026-12-05)");
+  assert.ok(modal.includes('icon:"clock",tone:"sky"')&&modal.includes('tone:initial.depositEnabled?"warning":"neutral"'),"Tolerancia (sky) y Garantía (warning/neutral) coinciden con Detalle de reserva");
   assert.ok(modal.includes('className="reservation-live-summary"')&&css.includes(".reservation-live-summary-card.is-ready{border-color:var(--primary-200);background:var(--primary-100)"),"Franja de resumen en vivo anclada sobre el pie con horario calculado (patrón Traslado)");
   assert.ok(read("src/modules/operations/reservations/presentation/reservations.css").includes(".reservation-modal{width:min(var(--size-720),100%)}"),"Mismo ancho que «Nuevo gasto»");
   assert.ok(css.includes(".reservation-schedule .form-section-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"),"En móvil Fecha y Hora comparten fila");
@@ -827,7 +838,8 @@ test("abastecimiento diferencia inventario de kardex por icono",()=>{
   const navigation=read("src/shell/navigation.ts");
   const icons=read("src/design-system/icons.tsx");
   const kardex=read("src/modules/supply/inventory/presentation/kardex-page.tsx");
-  assert.ok(navigation.includes('name:"Inventario",icon:"stock"'),"Inventario conserva el icono de stock físico");
+  assert.ok(navigation.includes('name:"Inventario",icon:"package"'),"Inventario usa el paquete de Dinely (stock físico)");
+  assert.ok(icons.includes("ledger:IconListDetails"),"Kárdex no repite el cuaderno de Carta y productos");
   assert.ok(navigation.includes('name:"Kardex",icon:"ledger"'),"Kárdex usa un icono propio de historial/ledger");
   assert.ok(icons.includes("ledger:"),"El design system define el icono de Kárdex");
   assert.ok(kardex.includes('"search":"ledger"'),"Kárdex reutiliza su semántica visual dentro de la pantalla");
@@ -840,7 +852,7 @@ test("los nombres del menú evitan redundancias",()=>{
   const access=read("src/modules/identity/presentation/users-roles-manager.tsx");
   assert.ok(navigation.includes('name:"Recetas",icon:"cookingPot"'),"El menú usa Recetas dentro de Carta y producción");
   assert.equal(navigation.includes('name:"Recetas y producción"'),false,"El menú no repite el nombre del grupo");
-  assert.ok(navigation.includes('name:"Usuarios y roles",icon:"users"'),"El menú nombra las dos entidades administradas");
+  assert.ok(navigation.includes('name:"Usuarios y roles",icon:"shieldLock"'),"El menú nombra las dos entidades administradas; el escudo no repite el icono de Clientes");
   assert.ok(recipes.includes('title="Recetas"'),"La página de Recetas usa el mismo nombre");
   assert.ok(access.includes('title="Usuarios y roles"'),"La página de accesos usa Usuarios y roles");
 });
@@ -1055,4 +1067,14 @@ test("las URL públicas usan inglés y conservan compatibilidad al refrescar",()
   assert.ok(routes.includes('{legacy:"/mesa/:qr",canonical:pageRoutes.publicTable}'),"El QR antiguo conserva compatibilidad dinámica");
   assert.ok(read("src/app/(admin)/products/page.tsx").includes('from "@/modules/menu"'),"La ruta Products existe físicamente para soportar refresh directo");
   assert.ok(read("src/app/(admin)/settings/users/page.tsx").includes('from "@/modules/identity"'),"La configuración de usuarios existe físicamente en inglés");
+});
+
+test("el menú usa los glifos Tabler de Dinely en las secciones equivalentes",()=>{
+  const navigation=read("src/shell/navigation.ts");
+  const icons=read("src/design-system/icons.tsx");
+  const expected={Dashboard:"dashboard",Informes:"trendingUp",Pedidos:"shoppingBagCheck","Caja y turnos":"cash",Reservas:"calendarEvent","Carta y productos":"menuBook",Inventario:"package",Clientes:"users","Ofertas y descuentos":"speakerphone",Delivery:"truck","Mi restaurante":"store"};
+  for(const [name,icon] of Object.entries(expected))assert.ok(navigation.includes(`name:"${name}",icon:"${icon}"`),`${name} usa ${icon}`);
+  for(const glyph of ["dashboard:IconDashboard","shoppingBagCheck:IconShoppingBagCheck","menuBook:IconNotebook","calendarEvent:IconCalendarEvent","package:IconPackage","trendingUp:IconTrendingUp","speakerphone:IconSpeakerphone","shieldLock:IconShieldLock"])assert.ok(icons.includes(glyph),glyph);
+  const used=[...navigation.matchAll(/icon:"([a-zA-Z]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(used.filter((icon,index)=>used.indexOf(icon)!==index&&icon!=="receipt"),[],"ningún icono se repite en el menú salvo el de comprobantes ya existente");
 });

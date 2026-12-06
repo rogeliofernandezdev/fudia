@@ -57,7 +57,7 @@ test("Fudia Pay: los endpoints del dispositivo y de Caja siguen el contrato",()=
 test("Fudia Pay: aviso flotante global y modal de detalle con asociación revisada",()=>{
   const layer=read("src/modules/payment-devices/presentation/pay-notice-layer.tsx");
   assert.match(layer,/useSession\(\)/,"la capa vive en el área admin y conoce la sesión");
-  assert.match(layer,/meta:\{live:\["pay"\],poll:10000\}/,"llega por el canal en vivo y, sin él, sondea cada 10 s con sesión y sigue pese a fallos pasajeros del API");
+  assert.match(layer,/meta:\{live:\["pay"\],poll:10000,liveWhileHidden:true\}/,"llega por el canal en vivo y, sin él, sondea cada 10 s con sesión y sigue pese a fallos pasajeros del API");
   assert.match(layer,/retry:1/,"un 503 transitorio no silencia los avisos hasta recargar");
   assert.match(layer,/if\(!sessionOk\)return null/,"sin sesión o sin permiso no se monta el feed: cero 401 que expulsen al login");
   assert.match(layer,/PayNotificationDetail notification=\{detail\}/,"el clic abre el detalle");

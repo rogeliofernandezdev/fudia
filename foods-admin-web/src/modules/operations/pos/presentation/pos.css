@@ -84,42 +84,52 @@
 
 /* Cobro en dos paneles: a la izquierda el visor oscuro con importe y resultado; a la derecha la captura. */
 .pos-payment-body.pos-checkout{grid-template-columns:var(--size-300) minmax(0,1fr);grid-auto-rows:auto;align-content:stretch;gap:0;padding:0;overflow:hidden}
-.pos-checkout-summary{display:flex;flex-direction:column;gap:var(--space-5);min-height:0;padding:var(--space-7) var(--space-6);background:var(--navigation-900);color:var(--surface)}
-.pos-checkout-due{display:grid;gap:var(--space-1-5)}
-.pos-checkout-due>span{color:var(--navigation-text);font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
-.pos-checkout-due>strong{color:var(--surface);font-size:var(--font-size-4xl);font-weight:var(--weight-heavy);line-height:var(--line-height-tight);letter-spacing:var(--letter-spacing-tight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.pos-checkout-due>small{color:var(--navigation-text);font-size:var(--font-size-sm);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums}
-.pos-checkout-result{display:grid;gap:var(--space-1);padding:var(--space-4);border-radius:var(--radius-tile);background:var(--navigation-950);color:var(--surface);transition:background var(--duration-fast),color var(--duration-fast)}
-.pos-checkout-result>span{color:var(--navigation-text);font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
-.pos-checkout-result>strong{font-size:var(--font-size-2xl);font-weight:var(--weight-heavy);line-height:var(--line-height-tight);font-variant-numeric:tabular-nums}
-.pos-checkout-result.ready{background:var(--brand-100);color:var(--brand-800)}
-.pos-checkout-result.short{background:var(--warning-100);color:var(--warning-800)}
-.pos-checkout-result:is(.ready,.short)>span{color:inherit}
-.pos-checkout-meta{display:grid;gap:var(--space-2-5);margin-top:auto;padding-top:var(--space-4);border-top:var(--stroke-1) solid var(--surface-alpha-16)}
-.pos-checkout-meta>p{display:flex;align-items:center;gap:var(--space-2);min-width:0;margin:0;color:var(--navigation-text);font-size:var(--font-size-sm)}
-.pos-checkout-meta>p>svg{flex:none}
-.pos-checkout-meta b{color:var(--surface);font-weight:var(--weight-semibold);overflow-wrap:anywhere}
+.pos-checkout-summary{display:flex;flex-direction:column;min-height:0;padding:var(--space-6) var(--space-5);border-right:var(--stroke-1) solid var(--line);background:var(--surface)}
+/* Resumen tipográfico (variante E, 2026-12-05): el saldo manda por tamaño y el resto se lee como filas de recibo de Dinely (dn-stat-mini). */
+.pos-checkout-due{display:grid;justify-items:end;gap:var(--space-2);text-align:right;padding-bottom:var(--space-4);border-bottom:var(--stroke-1) solid var(--line)}
+.pos-checkout-due>span{color:var(--ink-300);font-size:var(--font-size-label);font-weight:var(--weight-bold);letter-spacing:var(--letter-spacing-caps);line-height:var(--line-height-snug);text-transform:uppercase}
+.pos-checkout-due>strong{color:var(--ink-950);font-family:var(--font-display);font-size:var(--font-size-4xl);font-weight:var(--weight-heavy);line-height:var(--line-height-none);letter-spacing:var(--letter-spacing-tight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pos-checkout-due>small{color:var(--ink-400);font-size:var(--font-size-label);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums}
+.pos-checkout-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-width:0;min-height:var(--size-48);margin:0;padding:var(--space-2) 0;border-bottom:var(--stroke-1) solid var(--line);font-size:var(--font-size-sm)}
+.pos-checkout-row>span{flex:none;color:var(--ink-400)}
+.pos-checkout-row>b{display:flex;align-items:center;gap:var(--space-2);min-width:0;color:var(--ink-700);font-weight:var(--weight-bold)}
+.pos-checkout-row>b>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pos-checkout-result>strong{color:var(--ink-300);font-family:var(--font-display);font-size:var(--font-size-md);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos-checkout-result.ready>strong{color:var(--brand-700)}
+.pos-checkout-result.short>strong{color:var(--warning-600)}
+.pos-checkout-avatar{display:grid;flex:none;place-items:center;width:var(--size-26);height:var(--size-26);border-radius:50%;background:var(--primary-100);color:var(--primary-600);font-size:var(--font-size-badge);font-weight:var(--weight-bold)}
 .pos-checkout-main{display:grid;align-content:start;gap:var(--space-6);min-height:0;padding:var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.pos-checkout-options{display:grid;gap:var(--space-2-5)}
+.pos-checkout-group{display:grid;gap:var(--space-2);min-width:0}
+.pos-checkout-label{margin:0;color:var(--ink-950);font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
+.pos-checkout-options{display:grid}
 /* Garantía de reserva (2026-11-26): interruptor a la derecha, como en la maqueta aprobada; elegir otra garantía solo si hay varias. */
 .pos-deposit{display:grid;gap:var(--space-3)}
 .switch-row.pos-deposit-switch{grid-template-columns:minmax(0,1fr) var(--size-36);column-gap:var(--space-3);padding:var(--space-3) var(--space-3-5)}
 .switch-row.pos-deposit-switch>span{grid-column:2;grid-row:1}
 .switch-row.pos-deposit-switch>b{grid-column:1;grid-row:1;color:var(--ink-950);font-size:var(--font-size-control)}
 .switch-row.pos-deposit-switch small{color:var(--ink-500)}
-.pos-checkout-options>.form-disclosure{margin-top:0}
-@media (prefers-reduced-motion:reduce){.pos-checkout-result{transition:none}}
+/* Opcionales como filas de Dinely (dn-stat-mini): línea fina, título a la izquierda, resumen y flecha a la derecha. */
+.pos-checkout-options>.form-disclosure{margin-top:0;border-bottom:var(--stroke-1) solid var(--line)}
+.pos-checkout-options>.form-disclosure:first-child{border-top:var(--stroke-1) solid var(--line)}
+.pos-checkout-options>.form-disclosure:has(>.form-disclosure-body){padding-bottom:var(--space-3-5)}
+.pos-checkout-options .form-disclosure-toggle{min-height:var(--size-48);padding:var(--space-3) 0;border:0;border-radius:0;background:transparent}
+.pos-checkout-options .form-disclosure-toggle>svg{order:3;color:var(--ink-300)}
+.pos-checkout-options .form-disclosure-toggle>b{color:var(--ink-500);font-weight:var(--weight-regular)}
+.pos-checkout-options .form-disclosure-toggle>small{order:2;color:var(--ink-700);font-weight:var(--weight-bold)}
+@media (hover:hover) and (pointer:fine){.pos-checkout-options .form-disclosure-toggle:hover{background:transparent}.pos-checkout-options .form-disclosure-toggle:hover>b{color:var(--ink-950)}}
 
 /* Efectivo: importe grande y montos rápidos. */
-.pos-tender-entry{display:grid;gap:var(--space-3)}
+.pos-tender-entry{display:grid;gap:var(--space-2)}
 .pos-tender-entry .money-input{height:var(--size-52)}
 .pos-tender-entry .money-input>span{font-size:var(--font-size-lg)}
 .pos-tender-entry .money-input>input{height:100%;min-height:0;padding-block:0;font-size:var(--font-size-2xl);font-weight:var(--weight-heavy);line-height:var(--line-height-none)}
-.pos-tender{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
-.pos-tender-option{min-height:var(--size-44);padding:0 var(--space-2);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-pill);background:var(--surface);color:var(--ink-700);font:inherit;font-size:var(--font-size-control);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;transition:border-color var(--duration-fast),background var(--duration-fast),color var(--duration-fast)}
-@media (hover:hover) and (pointer:fine){.pos-tender-option:hover:not(:disabled){border-color:var(--primary-300);background:var(--primary-50)}}
-.pos-tender-option:focus-visible{outline:var(--stroke-3) solid var(--primary-600-alpha-10);outline-offset:var(--space-px);border-color:var(--primary-600)}
-.pos-tender-option.active{border-color:var(--primary-600);background:var(--primary-50);color:var(--primary-700);box-shadow:var(--ring-selected)}
+/* Grupo segmentado de Dinely (dn-btn-group): un borde común, divisores finos y la opción elegida en naranja sólido. */
+.pos-tender{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);background:var(--surface)}
+.pos-tender-option{min-width:0;min-height:var(--size-44);padding:0 var(--space-1-5);border:0;border-left:var(--stroke-1) solid var(--line);background:var(--surface);color:var(--ink-600);font:inherit;font-size:var(--font-size-label);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;transition:background var(--duration-fast),color var(--duration-fast)}
+.pos-tender-option:first-child{border-left:0}
+@media (hover:hover) and (pointer:fine){.pos-tender-option:hover:not(:disabled,.active){background:var(--primary-50);color:var(--primary-700)}}
+.pos-tender-option:focus-visible{position:relative;z-index:1;outline:var(--stroke-3) solid var(--primary-600-alpha-10);outline-offset:calc(var(--stroke-3) * -1)}
+.pos-tender-option.active{background:var(--primary-600);color:var(--surface)}
 .pos-tender-option:disabled{cursor:not-allowed;opacity:.6}
 
 .pos-tip-toggle{grid-column:1/-1;display:flex;align-items:center;gap:var(--space-2-5);min-height:var(--size-44);font-size:var(--font-size-base);color:var(--ink-700)}
@@ -152,8 +162,8 @@
 /* El acceso directo a cobro espera pedido y caja sin mostrar datos antiguos: la misma retícula de dos paneles. */
 .pos-payment-loading{flex:1;min-height:0}
 .pos-payment-loading i,.pos-payment-loading b{display:block;border-radius:var(--radius-control)}
-.pos-payment-loading .pos-checkout-summary>i{height:var(--size-14);width:var(--size-120);background:var(--surface-alpha-16)}
-.pos-payment-loading .pos-checkout-summary>b{height:var(--size-48);width:var(--size-200);background:var(--surface-alpha-16)}
+.pos-payment-loading .pos-checkout-summary>i{height:var(--size-14);width:var(--size-120);margin-bottom:var(--space-2-5)}
+.pos-payment-loading .pos-checkout-summary>b{height:var(--size-40);width:var(--size-200)}
 .pos-payment-loading-methods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
 .pos-payment-loading-methods>i{height:var(--size-72);border-radius:var(--radius-tile)}
 .pos-payment-loading-field{display:grid;gap:var(--space-2)}
@@ -211,20 +221,23 @@
  .pos-shift-banner>.button,.pos-shift-banner>.status{grid-column:1/-1;width:100%;margin:var(--space-0-5) 0 0;justify-content:center}
  .pos-shift-copy>b{align-items:flex-start;flex-direction:column;gap:var(--space-px)}
  .pos-payment-body.pos-checkout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
- .pos-checkout-summary{display:grid;grid-template-columns:minmax(0,1fr) var(--size-140);align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-4)}
+ .pos-checkout-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);column-gap:0;padding:var(--space-3) var(--space-4);border-right:0;border-bottom:var(--stroke-1) solid var(--line)}
+ .pos-checkout-due{grid-column:1;grid-row:1;justify-items:start;gap:var(--space-1);padding-bottom:var(--space-2-5);border-bottom:0;text-align:left}
  .pos-checkout-due>strong{font-size:var(--font-size-2xl)}
  .pos-checkout-due>small{display:none}
- .pos-checkout-result{padding:var(--space-2-5) var(--space-3);justify-items:end;text-align:right}
+ .pos-checkout-result{grid-column:2;grid-row:1;display:grid;justify-items:end;align-content:end;gap:var(--space-1);min-height:0;padding:0 0 var(--space-2-5) var(--space-3);border-bottom:0}
+ .pos-checkout-result>span{color:var(--ink-300);font-size:var(--font-size-label);font-weight:var(--weight-bold);letter-spacing:var(--letter-spacing-caps);text-transform:uppercase}
  .pos-checkout-result>strong{font-size:var(--font-size-lg)}
- .pos-checkout-meta{grid-column:1/-1;grid-template-columns:minmax(0,1fr) var(--size-140);gap:var(--space-3);margin:0;padding-top:var(--space-2-5)}
- .pos-checkout-meta>.shift{grid-column:2}
- .pos-checkout-meta>p{position:relative}
- .pos-checkout-meta>p>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .pos-checkout-meta-label{position:absolute;width:var(--size-1);height:var(--size-1);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .pos-checkout-shift,.pos-checkout-person{grid-row:2;min-height:0;padding:var(--space-2-5) 0 0;border-top:var(--stroke-1) solid var(--line);border-bottom:0}
+ .pos-checkout-person{grid-column:1}
+ .pos-checkout-summary:not(:has(>.pos-checkout-shift))>.pos-checkout-person{grid-column:1/-1}
+ .pos-checkout-shift{grid-column:2;justify-content:flex-end;padding-left:var(--space-3)}
+ .pos-checkout-shift>span,.pos-checkout-person>span{position:absolute;width:var(--size-1);height:var(--size-1);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .pos-checkout-main{gap:var(--space-5);padding:var(--space-4)}
- .pos-methods,.pos-payment-loading-methods,.pos-tender,.pos-payment-loading-tender{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pos-methods,.pos-payment-loading-methods,.pos-payment-loading-tender{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pos-method{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-2-5);min-height:var(--size-56);padding:var(--space-2) var(--space-3);text-align:left}
  .pos-payment-loading-methods>i{height:var(--size-56)}
+ .pos-payment-loading .pos-checkout-summary>:is(i,b){height:var(--size-56)}
  .pos-payment-fields,.refund-fields{grid-template-columns:1fr}
  .pos-refund-note{grid-column:auto}
  .pos-payment-list article{grid-template-columns:var(--size-34) 1fr}

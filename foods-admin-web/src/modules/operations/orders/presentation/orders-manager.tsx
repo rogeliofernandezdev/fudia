@@ -5,7 +5,7 @@ import "../../styles/orders.css";
 import dynamic from "next/dynamic";
 import {useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,DataTable,EmptyState,ErrorState,Icon,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,Tabs,TabsBar} from "@/design-system";
+import {Button,ConfirmDialog,DataTable,EmptyState,ErrorState,Icon,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,Tabs} from "@/design-system";
 import type {Order} from "../domain/types";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
@@ -21,13 +21,13 @@ import {ComandaView} from "./comanda-view";
 import type {Draft} from "../../salon/domain/types";
 import {addOrderConsumption} from "../infrastructure/service-api";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "./order-detail-dialog";
-import {useOrderDeepLink} from "./use-order-deep-link";
+import {useCreateDeepLink,useOrderDeepLink} from "./use-order-deep-link";
 import {channelIcons,channelTone,orderStatus,originLabel,registeredAt,serviceChannel} from "./order-meta";
 import {OrderChannel} from "./order-channel";
 
 const columns=["Pedido","Canal","Estado","Registrado","Total","Acciones"];
 
-export function OrdersManager({initialOrderId}:{initialOrderId?:string}={}){
+export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrderId?:string;initialCreate?:boolean}={}){
  const qc=useQueryClient();const{notify}=useFeedback();const settings=useSettings();const money=useMoney();const{can,location}=useSession();const canManage=can("orders.manage");
  const[q,setQ]=useState("");const debouncedQ=useDebouncedValue(q);const[channel,setChannel]=useState("");const[status,setStatus]=useState("");const[page,setPage]=useState(1);const[size,setSize]=useState(10);
  const[detailId,setDetailId]=useState<string|null>(null);const[cancelTarget,setCancelTarget]=useState<Order|null>(null);
@@ -37,6 +37,7 @@ export function OrdersManager({initialOrderId}:{initialOrderId?:string}={}){
  const[createKey,setCreateKey]=useState("");
  const[adding,setAdding]=useState<{order:Order;draft:Draft;requestKey:string}|null>(null);
  const list=useQuery({queryKey:["orders",debouncedQ,channel,status,page,size],queryFn:context=>listOrders({q:debouncedQ,channel,status,page,pageSize:size},context?.signal),placeholderData:keepPreviousData,meta:{live:["orders","kitchen","payments","delivery"],poll:10_000}});
+ useCreateDeepLink(initialCreate,canManage&&Boolean(list.data?.channelOptions.length),()=>{setCreateKey(newOperationKey());setCreating(true)});
  const detail=useQuery({queryKey:["order",detailId],queryFn:()=>getOrder(detailId!),enabled:Boolean(detailId),meta:{live:["orders","kitchen","payments","delivery"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000}});
  const invalidate=()=>Promise.all(["orders","order","salon-floor","pos-orders","pos-order","dashboard","kitchen-tickets","order-catalog","order-combo","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]})));
  const create=useMutation({mutationFn:({draft,key}:{draft:ManualOrderDraft;key:string})=>createManualOrder(draft,key),onSuccess:order=>{setCreating(false);setCreateKey("");setChannel(order.channel);setStatus("");setQ("");setPage(1);invalidate();notify({tone:"success",title:"Pedido registrado",message:"El pedido fue enviado a Cocina. Puedes seguir su avance en Pedidos y registrar el cobro en Cobros."})},onError:error=>{void qc.invalidateQueries({queryKey:["order-catalog"]});void qc.invalidateQueries({queryKey:["order-combo"]});notify({tone:"danger",title:"No se pudo registrar el pedido",message:error.message})}});
@@ -55,12 +56,13 @@ export function OrdersManager({initialOrderId}:{initialOrderId?:string}={}){
  const clearFilters=()=>{setQ("");setChannel("");setStatus("");setPage(1)};
  const loading=detail.isLoading;
  const closeDetail=()=>setDetailId(null);
- return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." />
- <TabsBar sticky action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}>
-  {list.isPending?<div className="orders-tabs-skeleton" role="status" aria-label="Cargando canales">{Array.from({length:4},(_,index)=><Skeleton key={index} width="var(--size-112)" height="calc(var(--control-height) - var(--size-8))" radius="var(--radius-control)"/>)}</div>
-  :<Tabs items={tabs} value={channel} onChange={pickChannel} label="Filtrar pedidos por canal"/>}
- </TabsBar>
+ return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}/>
  <section className="panel management standardized-management orders-panel" aria-busy={list.isFetching&&list.isPlaceholderData}>
+  {/* Como Dinely (2026-12-05): las pestañas de canal encabezan la tarjeta y los filtros van debajo. */}
+  <div className="orders-card-tabs">
+   {list.isPending?<div className="orders-tabs-skeleton" role="status" aria-label="Cargando canales">{Array.from({length:4},(_,index)=><Skeleton key={index} width="var(--size-88)" height="var(--size-20)"/>)}</div>
+   :<Tabs items={tabs} value={channel} onChange={pickChannel} label="Filtrar pedidos por canal"/>}
+  </div>
   <div className="toolbar">
    <SearchField label="Buscar pedidos" value={q} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar cliente, mesa o teléfono"/>
    <Select chip aria-label="Filtrar por estado" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">Todos</option>{(list.data?.statusOptions??[]).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select>

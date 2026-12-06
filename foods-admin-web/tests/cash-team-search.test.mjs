@@ -58,6 +58,8 @@ function dialog(props={}){
   if(name==="@/design-system")return new Proxy({},{get:(_,key)=>String(key)});
   if(name==="@/design-system/dialog")return{Dialog:"Dialog"};
   if(name==="@/providers")return{useSession:()=>({user:{id:"self"}})};
+  if(name==="@/providers/settings-context")return{useSettings:()=>({currencySymbol:"S/",currencyPosition:"before",currencyDecimals:2})};
+  if(name==="@/providers/settings-context")return{useSettings:()=>({currencySymbol:"S/",currencyPosition:"before",currencyDecimals:2})};
   if(name.endsWith("/collaborators"))return collaborators;
   if(name.endsWith("cash-schema"))return{};
   return require(name);

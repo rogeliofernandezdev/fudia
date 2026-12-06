@@ -1,5 +1,6 @@
 export type HourlySale={hour:number;total:string};
-export type TopProduct={name:string;qty:string;revenue:string};
+/** `productId`: producto del catálogo de la fila; `imageUrl`: foto mediana ya firmada por el backend (null sin foto). */
+export type TopProduct={name:string;qty:string;revenue:string;productId:string|null;imageUrl:string|null};
 /** `orders` y `averageTicket` solo llegan en ventas por canal (pedidos que se terminaron de pagar en el periodo). */
 /** `affectsCash` y `digitalIndex` solo llegan en medios de pago: la misma identidad de color que Cobros. */
 export type SalesBreakdown={value:string;label:string;total:string;count:number;orders?:number;averageTicket?:string;affectsCash?:boolean;digitalIndex?:number};

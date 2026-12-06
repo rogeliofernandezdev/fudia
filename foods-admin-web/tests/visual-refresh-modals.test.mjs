@@ -30,15 +30,16 @@ test("FormSection vivid usa icono sólido, título de 16 px y línea fina",()=>{
   assert.match(css,/\.form-section\.is-vivid>\.form-section-title\{[^}]*border-bottom:var\(--stroke-1\) solid var\(--line\)[^}]*font-size:var\(--font-size-md\)/);
 });
 
-test("Cerrar turno: esperado en franja azul sólida y diferencia con píldora por resultado",()=>{
+test("Cerrar turno: recibo con esperado bajo línea punteada y diferencia como fila con Status",()=>{
   const css=read("src/modules/operations/cash/presentation/cash.css");
-  assert.match(css,/\.cash-close-summary \.expected\{[^}]*background:var\(--primary-600\)/);
-  assert.match(css,/\.cash-close-difference\.balanced em\{background:var\(--brand-600\)\}/);
-  assert.match(css,/\.cash-close-difference\.positive em\{background:var\(--primary-600\)\}/);
-  assert.match(css,/\.cash-close-difference\.negative em\{background:var\(--danger-500\)\}/);
+  assert.match(css,/\.cash-close-summary \.expected\{[^}]*border-top:var\(--stroke-1\) dashed var\(--line\)/);
+  assert.doesNotMatch(css,/\.cash-close-summary \.expected\{[^}]*background/,"el esperado ya no es una franja sólida");
+  assert.match(css,/\.cash-close-difference\{[^}]*border-top:var\(--stroke-1\) solid var\(--line\)/);
+  assert.match(css,/\.cash-segmented>label:has\(>input:checked\)\{background:var\(--primary-600\)/);
   assert.match(css,/\.cash-close-warning\{[^}]*background:var\(--warning-100\)/);
   const source=read("src/modules/operations/cash/presentation/cash-dialogs.tsx");
-  assert.match(source,/appearance="vivid" title="Conteo de efectivo"/);
+  assert.match(source,/<Status tone=\{differenceTone==="balanced"\?"green":differenceTone==="positive"\?"blue":"red"\}>/);
+  assert.equal(source.includes("FormSection"),false,"Caja agrupa por proximidad, sin secciones con icono");
 });
 
 test("Pedidos: canal con icono en su color (moto para Delivery) y total tachado si el pedido se cancela",()=>{

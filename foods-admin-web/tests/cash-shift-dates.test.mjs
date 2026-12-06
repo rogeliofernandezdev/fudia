@@ -61,7 +61,8 @@ test("una caja ocupada por otro cajero no muestra importes, movimientos ni accio
  assert.equal(all.some(node=>node.props?.className==="cash-register-balance"),false);
  assert.equal(all.some(node=>node.props?.className==="cash-register-flow"),false);
  assert.ok(all.some(node=>node.type==="span"&&node.props.children==="Este turno está a cargo de otro cajero."));
- assert.ok(all.some(node=>node.type==="small"&&node.props.children==="Efectivo de tu turno"));
+ const overview=all.find(node=>node.type==="SummaryTiles"&&node.props.className==="cash-overview");
+ assert.ok(overview.props.items.some(item=>item.label==="Efectivo de tu turno"&&item.value==="—"));
  assert.equal(all.some(node=>node.type==="strong"&&node.props.children==="S/ 0"),false);
 });
 

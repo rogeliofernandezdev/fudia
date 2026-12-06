@@ -3,7 +3,7 @@ import "./sales.css";
 import {useState} from "react";
 import dynamic from "next/dynamic";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,DataTable,EmptyState,ErrorState,FormField,Icon,Input,PageHeader,Pagination,RowActionButton,SearchField,Status} from "@/design-system";
+import {Button,DataTable,EmptyState,ErrorState,FormField,Input,PageHeader,Pagination,RowActionButton,SearchField,Skeleton,StatCard,Tabs,Tag,type TabItem} from "@/design-system";
 import {deliveredDocument,ticketNoticeFor} from "@/modules/einvoicing";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {getPOSCollectionAccess,refundPayment,type Payment,type RefundDraft} from "@/modules/operations/pos";
@@ -18,7 +18,9 @@ const PaymentTicketDialog=dynamic(()=>import("./payment-ticket-dialog").then(mod
 const RefundDialog=dynamic(()=>import("@/modules/operations/pos").then(module=>module.RefundDialog),{ssr:false});
 const FiscalPrintDialog=dynamic(()=>import("@/modules/einvoicing").then(module=>module.FiscalPrintDialog),{ssr:false});
 
-const paymentMethodsLabel=(sale:Sale)=>(sale.paymentMethods??[]).join(" · ")||"—";
+/** Inicial del cuadrito de la fila: el número de la mesa («Mesa 5» → 5) o la primera letra del cliente. */
+const saleInitial=(name:string)=>name.match(/(\d+)\s*$/)?.[1]??name.trim().charAt(0).toLocaleUpperCase("es");
+const periodTabs:TabItem<SalesPeriod>[]=salesPeriods.map(option=>({value:option.value,label:option.label,icon:"calendar"}));
 
 export function SalesPage(){
   const{can,location,organization,user}=useSession();
@@ -59,10 +61,14 @@ export function SalesPage(){
   });
   const date=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{dateStyle:"medium",timeStyle:"short"});
   return <><PageHeader title="Ventas" description="Consulta los pedidos cobrados y sus pagos en tu local."/>
+    <SalesStats period={period} range={range} loading={sales.isLoading} unavailable={invalidRange||sales.isError} count={sales.data?.total??0} amount={sales.data?.amountTotal} money={money} day={value=>formatRegionalCalendarDate(value,location?.country,{day:"numeric",month:"short"})}/>
     <section className="panel standardized-management sales-panel" aria-label="Ventas del local">
-      <SalesPeriods period={period} choose={value=>{if(value==="custom"){custom({})}else{setPeriod(value);setPage(1)}}}/>
-      <SalesFilters q={q} period={period} from={range.from} to={range.to} invalidRange={invalidRange} search={value=>{setQ(value);setPage(1)}} start={value=>custom({from:value})} end={value=>custom({to:value})} clear={()=>custom({from:"",to:""})}/>
-      {!invalidRange&&<SalesPeriodSummary period={period} range={range} loading={sales.isLoading} error={sales.isError} count={sales.data?.total??0} amount={sales.data?.amountTotal} money={money} day={value=>formatRegionalCalendarDate(value,location?.country,{day:"numeric",month:"short"})}/>}
+      {/* Como el historial de Dinely (2026-12-05): periodos en pestañas y buscador encabezan la tarjeta. */}
+      <div className="sales-card-head">
+        <div className="sales-periods"><Tabs items={periodTabs} value={period} label="Periodo de ventas" onChange={value=>{if(value==="custom"){custom({})}else{setPeriod(value);setPage(1)}}}/></div>
+        <SearchField className="sales-search" value={q} onChange={event=>{setQ(event.target.value);setPage(1)}} placeholder="Buscar pedido, cliente o mesa…" label="Buscar ventas por pedido, cliente o mesa"/>
+      </div>
+      {period==="custom"&&<SalesDateFilters from={range.from} to={range.to} invalidRange={invalidRange} start={value=>custom({from:value})} end={value=>custom({to:value})} clear={()=>custom({from:"",to:""})}/>}
       {invalidRange?null:sales.isLoading?<SalesTableSkeleton/>
       :sales.isError?<ErrorState title="No pudimos cargar las ventas" text={sales.error.message} onRetry={()=>void sales.refetch()} retrying={sales.isFetching}/>
       :!sales.data?.items.length?(hasFilters?<EmptyState icon="search" title="Sin coincidencias" text="No hay ventas para estos filtros. Prueba otra búsqueda o cambia el periodo."/>:<EmptyState icon="receipt" title="Aún no hay ventas cobradas" text="Las ventas aparecerán aquí cuando un pedido quede totalmente pagado."/>)
@@ -80,70 +86,59 @@ export function SalesPage(){
   </>;
 }
 
-/** Selección inmediata por toque o teclado; `filter-pill` compartida con el origen de Cocina, con check en el elegido. */
-function SalesPeriods({period,choose}:{period:SalesPeriod;choose:(value:SalesPeriod)=>void}){
-  return <div className="sales-periods" role="radiogroup" aria-label="Periodo de ventas">
-    {salesPeriods.map((option,index)=><button type="button" key={option.value} role="radio" aria-checked={period===option.value} tabIndex={period===option.value?0:-1} className="filter-pill" onClick={()=>choose(option.value)} onKeyDown={event=>{
-      const direction=event.key==="ArrowRight"||event.key==="ArrowDown"?1:event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:0;
-      if(!direction&&event.key!=="Home"&&event.key!=="End")return;
-      event.preventDefault();
-      const next=event.key==="Home"?0:event.key==="End"?salesPeriods.length-1:(index+direction+salesPeriods.length)%salesPeriods.length;
-      choose(salesPeriods[next].value);
-      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-    }}>{period===option.value&&<span className="filter-pill-check" aria-hidden="true"><Icon name="check" size={14}/></span>}{option.label}</button>)}
+/** Rango personalizado: solo aparece en «Personalizado»; con un periodo rápido la pestaña ya nombra el periodo. */
+function SalesDateFilters({from,to,invalidRange,start,end,clear}:{from:string;to:string;invalidRange:boolean;start:(value:string)=>void;end:(value:string)=>void;clear:()=>void}){
+  return <div className="sales-filters">
+    <FormField label="Desde"><Input type="date" value={from} min="0001-01-01" max={to||"9999-12-31"} onChange={event=>start(event.target.value)}/></FormField>
+    <FormField label="Hasta" help={to?undefined:"Vacío: hasta hoy"} error={invalidRange?"La fecha final no puede ser anterior a la inicial.":undefined}><Input type="date" value={to} min={from||"0001-01-01"} max="9999-12-31" onChange={event=>end(event.target.value)}/></FormField>
+    {(from||to)&&<Button kind="ghost" icon="refresh" onClick={clear}>Limpiar fechas</Button>}
   </div>;
 }
 
-function SalesFilters({q,period,from,to,invalidRange,search,start,end,clear}:{q:string;period:SalesPeriod;from:string;to:string;invalidRange:boolean;search:(value:string)=>void;start:(value:string)=>void;end:(value:string)=>void;clear:()=>void}){
-  const custom=period==="custom";
-  // Las fechas solo aparecen en «Personalizado»: con un periodo rápido, la franja del total ya nombra el periodo.
-  return <div className={`sales-filters${custom?" is-custom":""}`}>
-    <SearchField className="sales-search" value={q} onChange={event=>search(event.target.value)} placeholder="Buscar pedido, cliente o mesa…" label="Buscar ventas por pedido, cliente o mesa"/>
-    {custom&&<>
-     <FormField label="Desde"><Input type="date" value={from} min="0001-01-01" max={to||"9999-12-31"} onChange={event=>start(event.target.value)}/></FormField>
-     <FormField label="Hasta" help={to?undefined:"Vacío: hasta hoy"} error={invalidRange?"La fecha final no puede ser anterior a la inicial.":undefined}><Input type="date" value={to} min={from||"0001-01-01"} max="9999-12-31" onChange={event=>end(event.target.value)}/></FormField>
-     {(from||to)&&<Button kind="ghost" icon="refresh" onClick={clear}>Limpiar fechas</Button>}
-    </>}
-  </div>;
-}
-
-/** Total del periodo filtrado: suma de todo el filtro (no solo la página), número de ventas y ticket promedio. */
-function SalesPeriodSummary({period,range,loading,error,count,amount,money,day}:{period:SalesPeriod;range:DateRange;loading:boolean;error:boolean;count:number;amount?:string;money:(value:string|number)=>string;day:(value:string)=>string}){
-  if(error)return null;
-  const title=period!=="custom"?salesPeriods.find(option=>option.value===period)!.summary
-   :range.from&&range.to?`Ventas del ${day(range.from)} al ${day(range.to)}`
-   :range.from?`Ventas del ${day(range.from)} hasta hoy`
-   :range.to?`Ventas hasta el ${day(range.to)}`
-   :"Todas las ventas";
-  if(loading)return <div className="sales-period-summary" role="status" aria-busy="true" aria-label="Cargando total del periodo"><span>{title}</span><i className="sales-summary-skeleton"/></div>;
-  if(amount===undefined)return null;
-  const total=Number(amount);
-  return <div className="sales-period-summary" role="status" aria-live="polite">
-    <span>{title}</span>
-    <strong className="tabular">{money(amount)}</strong>
-    <small>{count===1?"1 venta":`${count} ventas`}{count>0&&<> · Promedio por pedido <b className="tabular">{money(total/count)}</b></>}</small>
+/** Indicadores del periodo filtrado (todo el filtro, no solo la página): importe, pedidos cobrados y promedio. */
+function SalesStats({period,range,loading,unavailable,count,amount,money,day}:{period:SalesPeriod;range:DateRange;loading:boolean;unavailable:boolean;count:number;amount?:string;money:(value:string|number)=>string;day:(value:string)=>string}){
+  const label=salesPeriods.find(option=>option.value===period)!.summary;
+  const rangeText=period!=="custom"?undefined
+   :range.from&&range.to?`Del ${day(range.from)} al ${day(range.to)}`
+   :range.from?`Del ${day(range.from)} hasta hoy`
+   :range.to?`Hasta el ${day(range.to)}`
+   :"Todas las fechas";
+  const value=(text:string)=>loading?<Skeleton width="var(--size-120)" height="var(--size-28)"/>:unavailable||amount===undefined?"—":text;
+  const total=Number(amount??0);
+  return <div className="stat-grid sales-stats" role="status" aria-live="polite" aria-busy={loading||undefined}>
+    <StatCard icon="cash" tone="primary" label={label} value={value(money(total))} meta={rangeText}/>
+    <StatCard icon="receipt" tone="brand" label="Pedidos cobrados" value={value(String(count))}/>
+    <StatCard icon="trendingUp" tone="sky" label="Promedio por pedido" value={value(count>0?money(total/count):"—")}/>
   </div>;
 }
 
 function SalesResults({items,money,date,view}:{items:Sale[];money:(value:string|number)=>string;date:(value:string)=>string;view:(id:string)=>void}){
   const action=(sale:Sale)=><div className="standard-actions"><RowActionButton action="view" label={`Ver detalle de la venta ${sale.code}`} onClick={()=>view(sale.id)}/></div>;
   return <>
-    <DataTable label="Historial de ventas" className="sales-table" containerClassName="hover-scroll sales-table-wrap"><thead><tr><th>Pedido</th><th>Cliente / mesa</th><th>Canal</th><th>Medio de pago</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{items.map(sale=><tr className="sales-row" key={sale.id} onClick={()=>view(sale.id)}><td><span className="sales-order-code"><span className="row-icon"><Icon name="receipt" size={18}/></span><b>{sale.code}</b></span></td><td><b className="sales-customer table-primary">{sale.tableName||sale.customerName||"Venta directa"}</b>{sale.customerName&&sale.tableName?<small className="sales-customer-name">{sale.customerName}</small>:null}</td><td><OrderChannel channel={sale.channel}/></td><td><span className="sales-payment-methods">{paymentMethodsLabel(sale)}</span></td><td><time dateTime={sale.paidAt??sale.createdAt}>{date(sale.paidAt??sale.createdAt)}</time></td><td><b className="sales-row-total tabular table-amount">{money(sale.total)}</b></td><td><Status tone="green">Pagada</Status></td><td onClick={event=>event.stopPropagation()}>{action(sale)}</td></tr>)}</tbody></DataTable>
+    <DataTable label="Historial de ventas" className="sales-table" containerClassName="hover-scroll sales-table-wrap"><thead><tr><th>Pedido</th><th>Cliente / mesa</th><th>Canal</th><th>Medio de pago</th><th>Total</th><th>Acciones</th></tr></thead><tbody>{items.map(sale=>{
+      const name=sale.tableName||sale.customerName||"Venta directa";
+      return <tr className="sales-row" key={sale.id} onClick={()=>view(sale.id)}>
+        <td><span className="sales-order"><b>{sale.code}</b><time dateTime={sale.paidAt??sale.createdAt}>{date(sale.paidAt??sale.createdAt)}</time></span></td>
+        <td><span className="sales-customer-cell"><span className={`sales-avatar${sale.tableName?" is-table":""}`} aria-hidden="true">{saleInitial(name)}</span><span><b className="sales-customer table-primary">{name}</b>{sale.customerName&&sale.tableName?<small className="sales-customer-name">{sale.customerName}</small>:null}</span></span></td>
+        <td><OrderChannel channel={sale.channel}/></td>
+        <td>{sale.paymentMethods?.length?<span className="sales-payment-methods">{sale.paymentMethods.map(method=><Tag key={method}>{method}</Tag>)}</span>:"—"}</td>
+        <td><b className="sales-row-total tabular table-amount">{money(sale.total)}</b></td>
+        <td onClick={event=>event.stopPropagation()}>{action(sale)}</td>
+      </tr>;
+    })}</tbody></DataTable>
   </>;
 }
 
 function SalesTableSkeleton(){
   return <div aria-label="Cargando ventas" aria-busy="true"><div className="table-wrap hover-scroll sales-table-wrap">
-    <table>
-      <thead><tr><th>Pedido</th><th>Cliente / mesa</th><th>Canal</th><th>Medio de pago</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+    <table className="sales-table">
+      <thead><tr><th>Pedido</th><th>Cliente / mesa</th><th>Canal</th><th>Medio de pago</th><th>Total</th><th>Acciones</th></tr></thead>
       <tbody>{Array.from({length:6},(_,index)=><tr className={`sales-skeleton${index%2?" alternate":""}`} key={index}>
-        <td><div className="sales-skeleton-name"><span/><div><b/><i/></div></div></td>
-        <td><div className="sales-skeleton-customer"><b/><i/></div></td>
+        <td><div className="sales-skeleton-order"><b/><i/></div></td>
+        <td><div className="sales-skeleton-customer"><span/><div><b/><i/></div></div></td>
         <td><i/></td>
+        <td><span className="sales-skeleton-tag"/></td>
         <td><i/></td>
-        <td><i/></td>
-        <td><i/></td>
-        <td><span className="sales-skeleton-status"/></td>
         <td><span className="sales-skeleton-action"/></td>
       </tr>)}</tbody>
     </table>

@@ -87,8 +87,8 @@ function useTweenedSeries(values:number[],base:number){
 }
 
 /**
- * Onda de ventas: curva suave con degradado índigo del periodo actual y, detrás,
- * la línea gris del periodo de comparación en el mismo eje. La curva actual se
+ * Onda de ventas: curva suave naranja con degradado del periodo actual y, detrás,
+ * la línea violeta del periodo de comparación en el mismo eje. La curva actual se
  * detiene en el tramo en curso; el pico se etiqueta y un cursor muestra importe,
  * pedidos y el valor de comparación del tramo. Las flechas del teclado recorren los tramos.
  */
@@ -220,7 +220,8 @@ export function CountUp({value,format,children}:{value:number;format:(value:numb
 }
 
 /** Tono de identidad de la entidad (canal, medio de pago); nunca depende de su posición en el ranking. */
-export type DashTone="blue"|"indigo"|"orange"|"green"|"violet"|"purple"|"sky"|"teal"|"rose"|"peach"|"navy"|"gray";
+/** Paleta Dinely del panel (2026-12-05): naranja de acción, verde, violeta, celeste, rosa y ámbar; gris fuera del catálogo. */
+export type DashTone="primary"|"green"|"violet"|"sky"|"pink"|"amber"|"gray";
 export type BarListItem={key:string;label:string;value:number;detail?:string;tone?:DashTone};
 const toneClass=(tone:DashTone|undefined)=>tone?` dash-tone-${tone}`:"";
 
@@ -253,7 +254,7 @@ const DONUT_RADIUS=46;
 const DONUT_LENGTH=2*Math.PI*DONUT_RADIUS;
 
 /**
- * Anillo de participación en la rampa índigo (de mayor a menor tono) y una
+ * Anillo de participación con el tono de identidad de cada medio y una
  * leyenda con importe y porcentaje; sin total al centro, porque ese total ya es
  * el indicador de Ventas. Agrupa
  * desde el quinto elemento en «Otros». El anillo es decorativo: la leyenda es

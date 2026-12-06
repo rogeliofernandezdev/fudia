@@ -29,9 +29,11 @@ export function OrderTimeline({order,country,timeZone}:{order:Order;country?:str
     <h3 id="order-timeline-title" className="order-timeline-title">Progreso del pedido</h3>
     <ol>{steps.map(step=>{
       const style=step.key==="service"?serviceLook[order.status]??look.service:look[step.key];
-      // Los hitos alcanzados usan su color vivo con icono blanco; los pendientes quedan en gris tenue.
+      // Como la línea de tiempo de Dinely (2026-12-05): cumplido en verde, cancelado en rojo y el hito en curso
+      // con el color de su estado; los pendientes quedan en gris tenue. El icono identifica cada hito.
+      const tone:IconTileTone=step.key==="cancelled"?"danger":step.state==="done"?"brand":style.tone;
       return <li key={step.key} className={`is-${step.state}`}>
-        {step.state==="pending"?<IconTile className="order-timeline-dot" name={style.icon} tone="neutral"/>:<IconTile className="order-timeline-dot" name={style.icon} tone={style.tone} appearance="vivid"/>}
+        {step.state==="pending"?<IconTile className="order-timeline-dot" name={style.icon} tone="neutral"/>:<IconTile className="order-timeline-dot" name={style.icon} tone={tone} appearance="vivid"/>}
         <div><b>{step.label}</b><small>{step.at?<time dateTime={step.at}>{registeredAt(step.at,country,timeZone)}</time>:step.state==="current"?"Estado actual":step.state==="pending"?"Pendiente":"Registrado"}</small></div>
       </li>;
     })}</ol>

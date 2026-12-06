@@ -5,7 +5,7 @@ import "./reservations.css";
 import {useState} from "react";
 import {Controller,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,InlineNotice,Input,MoneyInput,NumberStepper,PageHeader,Pagination,RowActionButton,Select,Status,TableSkeleton,Tabs,Textarea,ModalHeader,ModalFooter,ModalForm,ModalBody} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,InlineNotice,Input,MoneyInput,NumberStepper,PageHeader,Pagination,RowActionButton,Select,Status,SummaryTiles,TableSkeleton,Tabs,Textarea,ModalHeader,ModalFooter,ModalForm,ModalBody} from "@/design-system";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {newOperationKey} from "@/shared/api/idempotency";
@@ -204,17 +204,12 @@ function ReservationDialog({value:initial,tables,tablesLoading,tablesError,busy,
             </Select></FormField>
           </div></section>
           <section className="form-section">
-            <div className="reservation-policy-summary" aria-label="Política de reservas del local">
-              <dl className="reservation-policy-snapshot">
-                <div>
-                  <dt><IconTile name="clock" tone="sky" size="sm"/><span>Tolerancia de llegada</span></dt>
-                  <dd>{initial.toleranceMinutes} <small>min</small></dd>
-                </div>
-                <div className={initial.depositEnabled?"is-deposit":"is-no-deposit"}>
-                  <dt><IconTile name="wallet" tone={initial.depositEnabled?"warning":"neutral"} size="sm"/><span>Garantía</span></dt>
-                  <dd>{depositLabel}</dd>
-                </div>
-              </dl>
+            <div className="reservation-policy-summary">
+              {/* Tarjetas con color como el resumen de lotes (2026-12-05); sin garantía queda en gris. */}
+              <SummaryTiles label="Política de reservas del local" items={[
+                {key:"tolerance",label:"Tolerancia de llegada",value:<>{initial.toleranceMinutes} <small>min</small></>,icon:"clock",tone:"sky"},
+                {key:"deposit",label:"Garantía",value:depositLabel,icon:"wallet",tone:initial.depositEnabled?"warning":"neutral"},
+              ]}/>
               <small className="reservation-policy-caption">Política del local</small>
             </div>
             <FormField label="Notas" optional error={errors.notes?.message}><Textarea className="reservation-notes" maxLength={500} rows={2} {...register("notes")} placeholder="Preferencias, ocasión o indicaciones para el equipo"/></FormField>

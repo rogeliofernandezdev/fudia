@@ -43,23 +43,35 @@
   }
 }
 
+/* Pestañas de canal arriba dentro de la tarjeta, como la cabecera de tarjeta de Dinely (2026-12-05):
+   relleno 18 × 22 px sobre la pista gris; los filtros siguen debajo con el mismo margen lateral. */
+.orders-card-tabs{
+  padding:var(--size-18) var(--size-22) 0;
+  background:var(--surface);
+}
+
+/* Esqueleto con la forma de la pista: etiquetas sobre la línea gris, sin cajas. */
 .orders-tabs-skeleton{
   max-width:100%;
-  display:inline-flex;
-  gap:var(--space-1);
-  padding:var(--space-1);
+  display:flex;
+  align-items:center;
+  gap:var(--space-6);
+  min-height:var(--size-44);
+  padding:0 var(--space-4);
   overflow:hidden;
-  border:var(--stroke-1) solid var(--line);
-  border-radius:var(--radius-tile);
-  background:var(--surface);
+  border-bottom:var(--stroke-1) solid var(--line);
 }
 
 .orders-tabs-skeleton .ds-skeleton{
   flex:0 0 auto;
 }
 
+/* `clip` y no `hidden`: recorta las esquinas sin crear un contenedor de desplazamiento,
+   así las pestañas de la tarjeta pueden quedar fijas en móvil. `min-width:0` evita que la tabla
+   (580 px mínimo en móvil) ensanche la página: la tabla se desplaza dentro de su contenedor. */
 .orders-panel{
-  overflow:hidden;
+  min-width:0;
+  overflow:clip;
 }
 
 /* Al cambiar de tab o filtro se conserva la lista anterior atenuada
@@ -74,7 +86,7 @@
   min-height:var(--size-64);
   align-items:center;
   gap:var(--space-2);
-  padding:var(--space-3) var(--space-3-5);
+  padding:var(--space-2-5) var(--size-22) var(--size-18);
 }
 
 .orders-panel .toolbar label{
@@ -1186,6 +1198,15 @@
 
   .orders-panel .toolbar{
     grid-template-columns:1fr;
+    padding:var(--space-2-5) var(--space-4) var(--space-4);
+  }
+
+  /* En móvil las pestañas de la tarjeta quedan fijas bajo la barra superior al desplazar la lista. */
+  .orders-card-tabs{
+    position:sticky;
+    top:var(--size-64);
+    z-index:var(--z-raised);
+    padding:var(--space-3) var(--space-4) 0;
   }
 
   .orders-panel .toolbar label,

@@ -22,26 +22,15 @@
 .prep-breakdown-carry{color:var(--brand-700);font-weight:var(--weight-semibold)}
 .prep-read-only{color:var(--ink-500);font-size:var(--font-size-xs)}
 .prep-row-actions{display:flex;align-items:center;justify-content:center;gap:var(--space-1-5)}
-.prep-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3);padding:var(--space-3-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-50)}
-.prep-preview-item{display:grid;gap:var(--space-1)}
-.prep-preview-item small{color:var(--ink-500);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
-.prep-preview-item strong{color:var(--ink-950);font-size:var(--font-size-base);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums}
-.prep-preview-item.warn strong{color:var(--danger-700)}
-.prep-close-hero{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;padding:var(--space-3-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--cloud-50)}
-.prep-close-hero>div{display:grid;gap:var(--space-0-5)}
-.prep-close-hero strong{color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-bold)}
-.prep-close-hero small{color:var(--ink-500);font-size:var(--font-size-xs)}
-.prep-close-remaining{display:grid;justify-items:end;gap:var(--space-0-5)}
-.prep-close-remaining span{color:var(--ink-500);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
-.prep-close-remaining b{color:var(--primary-700);font-size:var(--font-size-lg);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums}
-.prep-quick-actions{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+/* Cerrar lote: el plato y su fecha identifican el lote; las cifras van en `SummaryTiles`. */
+.prep-close-context{display:grid;gap:var(--space-0-5)}
+.prep-close-context strong{color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-bold)}
+.prep-close-context small{color:var(--ink-500);font-size:var(--font-size-xs)}
 .prep-close-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
-.prep-close-card{display:grid;gap:var(--space-2);padding:var(--space-3);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--surface)}
-.prep-close-card label{display:grid;gap:var(--space-1-5);color:var(--ink-700);font-size:var(--font-size-xs);font-weight:var(--weight-bold)}
-.prep-close-card small{color:var(--ink-500);font-size:var(--font-size-xs);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums}
-.prep-close-card.waste small{color:var(--danger-700);font-weight:var(--weight-semibold)}
-.prep-close-card.staff small{color:var(--indigo-700);font-weight:var(--weight-semibold)}
-.prep-close-card.carry small{color:var(--brand-700);font-weight:var(--weight-semibold)}
+/* Destinos del sobrante como campos normales del formulario (2026-12-05): sin tarjeta ni color propio. */
+.prep-close-field{display:grid;align-content:start;gap:var(--space-1-5)}
+.prep-close-field label{display:grid;gap:var(--space-1-5);color:var(--ink-700);font-size:var(--font-size-xs);font-weight:var(--weight-bold)}
+.prep-close-field small{color:var(--ink-500);font-size:var(--font-size-xs);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums}
 .prep-balance-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap;padding:var(--space-2-5) var(--space-3-5);border-radius:var(--radius-tile);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);border:var(--stroke-1) solid var(--line);background:var(--cloud-50);color:var(--ink-700)}
 .prep-balance-bar.ok{background:var(--brand-50);border-color:var(--brand-200);color:var(--brand-700)}
 .prep-balance-bar.mismatch{background:var(--warning-50);border-color:var(--warning-200);color:var(--warning-800)}
@@ -57,7 +46,7 @@
 }
 @media(width<=680px){
  .prep-kpi-grid{grid-template-columns:1fr}
- .prep-preview,.prep-close-grid{grid-template-columns:1fr}
+ .prep-close-grid{grid-template-columns:1fr}
  .prep-filters{width:100%}
  .prep-date-range{flex:1 1 auto;width:100%}
  .prep-date-range>svg{display:none}

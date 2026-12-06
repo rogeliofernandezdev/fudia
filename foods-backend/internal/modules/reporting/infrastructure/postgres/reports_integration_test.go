@@ -99,7 +99,7 @@ func newReportsFixture(t testing.TB) *reportsFixture {
 	CREATE TEMP TABLE payment_refunds(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,payment_id uuid,amount numeric(18,4),created_at timestamptz);
 	CREATE TEMP TABLE payment_tips(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,order_id uuid,amount numeric(18,4),method text,created_at timestamptz);
 	CREATE TEMP TABLE payment_methods(organization_id uuid,code text,name text,affects_cash boolean);
-	CREATE TEMP TABLE order_items(organization_id uuid,order_id uuid,product_id uuid,name text,qty numeric(18,4),unit_price numeric(18,4));
+	CREATE TEMP TABLE order_items(organization_id uuid,order_id uuid,product_id uuid,name text,qty numeric(18,4),unit_price numeric(18,4),item_type text DEFAULT 'product');
 	CREATE TEMP TABLE products(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,category_id uuid);
 	CREATE TEMP TABLE menu_categories(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,name text);
 	CREATE INDEX ON payments(organization_id,location_id,created_at);
@@ -205,6 +205,20 @@ func TestSalesReportConsolidatesMovementsWithoutChangingFinancialMeaning(t *test
 	}
 	if filtered.Summary.SalesNet != "30.00" || filtered.Summary.PaidOrders != 1 || len(filtered.ByChannel) != 1 {
 		t.Fatalf("counter channel normalization: %+v", filtered)
+	}
+}
+
+func TestProductsReportLeavesOutRetainedReservationDeposits(t *testing.T) {
+	f := newReportsFixture(t)
+	order := f.order(t, "mostrador", "130", "130")
+	f.payment(t, order, "130", "cash", "2026-11-01T08:00:00Z")
+	f.exec(t, `INSERT INTO order_items(organization_id,order_id,name,qty,unit_price,item_type) VALUES($1,$2,'Lomo',1,40,'product'),($1,$2,'Garantía de reserva no utilizada',1,90,'reservation_deposit')`, f.s.OrganizationID, order)
+	products, err := f.repo.ProductsReport(f.ctx, f.s, reportTestMeta())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(products.Products) != 1 || products.Products[0].Name != "Lomo" || products.Summary.TotalRevenue != "40.00" || len(products.Categories) != 1 {
+		t.Fatalf("a retained reservation deposit is not a product: %+v", products)
 	}
 }
 

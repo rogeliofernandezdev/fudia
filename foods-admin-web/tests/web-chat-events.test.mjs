@@ -98,7 +98,12 @@ test("chat en vivo: una conexión por QR, relee por aviso y al reconectar, y rei
   h.sources[0].emit("ready");
   assert.deepEqual(h.states,[true]);
   assert.equal(h.invalidations.length,1,"al conectar se relee el estado");
-  assert.equal(JSON.stringify(h.invalidations[0].filters.queryKey),JSON.stringify(["web-chat",qr]),"solo el chat de este QR");
+  const chatQuery=key=>({queryKey:key});
+  const refreshes=h.invalidations[0].filters.predicate;
+  assert.equal(refreshes(chatQuery(["web-chat",qr])),true,"la conversación de este QR");
+  assert.equal(refreshes(chatQuery(["web-chat-tracking",qr])),true,"y el seguimiento del pedido (solo se relee con su panel abierto)");
+  assert.equal(refreshes(chatQuery(["web-chat",`${qr}-otro`])),false,"nunca el chat de otro QR");
+  assert.equal(refreshes(chatQuery(["web-chat-menu",qr])),false,"la carta no cambia con los mensajes");
   assert.equal(h.invalidations[0].options.cancelRefetch,false);
   h.sources[0].emit("change");h.sources[0].emit("change");
   assert.equal(h.invalidations.length,3);

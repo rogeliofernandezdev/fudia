@@ -75,22 +75,28 @@ test("avisos: Salón y Pedidos abren el detalle del pedido; POS solo cobra la cu
 
 test("avisos: tono por tipo, jerarquía sin leer y aviso emergente",()=>{
  assert.equal(rules.noticeTone("order_ready"),"purple","pedido por entregar usa el morado de su estado");
- assert.equal(rules.noticeTone("bill_requested"),"peach");
- assert.equal(rules.noticeTone("assistance_requested"),"sky");
- assert.equal(rules.noticeTone("stale_account"),"peach");
+ assert.equal(rules.noticeTone("bill_requested"),"warning");
+ assert.equal(rules.noticeTone("assistance_requested"),"info");
+ assert.equal(rules.noticeTone("stale_account"),"warning");
+ assert.equal(rules.noticeTone("reservation_no_show"),"danger","reserva cancelada en rojo, como Cancelada");
+ assert.equal(rules.noticeTone("pay_detected"),"violet");
  assert.equal(rules.noticeHref(routes.pos,{kind:"stale_account",orderId:"o-9"}),"/pos?orderId=o-9","caja cobra la cuenta anterior directamente");
- assert.equal(rules.noticeTone("table_order"),"primary");
+ assert.equal(rules.noticeTone("table_order"),"success","pedido nuevo en verde, como Dinely");
  const items=[{id:"n3",read:false,createdAt:"2026-11-29T12:03:00Z"},{id:"n2",read:true,createdAt:"2026-11-29T12:02:00Z"},{id:"n1",read:false,createdAt:"2026-11-29T12:01:00Z"}];
  assert.deepEqual([...rules.freshNotices(items,rules.rememberNotices([{id:"n1",createdAt:"2026-11-29T12:01:00Z"}]))].map(item=>item.id),["n3"],"solo los nuevos sin leer emergen");
  const bell=read("src/modules/notifications/presentation/notification-bell.tsx");
- assert.match(bell,/tone=\{item\.read\?"neutral":noticeTone\(item\.kind\)\}/,"leído neutro, sin leer con su tono");
+ assert.match(bell,/<span className="notification-icon" data-tone=\{noticeTone\(kind\)\} aria-hidden="true"><Icon name=\{noticeIcons\[kind\]\?\?"bell"\} size=\{16\}\/><\/span>/,"círculo suave de Dinely con icono de 16 px; el tono no cambia al leerlo");
+ assert.match(bell,/\{!item\.read&&<span className="sr-only">Sin leer<\/span>\}/,"sin leer se anuncia aunque no haya punto");
  assert.match(bell,/createPortal\(<section key=\{toast\.notice\.id\} className="notification-toast"/,"el aviso emergente sale de la barra superior");
  assert.match(bell,/if\(!openRef\.current&&popup\.length\)\{/,"no emerge con la campana abierta ni duplica los avisos propios de pagos");
  assert.match(bell,/className="notification-toast-main" onClick=\{\(\)=>choose\(toast\.notice\)\}/,"tocar el aviso abre el detalle como en la lista");
  assert.doesNotMatch(bell,/>Ver<\/Button>/,"sin botón «Ver» redundante");
  assert.match(bell,/navigator\.userActivation\?\.hasBeenActive\)navigator\.vibrate\?\./,"vibra solo tras interacción, sin sonido");
  const css=read("src/modules/notifications/presentation/notification-bell.css");
- assert.match(css,/\.notification-item\[data-read=false\]\{background:var\(--primary-50\)\}/);
+ assert.doesNotMatch(css,/\.notification-item\[data-read=false\]\{/,"filas blancas como el desplegable de Dinely");
+ assert.match(css,/\.notification-popover\{[^}]*width:min\(var\(--size-320\)/,"320 px como Dinely");
+ assert.match(css,/\.notification-list\{[^}]*max-height:var\(--size-340\)/,"lista de 340 px como Dinely");
+ assert.match(css,/\.notification-icon\{[^}]*width:var\(--size-38\);height:var\(--size-38\);border-radius:50%/,"icono en círculo de 38 px");
  assert.match(css,/\.notification-toast\{position:fixed;[^}]*z-index:var\(--z-toast\)/);
  assert.match(css,/\.notification-toast\{position:fixed;top:calc\(var\(--size-64\) \+ var\(--space-3\)\);right:var\(--space-6\)/,"el aviso emerge arriba a la derecha, bajo la barra superior");
  assert.doesNotMatch(css,/\.notification-toast\{[^}]*bottom:/,"el aviso ya no se ancla abajo");
@@ -101,7 +107,7 @@ test("avisos: tono por tipo, jerarquía sin leer y aviso emergente",()=>{
  assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{[^}]*\.notification-toast\{animation:none/);
 });
 
-test("avisos: lista continua, cabecera azul marino y pago como movimiento",()=>{
+test("avisos: desplegable Dinely y pago como movimiento",()=>{
  assert.deepEqual({...rules.noticePaymentSummary({kind:"pay_detected",title:"Pago recibido por Yape",detail:"S/ 1.00 · Rosa Quispe"})},{provider:"yape",wallet:"Yape",amount:"S/ 1.00",title:"Rosa Quispe"},"quien pagó es el título y el monto va aparte");
  assert.deepEqual({...rules.noticePaymentSummary({kind:"pay_detected",title:"Pago recibido por Plin",detail:"S/ 5.50"})},{provider:"plin",wallet:"Plin",amount:"S/ 5.50",title:"Pago recibido"},"sin remitente el título es «Pago recibido»");
  assert.equal(rules.noticePaymentSummary({kind:"order_ready",title:"Mesa 4 · listo para entregar",detail:"Cocina"}),null);
@@ -109,11 +115,11 @@ test("avisos: lista continua, cabecera azul marino y pago como movimiento",()=>{
  assert.doesNotMatch(bell,/notification-head-icon/,"la cabecera no lleva icono antes del título");
  assert.match(bell,/<span className="notification-new">\{unread===1\?"1 nuevo":`\$\{unreadLabel\(unread\)\} nuevos`\}<\/span>/,"la cabecera dice cuántos avisos son nuevos");
  assert.match(bell,/<strong className="notification-amount">\{payment\.amount\}<\/strong>/,"el monto del pago va a la derecha");
- assert.match(bell,/\{origin&&`\$\{origin\} · `\}<time dateTime=\{item\.createdAt\}>/,"«Yape · hace 5 min» bajo el título");
+ assert.match(bell,/\{origin&&<small>\{origin\}<\/small>\}<time dateTime=\{item\.createdAt\}>/,"detalle y antigüedad en líneas propias, como Dinely");
+ assert.doesNotMatch(bell,/notification-close"/,"el desplegable no lleva X, como Dinely");
  const css=read("src/modules/notifications/presentation/notification-bell.css");
- assert.match(css,/\.notification-head\{[^}]*background:var\(--navigation-900\)\}/,"cabecera azul marino como los modales");
- assert.match(css,/\.notification-item\[data-read=false\] \.notification-amount\{color:var\(--primary-600\)\}/,"monto azul mientras no se lee");
- assert.match(css,/\.notification-list li\+li\{border-top:var\(--stroke-1\) solid var\(--line\)\}/,"avisos separados por línea fina, no tarjetas sueltas");
+ assert.match(css,/\.notification-head\{[^}]*border-bottom:var\(--stroke-1\) solid var\(--line\);background:var\(--surface\)\}/,"cabecera blanca con línea inferior, como Dinely");
+ assert.doesNotMatch(css,/\.notification-list li\+li/,"sin líneas entre avisos, como Dinely");
  assert.match(css,/\.notification-list\{[^}]*scrollbar-width:thin/,"barra de desplazamiento fina");
  assert.match(bell,/<PayProviderTag provider=\{payment\.provider\} appearance="circle" decorative\/>/,"Avisos usa el círculo de billetera, no el logotipo");
  const pay=read("src/modules/payment-devices/presentation/payment-devices.css");
@@ -167,16 +173,18 @@ test("campana: consulta periódica y endpoints del contrato",()=>{
  for(const path of ["/v1/admin/notices:","/v1/admin/notices/read:","/v1/admin/notices/{id}/read:"])assert.ok(openapi.includes(path),path);
 });
 
-test("campana: área táctil de 44 px y contador rojo solo en la campana",()=>{
+test("campana: área táctil de 44 px y contador naranja que se invierte al señalarla",()=>{
  const rules=postcss.parse(read("src/modules/notifications/presentation/notification-bell.css"));
  const decls=selector=>{const out={};rules.walkRules(rule=>{if(rule.selector===selector)rule.walkDecls(decl=>{out[decl.prop]=decl.value})});return out};
  assert.equal(decls(".notification-trigger").width,"var(--size-44)");
  assert.equal(decls(".notification-trigger").height,"var(--size-44)");
- assert.equal(decls(".notification-count").background,"var(--danger-600)");
+ assert.equal(decls(".notification-count").background,"var(--primary-600)","número naranja principal con cifra blanca (2026-12-04)");
  assert.equal(decls(".notification-count").color,"var(--surface)");
- assert.equal(decls(".notification-new").background,"var(--danger-600)","«N nuevos» repite el rojo del contador (aprobado 2026-11-21)");
- const danger=[];rules.walkDecls(decl=>{if(decl.value.includes("danger"))danger.push(decl.parent.selector)});
- assert.deepEqual(danger,[".notification-count",".notification-new"],"el rojo se reserva a los avisos sin leer");
+ assert.deepEqual({...decls(".notification-trigger:hover .notification-count")},{background:"var(--surface)",color:"var(--primary-600)"},"al señalar la campana el número pasa a blanco");
+ assert.deepEqual({...decls(".notification-trigger[data-open=true] .notification-count")},{background:"var(--surface)",color:"var(--primary-600)"},"con el desplegable abierto también");
+ assert.equal(decls(".notification-new").color,"var(--danger-500)","«N nuevos» es la píldora suave roja de Dinely");
+ const danger=new Set();rules.walkDecls(decl=>{if(decl.value.includes("danger"))danger.add(decl.parent.selector)});
+ assert.deepEqual([...danger],[".notification-new",".notification-icon[data-tone=danger]",".notification-toast[data-tone=danger] .notification-toast-timer"],"el rojo se reserva a «N nuevos» y a los avisos urgentes o cancelados");
 });
 
 test("avisos: un solo sonido general, la alerta de delivery suena doble y los pagos conservan el suyo",()=>{

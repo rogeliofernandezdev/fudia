@@ -217,6 +217,19 @@ func (a *Catalog) hydratedWrite(ctx context.Context, s scope, p domain.Product) 
 	} // The write already committed; a photo read outage must not invite duplicate creates.
 	return hydrated, nil
 }
+// ProductPhotos publishes readable catalogue photos (menu contracts) for other
+// modules, using the medium variant and the same batched lookup and bounded
+// signing as the catalogue. Products without a photo are left out.
+func (a *Catalog) ProductPhotos(ctx context.Context, s scope, ids []string) (map[string]string, error) {
+	views, err := a.productImageViews(ctx, s, ids, "medium", false)
+	out := make(map[string]string, len(views))
+	for id, view := range views {
+		if view.ImageURL != nil && *view.ImageURL != "" {
+			out[id] = *view.ImageURL
+		}
+	}
+	return out, err
+}
 func (a *Catalog) hydrateProduct(ctx context.Context, s scope, p domain.Product, detail bool) (domain.Product, error) {
 	views, err := a.productImageViews(ctx, s, []string{p.ID}, "medium", detail)
 	if v, ok := views[p.ID]; ok {

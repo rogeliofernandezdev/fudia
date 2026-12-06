@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	menucontracts "github.com/foods-platform/foods-backend/internal/modules/menu/contracts"
 	ordercontracts "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/reporting/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
@@ -40,10 +41,18 @@ type Service struct {
 	reportSlots chan struct{}
 	work        unitofwork.Manager
 	authorizer  Authorizer
+	photos      menucontracts.ProductPhotos
 }
 
 func New(repo Repository, work unitofwork.Manager, authorizer Authorizer) *Service {
 	return &Service{repo: repo, work: work, authorizer: authorizer, reportSlots: make(chan struct{}, 2)}
+}
+
+// WithProductPhotos lets «Lo más vendido» show the catalogue photo of each
+// product («Destacados de hoy»). Without it the dashboard keeps the stored URL.
+func (s *Service) WithProductPhotos(photos menucontracts.ProductPhotos) *Service {
+	s.photos = photos
+	return s
 }
 func (s *Service) Dashboard(ctx context.Context, scope requestscope.Scope, key string) (domain.Dashboard, error) {
 	var out domain.Dashboard
@@ -85,5 +94,33 @@ func (s *Service) Dashboard(ctx context.Context, scope requestscope.Scope, key s
 	if err = tx.Commit(ctx); err != nil {
 		return out, apperror.New(apperror.Unavailable, "dashboard_unavailable", "No pudimos completar el resumen operativo.")
 	}
+	s.attachProductPhotos(ctx, scope, out.TopProducts)
 	return out, nil
+}
+
+// attachProductPhotos signs the best sellers' photos after the snapshot closes:
+// signing is remote I/O and must not hold the read-only transaction. Photos are
+// optional, so a storage outage keeps the stored URL (or none) instead of
+// failing the dashboard.
+func (s *Service) attachProductPhotos(ctx context.Context, scope requestscope.Scope, products []map[string]any) {
+	if s.photos == nil || len(products) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(products))
+	for _, product := range products {
+		if id, ok := product["productId"].(*string); ok && id != nil && *id != "" {
+			ids = append(ids, *id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	photos, _ := s.photos.ProductPhotos(ctx, scope, ids)
+	for _, product := range products {
+		if id, ok := product["productId"].(*string); ok && id != nil {
+			if url, found := photos[*id]; found {
+				product["imageUrl"] = &url
+			}
+		}
+	}
 }

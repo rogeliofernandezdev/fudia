@@ -89,10 +89,9 @@ test("las hojas móviles ocupan el ancho completo, sin tarjetas flotantes",()=>{
   assert.ok(narrow.length>0,`${selector} conserva su variante móvil`);
   for(const rule of narrow)assert.equal(rule.values.width,"100%",`${selector} no deja márgenes propios en móvil`);
  }
- for(const selector of [".expense-editor",".expense-category-editor"]){
-  const base=rulesFor("modules/expenses/presentation/expenses.css",selector).find(rule=>!rule.media);
-  assert.match(base.values.width,/^min\(var\(--size-\d+\),100%\)$/);
- }
+ const base=rulesFor("modules/expenses/presentation/expenses.css",".expense-category-editor").find(rule=>!rule.media);
+ assert.match(base.values.width,/^min\(var\(--size-\d+\),100%\)$/);
+ assert.match(read("modules/expenses/presentation/expenses-page.tsx"),/<Modal title="Nuevo gasto" size="md"/,"Nuevo gasto usa el ancho y la hoja móvil del Modal compartido");
  for(const file of ["modules/operations/orders/presentation/manual-order.css","modules/customers/presentation/customers.css","modules/identity/presentation/users-roles.css","modules/identity/presentation/role-editor.css","modules/identity/presentation/roles-table.css","modules/supply/purchases/presentation/purchases.css","modules/platform/presentation/platform-global-settings.css","modules/expenses/presentation/expenses.css"]){
   assert.doesNotMatch(read(file),/width:calc\(100vw - var\(--size-(8|16|20|24|28)\)\)/,`${file} usa el ancho de la hoja compartida`);
  }

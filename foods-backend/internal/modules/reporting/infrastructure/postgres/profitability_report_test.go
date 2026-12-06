@@ -7,7 +7,7 @@ import (
 
 func profitFixture(t *testing.T) *reportsFixture {
 	f := newReportsFixture(t)
-	f.exec(t, `ALTER TABLE order_items ADD COLUMN id uuid DEFAULT gen_random_uuid(), ADD COLUMN item_type text DEFAULT 'product', ADD COLUMN created_at timestamptz DEFAULT '2026-10-01T12:00:00Z';
+	f.exec(t, `ALTER TABLE order_items ADD COLUMN id uuid DEFAULT gen_random_uuid(), ADD COLUMN created_at timestamptz DEFAULT '2026-10-01T12:00:00Z';
  CREATE TEMP TABLE order_item_cost_snapshots(order_item_id uuid,organization_id uuid,location_id uuid,category_name text,total_cost numeric);
  CREATE TEMP TABLE kitchen_batches(organization_id uuid,location_id uuid,status text,closed_at timestamptz,waste_portions int,staff_portions int,unit_cost numeric);`)
 	return f

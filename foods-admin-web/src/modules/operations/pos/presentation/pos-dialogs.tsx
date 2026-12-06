@@ -23,6 +23,9 @@ const digitalTones:IconTileTone[]=["peach","digital","sky","teal","rose"];
  * Color de identidad de cada medio, sin depender de su nombre: el efectivo es verde y los
  * demás reciben un tono distinto según su orden en el catálogo del API.
  */
+/** Iniciales del mozo para el avatar del resumen: «Rosmeri Dias» → «RD». */
+function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join("").toUpperCase()}
+
 export function paymentMethodTones(methods:PaymentMethodOption[]){
   let digital=0;
   return Object.fromEntries(methods.map(method=>[method.code,method.affectsCash?"brand":digitalTones[digital++%digitalTones.length]])) as Record<string,IconTileTone>;
@@ -103,11 +106,9 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
             <strong>{formatMoney(adjusted?collected:remaining)}</strong>
             {facts.map(fact=><small key={fact}>{fact}</small>)}
           </div>
-          {selected?.affectsCash&&!covered&&<div className={"pos-checkout-result"+result.tone} role="status" aria-live="polite"><span>{result.label}</span><strong>{result.value}</strong></div>}
-          {(order.waiterName||shiftOptions.length<=1)&&<div className="pos-checkout-meta">
-            {order.waiterName&&<p><Icon name="user" size={16}/><span><span className="pos-checkout-meta-label">Atendió: </span><b>{order.waiterName}</b></span></p>}
-            {shiftOptions.length<=1&&<p className="shift"><Icon name="register" size={16}/><span><span className="pos-checkout-meta-label">Caja: </span><b>{shiftName}</b></span></p>}
-          </div>}
+          {selected?.affectsCash&&!covered&&<p className={"pos-checkout-row pos-checkout-result"+result.tone} role="status" aria-live="polite"><span>{result.label}</span><strong>{result.value}</strong></p>}
+          {shiftOptions.length<=1&&<p className="pos-checkout-row pos-checkout-shift"><span>Caja</span><b><span>{shiftName}</span></b></p>}
+          {order.waiterName&&<p className="pos-checkout-row pos-checkout-person"><span>Atendió</span><b><span className="pos-checkout-avatar" aria-hidden="true">{initials(order.waiterName)}</span><span>{order.waiterName}</span></b></p>}
         </aside>
         <div className="pos-checkout-main">
           {usable.length>0&&<div className="pos-deposit">
@@ -119,7 +120,8 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
             {depositOn&&usable.length>1&&<FormField label="Garantía de la reserva"><Select value={depositId} disabled={busy} onChange={event=>chooseDeposit(true,event.target.value)}>{usable.map(item=><option key={item.paymentId} value={item.paymentId}>{[item.customerName,formatMoney(Number(item.amount)),item.tableName].filter(Boolean).join(" · ")}</option>)}</Select></FormField>}
           </div>}
           {shiftOptions.length>1&&<FormField label="Caja para este cobro"><Select value={selectedShiftId} disabled={busy} onChange={event=>selectShift?.(event.target.value)} required><option value="">Selecciona una caja abierta</option>{shiftOptions.map(option=><option key={option.id} value={option.id}>{option.cashRegisterName} · {option.openedByName}</option>)}</Select></FormField>}
-          {!covered&&<><FormSection icon="payment" tone="brand" title="Medio de pago" bare>
+          {!covered&&<><div className="pos-checkout-group">
+          <p className="pos-checkout-label" aria-hidden="true">Medio de pago</p>
           <fieldset className="pos-methods">
             <legend className="sr-only">Medio de pago</legend>
             {methods.map(option=><label className={"pos-method"+(method===option.code?" active":"")} key={option.code}>
@@ -130,17 +132,15 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
             </label>)}
             {errors.method?.message&&<small className="field-error">{errors.method.message}</small>}
           </fieldset>
-          </FormSection>
-          {selected?.affectsCash&&<FormSection icon="cash" title="Efectivo recibido" bare>
-            <div className="pos-tender-entry">
-              <FormField label="Monto entregado por el cliente" error={errors.receivedAmount?.message}>
+          </div>
+          {selected?.affectsCash&&<div className="pos-tender-entry">
+              <FormField label="Efectivo recibido" error={errors.receivedAmount?.message}>
                 <MoneyInput symbol={currency.symbol} position={currency.position} {...register("receivedAmount")} aria-invalid={Boolean(errors.receivedAmount)} placeholder={(0).toFixed(decimals)}/>
               </FormField>
               {suggestions.length>0&&<div className="pos-tender" role="group" aria-label="Montos rápidos de efectivo">
                 {suggestions.map((value,index)=><button key={value} type="button" className={"pos-tender-option"+(tendered===value?" active":"")} aria-pressed={tendered===value} onClick={()=>setTender(value.toFixed(decimals))} disabled={busy}>{index===0?"Exacto":formatMoney(value)}</button>)}
               </div>}
-            </div>
-          </FormSection>}
+          </div>}
           {selected&&!selected.affectsCash&&<FormField label="Número de operación" error={errors.reference?.message}>
             <Input icon="invoice" maxLength={120} {...register("reference")} placeholder="Ej. 356723774"/>
           </FormField>}

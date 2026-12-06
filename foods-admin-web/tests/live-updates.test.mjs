@@ -142,3 +142,85 @@ test("en vivo: mesas y pedidos se sincronizan sin conexiones por fila (FE-06)",(
     assert.doesNotMatch(read(`src/modules/operations/${file}`),/new EventSource/,`${file} usa el canal único del layout`);
   }
 });
+
+test("en vivo: peticiones mínimas — al conectar no relee lo recién cargado y agrupa los avisos de consultas pesadas",()=>{
+  const live=compile("src/shared/live/live-state.ts");
+  const now=Date.now();
+  const at=(age,meta={live:["orders"]},hash="q")=>({meta,queryHash:hash,queryKey:[hash],state:{dataUpdatedAt:age===undefined?0:now-age}});
+  assert.equal(live.needsLiveResync(at(2000),now),false,"un dato de 2 s no se pide dos veces al abrir la página");
+  assert.equal(live.needsLiveResync(at(live.LIVE_RESYNC_GRACE_MS),now),true);
+  assert.equal(live.needsLiveResync(at(undefined),now),true,"sin dato se lee");
+  const heavy={live:["orders"],liveThrottle:15000};
+  assert.equal(live.liveThrottleWait(at(5000,heavy),now),10000);
+  assert.equal(live.liveThrottleWait(at(20000,heavy),now),0);
+  assert.equal(live.liveThrottleWait(at(1000),now),0,"sin liveThrottle relee al momento");
+
+  const sources=[];
+  class FakeEventSource{constructor(url){this.url=url;this.readyState=0;this.listeners={};sources.push(this)}addEventListener(type,handler){this.listeners[type]=handler}close(){this.readyState=2}emit(type,data){this.listeners[type]?.({data})}}
+  const queries=[at(2000,{live:["orders"]},"fresh"),at(60000,{live:["orders"]},"old"),at(3000,heavy,"dashboard")];
+  const refetched=[];
+  const client={invalidateQueries:(filters)=>{if(filters.predicate)queries.filter(filters.predicate).forEach(q=>refetched.push(q.queryHash));else refetched.push(filters.queryKey[0])}};
+  const timers=[];
+  const globals={EventSource:FakeEventSource,setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},Object,String,Map};
+  const stream=compile("src/shared/live/event-stream.ts",{},globals);
+  const {LiveUpdates}=compile("src/shared/live/live-updates.tsx",{
+    react:{useEffect:effect=>{effect()}},
+    "@tanstack/react-query":{useQueryClient:()=>client},
+    "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})},
+    "./live-state":live,"./event-stream":stream,
+  },globals);
+  LiveUpdates();
+  sources[0].emit("ready","{}");
+  assert.deepEqual(refetched,["old"],"al conectar solo se relee lo que tiene más de 15 s");
+  refetched.length=0;
+  const before=timers.length;
+  sources[0].emit("change",'{"topics":["orders"]}');
+  sources[0].emit("change",'{"topics":["orders"]}');
+  sources[0].emit("change",'{"topics":["orders"]}');
+  assert.deepEqual(refetched,["fresh","old","fresh","old","fresh","old"],"las consultas livianas se releen al momento");
+  const pending=timers.slice(before);
+  assert.equal(pending.length,1,"tres avisos dejan una sola relectura pendiente del resumen");
+  assert.ok(pending[0].ms>0&&pending[0].ms<=12000,"espera lo que le falta al dato de 3 s para cumplir 15 s");
+  pending[0].fn();
+  assert.deepEqual(refetched.slice(-1),["dashboard"]);
+});
+
+test("en vivo: con la pestaña oculta los avisos solo marcan (salvo las alertas con sonido) y al volver se relee una vez",()=>{
+  const live=compile("src/shared/live/live-state.ts");
+  const now=Date.now();
+  const sources=[];
+  class FakeEventSource{constructor(url){this.url=url;this.readyState=0;this.listeners={};sources.push(this)}addEventListener(type,handler){this.listeners[type]=handler}close(){this.readyState=2}emit(type,data){this.listeners[type]?.({data})}}
+  const doc={hidden:false,listeners:{},addEventListener(type,fn){this.listeners[type]=fn},removeEventListener(type){delete this.listeners[type]}};
+  const queries=[{meta:{live:["orders"],liveThrottle:15000},queryHash:"dashboard",queryKey:["dashboard"],state:{dataUpdatedAt:now-1000,isInvalidated:false}},{meta:{live:["orders"]},queryHash:"orders",queryKey:["orders"],state:{dataUpdatedAt:now-60000,isInvalidated:false}},{meta:{live:["notices","orders"],liveWhileHidden:true},queryHash:"bell",queryKey:["bell"],state:{dataUpdatedAt:now-60000,isInvalidated:false}}];
+  const calls=[];
+  const client={invalidateQueries:filters=>{const hit=filters.predicate?queries.filter(filters.predicate):queries.filter(q=>q.queryKey[0]===filters.queryKey[0]);if((filters.refetchType??"active")==="none")hit.forEach(q=>{q.state.isInvalidated=true});calls.push({type:filters.refetchType??"active",hit:hit.map(q=>q.queryHash)})}};
+  const timers=[];
+  const globals={EventSource:FakeEventSource,document:doc,setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},Object,String,Map};
+  const stream=compile("src/shared/live/event-stream.ts",{},globals);
+  let cleanup;
+  const {LiveUpdates}=compile("src/shared/live/live-updates.tsx",{
+    react:{useEffect:effect=>{cleanup=effect()}},
+    "@tanstack/react-query":{useQueryClient:()=>client},
+    "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})},
+    "./live-state":live,"./event-stream":stream,
+  },globals);
+  LiveUpdates();
+  sources[0].emit("ready","{}");
+  calls.length=0;
+  doc.hidden=true;
+  const before=timers.length;
+  sources[0].emit("change",'{"topics":["orders"]}');
+  sources[0].emit("change",'{"topics":["orders"]}');
+  assert.deepEqual(calls.map(call=>call.type),["none","active","none","active"]);
+  assert.deepEqual(calls[0].hit,["dashboard","orders"],"oculta: las pantallas solo se marcan como desactualizadas");
+  assert.deepEqual(calls[1].hit,["bell"],"la campana se relee aunque la pestaña esté oculta: el pedido nuevo suena");
+  assert.equal(timers.length,before,"oculta no deja relecturas programadas");
+  calls.length=0;
+  doc.listeners.visibilitychange();
+  assert.equal(calls.length,0,"seguir oculta no relee");
+  doc.hidden=false;
+  doc.listeners.visibilitychange();
+  assert.deepEqual(calls,[{type:"active",hit:["dashboard","orders"]}],"al volver, una sola relectura de lo marcado");
+  cleanup();
+  assert.equal(doc.listeners.visibilitychange,undefined,"al cerrar sesión se quita el oyente");
+});

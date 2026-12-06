@@ -15,7 +15,7 @@ function compile(file,resolve,extra=""){
 }
 const regional=compile("src/shared/i18n/regional-format.ts",require);
 const orderMeta=compile("src/modules/operations/orders/presentation/order-meta.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
-const resolve=name=>name==="@/modules/operations/pos"?{getPOSCollectionAccess:async()=>({shift:null}),refundPayment:async()=>{}}:name==="../domain/sales-periods"?compile("src/modules/sales/domain/sales-periods.ts",require):name==="@/modules/operations/orders"?{lineServiceState:orderMeta.lineServiceState}:name==="react"?{...require("react"),useState:value=>[value,()=>{}]}:name==="@/design-system"?{DetailHero:"DetailHero",DetailContact:"DetailContact",DetailFacts:"DetailFacts",DetailTimeline:"DetailTimeline",Tabs:"Tabs",Skeleton:"Skeleton",ModalHeader:"ModalHeader",ModalFooter:"ModalFooter",ModalWorkspace:"ModalWorkspace",ModalItemList:"ModalItemList",Icon:"Icon",IconTile:"IconTile",Button:"Button",Input:"Input",FormField:"FormField",Status:"Status",RowActionButton:"RowActionButton",SearchField:"SearchField",EmptyState:"EmptyState",ErrorState:"ErrorState",DataTable:"DataTable"}:name==="@/design-system/dialog"?{Dialog:"Dialog"}:name.startsWith("@/")||name.startsWith(".")?{}:require(name);
+const resolve=name=>name==="@/modules/operations/pos"?{getPOSCollectionAccess:async()=>({shift:null}),refundPayment:async()=>{}}:name==="../domain/sales-periods"?compile("src/modules/sales/domain/sales-periods.ts",require):name==="@/modules/operations/orders"?{lineServiceState:orderMeta.lineServiceState}:name==="react"?{...require("react"),useState:value=>[value,()=>{}]}:name==="@/design-system"?{DetailHero:"DetailHero",DetailContact:"DetailContact",DetailFacts:"DetailFacts",DetailTimeline:"DetailTimeline",Tabs:"Tabs",Skeleton:"Skeleton",Tag:"Tag",StatCard:"StatCard",ModalHeader:"ModalHeader",ModalFooter:"ModalFooter",ModalWorkspace:"ModalWorkspace",ModalItemList:"ModalItemList",Icon:"Icon",IconTile:"IconTile",Button:"Button",Input:"Input",FormField:"FormField",Status:"Status",RowActionButton:"RowActionButton",SearchField:"SearchField",EmptyState:"EmptyState",ErrorState:"ErrorState",DataTable:"DataTable"}:name==="@/design-system/dialog"?{Dialog:"Dialog"}:name.startsWith("@/")||name.startsWith(".")?{}:require(name);
 const {SaleDetailDialog}=compile("src/modules/sales/presentation/sale-detail-dialog.tsx",resolve);
 const data={order:{id:"sale-1",code:"PED-TEST",channel:"salon",status:"entregado",customerName:"Familia Pérez",tableName:"Mesa 5",subtotal:"50",deliveryFee:"5",total:"55",createdAt:"2026-10-06T14:30:00+00",notes:"Sin sal",items:[{id:"item-1",name:"Menú criollo",qty:"2",unitPrice:"25",note:"Sin hielo",selections:[{groupName:"Segundo",name:"Lomo saltado"}],modifiers:[{groupName:"Extras",name:"Ensalada"}]}]},paidAmount:"55",remainingAmount:"0",paymentStatus:"paid",payments:[{id:"pay-1",method:"custom",methodName:"Convenio empresa",amount:"65",refundedAmount:"10",netAmount:"55",reference:"REF-1",cashRegisterName:"Caja principal",createdByName:"Ana",createdAt:"2026-10-06T15:00:00+00"}]};
 const money=value=>`MON ${Number(value).toFixed(2)}`;
@@ -61,9 +61,15 @@ test("una sola tabla permite abrir cada venta sin duplicar acciones",()=>{
  assert.deepEqual(selected,["sale-1"]);
  assert.ok(rendered.some(node=>node.type==="th"&&node.props.children==="Acciones"));
  assert.ok(rendered.some(node=>node.type==="DataTable"));
- const rowIcon=rendered.find(node=>node.type==="span"&&node.props.className==="row-icon");
- assert.ok(rowIcon,"la columna Pedido usa el tile estándar row-icon");
- assert.equal(rowIcon.props.children.props.name,"receipt");assert.equal(rowIcon.props.children.props.size,18);
+ // Opción A (2026-12-05): cuadrito con la inicial de la mesa o del cliente, sin icono repetido en Pedido.
+ const avatar=rendered.find(node=>node.type==="span"&&node.props.className?.startsWith?.("sales-avatar"));
+ assert.equal(avatar.props.className,"sales-avatar is-table");assert.equal(avatar.props.children,"5","«Mesa 5» muestra su número");
+ const customer=nodes(SalesResults({items:[{...data.order,tableName:"",customerName:"ana"}],money,date,view:()=>{}})).find(node=>node.type==="span"&&node.props.className?.startsWith?.("sales-avatar"));
+ assert.equal(customer.props.className,"sales-avatar");assert.equal(customer.props.children,"A");
+ assert.equal(rendered.some(node=>node.props?.className==="row-icon"),false);
+ assert.equal(rendered.some(node=>node.type==="Status"),false,"sin columna Estado: toda venta está pagada");
+ const order=rendered.find(node=>node.type==="span"&&node.props.className==="sales-order");
+ assert.equal(nodes(order).find(node=>node.type==="time").props.children,date(data.order.createdAt),"la fecha va bajo el código del pedido");
  assert.equal(rendered.some(node=>node.props.className==="management-cards sales-cards"),false);
 });
 
@@ -72,19 +78,19 @@ test("Ventas muestra medios reales y pagos divididos una vez por fila",()=>{
  const sale={...data.order,paymentMethods:["Efectivo","Convenio empresa"]};
  const view=nodes(SalesResults({items:[sale],money,date,view:()=>{}}));
  const headers=view.filter(node=>node.type==="th").map(node=>node.props.children);
- assert.ok(headers.includes("Medio de pago"));assert.equal(headers.length,8);
- assert.equal(view.filter(node=>node.type==="td").length,8);
- assert.equal(view.filter(node=>node.props.children==="Efectivo · Convenio empresa").length,1);
+ assert.deepEqual(Array.from(headers),["Pedido","Cliente / mesa","Canal","Medio de pago","Total","Acciones"]);
+ assert.equal(view.filter(node=>node.type==="td").length,6);
+ assert.deepEqual(Array.from(view.filter(node=>node.type==="Tag"),node=>node.props.children),["Efectivo","Convenio empresa"],"cada medio es una etiqueta gris Tag");
  assert.equal(view.some(node=>node.type==="dt"&&node.props.children==="Medio de pago"),false);
  const single=nodes(SalesResults({items:[{...sale,paymentMethods:["Convenio empresa"]}],money,date,view:()=>{}}));
- assert.equal(single.filter(node=>node.props.children==="Convenio empresa").length,1);
+ assert.equal(single.filter(node=>node.type==="Tag"&&node.props.children==="Convenio empresa").length,1);
  for(const paymentMethods of [[],undefined]){
   const empty=nodes(SalesResults({items:[{...sale,paymentMethods}],money,date,view:()=>{}}));
   assert.equal(empty.filter(node=>node.props.children==="—").length,1);
  }
  const skeleton=nodes(SalesTableSkeleton());
  assert.deepEqual(skeleton.filter(node=>node.type==="th").map(node=>node.props.children),headers);
- assert.equal(skeleton.filter(node=>node.type==="td").length,6*8);
+ assert.equal(skeleton.filter(node=>node.type==="td").length,6*6);
  assert.equal(skeleton.filter(node=>node.props.className==="sales-card-methods").length,0);
 });
 
@@ -111,46 +117,28 @@ test("Ventas envía fechas independientes sin perder búsqueda ni paginación",a
 });
 
 test("filtros de Ventas usan controles homologados y límites visibles",()=>{
- const {SalesFilters,SalesPeriods}=compile("src/modules/sales/presentation/sales-page.tsx",resolve,"\nexport {SalesFilters,SalesPeriods};\n");
- const changes=[];const callbacks={search:value=>changes.push(["q",value]),start:value=>changes.push(["from",value]),end:value=>changes.push(["to",value]),clear:()=>changes.push(["clear"])};
- const view=nodes(SalesFilters({q:"Mesa",period:"custom",from:"2026-10-01",to:"2026-10-07",invalidRange:false,...callbacks}));
- assert.deepEqual(Array.from(view.filter(node=>node.type==="FormField"),node=>node.props.label),["Desde","Hasta"],"el buscador no lleva etiqueta visible");
- // Los periodos viven fuera de los filtros para quedar fijos en móvil.
- assert.equal(view.some(node=>node.type==="button"&&node.props.role==="radio"),false);
- const periods=nodes(SalesPeriods({period:"custom",choose:value=>changes.push(["period",value])})).filter(node=>node.type==="button"&&node.props.role==="radio");
- const periodLabel=node=>[node.props.children].flat().at(-1);
- assert.deepEqual(Array.from(periods,periodLabel),["Hoy","Esta semana","Este mes","Mes anterior","Personalizado"]);
- const chosen=periods.find(node=>node.props["aria-checked"]);
- assert.equal(periodLabel(chosen),"Personalizado");
- assert.equal(chosen.props.children[0].props.className,"filter-pill-check","el chip elegido lleva el check del estándar de filtros");
- assert.ok(periods.every(node=>node.props.className==="filter-pill"),"los periodos usan la píldora de filtro compartida");
- assert.equal(periods.filter(node=>node.props.children[0]).length,1);
- const inputs=view.filter(node=>node.type==="Input");const searchField=view.find(node=>node.type==="SearchField");
- assert.equal(searchField.props.value,"Mesa");assert.equal(searchField.props.className,"sales-search");assert.equal(searchField.props.placeholder,"Buscar pedido, cliente o mesa…");
+ const {SalesDateFilters}=compile("src/modules/sales/presentation/sales-page.tsx",resolve,"\nexport {SalesDateFilters};\n");
+ const changes=[];const callbacks={start:value=>changes.push(["from",value]),end:value=>changes.push(["to",value]),clear:()=>changes.push(["clear"])};
+ const view=nodes(SalesDateFilters({from:"2026-10-01",to:"2026-10-07",invalidRange:false,...callbacks}));
+ assert.deepEqual(Array.from(view.filter(node=>node.type==="FormField"),node=>node.props.label),["Desde","Hasta"]);
+ const inputs=view.filter(node=>node.type==="Input");
  assert.equal(inputs[0].props.type,"date");assert.equal(inputs[0].props.max,"2026-10-07");assert.equal(inputs[1].props.min,"2026-10-01");
- searchField.props.onChange({target:{value:"Ana"}});inputs[0].props.onChange({target:{value:"2026-10-02"}});inputs[1].props.onChange({target:{value:"2026-10-06"}});
- view.find(node=>node.type==="Button").props.onClick();periods[1].props.onClick();
- assert.deepEqual(changes,[["q","Ana"],["from","2026-10-02"],["to","2026-10-06"],["clear"],["period","week"]]);
- const invalid=nodes(SalesFilters({q:"",period:"custom",from:"2026-10-07",to:"2026-10-01",invalidRange:true,...callbacks}));
+ inputs[0].props.onChange({target:{value:"2026-10-02"}});inputs[1].props.onChange({target:{value:"2026-10-06"}});
+ view.find(node=>node.type==="Button").props.onClick();
+ assert.deepEqual(changes,[["from","2026-10-02"],["to","2026-10-06"],["clear"]]);
+ const invalid=nodes(SalesDateFilters({from:"2026-10-07",to:"2026-10-01",invalidRange:true,...callbacks}));
  assert.match(invalid.find(node=>node.type==="FormField"&&node.props.label==="Hasta").props.error,/no puede ser anterior/);
- const empty=nodes(SalesFilters({q:"Mesa",period:"custom",from:"2026-10-01",to:"",invalidRange:false,...callbacks}));
+ const empty=nodes(SalesDateFilters({from:"2026-10-01",to:"",invalidRange:false,...callbacks}));
  assert.equal(empty.find(node=>node.type==="FormField"&&node.props.label==="Hasta").props.help,"Vacío: hasta hoy");
- const preset=nodes(SalesFilters({q:"",period:"today",from:"2026-10-07",to:"2026-10-07",invalidRange:false,...callbacks}));
- assert.equal(preset.some(node=>node.type==="Button"),false,"«Limpiar fechas» solo en Personalizado");
- assert.deepEqual(Array.from(preset.filter(node=>node.type==="FormField"),node=>node.props.label),[],"Desde y Hasta solo aparecen en Personalizado");
- assert.equal(preset.find(node=>node.props?.className?.startsWith?.("sales-filters")).props.className,"sales-filters");
+ const blank=nodes(SalesDateFilters({from:"",to:"",invalidRange:false,...callbacks}));
+ assert.equal(blank.some(node=>node.type==="Button"),false,"«Limpiar fechas» solo con alguna fecha");
+ const source=read("src/modules/sales/presentation/sales-page.tsx");
+ assert.match(source,/\{period==="custom"&&<SalesDateFilters /,"Desde y Hasta solo aparecen en Personalizado");
+ assert.match(source,/<SearchField className="sales-search" value=\{q\}.*?placeholder="Buscar pedido, cliente o mesa…"/,"el buscador usa SearchField homologado, sin etiqueta visible");
  const css=read("src/modules/sales/presentation/sales.css");
  assert.equal(css.includes(".sales-search-control"),false,"el buscador usa SearchField homologado");
- assert.doesNotMatch(css,/\.sales-period[{.:]/,"sin estilos locales de píldora: el periodo usa filter-pill");
- const pill=read("src/design-system/styles/filter-pill.css");
- assert.match(pill,/\.filter-pill\{[^}]*border:var\(--stroke-1\) solid var\(--primary-300\);[^}]*background:var\(--surface\);color:var\(--primary-700\)/,"píldoras sin fondo, con contorno de la paleta");
- assert.match(pill,/\.filter-pill:is\(\[aria-pressed=true\],\[aria-checked=true\]\)\{border-color:var\(--primary-600\);box-shadow:var\(--ring-outline-primary\)\}/,"la elegida se ve como el hover, sin fondo");
- assert.match(pill,/\.filter-pill:not\(\[aria-pressed=true\]\):not\(\[aria-checked=true\]\):hover\{border-color:var\(--primary-600\);box-shadow:var\(--ring-outline-primary\)\}/);
- assert.match(read("src/app/layout.tsx"),/import "@\/design-system\/styles\/filter-pill\.css";/,"la píldora se registra una vez en el layout");
- const kitchen=read("src/modules/operations/kitchen/presentation/kitchen-board.tsx");
- assert.match(kitchen,/className="filter-pill" aria-pressed=\{channel===option\.value\}/,"el origen en Cocina usa la misma píldora que Ventas");
- assert.match(kitchen,/<span className="filter-pill-check" aria-hidden="true">/);
- assert.doesNotMatch(kitchen,/className="cmd-chip"/);
+ assert.match(css,/\.sales-card-head\{display:flex;align-items:stretch;[^}]*padding:0 var\(--size-22\)/,"pestañas y buscador encabezan la tarjeta con el relleno lateral de Dinely");
+ assert.match(css,/\.sales-search\{[^}]*align-self:center;[^}]*margin-block:var\(--size-18\)/,"el buscador deja 18 px arriba y abajo y comparte eje con el texto de las pestañas");
  assert.match(css,/@media\(max-width:600px\)\{[\s\S]*?\.sales-filters\{grid-template-columns:minmax\(0,1fr\)/);
 });
 
@@ -362,39 +350,33 @@ test("Ventas abre en Hoy con la fecha del local y muestra el total de todo el fi
  const view=nodes(SalesPage());
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Pacific/Kiritimati",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  assert.deepEqual(Array.from(queries[0].queryKey).slice(2,4),[today,today],"Hoy usa la fecha del local, no la del navegador");
- const summary=view.find(node=>node.props?.className==="sales-period-summary");
- assert.ok(summary,"franja de total del periodo");
- const text=JSON.stringify(summary.props.children);
- assert.ok(text.includes("Ventas de hoy"));assert.ok(text.includes("MON 150.00"));assert.ok(text.includes("4 ventas"));assert.ok(text.includes("MON 37.50"),"ticket promedio = total / ventas");
+ const stats=view.filter(node=>node.type==="StatCard");
+ assert.deepEqual(stats.map(node=>[node.props.label,node.props.value]),[["Ventas de hoy","MON 150.00"],["Pedidos cobrados","4"],["Promedio por pedido","MON 37.50"]],"indicadores de todo el filtro; promedio = total / pedidos");
+ const tabs=view.find(node=>node.type==="Tabs");
+ assert.deepEqual(Array.from(tabs.props.items,item=>item.label),["Hoy","Esta semana","Este mes","Mes anterior","Personalizado"]);
+ assert.equal(tabs.props.value,"today");assert.equal(tabs.props.label,"Periodo de ventas");
+ changes.length=0;tabs.props.onChange("week");
+ assert.deepEqual(changes,[[7,"week"],[1,1]],"elegir un periodo rápido vuelve a la primera página");
 });
 
 test("el resumen no inventa un promedio sin ventas ni muestra cifras mientras carga o falla",()=>{
- const {SalesPeriodSummary}=compile("src/modules/sales/presentation/sales-page.tsx",resolve,"\nexport {SalesPeriodSummary};\n");
- const props={period:"today",range:{from:"2026-11-06",to:"2026-11-06"},loading:false,error:false,count:0,amount:"0",money,day:value=>value};
- const empty=nodes(SalesPeriodSummary(props));
- const figures=empty.filter(node=>node.type==="strong").map(node=>node.props.children);
- assert.deepEqual(Array.from(figures),["MON 0.00"]);
- assert.equal(empty.some(node=>node.type==="b"),false,"sin pedidos no se inventa un promedio");
- const loading=nodes(SalesPeriodSummary({...props,loading:true}));
- assert.equal(loading.filter(node=>node.props.className==="sales-summary-skeleton").length,1);
- assert.equal(loading.some(node=>node.type==="strong"),false);
- assert.equal(SalesPeriodSummary({...props,error:true}),null);
- assert.equal(SalesPeriodSummary({...props,amount:undefined}),null);
+ const {SalesStats}=compile("src/modules/sales/presentation/sales-page.tsx",resolve,"\nexport {SalesStats};\n");
+ const props={period:"today",range:{from:"2026-11-06",to:"2026-11-06"},loading:false,unavailable:false,count:0,amount:"0",money,day:value=>value};
+ const values=view=>nodes(view).filter(node=>node.type==="StatCard").map(node=>node.props.value);
+ assert.deepEqual(values(SalesStats(props)),["MON 0.00","0","—"],"sin pedidos no se inventa un promedio");
+ assert.ok(values(SalesStats({...props,loading:true})).every(value=>value.type==="Skeleton"),"mientras carga, skeleton en cada cifra");
+ assert.deepEqual(values(SalesStats({...props,unavailable:true})),["—","—","—"]);
+ assert.deepEqual(values(SalesStats({...props,amount:undefined})),["—","—","—"]);
+ const custom=nodes(SalesStats({...props,period:"custom",range:{from:"2026-11-01",to:"2026-11-06"}})).find(node=>node.type==="StatCard");
+ assert.equal(custom.props.label,"Ventas del periodo");assert.equal(custom.props.meta,"Del 2026-11-01 al 2026-11-06");
 });
 
 test("los periodos se recorren con flechas, Home y End sin agregar cinco paradas de Tab",()=>{
- const {SalesPeriods}=compile("src/modules/sales/presentation/sales-page.tsx",resolve,"\nexport {SalesPeriods};\n");
- const changes=[],focus=[];
- const buttons=nodes(SalesPeriods({period:"today",choose:value=>changes.push(value)})).filter(node=>node.type==="button");
- assert.deepEqual(Array.from(buttons,node=>node.props.tabIndex),[0,-1,-1,-1,-1]);
- const event=key=>({key,preventDefault(){},currentTarget:{parentElement:{querySelectorAll:()=>buttons.map((_,index)=>({focus:()=>focus.push(index)}))}}});
- buttons[0].props.onKeyDown(event("ArrowLeft"));
- buttons[4].props.onKeyDown(event("ArrowRight"));
- buttons[2].props.onKeyDown(event("Home"));
- buttons[0].props.onKeyDown(event("End"));
- buttons[0].props.onKeyDown(event("Tab"));
- assert.deepEqual(changes,["custom","today","today","custom"]);
- assert.deepEqual(focus,[4,0,0,4]);
+ // Las pestañas compartidas aportan el foco itinerante y las flechas/Inicio/Fin.
+ assert.match(read("src/modules/sales/presentation/sales-page.tsx"),/<Tabs items=\{periodTabs\} value=\{period\} label="Periodo de ventas"/);
+ const tabs=read("src/design-system/tabs.tsx");
+ assert.match(tabs,/tabIndex=\{selected\?0:-1\}/);
+ for(const key of ["ArrowRight","ArrowLeft","Home","End"])assert.ok(tabs.includes(`"${key}"`),key);
 });
 
 test("Ventas permite devolver un pago mientras el pedido siga abierto y lo oculta al cerrarse",()=>{

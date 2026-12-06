@@ -42,12 +42,61 @@ type reportRepo struct {
 	ctx     context.Context
 	visible bool
 	err     error
+	top     []map[string]any
 }
 
 func (r *reportRepo) Dashboard(ctx context.Context, s requestscope.Scope, period domain.DashboardPeriod, visible bool, labels map[string]string) (domain.Dashboard, error) {
 	r.ctx = ctx
 	r.visible = visible
-	return domain.Dashboard{}, r.err
+	return domain.Dashboard{TopProducts: r.top}, r.err
+}
+
+type reportPhotos struct {
+	ids       []string
+	committed bool
+	tx        *reportTx
+	err       error
+}
+
+func (p *reportPhotos) ProductPhotos(_ context.Context, _ requestscope.Scope, ids []string) (map[string]string, error) {
+	p.ids, p.committed = ids, p.tx.committed
+	return map[string]string{"p1": "https://signed/p1-medium"}, p.err
+}
+
+func TestDashboardSignsBestSellerPhotosAfterTheSnapshot(t *testing.T) {
+	text := func(value string) *string { return &value }
+	for _, failed := range []bool{false, true} {
+		tx := &reportTx{ctx: context.Background()}
+		stored := text("/uploads/products/p2.jpg")
+		repo := &reportRepo{top: []map[string]any{
+			{"name": "Ceviche", "productId": text("p1"), "imageUrl": (*string)(nil)},
+			{"name": "Lomo", "productId": text("p2"), "imageUrl": stored},
+			{"name": "Plato libre", "productId": (*string)(nil), "imageUrl": (*string)(nil)},
+		}}
+		photos := &reportPhotos{tx: tx}
+		if failed {
+			photos.err = errors.New("storage unavailable")
+		}
+		out, err := New(repo, &reportWork{tx: tx}, reportAuthorization{}).WithProductPhotos(photos).Dashboard(context.Background(), requestscope.Scope{}, "today")
+		if err != nil {
+			t.Fatal("a photo outage must not fail the dashboard:", err)
+		}
+		if !photos.committed {
+			t.Fatal("photos were signed inside the read-only snapshot")
+		}
+		if len(photos.ids) != 2 || photos.ids[0] != "p1" || photos.ids[1] != "p2" {
+			t.Fatalf("unexpected product ids: %v", photos.ids)
+		}
+		if url, _ := out.TopProducts[0]["imageUrl"].(*string); url == nil || *url != "https://signed/p1-medium" {
+			t.Fatal("signed photo was not attached")
+		}
+		if url, _ := out.TopProducts[1]["imageUrl"].(*string); url != stored {
+			t.Fatal("a product without a signed photo must keep its stored URL")
+		}
+		if url, _ := out.TopProducts[2]["imageUrl"].(*string); url != nil {
+			t.Fatal("a row without product must not get a photo")
+		}
+	}
 }
 func TestDashboardKeepsSnapshotAndFailsClosedForCash(t *testing.T) {
 	for _, failed := range []bool{false, true} {

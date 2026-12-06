@@ -37,11 +37,11 @@ test("Delivery Fudia: los reintentos son automáticos y caja usa su delivery pro
 test("Delivery Fudia: «Ninguna central aceptó» abre el pedido en Pedidos con tono de atención",()=>{
  assert.deepEqual([...rules.noticeTargets({kind:"delivery_unassigned"})],[routes.orders]);
  assert.equal(rules.noticeHref(routes.orders,{kind:"delivery_unassigned",orderId:"o-1"}),"/orders?orderId=o-1");
- assert.equal(rules.noticeTone("delivery_unassigned"),"peach");
+ assert.equal(rules.noticeTone("delivery_unassigned"),"danger");
  assert.match(read("src/modules/notifications/presentation/notification-bell.tsx"),/delivery_unassigned:"motorbike"/);
  assert.deepEqual([...rules.noticeTargets({kind:"delivery_pickup_delayed"})],[routes.orders]);
- assert.equal(rules.noticeTone("delivery_pickup_delayed"),"peach");
- assert.match(read("src/modules/notifications/presentation/notification-bell.tsx"),/delivery_pickup_delayed:"clock"/);
+ assert.equal(rules.noticeTone("delivery_pickup_delayed"),"danger");
+ assert.match(read("src/modules/notifications/presentation/notification-bell.tsx"),/delivery_pickup_delayed:"clockAlert"/);
 });
 
 test("Delivery Fudia: pantallas conectadas sin catálogos ni códigos en el frontend",()=>{
