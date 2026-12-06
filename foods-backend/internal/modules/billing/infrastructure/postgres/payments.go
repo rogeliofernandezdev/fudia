@@ -264,6 +264,7 @@ func (r *Payments) BatchSaleMovement(ctx context.Context, s scope, shiftID strin
 			`, s.OrganizationID, s.LocationID, shiftID, id, p.Amount, "Cobro "+orderCode, p.Reference, s.UserID)
 	return tag.RowsAffected(), billingError(err)
 }
+
 // posLocationTimezoneSQL lee la zona horaria del local en una subconsulta escalar.
 // Unir locations en el FROM impedía recorrer orders en el orden de
 // orders_location_created_idx: Ventas sin rango ordenaba todo el historial pagado
@@ -341,11 +342,11 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 	` + filter
 
 	var totalCount int
-	if err := r.db(ctx).QueryRow(ctx, "SELECT count(*),COALESCE(sum(o.paid_amount),0)::text "+baseFrom+" WHERE "+where, s.OrganizationID, s.LocationID, q, from, to, f.CollectionShiftID, s.UserID).Scan(&totalCount, &out.AmountTotal); err != nil {
-		return out, err
-	}
-
-	rows, err := r.db(ctx).Query(ctx, `
+	// El selector coteja los mismos canales del dashboard; «sa» continúa siendo texto.
+	where += ` AND ($8='' OR (CASE WHEN o.channel='mostrador' THEN 'recojo' ELSE o.channel END)=$8)`
+	batch := &pgx.Batch{}
+	batch.Queue("SELECT count(*),COALESCE(sum(o.paid_amount),0)::text "+baseFrom+" WHERE "+where, s.OrganizationID, s.LocationID, q, from, to, f.CollectionShiftID, s.UserID, f.Channel)
+	batch.Queue(`
 		SELECT o.id::text,o.code,o.channel,o.status,o.customer_name,
 		       COALESCE(t.name,''),
 		       o.total::text,
@@ -374,8 +375,14 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 	`+baseFrom+`
 		WHERE `+where+`
 		ORDER BY `+order+`
-		LIMIT $8 OFFSET $9
-	`, s.OrganizationID, s.LocationID, q, from, to, f.CollectionShiftID, s.UserID, size, (page-1)*size)
+		LIMIT $9 OFFSET $10
+	`, s.OrganizationID, s.LocationID, q, from, to, f.CollectionShiftID, s.UserID, f.Channel, size, (page-1)*size)
+	results := r.db(ctx).SendBatch(ctx, batch)
+	defer results.Close()
+	if err := results.QueryRow().Scan(&totalCount, &out.AmountTotal); err != nil {
+		return out, err
+	}
+	rows, err := results.Query()
 	if err != nil {
 		return out, err
 	}

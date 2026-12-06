@@ -9,8 +9,11 @@
 .sales-periods{display:flex;flex:1 1 auto;min-width:0}
 .sales-periods .ds-tabs{box-shadow:none}
 /* Borde `line-strong` para que el buscador se distinga sobre la tarjeta blanca. */
-.sales-search{flex:0 1 var(--size-280);align-self:center;min-width:0;margin-block:var(--size-18)}
+.sales-query-controls{display:flex;align-items:center;gap:var(--space-3);flex:0 1 var(--size-480);min-width:0;margin-block:var(--size-18)}
+.sales-search{flex:1 1 var(--size-280);min-width:0;min-height:var(--size-44)}
 .ds-input-shell.sales-search:not(:focus-within){border-color:var(--line-strong)}
+.sales-attention-filter{flex:0 0 var(--size-180);min-width:0}
+.sales-attention-filter .ds-select{min-height:var(--size-44)}
 /* Rango personalizado: solo en «Personalizado», bajo la cabecera. */
 .sales-filters{display:grid;grid-template-columns:repeat(2,minmax(0,var(--size-180))) auto;justify-content:start;align-items:start;gap:var(--space-3);padding:var(--space-4) var(--size-22)}
 .sales-filters>.form-field{min-width:0;margin:0}
@@ -81,7 +84,7 @@
 @media(max-width:1180px){
  .sales-card-head{flex-direction:column;gap:var(--space-3);padding:var(--space-2) var(--size-22) var(--space-3);box-shadow:none}
  .sales-periods .ds-tabs{box-shadow:inset 0 calc(var(--stroke-1) * -1) 0 var(--line)}
- .sales-search{flex:none;align-self:stretch;margin-block:0}
+ .sales-query-controls{flex:none;margin-block:0}
  .sales-filters{padding-top:0;border-bottom:var(--stroke-1) solid var(--line)}
 }
 @media(max-width:900px){
@@ -104,7 +107,8 @@
  .sales-stats>:not(:first-child) .stat-card-head small{width:100%}
  .sales-card-head{display:contents}
  .sales-periods{position:sticky;top:var(--size-64);z-index:var(--z-raised);padding:var(--space-2) var(--space-4) 0;background:var(--surface)}
- .sales-search{margin:var(--space-3) var(--space-4)}
+ .sales-query-controls{margin:var(--space-3) var(--space-4);gap:var(--space-2)}
+ .sales-attention-filter{flex-basis:var(--size-140)}
  /* Columna fija: código y fecha completos, sin tocar el borde. */
  .sales-table-wrap .sales-table :is(th,td):first-child{min-width:var(--size-160);max-width:var(--size-180)}
  .sales-filters{grid-template-columns:minmax(0,1fr);padding:0 var(--space-4) var(--space-4)}

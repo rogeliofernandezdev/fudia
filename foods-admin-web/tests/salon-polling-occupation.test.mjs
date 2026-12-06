@@ -23,9 +23,19 @@ test("la hora de apertura con zona abreviada de PostgreSQL («+00») también se
 });
 test("las mesas abiertas durante días se identifican para revisión sin liberarlas",()=>{
  const result=formatTableOccupation("2026-10-05T12:00:00Z",Date.parse("2026-10-11T10:00:00Z"));
- assert.equal(result.label,"5 d 22 h");
+ assert.equal(result.label,"142 h 0 min");
  assert.equal(result.needsReview,true);
  assert.match(result.description,/Revisar/);
+});
+test("mesas con más de un día conservan sus minutos para cotejar el dashboard",()=>{
+ const now=Date.parse("2026-12-06T10:00:00Z");
+ const occupation=minutes=>formatTableOccupation(new Date(now-minutes*60000).toISOString(),now);
+ assert.equal(occupation(33*60+45).label,"33 h 45 min");
+ assert.equal(occupation(33*60+51).label,"33 h 51 min");
+ assert.equal(occupation(24*60).label,"24 h 0 min");
+ assert.equal(occupation(24*60).needsReview,true);
+ assert.equal(occupation(24*60-1).needsReview,false);
+ assert.match(occupation(33*60+51).description,/33 h 51 min/);
 });
 test("no se inventa una antigüedad sin una hora válida",()=>{
  for(const opened of [undefined,"","invalida","2026-10-12T12:00:00Z"]){

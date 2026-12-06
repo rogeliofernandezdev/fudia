@@ -3,7 +3,7 @@ import "./sales.css";
 import {useState} from "react";
 import dynamic from "next/dynamic";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,DataTable,EmptyState,ErrorState,FormField,Input,PageHeader,Pagination,RowActionButton,SearchField,Skeleton,StatCard,Tabs,Tag,type TabItem} from "@/design-system";
+import {Button,DataTable,EmptyState,ErrorState,FormField,Input,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,StatCard,Tabs,Tag,type TabItem} from "@/design-system";
 import {deliveredDocument,ticketNoticeFor} from "@/modules/einvoicing";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {getPOSCollectionAccess,refundPayment,type Payment,type RefundDraft} from "@/modules/operations/pos";
@@ -11,7 +11,7 @@ import {OrderChannel} from "@/modules/operations/orders";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {getSaleDetail,listSales} from "../infrastructure/sales-api";
-import type {Sale} from "../domain/types";
+import type {Sale,SaleChannelOption} from "../domain/types";
 import {localToday,periodRange,salesPeriods,type DateRange,type SalesPeriod} from "../domain/sales-periods";
 import {SaleDetailDialog} from "./sale-detail-dialog";
 const PaymentTicketDialog=dynamic(()=>import("./payment-ticket-dialog").then(module=>module.PaymentTicketDialog),{ssr:false});
@@ -39,11 +39,19 @@ export function SalesPage(){
   const[period,setPeriod]=useState<SalesPeriod>("today");
   const[fiscal,setFiscal]=useState<{documentId:string;orderId:string}|null>(null);
   const[refundTarget,setRefundTarget]=useState<Payment|null>(null);
+  const[channel,setChannel]=useState("");
+  const[channelCatalog,setChannelCatalog]=useState<{scope:string;options:SaleChannelOption[]}>();
+  const scope=`${organization?.id}:${location?.id}`;
   // Los periodos rápidos se recalculan con la fecha del local en cada render: al pasar la medianoche local, «Hoy» avanza solo.
   const range:DateRange=period==="custom"?{from,to}:periodRange(period,localToday(location?.timezone));
   const invalidRange=Boolean(range.from&&range.to&&range.from>range.to);
-  const hasFilters=Boolean(q||period!=="today");
-  const sales=useQuery({queryKey:["sales",debouncedQ,range.from,range.to,page,size],queryFn:context=>listSales({q:debouncedQ,page,pageSize:size,from:range.from,to:range.to},context?.signal),enabled:!invalidRange,meta:{live:["payments"],poll:30000}});
+  const hasFilters=Boolean(q||channel||period!=="today");
+  const sales=useQuery({queryKey:["sales",organization?.id,location?.id,debouncedQ,channel,range.from,range.to,page,size],queryFn:async context=>{
+    const result=await listSales({q:debouncedQ,channel,page,pageSize:size,from:range.from,to:range.to},context?.signal);
+    setChannelCatalog({scope,options:result.channelOptions??[]});
+    return result;
+  },enabled:!invalidRange,meta:{live:["payments"],poll:30000}});
+  const channelOptions=sales.data?.channelOptions??(channelCatalog?.scope===scope?channelCatalog.options:[])??[];
   // Editar una fecha a mano parte del rango visible y pasa a «Personalizado».
   const custom=(next:Partial<DateRange>)=>{setFrom(next.from??range.from);setTo(next.to??range.to);setPeriod("custom");setPage(1)};
   const detail=useQuery({queryKey:["sale-detail",detailId],queryFn:()=>getSaleDetail(detailId!),enabled:Boolean(detailId)});
@@ -66,7 +74,12 @@ export function SalesPage(){
       {/* Como el historial de Dinely (2026-12-05): periodos en pestañas y buscador encabezan la tarjeta. */}
       <div className="sales-card-head">
         <div className="sales-periods"><Tabs items={periodTabs} value={period} label="Periodo de ventas" onChange={value=>{if(value==="custom"){custom({})}else{setPeriod(value);setPage(1)}}}/></div>
-        <SearchField className="sales-search" value={q} onChange={event=>{setQ(event.target.value);setPage(1)}} placeholder="Buscar pedido, cliente o mesa…" label="Buscar ventas por pedido, cliente o mesa"/>
+        <div className="sales-query-controls">
+          <SearchField className="sales-search" value={q} onChange={event=>{setQ(event.target.value);setPage(1)}} placeholder="Buscar pedido, cliente o mesa…" label="Buscar ventas por pedido, cliente o mesa"/>
+          <div className="sales-attention-filter">
+            {sales.isLoading&&!channelOptions.length?<Skeleton height="var(--size-44)"/>:<Select aria-label="Canal" value={channel} disabled={!channelOptions.length} onChange={event=>{setChannel(event.target.value);setPage(1)}}><option value="">Todos los canales</option>{channelOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</Select>}
+          </div>
+        </div>
       </div>
       {period==="custom"&&<SalesDateFilters from={range.from} to={range.to} invalidRange={invalidRange} start={value=>custom({from:value})} end={value=>custom({to:value})} clear={()=>custom({from:"",to:""})}/>}
       {invalidRange?null:sales.isLoading?<SalesTableSkeleton/>

@@ -51,6 +51,21 @@ test("Ventas consulta el detalle real por id y conserva errores del API",async()
  await assert.rejects(failing.getSaleDetail("other-id"),error=>error===failure);
 });
 
+test("Ventas envía el filtro de atención independiente del texto y sin otra consulta de catálogo",async()=>{
+ const calls=[];
+ const api=compile("src/modules/sales/infrastructure/sales-api.ts",()=>({apiFetch:async path=>{calls.push(path);return {items:[],channelOptions:[{value:"salon",label:"Salón"}]}}}));
+ await api.listSales({q:"sa",channel:"salon",page:1,pageSize:10});
+ assert.equal(calls.length,1);
+ const params=new URL(calls[0],"https://example.test").searchParams;
+ assert.equal(params.get("q"),"sa");
+ assert.equal(params.get("channel"),"salon");
+ const page=read("src/modules/sales/presentation/sales-page.tsx");
+ assert.match(page,/<Select aria-label="Canal"/);
+ assert.match(page,/channelOptions\.map\(option/);
+ assert.match(page,/setChannel\(event.target.value\);setPage\(1\)/);
+ assert.match(page,/debouncedQ,channel,range.from,range.to,page,size/);
+});
+
 test("una sola tabla permite abrir cada venta sin duplicar acciones",()=>{
  const {SalesResults}=compile("src/modules/sales/presentation/sales-page.tsx",resolve,"\nexport {SalesResults};\n");
  const selected=[];
@@ -138,14 +153,14 @@ test("filtros de Ventas usan controles homologados y límites visibles",()=>{
  const css=read("src/modules/sales/presentation/sales.css");
  assert.equal(css.includes(".sales-search-control"),false,"el buscador usa SearchField homologado");
  assert.match(css,/\.sales-card-head\{display:flex;align-items:stretch;[^}]*padding:0 var\(--size-22\)/,"pestañas y buscador encabezan la tarjeta con el relleno lateral de Dinely");
- assert.match(css,/\.sales-search\{[^}]*align-self:center;[^}]*margin-block:var\(--size-18\)/,"el buscador deja 18 px arriba y abajo y comparte eje con el texto de las pestañas");
+ assert.match(css,/\.sales-query-controls\{[^}]*display:flex;[^}]*align-items:center;[^}]*margin-block:var\(--size-18\)/,"buscador y combo comparten fila y dejan 18 px arriba y abajo");
  assert.match(css,/@media\(max-width:600px\)\{[\s\S]*?\.sales-filters\{grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test("cambiar fechas reinicia la página, limpiar conserva búsqueda y un rango invertido no consulta",async()=>{
  function render(from,to){
   const changes=[],queries=[],requests=[];let index=0;
-  const state=["Mesa",3,10,null,from,to,null,"custom"];
+  const state=["Mesa",3,10,null,from,to,null,"custom",null,null,"",undefined];
   const {SalesPage}=compile("src/modules/sales/presentation/sales-page.tsx",name=>{
    if(name==="react")return {...require("react"),useState:()=>{const slot=index++;return [state[slot],value=>changes.push([slot,value])]} };
    if(name==="@tanstack/react-query")return {useQuery:options=>{queries.push(options);return {isLoading:false,isError:false,data:{items:[],total:0,amountTotal:"0"}}},useMutation:()=>({mutate(){},isPending:false}),useQueryClient:()=>({invalidateQueries(){}})};
@@ -159,8 +174,9 @@ test("cambiar fechas reinicia la página, limpiar conserva búsqueda y un rango 
   const view=nodes(SalesPage());return {view,changes,queries,requests};
  }
  const valid=render("2026-10-01","2026-10-07");
- assert.equal(valid.queries[0].enabled,true);assert.deepEqual(Array.from(valid.queries[0].queryKey),["sales","Mesa","2026-10-01","2026-10-07",3,10]);
+ assert.equal(valid.queries[0].enabled,true);assert.deepEqual(Array.from(valid.queries[0].queryKey),["sales",undefined,undefined,"Mesa","","2026-10-01","2026-10-07",3,10]);
  await valid.queries[0].queryFn();assert.equal(valid.requests[0].from,"2026-10-01");assert.equal(valid.requests[0].to,"2026-10-07");
+ valid.changes.length=0;
  valid.view.find(node=>node.type==="Input"&&node.props.type==="date").props.onChange({target:{value:"2026-10-02"}});
  assert.deepEqual(valid.changes,[[4,"2026-10-02"],[5,"2026-10-07"],[7,"custom"],[1,1]]);
  valid.changes.length=0;valid.view.find(node=>node.type==="Button").props.onClick();
@@ -337,7 +353,7 @@ test("periodos rápidos de Ventas usan la fecha y zona horaria del local, con se
 
 test("Ventas abre en Hoy con la fecha del local y muestra el total de todo el filtro",async()=>{
  const changes=[],queries=[],requests=[];let index=0;
- const state=["",1,10,null,"","",null,"today"];
+ const state=["",1,10,null,"","",null,"today",null,null,"",undefined];
  const {SalesPage}=compile("src/modules/sales/presentation/sales-page.tsx",name=>{
   if(name==="react")return {...require("react"),useState:()=>{const slot=index++;return [state[slot],value=>changes.push([slot,value])]} };
   if(name==="@tanstack/react-query")return {useQuery:options=>{queries.push(options);return {isLoading:false,isError:false,data:{items:[],total:4,amountTotal:"150.00"}}},useMutation:()=>({mutate(){},isPending:false}),useQueryClient:()=>({invalidateQueries(){}})};
@@ -349,7 +365,7 @@ test("Ventas abre en Hoy con la fecha del local y muestra el total de todo el fi
  });
  const view=nodes(SalesPage());
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Pacific/Kiritimati",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
- assert.deepEqual(Array.from(queries[0].queryKey).slice(2,4),[today,today],"Hoy usa la fecha del local, no la del navegador");
+ assert.deepEqual(Array.from(queries[0].queryKey).slice(5,7),[today,today],"Hoy usa la fecha del local, no la del navegador");
  const stats=view.filter(node=>node.type==="StatCard");
  assert.deepEqual(stats.map(node=>[node.props.label,node.props.value]),[["Ventas de hoy","MON 150.00"],["Pedidos cobrados","4"],["Promedio por pedido","MON 37.50"]],"indicadores de todo el filtro; promedio = total / pedidos");
  const tabs=view.find(node=>node.type==="Tabs");

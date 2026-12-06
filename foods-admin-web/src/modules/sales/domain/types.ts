@@ -8,7 +8,8 @@ export type Sale={
   paidAt?:string|null;
 };
 /** `amountTotal`: cobrado neto de todo el filtro (no solo la página), con fechas en la zona del local. */
-export type SalesResponse={items:Sale[];total:number;page:number;pageSize:number;amountTotal?:string};
+export type SaleChannelOption={value:string;label:string};
+export type SalesResponse={items:Sale[];total:number;page:number;pageSize:number;amountTotal?:string;channelOptions:SaleChannelOption[]};
 export type SaleItem={
   id:string;name:string;qty:string;unitPrice:string;note:string;
   selections?:{groupName:string;name:string;surcharge?:string}[];

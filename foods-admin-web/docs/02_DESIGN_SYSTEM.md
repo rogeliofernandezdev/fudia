@@ -76,7 +76,7 @@ Inspiración aprobada solo para estas dos pantallas, con los tokens de Dinely:
 | Resumen | Línea con miniatura del alto del bloque de texto (nombre, importe y Nota) y «Nota» en naranja. Sin «1x»: la cantidad solo vive en el contador. El nombre va en una línea con «…» y la miniatura abre un `Tooltip` con el nombre completo (cursor o toque). Pie con sombra hacia arriba `--elevation-up` para que la lista se note pasando por debajo: «Total» e importe en una fila y la acción final («Enviar a cocina») a todo el ancho en naranja de acción `primary-600`, en píldora |
 | Cabecera | Franja naranja `primary-600` con el título («Mesa 5») en blanco y la X; el contexto (zona, personas, cliente) queda en la franja blanca de abajo. X blanca sin recuadro (área táctil de 44 px); con cursor, un tinte blanco translúcido |
 | Móvil | Barra inferior blanca con «Ver comanda» negro en píldora y contador naranja; la hoja conserva el radio de hoja |
-| Mesas | Casetón `cloud-50` con plato naranja (degradado) en ocupadas y casetón blanco con plato punteado gris en libres. Tiempo de atención en píldora blanca con reloj en la esquina; más de un día pasa a advertencia. «Abrir mesa» con disco naranja |
+| Mesas | Casetón `cloud-50` con plato naranja (degradado) en ocupadas y casetón blanco con plato punteado gris en libres. Tiempo de atención en píldora blanca con reloj en la esquina, en horas totales y minutos también desde las 24 horas, igual que el dashboard (p. ej. `33 h 51 min`); desde un día pasa a advertencia. «Abrir mesa» con disco naranja |
 
 ## Tokens
 

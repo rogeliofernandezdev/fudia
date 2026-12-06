@@ -59,6 +59,7 @@ var dashboardMovementsSQL = `
 	  WHERE pr.organization_id=$1 AND pr.location_id=$2
 	    AND pr.created_at>=` + localDayStartSQL("$3::int") + `
 	)`
+
 // localNowMinusDaysSQL es el mismo instante del reloj local de hace N días en el local $2:
 // la ventana de comparación se corta a la misma hora para no medir un día en curso contra uno completo.
 func localNowMinusDaysSQL(days string) string {
@@ -196,6 +197,7 @@ func readDashboardOperations(results pgx.BatchResults) (dashboardOperations, str
 	}
 	return result, businessDate, err
 }
+
 // Desgloses sobre los cobros netos del periodo; $4 es la cantidad de días.
 const (
 	channelBreakdownSQL = `
@@ -417,7 +419,8 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 		   WHERE organization_id=$1 AND location_id=$2
 		     AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL))),
 		  -- Stock crítico = «Sin stock» + «Stock bajo» de Inventario: mismo mínimo
-		  -- efectivo (el del local si existe, si no el del artículo).
+		  -- efectivo (el del local si existe, si no el del artículo) y solo los
+		  -- artículos activos aquí: asignación local o saldo de datos anteriores.
 		  (SELECT count(*)
 		   FROM inventory_items i
 		   LEFT JOIN stock_balances b
@@ -429,6 +432,7 @@ func (r *Repository) Dashboard(ctx context.Context, s scope, period domain.Dashb
 		    AND ils.organization_id=i.organization_id
 		    AND ils.location_id=$2
 		   WHERE i.organization_id=$1 AND i.active
+		     AND COALESCE(ils.active,b.inventory_item_id IS NOT NULL)
 		     AND (COALESCE(b.quantity,0)<=0
 		       OR (COALESCE(ils.minimum_stock,i.minimum_stock)>0 AND COALESCE(b.quantity,0)<=COALESCE(ils.minimum_stock,i.minimum_stock)))),
 		  (SELECT count(*) FROM purchase_orders

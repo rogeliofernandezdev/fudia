@@ -21,6 +21,7 @@ import (
 type scope = requestscope.Scope
 type POSFilter struct {
 	Query, From, To, Status string
+	Channel                 string
 	CollectionShiftID       string
 	// Ready deja solo los pedidos que el cobro aceptaría ahora
 	// (domain.PaymentReady): asociar un pago detectado nunca ofrece un pedido
@@ -29,8 +30,9 @@ type POSFilter struct {
 	Page, Size int
 }
 type POSPage struct {
-	Items []domain.PosOrderSummary `json:"items"`
-	Total int                      `json:"total"`
+	ChannelOptions []map[string]string      `json:"channelOptions"`
+	Items          []domain.PosOrderSummary `json:"items"`
+	Total          int                      `json:"total"`
 	// AmountTotal suma lo cobrado neto (pagos menos devoluciones) de todo el filtro, no solo de la página;
 	// las fechas se interpretan en la zona horaria del local.
 	AmountTotal string `json:"amountTotal"`
@@ -491,10 +493,21 @@ func (a *Payments) List(ctx context.Context, s scope, f POSFilter) (POSPage, err
 	f.From = from
 	f.To = to
 	f.Status = status
+	f.Channel = strings.TrimSpace(f.Channel)
+	if f.Channel != "" {
+		valid := false
+		for _, option := range ordercontracts.Channels {
+			valid = valid || option["value"] == f.Channel
+		}
+		if !valid {
+			return result, paymentFailure(apperror.Invalid, "invalid_order_channel", "El canal no es válido.")
+		}
+	}
 	out, err := a.repo.POSOrders(ctx, s, f)
 	if err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar los pedidos por cobrar.")
 	}
+	out.ChannelOptions = ordercontracts.Channels
 	return out, nil
 }
 func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail, error) {

@@ -250,10 +250,9 @@ func TestDashboardCriticalStockMatchesInventoryStatus(t *testing.T) {
 		if err := pool.QueryRow(ctx, `INSERT INTO inventory_items(organization_id,sku,name,unit,minimum_stock) VALUES($1,$2,$2,'kg',$3) RETURNING id`, s.OrganizationID, sku, minimum).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		if quantity != 0 {
-			if _, err := pool.Exec(ctx, `INSERT INTO stock_balances(organization_id,location_id,inventory_item_id,quantity) VALUES($1,$2,$3,$4)`, s.OrganizationID, s.LocationID, id, quantity); err != nil {
-				t.Fatal(err)
-			}
+		// A legacy balance (including zero) makes the article part of this location.
+		if _, err := pool.Exec(ctx, `INSERT INTO stock_balances(organization_id,location_id,inventory_item_id,quantity) VALUES($1,$2,$3,$4)`, s.OrganizationID, s.LocationID, id, quantity); err != nil {
+			t.Fatal(err)
 		}
 		if localMinimum != nil {
 			if _, err := pool.Exec(ctx, `INSERT INTO inventory_location_settings(organization_id,location_id,inventory_item_id,minimum_stock) VALUES($1,$2,$3,$4)`, s.OrganizationID, s.LocationID, id, localMinimum); err != nil {
@@ -270,6 +269,66 @@ func TestDashboardCriticalStockMatchesInventoryStatus(t *testing.T) {
 	if got := readDashboardTest(t, pool, s).CriticalStock; got != 4 {
 		t.Fatalf("critical stock must follow Inventario statuses, got %d", got)
 	}
+}
+
+func TestDashboardCriticalStockIncludesOnlyActiveLocationArticles(t *testing.T) {
+	h := newLocationItemsHarness(t)
+	ctx := context.Background()
+	item := func(name string, location string, quantity float64, assigned *bool) string {
+		t.Helper()
+		var id string
+		if err := h.pool.QueryRow(ctx, `INSERT INTO inventory_items(organization_id,sku,name,unit,minimum_stock) VALUES($1,$2,$2,'kg',5) RETURNING id`, h.a.OrganizationID, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if location != "" {
+			if _, err := h.pool.Exec(ctx, `INSERT INTO stock_balances(organization_id,location_id,inventory_item_id,quantity) VALUES($1,$2,$3,$4)`, h.a.OrganizationID, location, id, quantity); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if assigned != nil {
+			if _, err := h.pool.Exec(ctx, `INSERT INTO inventory_location_settings(organization_id,location_id,inventory_item_id,active,minimum_stock) VALUES($1,$2,$3,$4,5)`, h.a.OrganizationID, h.a.LocationID, id, *assigned); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return id
+	}
+	active, inactive := true, false
+	item("Cebolla", h.a.LocationID, 1, nil)
+	item("Papa", h.a.LocationID, 2, nil)
+	item("Arroz", h.a.LocationID, 3, nil)
+	item("Aceite", h.a.LocationID, 4, nil)
+	item("Desactivado con saldo cero", h.a.LocationID, 0, &inactive)
+	item("Desactivado sin saldo", "", 0, &inactive)
+	item("Otro desactivado", h.a.LocationID, 0, &inactive)
+	check := func(low, out int) {
+		t.Helper()
+		for status, expected := range map[string]int{"low": low, "out": out} {
+			rec := h.call(h.a, "GET", "/v1/admin/inventory?status="+status, "", h.api.listInventory, nil)
+			var list struct {
+				Total int `json:"total"`
+			}
+			if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &list) != nil || list.Total != expected {
+				t.Fatalf("inventory %s must contain %d articles: %d %s", status, expected, rec.Code, rec.Body.String())
+			}
+		}
+		if got := readDashboardTest(t, h.pool, h.a).CriticalStock; got != low+out {
+			t.Fatalf("dashboard must match local inventory (%d low + %d out), got %d", low, out, got)
+		}
+	}
+	// Three inactive articles must not inflate the four low-stock articles to seven.
+	check(4, 0)
+	unassigned := item("Sin asignar", "", 0, nil)
+	item("Solo otro local", h.b.LocationID, 0, nil)
+	check(4, 0)
+	// An active assignment with no balance is genuinely out of stock.
+	if _, err := h.pool.Exec(ctx, `INSERT INTO inventory_location_settings(organization_id,location_id,inventory_item_id,active) VALUES($1,$2,$3,true)`, h.a.OrganizationID, h.a.LocationID, unassigned); err != nil {
+		t.Fatal(err)
+	}
+	check(4, 1)
+	// Legacy zero balances and explicitly assigned low balances must still count.
+	item("Saldo anterior vacío", h.a.LocationID, 0, nil)
+	item("Asignado con stock bajo", h.a.LocationID, 1, &active)
+	check(5, 2)
 }
 
 func TestDashboardCategoryRevenueRoundsOnlyAfterAggregation(t *testing.T) {

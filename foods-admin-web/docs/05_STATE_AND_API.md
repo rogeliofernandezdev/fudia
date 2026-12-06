@@ -286,6 +286,15 @@ teclado, foco y mensajes recuperables), sin reabrir las historias excluidas:
 
 ## Actualizaciones en vivo
 
+Ventas filtra por «Canal» con el combo junto al buscador, en la misma fila también
+en móvil, usando `channel` en `pos/orders`; sus opciones
+llegan en `channelOptions` dentro de la misma respuesta. Conserva el catálogo al
+cambiar fechas o buscar, y la caché incluye empresa, local, texto y canal.
+El buscador compara pedido, cliente y mesa, sin inferir un canal por
+fragmentos como «sa». Salón y WhatsApp se consultan separados; Recojo incluye
+mostrador, igual que el desglose del Dashboard. Total y cantidad usan el mismo
+filtro que las filas, antes de paginar.
+
 `LiveUpdates` (montado en el layout de administración) abre
 `EventSource("/api/admin/events")` para el local de la sesión; la ruta BFF
 `app/api/admin/events` reenvía el flujo del API sin plazo ni almacenamiento y lo

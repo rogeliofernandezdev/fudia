@@ -16,11 +16,11 @@ export function formatTableOccupation(occupiedSince:string|undefined,nowMs:numbe
     label:"—",description:"No hay una hora de apertura válida",needsReview:false,known:false,
   };
   const minutes=Math.floor((nowMs-openedAt)/60000);
-  const days=Math.floor(minutes/1440);
-  const hours=Math.floor((minutes%1440)/60);
+  const hours=Math.floor(minutes/60);
   const remainder=minutes%60;
-  const needsReview=days>=1;
-  const label=needsReview?`${days} d ${hours} h`:hours>0?`${hours} h ${remainder} min`:`${minutes} min`;
+  const needsReview=hours>=24;
+  // Igual que el dashboard: las horas totales conservan los minutos también tras un día.
+  const label=hours>0?`${hours} h ${remainder} min`:`${minutes} min`;
   return{
     label,
     description:needsReview?`Ocupada desde hace ${label}. Revisar una posible comanda antigua abierta.`:`Mesa ocupada desde hace ${label}.`,
