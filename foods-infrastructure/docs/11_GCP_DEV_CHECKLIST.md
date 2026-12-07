@@ -72,7 +72,15 @@ HTTPS del API GCP. Nunca localhost, IP SQL ni `NEXT_PUBLIC_DATABASE_URL`.
 Puede configurarse un override `FOODS_API_URL` HTTPS explícito; los tests cubren
 ambas opciones. No es necesario rebuild para cambiar el destino del BFF.
 
-Mapbox es opcional para el deploy inicial. Si se usa, añadir el token público
+Para Google, configurar `NEXT_PUBLIC_MAP_PROVIDER=google`, la clave web restringida
+`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` en GitHub Secrets y el ID de mapa JavaScript
+`NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` en GitHub Variables del Environment. Habilitar Maps
+JavaScript, Places API (New) y Routes API. No requiere una clave Google de servidor
+ni Geocoding API; al elegir Google no se monta el token de Mapbox. Cambiar variables
+públicas requiere rebuild. Guía completa y diferencias de persistencia:
+[`proveedores de mapas`](../../foods-admin-web/docs/11_MAP_PROVIDERS.md).
+
+Mapbox se conserva como alternativa. Si se usa, añadir el token público
 `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` en GitHub Secrets y la referencia privada
 `MAPBOX_ACCESS_TOKEN=nombre-secreto:version` en `GCP_FRONTEND_SECRETS`, con acceso
 de `fudia-web-dev` solo a ese secreto. No se copia ningún token privado al build.

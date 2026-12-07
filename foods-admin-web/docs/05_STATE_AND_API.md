@@ -199,7 +199,7 @@ Refrescos y cargas revisados (2026-11-04):
   minimizada deja de consultar y se actualiza al volver.
 - Al recuperar foco, la sesión y Mi perfil se revalidan siempre (decisión de
   seguridad); avisos y locales disponibles solo si están vencidos.
-- `LocationMap` (Mapbox y su CSS), `TimezoneSelect` y el reparto de propinas de Caja
+- `LocationMap` (adaptador Google o Mapbox y su CSS), `TimezoneSelect` y el reparto de propinas de Caja
   (`react-select`) se cargan con `next/dynamic` al mostrarse, no con la página. En el
   build de producción, la carga inicial (sin comprimir) bajó: Caja 471 → 381 KB de
   JS; Clientes 221 → 169 KB de CSS; Organización 454 → 370 KB de JS y 224 → 171 KB
@@ -981,3 +981,7 @@ segundos (cinco sin canal); los errores definitivos paran las consultas y el GPS
 Las alertas sonoras de la central y caja se mantienen.
 Requiere backend actualizado y migración 000179; detalle operativo en
 `foods-backend/docs/23_QUERY_LOAD.md`.
+
+## Reservas del chat y preferencia del local (2026-12-06)
+
+El estado existente contiene reservationPreview, derivado del borrador de Concierge sin otra consulta. La acción confirm_reservation lleva confirmation_ref; cada mensaje puede traer reservation con el recibo real, que sobrevive a recargas. No se parsea texto ni se añade polling. Location y LocationDraft incorporan reservationAutoConfirm; saveLocation lo envía en el mismo PUT/POST y los clientes anteriores pueden omitirlo sin borrar la política.

@@ -84,6 +84,31 @@ test("origins reject credentials, non-HTTPS, env-list injection and path rewriti
   assert.throws(() => configuration("frontend", {...env, GCP_FRONTEND_SERVICE: env.GCP_BACKEND_SERVICE}));
 });
 
+test("Google Maps validates its own configuration and builds without Mapbox credentials", () => {
+  const google = {...env, NEXT_PUBLIC_MAP_PROVIDER: "google", NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "browser-restricted-key", NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: "1234567890abcdef"};
+  for (const name of ["NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID"]) {
+    assert.throws(() => configuration("frontend", {...google, [name]: ""}), new RegExp(name));
+  }
+  assert.throws(() => configuration("frontend", {...google, NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: "DEMO_MAP_ID"}), /MAP_ID/);
+  assert.throws(() => configuration("frontend", {...google, NEXT_PUBLIC_MAP_PROVIDER: "unknown"}), /google o mapbox/);
+  const config = configuration("frontend", {...google, NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: "sk.unused", GCP_FRONTEND_SECRETS: "MAPBOX_ACCESS_TOKEN=inactive-mapbox:1"});
+  const calls = [];
+  buildImage(config, (binary, args) => calls.push([binary, ...args]));
+  const args = calls[0];
+  assert.ok(args.includes("NEXT_PUBLIC_MAP_PROVIDER=google"));
+  assert.ok(args.includes("NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=browser-restricted-key"));
+  assert.ok(args.includes("NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=1234567890abcdef"));
+  assert.ok(!args.some(arg => arg.includes("MAPBOX")));
+  assert.equal(config.secrets.size, 0);
+});
+
+test("Mapbox builds never embed inactive Google credentials", () => {
+  const config = configuration("frontend", {...env, NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "unused-key", NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: "unused-id"});
+  const calls = [];
+  buildImage(config, (binary, args) => calls.push([binary, ...args]));
+  assert.ok(!calls[0].some(arg => arg.includes("GOOGLE")));
+});
+
 test("migration is a single task using its own identity, database secret and private network", () => {
   const args = migrationArgs(configuration("backend", env), "image@sha256:digest");
   for (const value of ["/app/foods-migrate", "DATABASE_URL=foods-migration-database:3", "DATABASE_MAX_CONNS=2", "private-ranges-only", env.GCP_MIGRATION_SERVICE_ACCOUNT]) assert.ok(args.includes(value));

@@ -55,7 +55,7 @@ export function LocationDeliverySection({locationId,locationName,disabled,editab
   });
   const summaryText=link.isLoading?"Cargando…":link.isError?"No disponible":active?"QR activo":"Sin QR";
   const summary=<span className={`delivery-summary-pill${active?" is-digital":""}`}>{summaryText}</span>;
-  return <FormDisclosure className="location-disclosure" title="Delivery" summary={summary} open={open} onToggle={()=>setOpen(v=>!v)}>
+  return <FormDisclosure className="location-disclosure" title="QR del local" summary={summary} open={open} onToggle={()=>setOpen(v=>!v)}>
     <div className="delivery-disclosure-panel">
       <div className="delivery-link">
         {link.isLoading?<Skeleton height="var(--control-height)"/>
@@ -63,13 +63,13 @@ export function LocationDeliverySection({locationId,locationName,disabled,editab
         :url?<div className="delivery-link-content">
           <div className="delivery-link-preview" aria-busy={qr.isFetching}>
             {qr.isError?<ErrorState title="No pudimos preparar la imagen del QR" text={qr.error.message} onRetry={()=>void qr.refetch()} retrying={qr.isFetching}/>
-            :qr.data?<QrImage className="delivery-link-qr" src={qr.data} width={200} height={200} alt={`QR para pedir delivery o recojo en ${locationName}`} unoptimized/>
+            :qr.data?<QrImage className="delivery-link-qr" src={qr.data} width={200} height={200} alt={`QR del local ${locationName}`} unoptimized/>
             :<div role="status" aria-label="Preparando imagen del QR"><Skeleton className="delivery-link-qr" width="var(--size-200)" height="var(--size-200)"/></div>}
           </div>
           <div className="delivery-link-side">
             <div className="delivery-link-copy">
-              <div className="delivery-link-head"><h4 className="delivery-link-title">QR para hacer pedidos</h4><span className="delivery-channel-badge">Canal digital</span></div>
-              <p className="delivery-link-empty">Tus clientes escanean este código o abren el enlace para pedir delivery o recojo directo a este local.</p>
+              <div className="delivery-link-head"><h4 className="delivery-link-title">Pedidos y reservas</h4><span className="delivery-channel-badge">Canal digital</span></div>
+              <p className="delivery-link-empty">Tus clientes escanean este QR para pedir delivery, reservar por el chat web o hacer un pedido en local. El personal revisa los pedidos y el cliente se acerca a caja para pagar los pedidos en local.</p>
             </div>
             <div className="delivery-link-actions">
               <Button kind="secondary" icon="download" disabled={disabled||rotate.isPending||download.isPending||!qr.data} loading={download.isPending} onClick={()=>download.mutate()}>{download.isPending?"Descargando QR…":"Descargar QR"}</Button>
@@ -79,10 +79,10 @@ export function LocationDeliverySection({locationId,locationName,disabled,editab
           </div>
         </div>
         :editable?<div className="delivery-link-generate">
-          <p className="delivery-link-empty">Genera el QR y el enlace directo para recibir pedidos de delivery o recojo en este local.</p>
+          <p className="delivery-link-empty">Genera el QR del local para delivery, reservas por el chat web y pedidos en local.</p>
           <Button kind="secondary" icon="qr" disabled={disabled||rotate.isPending} loading={rotate.isPending} onClick={()=>rotate.mutate()}>Generar QR</Button>
         </div>
-        :<p className="delivery-link-empty">Aún no hay QR de delivery.</p>}
+        :<p className="delivery-link-empty">Aún no hay QR del local.</p>}
         <ConfirmDialog open={confirm} title="Regenerar QR" subject={{label:"Local",name:locationName}} description="El QR y el enlace actuales dejarán de abrir el chat del local." tone="danger" confirmLabel="Regenerar QR" pending={rotate.isPending} onCancel={()=>setConfirm(false)} onConfirm={()=>rotate.mutate()}/>
       </div>
     </div>
@@ -109,7 +109,7 @@ async function downloadDeliveryQr(qr:string,locationName:string){
   ctx.drawImage(image,40,96,480,480);
   ctx.fillStyle=readCssToken("--ink-700");
   ctx.font=`22px ${readCssToken("--font-sans")}`;
-  ctx.fillText("Pide delivery o recojo desde este QR",280,630);
+  ctx.fillText("Delivery · Reservas web · Pedidos en local",280,630);
   const anchor=document.createElement("a");
   anchor.download=`qr-delivery-${locationName.trim().toLowerCase().replace(/\s+/g,"-")||"local"}.png`;
   anchor.href=canvas.toDataURL("image/png");

@@ -33,6 +33,8 @@ from src.services.ports import FudiaError as FudiaError
 
 
 def _endpoint_label(path: str) -> str:
+    if path.endswith(("/reservations", "/reservation-options", "/reservation-availability")):
+        return "reservations"
     if path.endswith("/usage"):
         return "usage"
     if "/concierge/notices/" in path:
@@ -239,6 +241,23 @@ class FudiaClient:
             return response.status_code == 200
         except httpx.HTTPError:
             return False
+
+    async def get_reservation_options(self, token: str) -> dict[str, Any]:
+        return await self._json(
+            "GET", f"/v1/integrations/concierge/{quote(token, safe='')}/reservation-options"
+        )
+
+    async def create_reservation(self, token: str, reservation: dict[str, Any]) -> dict[str, Any]:
+        return await self._json(
+            "POST", f"/v1/integrations/concierge/{quote(token, safe='')}/reservations",
+            json=reservation, retryable=True,
+        )
+
+    async def get_reservation_availability(self, token: str, slot: dict[str, Any]) -> dict[str, Any]:
+        return await self._json(
+            "POST", f"/v1/integrations/concierge/{quote(token, safe='')}/reservation-availability",
+            json=slot, retryable=True,
+        )
 
     async def resolve_table(
         self,

@@ -50,17 +50,18 @@ type Orders interface {
 	StaleTableAccount(ctx context.Context, s scope, tableID string) (ordercontracts.StaleTableAccount, error)
 }
 type Concierge struct {
-	channels  platformcontracts.WhatsAppRoutes
-	directory RestaurantRepository
-	work      unitofwork.Manager
-	repo      Repository
-	menu      Menu
-	orders    Orders
-	audit     audit.Repository
-	branding  orgcontracts.BrandingReader
-	customers Customers
-	notices   noticecontracts.Publisher
-	tracking  deliverycontracts.TrackingReader
+	reservations servicecontracts.OnlineReservations
+	channels     platformcontracts.WhatsAppRoutes
+	directory    RestaurantRepository
+	work         unitofwork.Manager
+	repo         Repository
+	menu         Menu
+	orders       Orders
+	audit        audit.Repository
+	branding     orgcontracts.BrandingReader
+	customers    Customers
+	notices      noticecontracts.Publisher
+	tracking     deliverycontracts.TrackingReader
 }
 
 // WithDeliveryTracking agrega el seguimiento del reparto al estado del pedido.

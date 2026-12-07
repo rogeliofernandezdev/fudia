@@ -47,7 +47,7 @@ test("Editar local sigue el patrón de Nuevo cliente (Datos y Ubicación visible
     assert.match(dialog, /<FormDisclosure className="location-disclosure" title="Propinas" summary=\{tipsSummary\}/, "Propinas usa FormDisclosure con resumen vivo");
     assert.match(tips, /<ChoiceGroup /, "Propinas elige el funcionamiento con ChoiceGroup");
     assert.match(tips, /<MoneyInput symbol="%" position="after"/, "el porcentaje usa MoneyInput con sufijo %");
-    assert.match(delivery, /<FormDisclosure className="location-disclosure" title="Delivery" summary=\{summary\}/, "Delivery usa FormDisclosure con resumen vivo del QR");
+    assert.match(delivery, /<FormDisclosure className="location-disclosure" title="QR del local" summary=\{summary\}/, "El QR del local usa FormDisclosure con resumen vivo");
     assert.match(dialog, /className="location-row-schedule"/, "la fila de horario asigna mayor proporción a Horario de atención");
     assert.match(dialog, /<ModalFooter status=\{initial\.id\?<Status active=\{initial\.active\}>/, "el estado real del local vive en ModalFooter");
     assert.match(css, /\.crud-modal\.location-dialog>div\.location-dialog-tabs\{[^}]*border-bottom:var\(--stroke-1\) solid var\(--line\);background:var\(--cloud-50\)/, "las pestañas fijas se enmarcan en cloud-50 igual que el pie");

@@ -71,6 +71,7 @@ from src.services.ports import (
     message_ref,
 )
 from src.services.processing import TurnJournal, recovery_reply
+from src.services.reservations import WebReservations
 from src.services.restaurants import RestaurantDirectory, option_number, selection_text
 from src.services.service_tools import bill_summary
 from src.services.start_codes import (
@@ -244,7 +245,7 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
     venue = session.venue
     fulfillment = {
         "delivery": "delivery",
-        "pickup": "recojo en el local",
+        "pickup": "pedido en local: el personal confirma y el cliente se acerca a caja para pagar, sin mesa",
     }.get(str(summary["fulfillment"]), "pendiente de elegir")
     location = "no compartida"
     if summary.get("locationShared"):
@@ -1306,6 +1307,17 @@ class ConciergeService:
 
         if message.web_action is not None and session.provider == "FUDIA_WEB":
             action = message.web_action
+            if action.name == "confirm_reservation":
+                draft = session.reservation
+                if (
+                    not draft or draft.step != "confirm" or not action.confirmation_ref
+                    or action.confirmation_ref != draft.request_id
+                ):
+                    return "La reserva cambió. Revisa los datos actuales antes de confirmar.", "transcript"
+                reservation_action_reply = await WebReservations(self.fudia).handle(
+                    session, "Confirmar reserva", journal,
+                )
+                return reservation_action_reply or "Revisa los datos actuales de tu reserva.", "transcript"
             tools = ToolRegistry(TurnScopedFudia(self.fudia), session, message.text, journal)
 
             def cart_name() -> str:
@@ -1336,6 +1348,10 @@ class ConciergeService:
             # A button pressed after the table attention ended must still say
             # that the chat now takes delivery or pickup orders.
             return (f"{notice}\n\n{reply}" if notice else reply), "transcript"
+
+        reservation_reply = await WebReservations(self.fudia).handle(session, text, journal)
+        if reservation_reply is not None:
+            return (f"{notice}\n\n{reservation_reply}" if notice else reservation_reply), "transcript"
 
         if session.consent_prompt_pending:
             # The promotional question is answered once, without the model;
@@ -1756,7 +1772,12 @@ class ConciergeService:
         same_context = session.conversation_id == conversation_id
         await journal.lease.verify()
         try:
-            if effect.kind == "create_order":
+            if effect.kind == "create_reservation":
+                receipt = await self.fudia.create_reservation(token, dict(payload["reservation"]))
+                if same_context:
+                    session.reservation = None
+                await journal.after_effect(receipt)
+            elif effect.kind == "create_order":
                 if payload.get("mode") == "delivery":
                     order = await self.fudia.create_delivery_order(token, dict(payload.get("order", {})))
                 else:

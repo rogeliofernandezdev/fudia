@@ -1,5 +1,39 @@
 # Flujo conversacional
 
+## QR del local: opciones de inicio (2026-12-06)
+
+En chat web ofrece Delivery, Reserva y Pedido en local. El pedido en local usa
+`set_fulfillment(type=pickup)`: no asigna mesa ni abre una cuenta de salón. El
+personal recibe el pedido para revisarlo y confirmarlo; el cliente se acerca a
+caja para pagar. La reserva conserva su flujo guiado y permisos del backend.
+Los botones de pedido usan las herramientas deterministas existentes sin llamar
+al modelo. WhatsApp conserva delivery y pedido en local; reservas solo en web.
+
+## Solicitar una reserva por chat web (2026-12-06)
+
+En `FUDIA_WEB`, «Reservar» inicia un flujo determinista anterior al router y al
+filtro aritmético. Pide fecha `AAAA-MM-DD`, hora `HH:MM` y personas. Consulta una
+vez la disponibilidad y, si no existe, pide otra fecha sin solicitar contacto.
+Después pide nombre completo, celular y notas («Sin notas» las omite), reutilizando
+contacto ya proporcionado sin verificar identidad ni consultar perfiles ajenos.
+El carrito y su confirmación se conservan.
+
+`reservationPreview` se deriva del borrador local y alimenta una tarjeta como
+Tu pedido. La acción `confirm_reservation` exige `confirmation_ref` vigente;
+también se acepta el mensaje exacto «Confirmar reserva». «Sí» y «Confirmar pedido»
+no crean la reserva. La tarjeta indica aprobación manual o automática. Modificar
+datos reinicia el borrador; Cancelar reserva lo descarta, nunca cancela registros.
+
+La política se consulta una vez al empezar. El backend revalida política, fecha,
+capacidad y cruces bajo bloqueo al crear. Un cambio de política exige revisión
+y confirmación nuevas; perder el horario vuelve a fecha conservando el contacto.
+`local_effect("reservation")` guarda cada avance; `create_reservation` guarda
+cuerpo y clave antes del POST. La recuperación repite esa operación sin modelo
+ni duplicados. Outbox persiste el recibo en el mismo mensaje (`reservation`),
+deduplicado con su clave; no se infiere de texto ni se adjunta a otros mensajes.
+Mensajes antiguos conservan su representación textual. El local utiliza su
+pantalla y canal de reservas existentes, sin consultas por mesa ni polling nuevo.
+
 ## Inicio
 
 El QR pasa por `/start/{token}`: Concierge valida la mesa y abre WhatsApp con un

@@ -12,4 +12,4 @@
 .route-map-marker.is-courier{background:var(--primary-600);z-index:1}
 @media(prefers-reduced-motion:reduce){.route-map-loading{animation:none}}
 /* Táctil y móvil: el zoom conserva el área táctil de 44 px. */
-@media (width<=600px),(any-pointer:coarse){.route-map-canvas .mapboxgl-ctrl-group button{width:var(--size-44);height:var(--size-44)}}
+@media (width<=600px),(any-pointer:coarse){.route-map-canvas .mapboxgl-ctrl-group button{width:var(--size-44);height:var(--size-44)}.route-map-canvas .gm-bundled-control button{min-width:var(--size-44);min-height:var(--size-44)}}

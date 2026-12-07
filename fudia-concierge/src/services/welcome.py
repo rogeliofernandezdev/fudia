@@ -12,7 +12,9 @@ NONE_AVAILABLE_CLOSING = "Si necesitas ayuda, puedo avisar al personal del local
 # A new diner at the counter is asked for the name the cashier calls out.
 COUNTER_NAME_CLOSING = "Para empezar, escríbeme tus nombres y apellidos."
 COUNTER_NOTE = "Pide aquí, recoge en el mostrador y paga en caja."
-DELIVERY_NOTE = "Pide aquí para delivery o para recoger en el local."
+DELIVERY_NOTE = "Pide delivery o haz un pedido en local. El personal lo revisará para confirmarlo."
+LOCAL_WEB_NOTE = "Elige delivery, reserva o pedido en local."
+LOCAL_WEB_CLOSING = "En los pedidos en local, te acercas a caja para pagar."
 # WhatsApp cuts text messages at 4096 characters; keep room for the tail.
 MAX_REPLY_CHARS = 3500
 
@@ -25,7 +27,7 @@ def _web_welcome(table: TableContext, carta: Carta | None, customer_name: str) -
     hello = f"Hola, {customer_name}. " if customer_name else ""
     greeting = f"Bienvenido a {table.organizationName}."
     if table.serviceType == "delivery":
-        greeting = f"{greeting}\n{hello}{DELIVERY_NOTE}"
+        return f"{greeting}\n{hello}{LOCAL_WEB_NOTE}\n\n{LOCAL_WEB_CLOSING}"
     elif counter:
         greeting = f"{greeting}\n{hello}{COUNTER_NOTE}"
     if carta is not None and not carta.available:

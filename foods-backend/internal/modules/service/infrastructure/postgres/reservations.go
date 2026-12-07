@@ -162,7 +162,7 @@ func (r *Reservations) Overlaps(ctx context.Context, s scope, in domain.Reservat
 func (r *Reservations) Create(ctx context.Context, s scope, in domain.ReservationInput, startsAt time.Time) (domain.ReservationView, error) {
 	v, err := scanReservation(r.db(ctx).QueryRow(ctx, `
 		INSERT INTO reservations AS r(organization_id,location_id,customer_id,customer_name,customer_phone,starts_at,guests,duration_minutes,table_id,notes,created_by,tolerance_minutes,deposit_amount)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::numeric)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,'')::uuid,$12,$13::numeric)
 		RETURNING `+reservationColumns()+`
 	`, s.OrganizationID, s.LocationID, in.CustomerID, in.CustomerName, in.CustomerPhone, startsAt, in.Guests, in.DurationMinutes, in.TableID, in.Notes, s.UserID, in.ToleranceMinutes, in.DepositAmount))
 	return v, serviceError(err)

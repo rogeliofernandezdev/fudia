@@ -48,7 +48,10 @@ def action_reply(
                 "Agregué los productos a tu pedido. "
                 "El personal revisará esta adición para enviarla a preparación."
             )
-        return "Tu pedido fue registrado. El personal del local lo revisará para enviarlo a preparación."
+        reply = "Tu pedido fue registrado. El personal del local lo revisará para enviarlo a preparación."
+        if result.get("order", {}).get("fulfillment") == "pickup":
+            reply += " Acércate a caja para pagar."
+        return reply
     if name == "request_human":
         return "El personal del local recibió tu solicitud de atención."
     if name == "request_bill":
@@ -63,7 +66,12 @@ def action_reply(
     if name == "set_delivery_details":
         return "Guardé tus datos para este pedido. Ya puedes revisar el resumen."
     if name == "set_fulfillment":
-        return "Actualicé la forma de entrega. Revisa el pedido antes de confirmarlo."
+        if result.get("delivery", {}).get("fulfillment") == "pickup":
+            return (
+                "Tu pedido será en local. El personal lo revisará para confirmarlo "
+                "y te acercas a caja para pagar. Toca **Carta** para elegir tus platos."
+            )
+        return "Tu pedido será por delivery. Toca **Carta** para elegir tus platos."
     cart = result.get("cart", {})
     if name in {"prepare_confirmation", "view_cart"}:
         if web:
@@ -86,7 +94,7 @@ def action_reply(
                 ["Entrega en: " + delivery["address"], f"Envío: {currency} {delivery['deliveryFee']}"]
             )
         elif delivery.get("fulfillment") == "pickup":
-            lines.append("Recojo en el local.")
+            lines.append("Pedido en local. Te acercas a caja para pagar.")
         summary = "\n".join(lines)
         total = result.get("delivery", {}).get("total", cart.get("total", "0.00"))
         confirmation = (
@@ -105,7 +113,7 @@ def action_reply(
 
 def missing_delivery_reply(missing: list[str]) -> str:
     prompts = {
-        "fulfillment": "¿Recogerás el pedido en el local o deseas delivery?",
+        "fulfillment": "¿Deseas delivery o hacer un pedido en local? En local te acercas a caja para pagar.",
         "customerName": CUSTOMER_NAME_PROMPT,
         "location": "Comparte tu ubicación para calcular el costo de envío.",
         "locationInRange": "Comparte una ubicación dentro de la cobertura o elige recojo en el local.",

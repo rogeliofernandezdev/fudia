@@ -4165,6 +4165,12 @@ del medio de pago del POS: aro `line-strong` de 20 px sin marcar y círculo
 
 ## Chat público del comensal
 
+QR del local (2026-12-06): tres acciones iniciales **Delivery**, **Reserva** y
+**Pedido en local**, con controles de 44 px y tokens `chat-*`. La cabecera muestra
+«Pedidos y reservas» antes de elegir y la modalidad elegida después. Pedido en
+local no es atención de mesa: el personal revisa y el cliente paga en caja.
+En Locales la sección y el QR descargado se identifican como QR del local.
+
 `/chat/{qr}` usa una conversación clara familiar, independiente del shell
 administrativo. El usuario pidió el estilo claro habitual el 2026-11-09; reemplaza
 la dirección oscura del 2026-11-08, que no era la intención de su referencia.
@@ -4733,3 +4739,7 @@ en la insignia `chat-outgoing`, una frase de estado en 16 px semibold, cuatro
 pasos con círculos de 22 px y conector de 2 px (`chat-action` hecho o actual,
 `chat-line` pendiente; etiquetas de una línea), `RouteMap` y los datos «Sale
 de», «Entrega en» y «Reparto». Notas en `chat-muted`.
+
+### Tarjeta de reserva en el chat web (2026-12-06)
+
+La tarjeta Tu reserva reutiliza el marco blanco redondeado de Tu pedido, los tokens verdes del chat y la tipografía compartida. Calendario y horario completo encabezan los datos de local, contacto, personas, notas y política. La vista previa ofrece Confirmar reserva y Modificar datos sin inventar estado/mesa. El recibo usa Status suave con el mapeo central reservation-status y muestra la mesa asignada; no se recolorea por pantalla. Columna fluida desde 390 px, acciones de 44 px y sin códigos internos.

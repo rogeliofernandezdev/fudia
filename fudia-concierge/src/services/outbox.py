@@ -137,7 +137,22 @@ class ReplyDispatcher:
             if resolver is not None:
                 sender = await resolver(message.sender_phone_id)
             if record.part_index == 0:
-                await sender.send_text(message.phone, record.reply, callback_ref=ref)
+                reservation = next(
+                    (
+                        effect.result
+                        for effect in reversed(record.effects)
+                        if effect.kind == "create_reservation"
+                        and effect.status == "done"
+                        and effect.result.get("tableName")
+                        and effect.result.get("durationMinutes")
+                    ),
+                    None,
+                )
+                send_reservation = getattr(sender, "send_reservation", None)
+                if message.provider == "FUDIA_WEB" and reservation and send_reservation:
+                    await send_reservation(message.phone, record.reply, reservation, callback_ref=ref)
+                else:
+                    await sender.send_text(message.phone, record.reply, callback_ref=ref)
             else:
                 image = record.media[record.part_index - 1]
                 await sender.send_image(message.phone, image.url, image.caption, callback_ref=ref)

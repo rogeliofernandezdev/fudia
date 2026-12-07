@@ -71,7 +71,8 @@ class WebChatStore:
         return dict(json.loads(raw)) if raw else None
 
     async def append(
-        self, ref: str, message_id: str, role: str, text: str, image: str = "", *, hidden: bool = False
+        self, ref: str, message_id: str, role: str, text: str, image: str = "", *, hidden: bool = False,
+        reservation: dict[str, Any] | None = None,
     ) -> None:
         key = self.key(ref)
         entry: dict[str, Any] = {
@@ -84,6 +85,8 @@ class WebChatStore:
         if hidden:
             # Kept to follow its processing; never shown as a bubble.
             entry["hidden"] = True
+        if reservation is not None:
+            entry["reservation"] = reservation
         result = await self.client.eval(
             self._APPEND,
             3,
@@ -187,13 +190,24 @@ class WebChatAdapter:
     def __init__(self, store: WebChatStore, channel: str) -> None:
         self.store, self.channel = store, channel
 
-    async def _append(self, recipient: str, text: str, image: str, callback: str) -> None:
+    async def _append(
+        self, recipient: str, text: str, image: str, callback: str,
+        reservation: dict[str, Any] | None = None,
+    ) -> None:
         bound = await self.store.resolve(recipient)
         if not bound or bound["channel"] != self.channel:
             raise RuntimeError("El destinatario no pertenece al chat original.")
         if not callback:
             raise RuntimeError("El chat requiere una referencia idempotente.")
-        await self.store.append(recipient, callback, "assistant", text, image)
+        if reservation is not None:
+            await self.store.append(recipient, callback, "assistant", text, image, reservation=reservation)
+        else:
+            await self.store.append(recipient, callback, "assistant", text, image)
+
+    async def send_reservation(
+        self, phone: str, message: str, reservation: dict[str, Any], callback_ref: str = "",
+    ) -> None:
+        await self._append(phone, message, "", callback_ref, reservation)
 
     async def settled(self, recipient: str) -> None:
         """La respuesta del mensaje terminó: el chat deja de mostrar «escribiendo»."""

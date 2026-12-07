@@ -497,7 +497,7 @@ def test_recovery_reply_for_delivery_order() -> None:
         ],
     )
     reply = recovery_reply(record, delivery_session())
-    assert "PED-9" in reply and "recogerlo" in reply
+    assert "PED-9" in reply and "Acércate a caja para pagar" in reply
 
 
 @pytest.mark.parametrize("change", ["fulfillment", "details"])
@@ -581,6 +581,6 @@ async def test_crash_after_delivery_order_replays_the_same_request_id() -> None:
     assert len(backend.delivery_calls) == 2
     assert len(set(backend.delivery_calls)) == 1
     assert len(backend.orders) == 1
-    assert "PED-777" in record.reply and "recogerlo" in record.reply
+    assert "PED-777" in record.reply and "Acércate a caja para pagar" in record.reply
     session = await session_of(store)
     assert session.cart == [] and session.last_order_id == "d1"

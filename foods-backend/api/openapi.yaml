@@ -658,6 +658,53 @@ paths:
         "401": { description: Credencial de Fudia Concierge inválida }
         "404": { description: QR inexistente, inactivo o deshabilitado }
         "409": { description: "Mesa ocupada, cuenta por cobrar (order_bill_closed), cuenta anterior sin cerrar (table_account_stale) o producto/stock ya no disponible" }
+  /v1/integrations/concierge/{token}/reservation-options:
+    get:
+      operationId: getConciergeReservationOptions
+      summary: Política de reservas del local del QR
+      description: Exige Concierge y Reservas efectivos en el plan. No publica disponibilidad de mesas ni reservas de otros clientes.
+      security: [{ conciergeServiceKey: [] }]
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string, minLength: 32, maxLength: 32 } }
+      responses:
+        "200": { description: Política vigente, content: { application/json: { schema: { $ref: "#/components/schemas/ConciergeReservationOptions" } } } }
+        "401": { description: Credencial de servicio inválida }
+        "403": { description: online_reservations_disabled }
+        "404": { description: QR inexistente o inactivo }
+        "503": { description: reservations_unavailable }
+  /v1/integrations/concierge/{token}/reservation-availability:
+    post:
+      operationId: getConciergeReservationAvailability
+      summary: Comprueba capacidad y cruces antes de pedir los datos de contacto
+      description: "Solo lectura, sin retener una mesa. Comprueba el intervalo completo de 90 minutos en la zona del local. Excluye mesas inactivas, mostradores, reservas activas cruzadas y horarios con reservas activas por asignar. Devuelve available=false si no puede asignarse una mesa con capacidad suficiente. La creación vuelve a comprobarlo bajo bloqueo."
+      security: [{ conciergeServiceKey: [] }]
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string, minLength: 32, maxLength: 32 } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [date, time, guests], properties: { date: { type: string, format: date }, time: { type: string }, guests: { type: integer, minimum: 1, maximum: 100 } } } } } }
+      responses:
+        "200": { description: Disponibilidad actual sin datos de terceros, content: { application/json: { schema: { type: object, required: [available, durationMinutes, endDate, endTime], properties: { endDate: { type: string, format: date }, endTime: { type: string }, available: { type: boolean }, durationMinutes: { type: integer } } } } } }
+        "400": { description: invalid_reservation o invalid_reservation_date }
+        "401": { description: Credencial inválida }
+        "403": { description: online_reservations_disabled }
+        "404": { description: QR inexistente o inactivo }
+        "503": { description: reservations_unavailable }
+  /v1/integrations/concierge/{token}/reservations:
+    post:
+      operationId: requestConciergeReservation
+      summary: Reserva una mesa disponible según la política de confirmación del local
+      description: "Empresa y local proceden exclusivamente del QR. Tras la confirmación explícita del cliente, bloquea el conjunto de mesas candidatas en orden estable y comprueba el intervalo completo de 90 minutos en una lectura nueva. Asigna una mesa activa con capacidad suficiente y sin cruce. Queda confirmed si reservationAutoConfirm está activado; en otro caso pending. Ambos estados retienen la mesa y no cobran la garantía. Reserva, cliente y recibo idempotente se confirman en una transacción. Repetir conversationId/requestId devuelve el mismo recibo, incluso después de la fecha. Otros datos con la misma clave responden 409. La política aceptada se revalida; no admite IDs del navegador."
+      security: [{ conciergeServiceKey: [] }]
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string, minLength: 32, maxLength: 32 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ConciergeReservationRequest" } } } }
+      responses:
+        "200": { description: Solicitud registrada o resultado idempotente, content: { application/json: { schema: { $ref: "#/components/schemas/ConciergeReservationReceipt" } } } }
+        "400": { description: invalid_reservation_request, invalid_reservation_date o invalid_reservation }
+        "401": { description: Credencial de servicio inválida }
+        "403": { description: online_reservations_disabled }
+        "404": { description: QR inexistente o inactivo }
+        "409": { description: reservation_unavailable, reservation_conflict, reservation_policy_changed o idempotency_payload_conflict }
+        "503": { description: reservations_unavailable u operation_unavailable; reintentar con la misma clave }
   /v1/integrations/concierge/{token}/customer:
     post:
       operationId: getConciergeCustomer
@@ -3455,6 +3502,68 @@ components:
     Unauthorized: { description: Sesión inválida, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Forbidden: { description: "Permiso insuficiente. code=forbidden; message nombra la acción que falta con su etiqueta del editor de roles y dónde agregarla.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   schemas:
+    ConciergeReservationOptions:
+      type: object
+      required: [country, organizationName, locationName, locationAddress, locationPhone, timezone, currentDate, currencySymbol, currencyDecimals, currencyPosition, depositAmount, toleranceMinutes, autoConfirm, durationMinutes]
+      properties:
+        country: { type: string, minLength: 2, maxLength: 2 }
+        organizationName: { type: string }
+        locationName: { type: string }
+        locationAddress: { type: string }
+        locationPhone: { type: string }
+        timezone: { type: string, description: Zona IANA del local }
+        currentDate: { type: string, format: date }
+        currencySymbol: { type: string }
+        currencyDecimals: { type: integer }
+        currencyPosition: { type: string, enum: [before, after] }
+        depositAmount: { type: string }
+        toleranceMinutes: { type: integer, minimum: 0, maximum: 240 }
+        autoConfirm: { type: boolean, default: false }
+        durationMinutes: { type: integer, description: Duración vigente del flujo de reservas del chat }
+    ConciergeReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [conversationId, requestId, customerName, customerPhone, date, time, guests, expectedDepositAmount, expectedToleranceMinutes]
+      properties:
+        conversationId: { type: string, minLength: 1, maxLength: 80 }
+        requestId: { type: string, minLength: 1, maxLength: 80 }
+        customerName: { type: string, minLength: 1, maxLength: 180 }
+        customerPhone: { type: string, pattern: '^\+?[1-9][0-9]{7,14}$' }
+        date: { type: string, format: date }
+        time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        guests: { type: integer, minimum: 1, maximum: 100 }
+        notes: { type: string, maxLength: 500 }
+        expectedDepositAmount: { type: string }
+        expectedToleranceMinutes: { type: integer, minimum: 0, maximum: 240 }
+        expectedAutoConfirm: { type: boolean, description: "Omitido equivale a false para clientes anteriores; exige revisar si el local activa la confirmación automática." }
+    ConciergeReservationReceipt:
+      type: object
+      required: [country, organizationName, locationName, locationAddress, locationPhone, customerName, customerPhone, date, time, endDate, endTime, durationMinutes, guests, tableName, tableZone, notes, timezone, status, currencySymbol, currencyDecimals, currencyPosition, depositAmount, depositStatus, toleranceMinutes]
+      properties:
+        country: { type: string, minLength: 2, maxLength: 2 }
+        organizationName: { type: string }
+        locationName: { type: string }
+        locationAddress: { type: string }
+        locationPhone: { type: string }
+        customerName: { type: string }
+        customerPhone: { type: string }
+        date: { type: string, format: date }
+        time: { type: string }
+        endDate: { type: string, format: date }
+        endTime: { type: string }
+        durationMinutes: { type: integer }
+        tableName: { type: string }
+        tableZone: { type: string }
+        notes: { type: string }
+        timezone: { type: string }
+        guests: { type: integer }
+        status: { type: string, enum: [pending, confirmed] }
+        currencySymbol: { type: string }
+        currencyDecimals: { type: integer }
+        currencyPosition: { type: string, enum: [before, after] }
+        depositAmount: { type: string }
+        depositStatus: { type: string, enum: [none, pending] }
+        toleranceMinutes: { type: integer }
     MailingSetting:
       type: object
       required: [type, label, description, active]
@@ -4319,7 +4428,7 @@ components:
     OrganizationInput: { type: object, required: [legalName, tradeName, taxId, timezone], properties: { legalName: { type: string, maxLength: 180 }, tradeName: { type: string, maxLength: 180 }, taxId: { type: string, minLength: 6, maxLength: 32 }, timezone: { type: string } } }
     Organization: { allOf: [{ $ref: "#/components/schemas/OrganizationInput" }, { type: object, required: [id, active], properties: { id: { type: string, format: uuid }, active: { type: boolean } } }] }
     FiscalProfileInput: { type: object, required: [country, currency, currencyPosition, taxName, taxRate, taxIncluded, default], properties: { country: { type: string, pattern: "^[A-Z]{2}$" }, currency: { type: string, pattern: "^[A-Z]{3}$" }, currencyPosition: { type: string, enum: [before, after] }, taxName: { type: string, maxLength: 30 }, taxRate: { type: string, pattern: "^(0(\\.[0-9]+)?|1(\\.0+)?)$" }, taxIncluded: { type: boolean }, default: { type: boolean }, specialTaxRegime: { type: [string, "null"], description: "Código de SpecialTaxRegime del mismo país en que la empresa está acogida (padrón). null = solo tasa general. 400 invalid_special_tax_regime si no corresponde al país." } } }
-    LocationInput: { type: object, required: [name, code, address, timezone, fiscalProfileId], properties: { districtCode: { type: string, pattern: "^$|^[0-9]{6}$", description: "Distrito INEI del local peruano; omitido conserva el valor al editar, vacío lo elimina. El catálogo devuelve sus nombres. El distrito no limita las ofertas a centrales." }, openedOn: { type: [string, "null"], description: Fecha ISO o cadena vacía para quitar; omitido conserva valor }, name: { type: string }, code: { type: string, maxLength: 30 }, address: { type: string }, timezone: { type: string }, fiscalProfileId: { type: string, format: uuid }, active: { type: boolean }, reservationToleranceMinutes: { type: integer, minimum: 0, maximum: 240, description: "Minutos que se espera al cliente de una reserva antes de pasarla a «No asistió». Omitido conserva el valor (15 al crear)." }, reservationDepositAmount: { type: string, pattern: "^[0-9]{1,10}([.][0-9]{1,2})?$", description: "Garantía que toma cada reserva nueva; 0 = sin costo (valor inicial). Omitido conserva el valor." }, tipSettings: { allOf: [{ $ref: "#/components/schemas/TipSettings" }], description: "Opcional. Propinas propias del local, guardadas en la misma transacción que el local; si se rechazan (400 invalid_tip_settings, 403 tips_settings_forbidden: solo el administrador reservado), el local no cambia. Omitido conserva la configuración actual." } } }
+    LocationInput: { type: object, required: [name, code, address, timezone, fiscalProfileId], properties: { districtCode: { type: string, pattern: "^$|^[0-9]{6}$", description: "Distrito INEI del local peruano; omitido conserva el valor al editar, vacío lo elimina. El catálogo devuelve sus nombres. El distrito no limita las ofertas a centrales." }, openedOn: { type: [string, "null"], description: Fecha ISO o cadena vacía para quitar; omitido conserva valor }, name: { type: string }, code: { type: string, maxLength: 30 }, address: { type: string }, timezone: { type: string }, fiscalProfileId: { type: string, format: uuid }, active: { type: boolean }, reservationAutoConfirm: { type: boolean, default: false, description: "Confirma automáticamente las reservas del chat si hay mesa disponible. Apagado exige confirmación del local. Omitido conserva el valor al editar." }, reservationToleranceMinutes: { type: integer, minimum: 0, maximum: 240, description: "Minutos que se espera al cliente de una reserva antes de pasarla a «No asistió». Omitido conserva el valor (15 al crear)." }, reservationDepositAmount: { type: string, pattern: "^[0-9]{1,10}([.][0-9]{1,2})?$", description: "Garantía que toma cada reserva nueva; 0 = sin costo (valor inicial). Omitido conserva el valor." }, tipSettings: { allOf: [{ $ref: "#/components/schemas/TipSettings" }], description: "Opcional. Propinas propias del local, guardadas en la misma transacción que el local; si se rechazan (400 invalid_tip_settings, 403 tips_settings_forbidden: solo el administrador reservado), el local no cambia. Omitido conserva la configuración actual." } } }
     ExchangeRateInput: { type: object, required: [baseCurrency, quoteCurrency, rate, effectiveAt, source], properties: { baseCurrency: { type: string, pattern: "^[A-Z]{3}$" }, quoteCurrency: { type: string, pattern: "^[A-Z]{3}$" }, rate: { type: string, pattern: "^[0-9]+(\\.[0-9]+)?$" }, effectiveAt: { type: string, format: date-time }, source: { type: string, enum: [manual, provider] }, providerReference: { type: [string, "null"] } } }
     CategoryInput: { type: object, required: [name, sortOrder], properties: { name: { type: string, maxLength: 120 }, sortOrder: { type: integer, minimum: 0 }, active: { type: boolean }, productScope: { type: string, enum: [prepared, retail, both], default: prepared, description: "Uso informativo de la categoría. El cliente lo deduce del formulario de origen (Carta: prepared; Compras o Inventario: retail) y no lo pide al usuario; el backend lo amplía a both cuando la categoría recibe un producto del otro tipo." } } }
     Category: { allOf: [{ $ref: "#/components/schemas/CategoryInput" }, { type: object, required: [id, active, productScope, productCount], properties: { id: { type: string, format: uuid }, active: { type: boolean }, productCount: { type: integer } } }] }

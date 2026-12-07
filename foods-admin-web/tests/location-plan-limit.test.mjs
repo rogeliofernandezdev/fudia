@@ -13,7 +13,7 @@ function compile(path,resolve){
 }
 function nodes(tree,result=[]){if(Array.isArray(tree)){tree.forEach(node=>nodes(node,result));return result}if(tree&&typeof tree==="object"){result.push(tree);nodes(tree.props?.children,result);nodes(tree.props?.action,result)}return result}
 const local={id:"local",name:"La Panchita",country:"PE",currency:"PEN",active:true};
-function mount({max=1,usage=1,items=[local],pending=false,error=false,fetching=false,revalidating=false,manage=true,readPlan=true,hasData=true}={}){
+function mount({max=1,usage=1,items=[local],pending=false,error=false,fetching=false,revalidating=false,manage=true,readPlan=true,hasData=true,locationRefresh=async()=>{}}={}){
  const mutations=[],queries=[],invalidations=[];let cursor=0,retries=0;
  const state=[];
  const subscription={data:hasData?{plan:{maxLocations:max},usage:{locations:usage}}:undefined,isLoading:pending,isError:error,isFetching:fetching,refetch:()=>{retries++}};
@@ -25,7 +25,7 @@ function mount({max=1,usage=1,items=[local],pending=false,error=false,fetching=f
  });
  const {LocationsManager}=compile("modules/organizations/presentation/organization-admin.tsx",name=>{
   if(name==="react")return {useState:initial=>{const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>{state[index]=value}]}};
-  if(name==="@tanstack/react-query")return {useQueryClient:()=>({invalidateQueries:async options=>{invalidations.push(options.queryKey)}}),useMutation:options=>{mutations.push(options);return {isPending:false}},useQuery:options=>{queries.push(options);return {data:{items:options.queryKey[0]==="locations"?items:[],total:items.length},isLoading:false,isError:false}}};
+  if(name==="@tanstack/react-query")return {useQueryClient:()=>({setQueriesData:(_options,update)=>{const result=update({items,total:items.length});if(result)items.splice(0,items.length,...result.items)},invalidateQueries:async options=>{invalidations.push(options.queryKey);if(options.queryKey[0]==="locations")await locationRefresh()}}),useMutation:options=>{mutations.push(options);return {isPending:false}},useQuery:options=>{queries.push(options);return {data:{items:options.queryKey[0]==="locations"?items:[],total:items.length},isLoading:false,isError:false}}};
   if(name==="./restaurant-profile-settings")return {ProfileLogoSlot:()=>null,ProfileMenuPanel:()=>null,useRestaurantProfile:()=>({})};
   if(name==="./organization-panel")return {OrganizationPanel:"OrganizationPanel"};
   if(name==="./geographic-fields")return {GeographicFields:"GeographicFields"};
@@ -58,6 +58,22 @@ test("Propinas se configura dentro del formulario del local, no desde la fila",a
  // El local solo muestra su enlace/QR de delivery: centrales y activación son globales.
  assert.ok(source.includes("{initial.id&&<LocationDeliverySection"),"el enlace de delivery aparece al editar el local");
  assert.ok(!source.includes("saveLocationDelivery"),"el local ya no configura centrales ni modo");
+});
+
+test("guardar un local actualiza la dirección de su fila sin esperar la recarga",()=>{
+ const previous={...local,address:"Dirección anterior",latitude:-12.12,longitude:-77.03};
+ const changed={...previous,address:"Dirección elegida",latitude:-12.1188924,longitude:-77.0349327};
+ const items=[previous];let finishRefresh;
+ const ui=mount({items,locationRefresh:()=>new Promise(resolve=>{finishRefresh=()=>{items[0]=changed;resolve()}})});
+ ui.render().view.find(node=>node.type==="RowActionButton"&&node.props.action==="edit").props.onClick();
+ ui.mutations[0].onSuccess(undefined,{value:changed});
+ assert.ok(!ui.render().view.some(node=>node.type?.name==="LocationDialog"));
+ ui.render().view.find(node=>node.type==="RowActionButton"&&node.props.action==="edit").props.onClick();
+ const reopened=ui.render().view.find(node=>node.type?.name==="LocationDialog").props.value;
+ assert.equal(reopened.address,changed.address);
+ assert.equal(reopened.latitude,changed.latitude);
+ assert.equal(reopened.longitude,changed.longitude);
+ finishRefresh();
 });
 
 test("Emprende con un local bloquea Nuevo local también desde el handler, pero permite editar",()=>{

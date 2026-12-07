@@ -88,10 +88,13 @@ export function configuration(target, env) {
     config.apiURL = env.FOODS_API_URL ? httpsURL(env.FOODS_API_URL, "FOODS_API_URL") : "";
     config.conciergeURL = env.FUDIA_CONCIERGE_URL ? httpsURL(env.FUDIA_CONCIERGE_URL, "FUDIA_CONCIERGE_URL") : "";
     config.mapProvider = env.NEXT_PUBLIC_MAP_PROVIDER || "mapbox";
-    if (config.mapProvider !== "mapbox") throw new Error("El frontend actual solo implementa mapbox.");
-    config.mapToken = env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || "";
+    if (!["google", "mapbox"].includes(config.mapProvider)) throw new Error("NEXT_PUBLIC_MAP_PROVIDER debe ser google o mapbox.");
+    config.googleMapsKey = config.mapProvider === "google" ? required(env, "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", /^[A-Za-z0-9_-]+$/) : "";
+    config.googleMapsMapId = config.mapProvider === "google" ? required(env, "NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID", /^[a-f0-9]{16,32}$/i) : "";
+    config.mapToken = config.mapProvider === "mapbox" ? env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || "" : "";
     if (config.mapToken && !config.mapToken.startsWith("pk.")) throw new Error("NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN debe ser un token público pk.; nunca publicar un token secreto sk.");
     config.secrets = secretReferences(env.GCP_FRONTEND_SECRETS, ["MAPBOX_ACCESS_TOKEN", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
+    if (config.mapProvider === "google") config.secrets.delete("MAPBOX_ACCESS_TOKEN");
     if (config.mapToken && !config.secrets.has("MAPBOX_ACCESS_TOKEN")) {
       throw new Error("Mapbox requiere MAPBOX_ACCESS_TOKEN en GCP_FRONTEND_SECRETS para geocodificación.");
     }
@@ -201,7 +204,11 @@ export function verifySecretReferences(config, cloud) {
 export function buildImage(config, run = command) {
   const args = ["build", "--platform", "linux/amd64", "-t", config.image];
   if (config.target === "backend") args.push("--build-arg", `VERSION=${config.sha.slice(0, 8)}`);
-  else args.push("--build-arg", `NEXT_PUBLIC_MAP_PROVIDER=${config.mapProvider}`, "--build-arg", `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${config.mapToken}`);
+  else {
+    args.push("--build-arg", `NEXT_PUBLIC_MAP_PROVIDER=${config.mapProvider}`);
+    if (config.mapProvider === "google") args.push("--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${config.googleMapsKey}`, "--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=${config.googleMapsMapId}`);
+    else args.push("--build-arg", `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${config.mapToken}`);
+  }
   args.push(config.target === "backend" ? "./foods-backend" : "./foods-admin-web");
   run("docker", args);
 }

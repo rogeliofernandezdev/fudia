@@ -282,7 +282,21 @@ class OrderStatus(BaseModel):
     active: bool
 
 
+class ReservationDraft(BaseModel):
+    availability: dict[str, Any] = Field(default_factory=dict)
+    step: Literal["date", "time", "guests", "name", "phone", "notes", "confirm"] = "date"
+    options: dict[str, Any] = Field(default_factory=dict)
+    date: str = ""
+    time: str = ""
+    guests: int = 0
+    customer_name: str = ""
+    customer_phone: str = ""
+    notes: str = ""
+    request_id: str = ""
+
+
 class ConversationSession(BaseModel):
+    reservation: ReservationDraft | None = None
     currency_symbol: str = ""
     provider: WhatsAppProvider = "META_CLOUD_API"
     country_code: str = ""
@@ -502,6 +516,8 @@ class InboundMessage(BaseModel):
 
 
 EffectKind = Literal[
+    "reservation",
+    "create_reservation",
     "cart",
     "contact",
     "confirmation",

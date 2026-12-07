@@ -47,6 +47,17 @@ class TurnScopedFudia:
         self._reads: dict[tuple[Any, ...], asyncio.Future[Any]] = {}
         self.backend_reads = 0
 
+    async def get_reservation_options(self, token: str) -> dict[str, Any]:
+        return await self._memo(
+            ("get_reservation_options", token), lambda: self._backend.get_reservation_options(token)
+        )
+
+    async def create_reservation(self, token: str, reservation: dict[str, Any]) -> dict[str, Any]:
+        return await self._write(self._backend.create_reservation(token, reservation))
+
+    async def get_reservation_availability(self, token: str, slot: dict[str, Any]) -> dict[str, Any]:
+        return await self._backend.get_reservation_availability(token, slot)
+
     async def _memo(self, key: tuple[Any, ...], load: Callable[[], Awaitable[T]]) -> T:
         shared = self._reads.get(key)
         if shared is not None:

@@ -57,7 +57,7 @@ test("Plataforma usa márgenes de 16 px, áreas de 44 px y Continuar compartido"
  assert.equal(narrow(".platform-topbar .platform-exit")["min-width"],"var(--control-height)");
  assert.equal(narrow(".platform-brand>a")["min-height"],"var(--size-44)");
  const onboarding=read("modules/platform/presentation/platform-onboarding-page.tsx");
- assert.match(onboarding,/<Button type="submit" action="continue">Siguiente<\/Button>/,"la flecha dentro del texto bajaba a otra fila");
+ assert.match(onboarding,/<Button type="submit" action="continue"[^>]*>Siguiente<\/Button>/,"la flecha dentro del texto bajaba a otra fila");
  assert.match(onboarding,/<Button action="back" onClick=\{\(\)=>setStep\(s=>s-1\)\}/);
 });
 

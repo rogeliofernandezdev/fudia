@@ -167,6 +167,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	concierge := conciergeapp.New(conciergepg.New(db), menu, orders, audit).WithBranding(profiles).WithCustomers(customers).WithNotices(notices)
 	concierge.WithDirectory(conciergepg.New(db), platform, work)
 	concierge.WithDeliveryTracking(dispatcher)
+	concierge.WithReservations(serviceapp.NewOnlineReservations(reservations, servicepg.NewReservations(db), access))
 
 	// Correo de la plataforma: switch por tipo en la base, kill-switch de
 	// entorno (MAILING_ENABLED), bandeja con reintentos y alertas operativas

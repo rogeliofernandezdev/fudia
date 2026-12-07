@@ -76,3 +76,6 @@ El Dockerfile standalone también funciona en Cloud Run con su `PORT` inyectado.
 GET/HEAD de `/uploads/products/{uuid}.{ext}` sirve fotos del backend por el mismo
 origen, sin depender del proxy EC2. Configuración y migración sin retirar AWS:
 [runbook GCP](../foods-infrastructure/docs/09_GCP_CLOUD_RUN.md).
+
+Mapas intercambiables (Google Maps y Mapbox), variables, despliegue y prueba local:
+[proveedores de mapas](docs/11_MAP_PROVIDERS.md).

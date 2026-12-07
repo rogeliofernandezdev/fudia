@@ -8,6 +8,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,InlineNotice,Input,MoneyInput,NumberStepper,PageHeader,Pagination,RowActionButton,Select,Status,SummaryTiles,TableSkeleton,Tabs,Textarea,ModalHeader,ModalFooter,ModalForm,ModalBody} from "@/design-system";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
+import {reservationStatus} from "@/shared/reservation-status";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {listTables} from "../../tables/infrastructure/tables-api";
@@ -23,10 +24,7 @@ const fallbackDefaults={toleranceMinutes:15,depositAmount:"0.00"};
 /** «0», «0.00» o vacío significan sin garantía. */
 function hasDeposit(amount:string){return Number(amount)>0}
 /** Matriz de estados de Reservas (2026-11-27): Pendiente → Confirmada → En mesa → Asistió (al terminar su tiempo), o No asistió / Cancelada. */
-const statusMeta:Record<ReservationStatus,{label:string;tone:"green"|"blue"|"sky"|"orange"|"red"|"gray"}>={
-  pending:{label:"Pendiente",tone:"orange"},confirmed:{label:"Confirmada",tone:"blue"},seated:{label:"En mesa",tone:"sky"},attended:{label:"Asistió",tone:"green"},
-  cancelled:{label:"Cancelada",tone:"red"},no_show:{label:"No asistió",tone:"gray"},
-};
+const statusMeta=reservationStatus;
 /** Fecha y hora locales del navegador para los campos «Fecha» y «Hora». */
 function localParts(value:Date){
   if(Number.isNaN(value.getTime()))return {date:"",time:""};

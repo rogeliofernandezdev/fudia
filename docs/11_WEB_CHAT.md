@@ -5,7 +5,59 @@ Tercera alternativa de atención: `FUDIA_WEB`, junto a `META_CLOUD_API` y
 Un solo canal inicia atenciones por país. Cambiarlo conserva los QR impresos,
 los pedidos y las rutas históricas de conversaciones anteriores.
 
+## Reservas por el chat web (2026-12-06)
+
+Escribir **Reservar** inicia el flujo guiado de fecha, hora local, personas,
+nombre, celular y notas. Se comprueba la disponibilidad antes de pedir el contacto.
+Al terminar aparece una tarjeta con el mismo marco de **Tu pedido**, calendario,
+horario completo de 90 minutos, contacto, personas, notas, garantía y tolerancia.
+El botón **Confirmar reserva** envía la acción con la referencia del borrador;
+también se conserva el mensaje explícito como alternativa. **Modificar datos**
+reinicia el borrador y **Cancelar reserva** lo descarta sin afectar el pedido.
+
+En **Locales → Reservas**, **Confirmar reservas automáticamente** está desactivado
+por defecto. Activado crea la reserva **Confirmada**; desactivado crea **Pendiente**
+para aprobación del equipo. Ambos modos asignan una mesa con capacidad suficiente
+y sin cruces durante todo el intervalo. La comprobación se repite al guardar,
+bajo bloqueo de las mesas candidatas, para resolver solicitudes simultáneas.
+Las reservas activas sin mesa obligan a coordinar con el local y no permiten
+prometer disponibilidad. Canceladas, no asistidas y atendidas no bloquean.
+No se cobra la garantía por chat y su pago no determina la confirmación.
+
+El recibo es otra tarjeta persistida en el mensaje, con el estado real del
+backend y mesa/zona asignada. Sobrevive a recargas sin repetir la operación.
+La vista previa no inventa un estado ni una mesa y puede cerrarse/reabrirse desde
+**Mi reserva** sin consultar otra fuente. Si cambia la política, se vuelve a
+presentar y exige otra confirmación; si se pierde el horario, se ofrece elegir
+otro conservando el contacto. La misma clave recupera respuestas perdidas sin
+duplicar reservas. Se reutiliza el estado y canal en vivo del chat.
+
+El backend deriva empresa/local del QR y exige Concierge y Reservas efectivos.
+Service publica el contrato `OnlineReservations`; Concierge no accede a su base.
+Solo chat web, no WhatsApp. La gestión posterior de una reserva enviada se
+coordina con el local. No se muestran IDs ni códigos internos.
+
+Despliegue pendiente: aplicar migración **000180**, desplegar backend, Concierge
+y frontend. La migración conserva todos los locales con aprobación manual.
+Su reversión elimina únicamente la preferencia nueva.
+
+Verificación local: suites Go y Python, Ruff, mypy, vet, compilaciones y OpenAPI;
+pruebas de capacidad, cruces, concurrencia, política, idempotencia y aislamiento.
+Frontend: lint, tipos, pruebas y build; navegador con el componente real y
+respuestas generadas por Concierge, ambos modos a 390 px y escritorio. Sin
+desbordamiento, botón de al menos 44 px, ocho envíos y nueve lecturas de estado,
+sin consultas de carta ni duplicados; recargar no reenvía la reserva. PostgreSQL
+temporal, sin usar la base del negocio. No se ejecutó despliegue.
+
 ## Experiencia
+
+El QR del local ofrece tres opciones: **Delivery**, **Reserva** y **Pedido en
+local** (2026-12-06). El pedido en local se registra sin mesa y conserva el flujo
+de aprobación del personal antes de preparación; el cliente se acerca a caja
+para pagar. No abre atención de mesa ni ofrece «Pedir cuenta». Usa el contrato
+existente `pickup`, sin otra modalidad persistida. Las tres acciones iniciales
+reutilizan el chat y su canal en vivo, sin consultas adicionales. Reservar sigue
+la disponibilidad y política del local; solo está implementado en chat web.
 
 El mismo enlace público del QR resuelve el país y abre `/chat/{qr}` directamente,
 sin lanzador flotante ni login. La referencia aprobada es una conversación clara
@@ -196,7 +248,7 @@ de «Ubicación», porque la entrega del pedido registrado ya está fija. Abre u
 tarjeta con el código del pedido, una frase con lo que pasa ahora y cuatro
 pasos («Recibido, Preparando, En camino, Entregado»; en recojo «Listo» en vez
 de «En camino»). En delivery muestra además el mapa: local, punto de entrega,
-ruta por calles (línea recta si Mapbox no responde) y el repartidor, que se
+ruta por calles (línea recta si el proveedor no responde; Google muestra un aviso) y el repartidor, que se
 desliza a cada ubicación nueva, más «Sale de», «Entrega en» y el proveedor.
 
 La tarjeta consulta `POST /internal/web-chat/tracking` cada 5 s solo mientras

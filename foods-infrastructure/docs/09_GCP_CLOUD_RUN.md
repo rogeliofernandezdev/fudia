@@ -317,12 +317,18 @@ navegador; sin ella, el login del panel cuenta por la salida del BFF.
 | `GCP_FRONTEND_SECRETS` | Environment Variable | `MAPBOX_ACCESS_TOKEN=foods-dev-mapbox-server-token:1`; vacío si no se usa Mapbox |
 | `FOODS_API_URL` | Environment Variable, opcional | si se omite, descubre URL del servicio backend en ese proyecto/región; override solo origen HTTPS |
 | `FUDIA_CONCIERGE_URL` | Environment Variable, opcional | origen HTTPS del Concierge existente; no `localhost` ni nombre de red Docker de EC2 |
-| `NEXT_PUBLIC_MAP_PROVIDER` | Environment Variable | `mapbox` |
+| `NEXT_PUBLIC_MAP_PROVIDER` | Environment Variable | `google` o `mapbox`; cambiar exige rebuild |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Environment Secret | clave web restringida por sitios y APIs; solo con `google`, visible al navegador |
+| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | Environment Variable | ID de mapa JavaScript; solo con `google` |
 | `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` | Environment Secret | mismo nombre usado en AWS; token **público**, integrado al build y visible al navegador |
 | `GCP_FRONTEND_MAX_INSTANCES` | Environment Variable, opcional | default `3` |
 | `GCP_FRONTEND_CONCURRENCY` | Environment Variable, opcional | default `40` |
 
-El token privado `MAPBOX_ACCESS_TOKEN` vive en Secret Manager y solo se inyecta
+Con `google`, la clave web restringida y el Map ID se integran al build; no se
+requiere ni monta el token de Mapbox. El despliegue exige ambos valores Google.
+Configuración y prueba local: [proveedores de mapas](../../foods-admin-web/docs/11_MAP_PROVIDERS.md).
+
+Con `mapbox`, el token privado `MAPBOX_ACCESS_TOKEN` vive en Secret Manager y solo se inyecta
 en runtime/BFF. Si se configura el token público, se exige la referencia privada
 para no desplegar el mapa con geocodificación rota. Ajustar las restricciones
 de origen del token público a la URL/dominio GCP; no reutilizar restricciones

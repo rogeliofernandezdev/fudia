@@ -418,7 +418,7 @@ Reglas:
   los módulos no redeclaran el toggle. Dentro de una sección «Opcional» los
   campos no repiten la marca `optional`.
 - `RouteMap({origin,destination,courier,label})` (`@/design-system/route-map`,
-  Mapbox, carga diferida): mapa de seguimiento de un reparto, sin elegir puntos.
+  Google o Mapbox según configuración, carga diferida): mapa de seguimiento de un reparto, sin elegir puntos.
   Marcadores circulares de 36 px con icono blanco: local `navigation-900`,
   entrega `brand-700` y repartidor `primary-600`. Ruta por calles (Directions)
   en `primary-600`; si no responde, línea recta. El encuadre solo cambia cuando
@@ -427,12 +427,18 @@ Reglas:
   o sin puntos muestra un aviso, nunca un mapa vacío. Lo usan el panel de
   reparto y «Seguir pedido» del chat web.
 - `LocationMap({latitude,longitude,address,onAddressChange,onChange,onPlaceChange,addressLabel,mapLabel})`
-  (`@/design-system/location-map`, Mapbox): buscador con sugerencias, mapa con pin
+  (`@/design-system/location-map`, Google o Mapbox): buscador con sugerencias, mapa con pin
   arrastrable y aviso «Ubicación definida». Lo usan Locales (etiqueta por defecto
   «Dirección del local») y Clientes › dirección de entrega (`addressLabel` acepta contenido, p. ej. con «Opcional»).
   `onPlaceChange` entrega `{district, city}` de la sugerencia elegida: en Perú Mapbox
   informa el distrito como `place` (o `locality`) y el departamento como `region`, sin
   el prefijo «Departamento de». Se importa directo, no desde el barrel, y carga su CSS.
+  Elegir una sugerencia en Google actualiza la dirección, el punto y las divisiones
+  administrativas disponibles del formulario, sin exigir otro clic en el mapa.
+  `onResolvingChange` bloquea Guardar/Continuar durante esa selección. Ambos
+  proveedores centran y acercan la cámara cuando llegan las coordenadas.
+  Adaptadores y configuración:
+  [`11_MAP_PROVIDERS.md`](11_MAP_PROVIDERS.md).
 - `ImageDropTile({src,file,alt,label,dropText,tapText,hint,fit,multiple,removeLabel,onFiles,onRemove})`
   (`@/design-system/image-drop-tile`, se importa directo y carga su CSS): único
   control para elegir imágenes. Recuadro punteado `line-strong` sobre `cloud-25`,
@@ -1002,3 +1008,7 @@ En móvil el fondo no añade padding superior a un panel de `100dvh`: eso recort
 el pie de los modales completos. Las hojas compactas dejan margen superior seguro;
 los modales completos suman el área segura a su cabecera y todos mantienen el
 área segura inferior del pie. El contenido es el único bloque desplazable.
+
+## Tarjeta de reserva del chat (2026-12-06)
+
+ReservationCard comparte vista previa y recibo: calendario, horario local y fin, local/contacto, personas, notas, garantía y tolerancia. La vista previa usa confirm_reservation con referencia vigente y permite ocultar/reabrir desde Mi reserva. El recibo se renderiza exclusivamente desde message.reservation persistido. Locales → Reservas añade Confirmar reservas automáticamente mediante el control location-toggle existente, apagado por defecto.

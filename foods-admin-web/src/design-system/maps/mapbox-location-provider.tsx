@@ -7,7 +7,7 @@ import type { Map as MapboxMap, Marker as MapboxMarker } from "mapbox-gl";
 import { readCssToken } from "@/design-system/theme";
 import { Icon } from "@/design-system/icons";
 import { Input } from "@/design-system/page-header";
-import type { Coordinates, LocationMapProps, PlaceDetails } from "./map-provider";
+import { LOCATION_MAP_DEFAULT_ZOOM, LOCATION_MAP_ZOOM, type Coordinates, type LocationMapProps, type PlaceDetails } from "./map-provider";
 
 type Suggestion = { mapbox_id: string; name: string; place_formatted?: string };
 type SearchFeature = {
@@ -43,7 +43,7 @@ function createSessionToken() {
 }
 
 export function MapboxLocationMap({
-  latitude, longitude, address, onAddressChange, onChange, onPlaceChange,
+  latitude, longitude, address, onAddressChange, onChange, onPlaceChange, onResolvingChange,
   addressLabel = "Dirección del local", mapLabel = "Mapa para seleccionar la ubicación del local", hint = true, addressError,
 }: LocationMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -53,11 +53,12 @@ export function MapboxLocationMap({
   const searchSequence = useRef(0);
   const suppressNextSearch = useRef(false);
   const searchTriggeredByTyping = useRef(false);
-  const callbacks = useRef({ onChange });
+  const callbacks = useRef({ onChange, onResolvingChange });
+  const selectionRequest = useRef(0);
   const initialPosition = useRef<[number, number]>(
     longitude != null && latitude != null ? [longitude, latitude] : DEFAULT_CENTER,
   );
-  const initialZoom = useRef(latitude != null && longitude != null ? 17 : 11);
+  const initialZoom = useRef(latitude != null && longitude != null ? LOCATION_MAP_ZOOM : LOCATION_MAP_DEFAULT_ZOOM);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -71,8 +72,13 @@ export function MapboxLocationMap({
   }, []);
 
   useEffect(() => {
-    callbacks.current = { onChange };
-  }, [onChange]);
+    callbacks.current = { onChange, onResolvingChange };
+  }, [onChange, onResolvingChange]);
+
+  useEffect(() => () => {
+    selectionRequest.current += 1;
+    callbacks.current.onResolvingChange?.(false);
+  }, []);
 
   useEffect(() => {
     if (!token || !container.current) return;
@@ -123,8 +129,12 @@ export function MapboxLocationMap({
   }, [token]);
 
   useEffect(() => {
-    if (latitude == null || longitude == null || !map.current || !marker.current) return;
+    if (latitude == null || longitude == null) return;
+    initialPosition.current = [longitude, latitude];
+    initialZoom.current = LOCATION_MAP_ZOOM;
+    if (!map.current || !marker.current) return;
     marker.current.setLngLat([longitude, latitude]);
+    map.current.jumpTo({ center: [longitude, latitude], zoom: Math.max(map.current.getZoom(), LOCATION_MAP_ZOOM) });
   }, [latitude, longitude]);
 
   useEffect(() => {
@@ -191,6 +201,8 @@ export function MapboxLocationMap({
   }, [address, token]);
 
   async function selectAddress(suggestion: Suggestion) {
+    const selection = ++selectionRequest.current;
+    onResolvingChange?.(true);
     searchSequence.current += 1;
     searchTriggeredByTyping.current = false;
     setSuggestions([]);
@@ -218,7 +230,7 @@ export function MapboxLocationMap({
       onPlaceChange?.(placeDetails(feature));
       map.current?.flyTo({
         center: [temporaryLongitude, temporaryLatitude],
-        zoom: 17,
+        zoom: LOCATION_MAP_ZOOM,
         essential: true,
       });
       marker.current?.setLngLat([temporaryLongitude, temporaryLatitude]);
@@ -242,7 +254,7 @@ export function MapboxLocationMap({
       const coordinateChanged = Math.abs(position.lat - temporaryLatitude) > 0.00001
         || Math.abs(position.lng - temporaryLongitude) > 0.00001;
       if (coordinateChanged) {
-        map.current?.flyTo({ center: [position.lng, position.lat], zoom: 17, essential: true });
+        map.current?.flyTo({ center: [position.lng, position.lat], zoom: LOCATION_MAP_ZOOM, essential: true });
         marker.current?.setLngLat([position.lng, position.lat]);
       }
       setError("");
@@ -251,6 +263,7 @@ export function MapboxLocationMap({
       setError("No se pudo confirmar permanentemente esta dirección.");
     } finally {
       setSearching(false);
+      if (selection === selectionRequest.current) callbacks.current.onResolvingChange?.(false);
     }
   }
 

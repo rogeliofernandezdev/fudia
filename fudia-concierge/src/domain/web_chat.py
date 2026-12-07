@@ -23,6 +23,7 @@ class WebAction(BaseModel):
         "view_cart",
         "prepare_confirmation",
         "confirm_order",
+        "confirm_reservation",
         "set_fulfillment",
         "set_delivery_details",
         "request_bill",

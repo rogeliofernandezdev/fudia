@@ -47,6 +47,7 @@ function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:Custome
  const address=useWatch({control,name:"addresses.0"})??blankAddress;
  const documentType=useWatch({control,name:"documentType"})??"";
  const addressError=errors.addresses?.[0];
+ const[addressResolving,setAddressResolving]=useState(false);
  const hasErrors=Object.keys(errors).length>0;
  const[showAddress,setShowAddress]=useState(()=>hasAddressContent(primaryAddresses[0]));
  const[confirmDiscard,setConfirmDiscard]=useState(false);
@@ -71,7 +72,7 @@ function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:Custome
   clearErrors("addresses");
  }
  const submit=handleSubmit(
-  values=>{values.customerType=isCompany?"company":"person";save(values)},
+  values=>{if(addressResolving)return;values.customerType=isCompany?"company":"person";save(values)},
   invalid=>{if(invalid.addresses?.[0])setShowAddress(true)},
  );
  return <><div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal customer-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="customer-dialog-title" aria-busy={busy||undefined}>
@@ -108,7 +109,7 @@ function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:Custome
     <FormDisclosure className="customer-address-disclosure" title="Dirección de entrega" summary={addressSummary} open={showAddress} onToggle={()=>setShowAddress(open=>!open)}>
      <div className="customer-address-panel">
       <div className="customer-address-map">
-       <LocationMap addressLabel="Dirección" mapLabel="Mapa de la dirección de entrega" addressError={addressError?.address?.message} latitude={address.latitude??null} longitude={address.longitude??null} address={address.address??""} onAddressChange={value=>setValue("addresses.0.address",value,{shouldDirty:true,shouldValidate:Boolean(addressError?.address)})} onChange={point=>{setValue("addresses.0.latitude",point.lat,{shouldDirty:true});setValue("addresses.0.longitude",point.lng,{shouldDirty:true})}} onPlaceChange={place=>{setValue("addresses.0.district",place.district,{shouldDirty:true});setValue("addresses.0.city",place.city,{shouldDirty:true})}}/>
+       <LocationMap onResolvingChange={setAddressResolving} addressLabel="Dirección" mapLabel="Mapa de la dirección de entrega" addressError={addressError?.address?.message} latitude={address.latitude??null} longitude={address.longitude??null} address={address.address??""} onAddressChange={value=>setValue("addresses.0.address",value,{shouldDirty:true,shouldValidate:Boolean(addressError?.address)})} onChange={point=>{setValue("addresses.0.latitude",point.lat,{shouldDirty:true});setValue("addresses.0.longitude",point.lng,{shouldDirty:true})}} onPlaceChange={place=>{setValue("addresses.0.district",place.district,{shouldDirty:true});setValue("addresses.0.city",place.city,{shouldDirty:true})}}/>
       </div>
       {(placeSummary||addressFilled)&&<div className="customer-location-bar">
        {placeSummary?<span className="customer-location-place"><Icon name="mapPin" size={14}/><span>{placeSummary}</span></span>:<span className="customer-location-place is-muted"><Icon name="mapPin" size={14}/><span>Distrito y ciudad se completan al elegir una sugerencia</span></span>}
@@ -120,7 +121,7 @@ function CustomerDialog({initial,documentTypes,busy,close,save}:{initial:Custome
 
     {isSubmitted&&hasErrors&&<InlineNotice tone="danger">Revisa los campos marcados antes de guardar.</InlineNotice>}
    </div>
-  </ModalBody><ModalFooter><Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></ModalForm></Dialog></div>
+  </ModalBody><ModalFooter><Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button><Button type="submit" icon="check" disabled={busy||addressResolving} loading={busy}>{busy?"Guardando…":"Guardar"}</Button></ModalFooter></ModalForm></Dialog></div>
   <ConfirmDialog open={confirmDiscard} title="¿Descartar los cambios?" description="Los datos que ingresaste no se guardarán." confirmLabel="Descartar" onCancel={()=>setConfirmDiscard(false)} onConfirm={()=>{setConfirmDiscard(false);close()}}/></>;
 }
 function CustomerDetail({customer,channelOptions,loading,error,retry,retrying,close}:{customer?:Customer;channelOptions:Option[];loading:boolean;error?:string;retry:()=>void;retrying:boolean;close:()=>void}){

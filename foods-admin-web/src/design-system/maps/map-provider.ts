@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 
 export type MapProviderName = "google" | "mapbox";
 export type Coordinates = { lat: number; lng: number };
+/** Vista de calles al elegir un punto; sin punto guardado se muestra el barrio. */
+export const LOCATION_MAP_ZOOM = 17;
+export const LOCATION_MAP_DEFAULT_ZOOM = 16;
 /** División administrativa de la sugerencia elegida; vacía si el proveedor no la informa. */
 export type PlaceDetails = { district: string; city: string };
 
@@ -11,6 +14,8 @@ export type LocationMapProps = {
   address: string;
   onAddressChange: (address: string) => void;
   onChange: (coordinates: Coordinates) => void;
+  /** Impide confirmar un formulario mientras se resuelve la dirección elegida. */
+  onResolvingChange?: (resolving: boolean) => void;
   /** Distrito y ciudad de la sugerencia elegida en el buscador. */
   onPlaceChange?: (place: PlaceDetails) => void;
   /** Etiqueta visible del buscador; por defecto, la del local. */

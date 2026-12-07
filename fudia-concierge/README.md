@@ -68,6 +68,17 @@ recoger» con «Recoger», y aplica sus botones en foods-backend. Las plantillas
 hay que aprobar en Meta y el flujo completo están en
 [`docs/09_DELIVERY_PARTNERS.md`](docs/09_DELIVERY_PARTNERS.md).
 
+## Reservas desde el chat web
+
+Escribir **Reservar** recoge fecha, hora, personas y contacto, comprobando primero
+la disponibilidad. La tarjeta **Tu reserva** muestra todos los datos y el botón
+**Confirmar reserva**. Según la política del local se crea **Confirmada** o
+**Pendiente**, siempre con una mesa disponible asignada y revalidación al guardar.
+El recibo estructurado queda en el historial web. No cobra la garantía.
+Requiere Concierge y Reservas efectivos y migración backend 000180. Conserva
+el pedido y recupera reintentos sin duplicar la reserva.
+Detalle: [`docs/03_CONVERSATION_FLOW.md`](docs/03_CONVERSATION_FLOW.md).
+
 ## Prompts
 
 - `prompts/concierge_router.md`: clasificación unificada `out_of_scope / menu / order / service`.

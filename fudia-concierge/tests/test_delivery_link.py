@@ -46,7 +46,7 @@ def test_delivery_welcome_names_the_location_without_a_table() -> None:
     reply = welcome_message(table, None, customer_name="Ana")
     assert reply == (
         "🍽️ Bienvenido a La Rinconada\n🛵 Miraflores\n\n"
-        "Hola, Ana. Pide aquí para delivery o para recoger en el local.\n\n"
+        "Hola, Ana. Pide delivery o haz un pedido en local. El personal lo revisará para confirmarlo.\n\n"
         "¿Qué deseas pedir?"
     )
     assert "Mesa" not in reply and "📍" not in reply
@@ -60,7 +60,7 @@ async def test_delivery_link_opens_delivery_mode_bound_to_the_location() -> None
 
     reply = await service.handle_message(PHONE, LINK)
 
-    assert "Pide aquí para delivery o para recoger en el local." in reply
+    assert "Pide delivery o haz un pedido en local." in reply
     assert fudia.opened[-1]["kind"] == "delivery"
     session = await store.get(PHONE)
     assert session is not None

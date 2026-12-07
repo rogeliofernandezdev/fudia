@@ -19,6 +19,7 @@ from src.domain.models import (
     ProcessingRecord,
 )
 from src.services.ports import ConversationLease, ConversationStore
+from src.services.reservations import reservation_receipt
 from src.services.web_chat import WEB_CONFIRMATION_REPLY
 
 
@@ -147,6 +148,10 @@ def recovery_reply(
             "No pudimos completar tu solicitud. Revisa tu pedido e "
             "inténtalo nuevamente, o pide ayuda al personal de tu mesa."
         )
+    if effect.kind == "create_reservation":
+        return reservation_receipt(effect.result)
+    if effect.kind == "reservation":
+        return str(effect.result["reply"])
     if effect.kind == "contact":
         return str(effect.result["reply"])
     if effect.kind == "marketing_consent":
@@ -176,7 +181,7 @@ def recovery_reply(
             how = (
                 "Te lo enviaremos con nuestro delivery y pagas al recibirlo."
                 if fulfillment == "delivery"
-                else "Puedes recogerlo en el local y pagas al recogerlo."
+                else "El personal del local lo revisará para confirmarlo. Acércate a caja para pagar."
             )
             return (
                 f"Tu pedido {order.get('code', '')} fue registrado. "

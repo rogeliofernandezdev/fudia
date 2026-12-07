@@ -327,6 +327,9 @@ type ConciergeUsageHandler interface {
 	UpdateOrganizationConciergeLimit(http.ResponseWriter, *http.Request)
 }
 type ConciergeHandler interface {
+	ReservationOptions(http.ResponseWriter, *http.Request)
+	ReservationAvailability(http.ResponseWriter, *http.Request)
+	RequestReservation(http.ResponseWriter, *http.Request)
 	MenuEvents(http.ResponseWriter, *http.Request)
 	Restaurants(http.ResponseWriter, *http.Request)
 	RestaurantContext(http.ResponseWriter, *http.Request)

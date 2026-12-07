@@ -32,6 +32,7 @@ from src.domain.models import (
 from src.domain.web_chat import WebAction, WebOrderSummary
 from src.services.delivery_tools import delivery_summary
 from src.services.ports import FudiaError
+from src.services.reservations import reservation_preview
 from src.services.tooling import cart_payload
 
 
@@ -91,6 +92,7 @@ WEB_REQUEST_DOC = request_document()
 
 
 class WebChatState(BaseModel):
+    reservationPreview: dict[str, Any] | None = None
     trackable: bool
     canRequestBill: bool
     registeredItems: list[dict[str, Any]]
@@ -306,6 +308,7 @@ async def chat_state(request: Request) -> dict[str, Any]:
             pass
     return {
         "trackable": trackable(session),
+        "reservationPreview": reservation_preview(session),
         "canRequestBill": can_request_bill,
         "context": table.model_dump(mode="json"),
         "messages": messages,
@@ -463,12 +466,15 @@ async def send_message(request: Request) -> dict[str, Any]:
                 raise HTTPException(400, "La cantidad no es válida.")
         labels = {
             "confirm_order": "Sí, confirmo mi pedido",
+            "confirm_reservation": "Confirmar reserva",
             "prepare_confirmation": "Revisar mi pedido",
             "view_cart": "Ver mi pedido",
             "request_bill": "Pedir la cuenta",
             "request_human": "Solicitar atención",
         }
         text = labels.get(data.action.name, "Actualizar mi pedido")
+        if data.action.name == "set_fulfillment":
+            text = "Pedido en local" if args.get("type") == "pickup" else "Delivery"
         if data.action.name.startswith("add_"):
             item = await request.app.state.fudia.get_product(data.qr, str(args.get("productId", "")))
             if item is None:

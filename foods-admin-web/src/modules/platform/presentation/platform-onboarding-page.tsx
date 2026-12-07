@@ -43,6 +43,7 @@ const lastStep=steps.length-1;
 export function PlatformOnboardingPage(){
   const{notify}=useFeedback();
   const[step,setStep]=useState(0);
+  const[addressResolving,setAddressResolving]=useState(false);
  const[identity,setIdentity]=useState<RestaurantProfileDraft>({foundedOn:"",logo:null,pages:[]});
  const[createdId,setCreatedId]=useState<string|null>(null),[readingImages,setReadingImages]=useState(false);
   const[reached,setReached]=useState(0);
@@ -99,13 +100,14 @@ export function PlatformOnboardingPage(){
     },
   });
 
-  function goTo(index:number){if(index<=reached)setStep(index)}
+  function goTo(index:number){if(!addressResolving&&index<=reached)setStep(index)}
   async function next(){
+    if(addressResolving)return;
     if(!await trigger(onboardingStepFields[step],{shouldFocus:true}))return;
     const target=step+1;
     setStep(target);setReached(r=>Math.max(r,target));
   }
-  const submit=handleSubmit(values=>save.mutate(values),invalid=>{
+  const submit=handleSubmit(values=>{if(!addressResolving)save.mutate(values)},invalid=>{
     const index=onboardingStepFields.findIndex(fields=>fields.some(field=>invalid[field]));
     if(index>=0&&index!==step)setStep(index);
   });
@@ -186,7 +188,7 @@ export function PlatformOnboardingPage(){
           <Field label="Fecha de apertura" optional><Input type="date" {...register("locationOpenedOn")}/></Field><Field label="Horario de atención"><Input {...register("locationHours")} placeholder="Lun-Dom 12:00-23:00"/></Field>
           <div className={"form-field span-2"+(errors.address?" has-error":"")}>
             {country==="PE"&&<GeographicFields key={country} value={districtCode??""} error={err("districtCode")} onChange={code=>setValue("districtCode",code,{shouldValidate:true})}/>}
-            <LocationMap latitude={latitude?Number(latitude):null} longitude={longitude?Number(longitude):null} address={address} onAddressChange={a=>setValue("address",a,{shouldValidate:Boolean(errors.address)})} onChange={c=>{setValue("latitude",c.lat.toFixed(7));setValue("longitude",c.lng.toFixed(7))}}/>
+            <LocationMap onResolvingChange={setAddressResolving} latitude={latitude?Number(latitude):null} longitude={longitude?Number(longitude):null} address={address} onAddressChange={a=>setValue("address",a,{shouldValidate:Boolean(errors.address)})} onChange={c=>{setValue("latitude",c.lat.toFixed(7));setValue("longitude",c.lng.toFixed(7))}}/>
             {err("address")&&<small className="field-error" role="alert">{err("address")}</small>}
           </div>
           {ctx.tipOptions&&<FormSection title="Propinas" icon="percent" className="span-2" bare><Controller name="tipSettings" control={control} render={({field})=><div className="tip-settings-form">
@@ -206,8 +208,8 @@ export function PlatformOnboardingPage(){
       <div className="wizard-footer">
         <div>{step>0&&<Button action="back" onClick={()=>setStep(s=>s-1)} disabled={save.isPending||readingImages}>Atrás</Button>}</div>
         <div>{step<lastStep
-          ?<Button type="submit" action="continue">Siguiente</Button>
-          :<Button type="submit" icon="check" disabled={save.isPending||readingImages} loading={save.isPending}>{save.isPending?"Guardando…":"Guardar"}</Button>}</div>
+          ?<Button type="submit" action="continue" disabled={addressResolving}>Siguiente</Button>
+          :<Button type="submit" icon="check" disabled={save.isPending||readingImages||addressResolving} loading={save.isPending}>{save.isPending?"Guardando…":"Guardar"}</Button>}</div>
       </div>
     </form></>}
   </div>}

@@ -7,6 +7,7 @@
 .location-map-spinner{position:absolute;right:var(--space-2-5);top:50%;z-index:10;color:var(--primary-600);transform:translateY(-50%);display:grid;place-items:center;animation:spin-centered var(--duration-ambient) linear infinite}
 .location-map-suggestions{position:absolute;z-index:50;margin-top:var(--space-1-5);width:100%;max-height:var(--size-224);overflow-y:auto;border:var(--stroke-1) solid var(--line);background:var(--surface);border-radius:var(--radius-tile);box-shadow:var(--elevation-primary);padding:var(--space-1-5)}
 .location-map-suggestion{display:flex;align-items:flex-start;gap:var(--space-2-5);width:100%;min-height:var(--size-40);border-radius:var(--radius-tile);padding:var(--space-2-5) var(--space-3);text-align:left;font-size:var(--font-size-label);font-weight:var(--weight-semibold);color:var(--ink-800);transition:background var(--duration-fast);cursor:pointer}
+.location-map-suggestion[aria-selected="true"]{background:var(--primary-25)}
 @media (hover:hover) and (pointer:fine){.location-map-suggestion:hover{background:var(--primary-25)}}
 .location-map-pin{color:var(--primary-600);flex-shrink:0;display:grid;place-items:center;margin-top:var(--space-0-5)}
 .location-map-suggestion-text{flex:1;display:grid;gap:var(--space-0-5)}
@@ -37,4 +38,4 @@
 .location-map-setup-title{margin-top:var(--space-2);font-size:var(--font-size-label);font-weight:var(--weight-bold)}
 .location-map-setup-desc{margin-top:var(--space-1);font-size:var(--font-size-label);color:var(--ink-400)}
 /* Táctil y móvil: zoom del mapa y sugerencias conservan el área táctil de 44 px. */
-@media (width<=600px),(any-pointer:coarse){.location-map-canvas .mapboxgl-ctrl-group button{width:var(--size-44);height:var(--size-44)}.location-map-suggestion{min-height:var(--size-44)}}
+@media (width<=600px),(any-pointer:coarse){.location-map-canvas .mapboxgl-ctrl-group button{width:var(--size-44);height:var(--size-44)}.location-map-canvas .gm-bundled-control button{min-width:var(--size-44);min-height:var(--size-44)}.location-map-suggestion{min-height:var(--size-44)}}

@@ -71,6 +71,7 @@ type LocationView struct {
 	ReservationToleranceMinutes int `json:"reservationToleranceMinutes"`
 	// ReservationDepositAmount: garantía que toma cada reserva nueva («0.00» = sin costo).
 	ReservationDepositAmount string `json:"reservationDepositAmount"`
+	ReservationAutoConfirm   bool   `json:"reservationAutoConfirm"`
 }
 type LocationInput struct {
 	DistrictCode    *string  `json:"districtCode,omitempty"`
@@ -89,9 +90,12 @@ type LocationInput struct {
 	ReservationToleranceMinutes *int `json:"reservationToleranceMinutes,omitempty"`
 	// ReservationDepositAmount nil conserva la garantía actual (sin costo al crear).
 	ReservationDepositAmount *string `json:"reservationDepositAmount,omitempty"`
+	// Omitted preserves the local policy; new locations require manual confirmation.
+	ReservationAutoConfirm *bool `json:"reservationAutoConfirm,omitempty"`
 }
 
 var reservationDepositPattern = regexp.MustCompile(`^[0-9]{1,10}([.][0-9]{1,2})?$`)
+
 type ExchangeRate struct {
 	ID                string  `json:"id"`
 	BaseCurrency      string  `json:"baseCurrency"`

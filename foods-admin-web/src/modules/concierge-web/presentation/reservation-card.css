@@ -1,0 +1,40 @@
+.chat-reservation{width:min(100%,var(--size-520));min-width:0;flex-shrink:0;margin-block:var(--space-3);border-radius:var(--radius-card);background:var(--chat-incoming);box-shadow:var(--elevation-1);color:var(--chat-ink);overflow:hidden;overflow-wrap:anywhere}
+.chat-reservation-heading{display:flex;align-items:center;gap:var(--space-2-5);padding:var(--space-3) var(--space-4)}
+.chat-reservation-mark{display:grid;place-items:center;width:var(--size-36);height:var(--size-36);flex-shrink:0;border-radius:var(--radius-tile);background:var(--chat-outgoing);color:var(--chat-action)}
+.chat-reservation-heading h3{flex:1;min-width:0;margin:0;font-size:var(--font-size-md);font-weight:var(--weight-bold);line-height:var(--line-height-snug)}
+.chat-reservation-heading>.status{flex-shrink:0}
+.chat-reservation-heading>.restaurant-chat-icon{margin:calc(var(--space-1) * -1) calc(var(--space-2) * -1) calc(var(--space-1) * -1) 0;color:var(--chat-muted)}
+.chat-reservation-schedule{display:grid;grid-template-columns:var(--size-64) minmax(0,1fr);align-items:center;gap:var(--space-4);padding:var(--space-4);background:var(--chat-outgoing);font-variant-numeric:tabular-nums}
+.chat-reservation-calendar{display:grid;justify-items:center;align-content:center;gap:var(--space-0-5);min-height:var(--size-72);border-radius:var(--radius-tile);background:var(--chat-incoming);color:var(--chat-action)}
+.chat-reservation-calendar b{font-size:var(--font-size-2xl);font-weight:var(--weight-bold);line-height:var(--line-height-none)}
+.chat-reservation-calendar span{font-size:var(--font-size-xs);font-weight:var(--weight-bold);text-transform:uppercase}
+.chat-reservation-hours{display:grid;gap:var(--space-1);min-width:0}
+.chat-reservation-hours>span{font-size:var(--font-size-sm);font-weight:var(--weight-medium)}
+.chat-reservation-hours>strong{font-size:var(--font-size-xl);font-weight:var(--weight-bold);line-height:var(--line-height-snug)}
+.chat-reservation-hours>small{font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.chat-reservation-body{display:grid;gap:var(--space-4);padding:var(--space-4)}
+.chat-reservation-venue{display:grid;gap:var(--space-1);font-size:var(--font-size-sm);line-height:var(--line-height-snug)}
+.chat-reservation-venue>strong{font-size:var(--font-size-base);font-weight:var(--weight-semibold)}
+.chat-reservation-venue p{display:flex;align-items:flex-start;gap:var(--space-1);margin:0;color:var(--chat-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.chat-reservation-venue p>svg{flex-shrink:0;margin-top:var(--space-0-5)}
+.chat-reservation-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3);margin:0}
+.chat-reservation-facts>div{display:grid;gap:var(--space-1);min-width:0}
+.chat-reservation-wide{grid-column:1/-1}
+.chat-reservation-facts dt{display:flex;align-items:center;gap:var(--space-1);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);color:var(--chat-muted);line-height:var(--line-height-snug)}
+.chat-reservation-facts dd{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-1);margin:0;font-size:var(--font-size-sm);font-weight:var(--weight-medium);line-height:var(--line-height-normal)}
+.chat-reservation-facts dd>small{font-size:var(--font-size-xs);font-weight:var(--weight-regular);color:var(--chat-muted)}
+.chat-reservation-notes{display:flex;align-items:flex-start;gap:var(--space-2);color:var(--chat-muted)}
+.chat-reservation-notes>svg{flex-shrink:0;margin-top:var(--space-0-5)}
+.chat-reservation-notes p{margin:0;font-size:var(--font-size-xs);line-height:var(--line-height-normal);white-space:pre-wrap}
+.chat-reservation-policy{display:grid;gap:var(--space-1-5);padding-top:var(--space-3);border-top:var(--stroke-1) solid var(--chat-line)}
+.chat-reservation-policy>div{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);font-size:var(--font-size-sm)}
+.chat-reservation-policy strong{font-weight:var(--weight-semibold);text-align:right;font-variant-numeric:tabular-nums}
+.chat-reservation-policy p,.chat-reservation-hint{margin:0;color:var(--chat-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.chat-reservation-actions{display:grid;gap:var(--space-2)}
+.chat-reservation-actions>button{width:100%}
+.chat-reservation-modify{min-height:var(--size-44);padding:var(--space-2);border:0;border-radius:var(--radius-pill);background:transparent;color:var(--chat-muted);font-size:var(--font-size-sm);font-weight:var(--weight-medium)}
+.chat-reservation-footer{display:grid;gap:var(--space-3)}
+.chat-reservation-footer p{margin:0;font-size:var(--font-size-xs);line-height:var(--line-height-normal);color:var(--chat-muted)}
+.chat-reservation-footer p span{font-variant-numeric:tabular-nums}
+.chat-reservation-footer>time{justify-self:end;color:var(--chat-muted);font-size:var(--font-size-xs);font-variant-numeric:tabular-nums}
+@media(hover:hover) and (pointer:fine){.chat-reservation-modify:hover:not(:disabled){background:var(--chat-panel)}}

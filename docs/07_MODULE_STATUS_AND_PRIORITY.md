@@ -6,6 +6,14 @@
 
 ## Última revisión
 
+Reservas desde chat web (2026-12-06): tarjeta de revisión como Tu pedido con
+botón **Confirmar reserva**, disponibilidad previa y al guardar, mesa asignada y
+recibo persistido. Locales → Reservas permite confirmación automática; apagada
+por defecto mantiene aprobación manual. Migración 000180. Requiere Concierge y
+Reservas efectivos; no cobra garantías. Solo web; gestión posterior por el local.
+No cambia el estado comercial ni declara despliegue ejecutado. Detalle en
+[`11_WEB_CHAT.md`](11_WEB_CHAT.md).
+
 Avisos al personal (2026-11-02, migración 000103): campana en la barra superior
 del panel, como componente independiente (`modules/notifications`), con
 contador rojo de avisos sin leer. Los mozos reciben los pedidos y rondas por QR

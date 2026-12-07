@@ -23,6 +23,12 @@ Construir una plataforma SaaS multiempresa para restaurantes peruanos.
 15. No mostrar códigos generados por la base (tipo `CJ-6E57C7`, `CAJ-…`, `CLI-…`, `OC-…`, `REC-…`) en pantallas, PDF, archivos, notas ni mensajes. Excepciones: el código del pedido (`PED-…`) y el número fiscal de un comprobante electrónico (serie-correlativo, p. ej. `F001-123`), que la ley exige en su representación. Identificar cada registro por datos que el usuario reconoce: nombre, proveedor, fecha o local.
 16. Peticiones mínimas (2026-12-05): cada pantalla pide sus datos en el menor número de consultas, una por fuente; nunca una petición por fila, tarjeta o imagen (sin N+1, ni en frontend ni en backend). Lo que cambia en vivo se refresca con el canal en vivo (`meta.live`) y el polling queda solo como respaldo; al conectar el canal no se releen datos recién cargados, y las consultas pesadas (resúmenes, reportes) agrupan los avisos con `meta.liveThrottle`. Con la pestaña oculta las pantallas no consultan: los avisos solo marcan y se relee una vez al volver, salvo las alertas con sonido (campana, pagos), que declaran `meta.liveWhileHidden` y siguen sonando; tampoco se sondea lo que ya terminó (pedido entregado, proceso cerrado). En backend, las lecturas de una vista van en un solo batch o transacción, y la E/S remota (firmas, APIs externas) se hace fuera de la transacción, en lote y con caché. Antes de cerrar un cambio de pantalla, revisar en la red del navegador que no haya peticiones duplicadas ni ráfagas.
 
+## Validaciones sin repeticiones
+
+No repetir validaciones ya realizadas en la misma tarea. Reutilizar los resultados
+disponibles y ejecutar únicamente comprobaciones nuevas necesarias para el cambio;
+no relanzar lint, typecheck, suites completas ni build por cada ajuste menor.
+
 ## Identidad
 
 Cada frontend mantiene su sistema visual completo en su propio

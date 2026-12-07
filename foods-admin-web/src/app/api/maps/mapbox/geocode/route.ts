@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getMapProvider } from "@/design-system/maps/map-provider";
 
 const requestSchema = z.object({ address: z.string().trim().min(3).max(300) });
 type MapboxFeature = {
@@ -8,6 +9,7 @@ type MapboxFeature = {
 };
 
 export async function POST(request: Request) {
+  if (getMapProvider() !== "mapbox") return NextResponse.json({ message: "El proveedor solicitado no está activo." }, { status: 503 });
   const token = process.env.MAPBOX_ACCESS_TOKEN;
   if (!token) return NextResponse.json({ message: "Mapbox no está configurado en el servidor." }, { status: 503 });
 

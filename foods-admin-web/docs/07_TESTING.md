@@ -819,3 +819,7 @@ error y «Todo al día»; sin desborde de página y enlaces de al menos 44 × 44
 En la red: una lectura inicial sin duplicado al conectar, seis avisos agrupados
 en una relectura, cero consultas oculta y una al volver. El respaldo de 60 s
 también actualiza los atrasos por transcurso del tiempo aunque no haya escrituras.
+
+## Reservas web (2026-12-06)
+
+web-chat-reservation-card.test.mjs verifica recibos manual/automático, depósito independiente, formatos regionales, cruces de día, escape de contenido, vista previa sin estado/mesa y guardado true/false en una petición. Navegador con componentes reales y respuestas generadas por Concierge: confirmar por botón con referencia, ocultar/reabrir sin red, recibo persistido tras recarga, 390 px/escritorio, acciones de 44 px y ninguna consulta duplicada. La emulación no sustituye una prueba física en teléfono.

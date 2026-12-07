@@ -1,5 +1,32 @@
 # API
 
+## Solicitudes de reserva desde el chat web (2026-12-06)
+
+`GET /v1/integrations/concierge/{token}/reservation-options`,
+`POST .../reservation-availability` y `POST .../reservations` consumen el contrato
+`service/contracts.OnlineReservations`. HMAC, empresa/local derivados del QR y
+módulos efectivos Concierge y Reservas se validan en backend. OpenAPI documenta
+los DTO completos. Fechas y final del intervalo usan la zona IANA del local.
+
+La disponibilidad contempla capacidad y todo el intervalo semiabierto de 90
+minutos. Pending/confirmed/seated bloquean; terminales no. Una reserva activa sin
+mesa obliga a coordinación manual. Al crear se bloquea el conjunto de mesas
+candidatas ordenado por UUID en una consulta y se relee disponibilidad después
+de cualquier espera. Se asigna la menor mesa adecuada sin cruces. No hay N+1.
+
+Migración 000180 agrega `locations.reservation_auto_confirm DEFAULT false`.
+LocationInput permite omitirlo para preservar la preferencia al actualizar;
+`false` explícito la desactiva. Solo la reserva web respeta esta opción: apagada
+crea pending, encendida confirmed. La garantía queda independiente y sin cobrar.
+Se revalida la política aceptada y el horario futuro antes de crear.
+
+La clave idempotente deriva de conversación/solicitud y se limita al local.
+Reserva, cliente prerregistrado y recibo se guardan en la misma transacción;
+el reintento recupera el recibo antes de revalidar fecha/política. El recibo
+incluye datos reconocibles, mesa/zona y estado real, nunca IDs/códigos internos.
+Pruebas cubren simultaneidad, cruces, capacidad, política, zona, depósito,
+aislamiento y reversión transaccional de la migración.
+
 ## Bandeja de Pedidos
 
 La bandeja inicia en «Todos» (sin `status`). El catálogo de estados operativos

@@ -56,6 +56,8 @@ jobs:
       CONTAINER_NAME: ${{ vars.FRONTEND_CONTAINER }}
       NEXT_PUBLIC_MAP_PROVIDER: ${{ vars.NEXT_PUBLIC_MAP_PROVIDER }}
       NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: ${{ secrets.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN }}
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+      NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -75,9 +77,20 @@ jobs:
         run: |
           SHORT_SHA="${GITHUB_SHA::8}"
           IMAGE="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO}"
+          MAP_PROVIDER="${NEXT_PUBLIC_MAP_PROVIDER:-mapbox}"
+          MAP_ARGS=(--build-arg "NEXT_PUBLIC_MAP_PROVIDER=${MAP_PROVIDER}")
+          case "$MAP_PROVIDER" in
+            google)
+              test -n "$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY" && test -n "$NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID"
+              MAP_ARGS+=(--build-arg "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}" --build-arg "NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=${NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID}")
+              ;;
+            mapbox)
+              MAP_ARGS+=(--build-arg "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN}")
+              ;;
+            *) echo "NEXT_PUBLIC_MAP_PROVIDER debe ser google o mapbox" >&2; exit 1 ;;
+          esac
           docker build \
-            --build-arg NEXT_PUBLIC_MAP_PROVIDER="${NEXT_PUBLIC_MAP_PROVIDER}" \
-            --build-arg NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN="${NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN}" \
+            "${MAP_ARGS[@]}" \
             -t "${IMAGE}:${SHORT_SHA}" \
             -t "${IMAGE}:latest" \
             ./foods-admin-web

@@ -8,6 +8,29 @@ el secreto compartido y nunca viaja; la cabecera estática
 `X-Fudia-Concierge-Key` solo se acepta durante el rollout
 (`FUDIA_CONCIERGE_LEGACY_AUTH`). El QR no sustituye esta credencial.
 
+## Reservas por chat web
+
+Todos los endpoints exigen HMAC y módulos efectivos Concierge y Reservas;
+empresa/local se derivan del QR. OpenAPI es la frontera oficial.
+
+- `GET .../{token}/reservation-options`: datos del local, país, fecha actual,
+  zona IANA, moneda, garantía, tolerancia, duración y `autoConfirm`.
+- `POST .../{token}/reservation-availability`: fecha/hora local y personas;
+  devuelve disponibilidad, duración y fecha/hora finales. No expone reservas ajenas.
+- `POST .../{token}/reservations`: conversación/solicitud idempotentes, contacto,
+  fecha/hora, personas, notas y política aceptada (`expectedAutoConfirm`, garantía,
+  tolerancia). Asigna la menor mesa adecuada sin cruces de reservas activas en
+  90 minutos y revalida bajo bloqueo. `autoConfirm` decide confirmed/pending.
+  Devuelve recibo humano con estado, mesa/zona, horario completo, contacto y política.
+  La garantía no se cobra ni confirma el pago. Migración backend 000180.
+
+`reservation_policy_changed` exige revisar/confirmar otra vez;
+`reservation_unavailable` exige otro horario. Reservas activas sin mesa impiden
+prometer disponibilidad. Reintentos mantienen cuerpo y clave, con nueva firma
+HMAC, y recuperan el recibo de la misma transacción. No devuelven IDs/códigos.
+Web expone `reservationPreview` en el estado existente y `reservation` por mensaje;
+la acción de confirmación verifica la referencia vigente antes del POST.
+
 ## Carta
 
 GET /v1/integrations/concierge/{token}/menu

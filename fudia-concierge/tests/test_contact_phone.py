@@ -111,11 +111,15 @@ async def test_contact_completes_checkout_without_losing_order(phone: str, deliv
     done = await service.process_inbound(confirm)
     await service.process_inbound(confirm)
     assert "registrado" in done.reply and len(backend.delivery_orders) == 1
+    if not delivery:
+        assert "Acércate a caja para pagar" in done.reply
+        assert "lo revisará" in done.reply
     order = backend.delivery_orders[0]
     assert order["customerPhone"] == "51987654321" and order["customerName"] == "Ana Quispe"
     assert len(order["items"]) == 1 and order["fulfillment"] == ("delivery" if delivery else "pickup")
     session = await store.get("browser-session", "web-route")
     assert session and not session.cart
+    assert session.table is None and session.mode == "delivery"
 
 
 @pytest.mark.asyncio

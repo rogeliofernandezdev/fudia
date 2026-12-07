@@ -35,7 +35,19 @@ Saludos, agradecimientos y comentarios personales o de ánimo («estoy triste»,
 
 ## Fuera del alcance actual
 
-Pagos ejecutados dentro de WhatsApp, distancia por ruta, zonas por polígono, asignación de repartidores y seguimiento en mapa, promociones autónomas, audio/imagen y reservas. Concierge no implementa lógica fiscal ni sustituye Caja/POS.
+Pagos ejecutados dentro de WhatsApp, distancia por ruta, zonas por polígono, asignación de repartidores y seguimiento en mapa, promociones autónomas, audio/imagen y reservas por WhatsApp. Concierge no implementa lógica fiscal ni sustituye Caja/POS.
+
+## Reservas desde el chat web (2026-12-06)
+
+El cliente escribe «Reservar» en el chat web del local. El flujo guiado recoge
+fecha, hora local, personas, contacto y notas; valida disponibilidad antes del
+contacto y presenta una tarjeta con botón **Confirmar reserva**, garantía y
+tolerancia reales. El backend vuelve a validar y asigna una mesa para 90 minutos.
+La preferencia del local `reservationAutoConfirm` determina **Confirmada** o
+**Pendiente**; por defecto requiere aprobación manual. El recibo estructurado
+muestra el estado y la mesa. No cobra garantías ni habilita reservas en WhatsApp.
+Requiere Concierge y Reservas efectivos. Cancelar el borrador conserva el pedido;
+cambios/cancelaciones posteriores se coordinan con el local.
 
 ## Venta por mostrador
 

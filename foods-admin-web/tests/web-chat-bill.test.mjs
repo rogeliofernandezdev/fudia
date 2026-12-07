@@ -15,7 +15,7 @@ function render(overrides={}){
  const queries=[{isSuccess:true},{data:state},{data:{items:[],currencySymbol:"S/"}}];
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
-  if(name.endsWith(".css")||name.endsWith("order-tracking"))return {};
+  if(name.endsWith(".css")||name.endsWith("order-tracking")||name.endsWith("reservation-card"))return {};
   if(name==="@/shared/format/plain-text")return {plainText:value=>String(value??"").replace(/<[^>]*>/g,"").trim()};
   if(name==="@/shared/live/use-query-events")return {useQueryEvents:()=>false};
   if(name.includes("chat-api"))return {chatMenuEventsUrl:()=>"/menu-events"};
@@ -42,6 +42,14 @@ test("Seguir pedido aparece solo cuando el chat tiene un pedido registrado para 
  assert.doesNotMatch(render({mode:"delivery"}),/Seguir pedido/);
  assert.doesNotMatch(render({mode:"delivery",trackable:false}),/Seguir pedido/);
  assert.match(render({mode:"delivery",trackable:true}),/Seguir pedido/);
- assert.match(render({mode:"delivery"}),/Compartir ubicación/);
- assert.doesNotMatch(render({mode:"delivery",trackable:true}),/Compartir ubicación/,"la entrega del pedido registrado ya está fija");
+ assert.match(render({mode:"delivery",orderSummary:{fulfillment:"delivery"}}),/Compartir ubicación/);
+ for(const fulfillment of [null,"pickup"])assert.doesNotMatch(render({mode:"delivery",orderSummary:{fulfillment}}),/Compartir ubicación/,"solo delivery solicita ubicación");
+ assert.doesNotMatch(render({mode:"delivery",trackable:true,orderSummary:{fulfillment:"delivery"}}),/Compartir ubicación/,"la entrega del pedido registrado ya está fija");
+});
+
+test("el QR del local ofrece tres modalidades sin atención de mesa",()=>{
+ const html=render({context:{organizationName:"Restaurante de prueba",locationName:"Local principal",name:"Delivery",serviceType:"delivery"},mode:"delivery",orderSummary:{fulfillment:null}});
+ assert.match(html,/aria-label="Servicios del local"/);
+ for(const label of ["Delivery","Reserva","Pedido en local"])assert.ok(html.includes(`>${label}</button>`),label);
+ assert.doesNotMatch(html,/Pedir cuenta|Compartir ubicación/);
 });
