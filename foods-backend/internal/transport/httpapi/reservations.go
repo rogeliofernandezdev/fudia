@@ -5,10 +5,15 @@ import (
 )
 
 type ReservationsHandler interface {
+	ReservationAvailability(http.ResponseWriter, *http.Request)
 	ListReservations(http.ResponseWriter, *http.Request)
 	CreateReservation(http.ResponseWriter, *http.Request)
 	UpdateReservation(http.ResponseWriter, *http.Request)
 	UpdateReservationStatus(http.ResponseWriter, *http.Request)
+}
+
+func (a *API) reservationAvailability(w http.ResponseWriter, r *http.Request) {
+	a.handlers.Reservations.ReservationAvailability(w, r)
 }
 
 func (a *API) listReservations(w http.ResponseWriter, r *http.Request) {

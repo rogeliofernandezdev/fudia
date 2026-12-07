@@ -1,7 +1,13 @@
 import {parseReservationDate} from "./reservation-schema";
+import {reservationWallTime} from "./reservation-time";
 import type {Reservation} from "./types";
 
 export type ReservationCalendarMode="day"|"week"|"month";
+/** Franjas del reloj civil; no representan disponibilidad de mesas ni horario comercial. */
+export const reservationCalendarHours=Array.from({length:24},(_,hour)=>hour);
+export function canCreateReservationSlot(day:string,hour:number,timeZone:string,now=Date.now()){
+ return reservationWallTime(day,`${String(hour).padStart(2,"0")}:00`,timeZone).getTime()>now;
+}
 const dateFormats=new Map<string,Intl.DateTimeFormat>();
 function formatter(timeZone:string,withHour=false){
  const key=`${timeZone}:${withHour}`;

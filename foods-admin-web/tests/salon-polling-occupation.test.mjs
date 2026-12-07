@@ -43,7 +43,7 @@ test("no se inventa una antigüedad sin una hora válida",()=>{
   assert.equal(formatTableOccupation(opened,Date.parse("2026-10-11T10:00:00Z")).known,false);
  }
 });
-const arrivalSource=readFileSync(new URL("../src/modules/operations/salon/domain/reservation-arrival.ts",import.meta.url),"utf8");
+const arrivalSource=readFileSync(new URL("../src/shared/reservation-arrival.ts",import.meta.url),"utf8");
 const arrivalModule={exports:{}};
 runInNewContext(ts.transpileModule(arrivalSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:arrivalModule,exports:arrivalModule.exports,Date,Number,Math,String});
 const {reservationArrival}=arrivalModule.exports;

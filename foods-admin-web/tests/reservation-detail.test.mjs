@@ -36,6 +36,8 @@ function loadDetailDialog(){
       if(name==="@/design-system/dialog")return{Dialog};
       if(name==="@/design-system")return{Button,DetailContact,DetailHero,DetailTimeline,Icon,IconTile,ModalFooter,ModalHeader,Status,Tag};
       if(name==="../domain/reservation-schema")return{parseReservationDate};
+      if(name==="../domain/reservation-clock")return{reservationToleranceLabel:()=>""};
+      if(name==="./use-reservation-clock")return{useReservationClock:()=>Date.now()};
       throw new Error(`Unexpected import: ${name}`);
     },
   });

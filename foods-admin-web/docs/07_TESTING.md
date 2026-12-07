@@ -1,5 +1,15 @@
 # Pruebas
 
+`reservation-clock.test.mjs` comprueba el comienzo exacto de la tolerancia,
+cuenta regresiva, fin, tolerancia cero, offsets PostgreSQL y detención al sentar
+o finalizar. El reloj duerme hasta el próximo inicio en lugar de consultar la red.
+`node tests/helpers/reservation-availability-preview.mjs` verifica componentes
+reales a 1440/390 px con HTTP de prueba: comienzo del reloj, cuenta regresiva sin
+peticiones, bloqueo de 08:30, permiso a las 09:00, selección preservada aunque
+quede deshabilitada, agrupación de cambios y guardado en el huso del local desde
+un navegador en Tokio. Incluye error con reintento y catálogo vacío. Es emulación
+en Edge/Chromium; no sustituye una prueba en teléfono físico.
+
 ## Informes → Rentabilidad: verificación local del 2026-12-03
 
 Pasaron las 939 pruebas de la suite completa, 21 pruebas dirigidas,
@@ -823,3 +833,23 @@ también actualiza los atrasos por transcurso del tiempo aunque no haya escritur
 ## Reservas web (2026-12-06)
 
 web-chat-reservation-card.test.mjs verifica recibos manual/automático, depósito independiente, formatos regionales, cruces de día, escape de contenido, vista previa sin estado/mesa y guardado true/false en una petición. Navegador con componentes reales y respuestas generadas por Concierge: confirmar por botón con referencia, ocultar/reabrir sin red, recibo persistido tras recarga, 390 px/escritorio, acciones de 44 px y ninguna consulta duplicada. La emulación no sustituye una prueba física en teléfono.
+
+## Horarios del calendario de reservas (2026-12-07)
+
+`reservation-calendar.test.mjs` cubre las 24 franjas sin depender de reservas,
+horas pasadas, zona del local y horas inexistentes por cambio de horario.
+`node tests/helpers/reservation-calendar-preview.mjs` monta el calendario, el
+formulario, el cliente HTTP y el canal en vivo reales con respuestas ilustrativas.
+Revisión en Chromium a 1440 y 390 px: fecha/hora precargadas y guardado correcto
+en Lima desde un navegador en Tokio, una lectura inicial sin duplicado al
+conectar SSE y una consulta de mesas al abrir el formulario. Cambiar el día
+semanal móvil o elegir un día del mes reutiliza el lote cargado; Mes permite
+elegir hora antes de abrir el formulario. Lectura sin permisos, error con
+Reintentar y skeleton verificados, sin desborde horizontal. Usa
+`FOODS_BROWSER_PATH` si el navegador está instalado fuera de la ruta de Playwright.
+
+Refinado del mismo día: Día y Semana muestran franjas blancas vacías para crear
+y grises deshabilitadas, sin botones visibles «Nueva reserva» en celdas o
+cabecera. La revisión a 1440 y 390 px comprueba los fondos, nombres accesibles,
+áreas táctiles de al menos 44 px, bloqueo de clics en horas pasadas y conservación
+de fecha/hora y consultas únicas al guardar.

@@ -4755,15 +4755,20 @@ de», «Entrega en» y «Reparto». Notas en `chat-muted`.
 ### Calendario de reservas (2026-12-07)
 
 Reservas usa el calendario como única vista, sin lista ni pestañas para cambiar
-de listado (refinado aprobado el 2026-12-07). Inicia en Mes.
+de listado (refinado aprobado el 2026-12-07). Inicia en Semana para mostrar horarios.
 El calendario extiende la composición de Dinely con navegación anterior/siguiente,
 «Hoy», fecha directa y vistas Día, Semana y Mes. Semana empieza en lunes y
-ordena las reservas por hora real; Mes muestra seis semanas, hasta dos reservas
+presenta las 24 franjas horarias, incluso sin reservas; Día usa las mismas franjas.
+El área horaria tiene scroll propio y comienza cerca de la hora actual del local.
+Las franjas son horas del reloj, no disponibilidad de mesas ni horario comercial.
+Mes muestra seis semanas, hasta dos reservas
 por celda y «+N más» para abrir ese día completo. Seleccionar una fecha muestra
-su agenda sin otra consulta. Si la fecha está vacía, es hoy o futura y el usuario
-tiene `reservations.manage`, abre directamente «Nueva reserva» con ese día;
-las celdas horarias vacías de Semana también proponen la hora. Un día pasado o
-sin permiso solo permite consultar. En móvil la semana usa una agenda por día y el mes
+sus horarios sin otra consulta. Con `reservations.manage`, seleccionar una franja
+futura abre «Nueva reserva» con la fecha y la hora precargadas y editables.
+También se permite registrar otra reserva en una hora con registros existentes;
+la disponibilidad definitiva se valida al guardar. Las horas pasadas no abren el formulario.
+Un día pasado o sin permiso solo permite consultar. En móvil la semana usa un selector
+de siete días y las franjas del día elegido con el lote ya cargado; el mes
 mantiene fechas de al menos 44 px con cantidades y agenda del día seleccionado.
 
 Cada reserva abre `ReservationDetailDialog` y conserva sus acciones autorizadas.
@@ -4771,9 +4776,14 @@ Cliente, intervalo horario, personas y mesa identifican el registro; `Status`
 reutiliza `reservationStatus`, sin colores nuevos ni códigos internos. `Tag`
 gris muestra cantidades. Cabecera `primary-50`, período en 20 px/700, encabezados
 `cloud-100`, fechas oscuras en 16 px/700, filetes `line-strong` y hora en tinte
-naranja con icono de reloj. Los eventos son blancos sobre `cloud-25`; los estados
-conservan su única píldora suave. Los espacios vacíos muestran «Reservar»/«+» y
-un control accesible de al menos 44 px. Skeleton y error con reintento son explícitos.
+naranja con icono de reloj. Los estados conservan su única píldora suave.
+En Día y Semana, los espacios seleccionables son blancos (`surface`), sin texto,
+icono ni borde de botón; toda la superficie vacía permite registrar una reserva,
+con nombre accesible y un área de al menos 44 px. Los espacios no seleccionables
+son grises (`cloud-100`) y están deshabilitados. No se repite «Nueva reserva»
+en las celdas ni en la cabecera de la pantalla. Los eventos mantienen su tarjeta
+blanca y se pueden consultar también en horarios pasados.
+Skeleton y error con reintento son explícitos.
 
 Edición de datos: `canEdit` del backend, permiso de gestión y comienzo futuro;
 solo Pendiente/Confirmada. Al llegar la hora original o en otro estado, muestra
@@ -4786,6 +4796,15 @@ las que atraviesan medianoche; no se recortan a las 100 de una página. Fechas y
 horas pertenecen al local. La consulta comparte `meta.live: ["reservations"]`,
 respaldo de 30 s y agrupación de avisos de 1 s; su clave incluye empresa/local.
 Las mesas se cargan solo al abrir el formulario o «Ubicar en mesa».
+En el formulario, una consulta de disponibilidad reemplaza el catálogo general:
+usa fecha, hora, duración y personas; las mesas que se cruzan con otra reserva
+aparecen deshabilitadas con «No disponible». La mesa seleccionada que deja de
+estar disponible muestra un error junto al campo y bloquea Guardar. Hay skeleton,
+error con Reintentar y mensaje sin mesas disponibles. La tolerancia es una espera
+de llegada y no amplía el intervalo reservado: 08:00–09:00 permite empezar a las
+09:00. Calendario y detalle muestran «Tolerancia: m:ss» desde la hora de inicio
+para Pendiente/Confirmada, y «Tolerancia vencida» al llegar a cero; el estado
+definitivo continúa perteneciendo al backend. Se conservan los colores de Status.
 
 ### Tarjeta de reserva en el chat web (2026-12-06)
 

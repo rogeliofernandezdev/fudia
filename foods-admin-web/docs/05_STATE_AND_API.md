@@ -1,5 +1,22 @@
 # Estado e integración
 
+## Disponibilidad y reloj de reservas (2026-12-07)
+
+`GET reservations/availability` entrega todas las mesas activas y su disponibilidad
+en una sola consulta por intervalo, sin paginación a 100 ni lecturas por mesa.
+El formulario agrupa cambios 300 ms e incluye empresa/local, inicio, duración,
+personas y reserva excluida en la clave. Usa `meta.live` con reservations/salon/orders,
+throttle de 1 s y polling de respaldo de 30 s. No solicita además el catálogo
+de mesas. Al cambiar los datos se bloquea guardar una mesa hasta verificar el
+nuevo intervalo; los resultados anteriores no autorizan el guardado. El backend
+revalida bajo bloqueo de mesa y conserva la exclusión de intervalos en PostgreSQL.
+
+El calendario comparte un reloj local por vista: duerme hasta el siguiente inicio,
+avanza cada segundo solo durante una tolerancia activa, se pausa al ocultar la
+pestaña y se detiene para reservas vencidas, sentadas o terminales. El detalle
+usa el mismo cálculo; no se consulta la red para avanzar el contador. Ambos
+entienden los offsets abreviados de PostgreSQL (`+00`). Salón reutiliza el cálculo.
+
 Informes recibe sus tipos de atención desde `meta.channelOptions` del reporte:
 Salón, Recojo en local y Delivery. Conserva el catálogo de la misma empresa y local
 mientras cambia de periodo o filtro, sin conservar resultados financieros de
@@ -911,6 +928,11 @@ y `poll: 30000`; la política compartida evita consultar con la pestaña oculta.
 Cambiar el día seleccionado en Mes usa el lote ya cargado. El detalle y las
 mutaciones reutilizan los componentes existentes; no hay consultas por reserva
 o celda. El catálogo de mesas solo se activa en los diálogos que lo requieren.
+
+Día y Semana dibujan las 24 horas en memoria, sin consultas por horario. En móvil,
+el selector de día semanal también reutiliza el período cargado. Pulsar una franja
+futura precarga `date` y `time`; si la hora vence antes del clic, no se abre un
+formulario con la hora vacía. En Mes primero se elige el día y después una hora.
 
 `Reservation.canEdit` refleja la regla de estado/horario del backend. La UI exige
 además gestión y revalida su reloj al ofrecer Editar; si falta el campo, consulta

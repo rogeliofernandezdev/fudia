@@ -254,6 +254,39 @@ paths:
         "201": { description: Reserva registrada, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }
         "400": { description: "invalid_reservation, invalid_customer, invalid_table o table_capacity" }
         "409": { description: "reservation_conflict: la mesa ya tiene una reserva en ese horario (validación de la aplicación o restricción reservations_table_no_overlap)" }
+  /v1/admin/reservations/availability:
+    get:
+      operationId: reservationAvailability
+      summary: Disponibilidad de todas las mesas para un intervalo
+      description: "Requiere reservations.manage. Empresa y local se derivan de la sesión. Devuelve todas las mesas activas de tipo table con capacidad y disponibilidad para [startsAt, startsAt + durationMinutes). Pending/confirmed/seated bloquean sus intervalos completos; la tolerancia no amplía la duración. Horarios contiguos están permitidos. Una cuenta abierta o una reserva aún en mesa también bloquea si el intervalo solicitado contiene el momento actual; su ocupación actual no impide reservas futuras. excludeId excluye la propia reserva al editar. Una sola consulta; guardar revalida bajo bloqueo de mesa y exclusión en PostgreSQL."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: query, name: startsAt, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: durationMinutes, required: true, schema: { type: integer, minimum: 15, maximum: 360 } }
+        - { in: query, name: guests, required: true, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { in: query, name: excludeId, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Mesas y disponibilidad sin datos de otros clientes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, seats, available]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        seats: { type: integer }
+                        available: { type: boolean }
+        "400": { description: invalid_reservation_schedule }
+        "403": { description: Sin permiso }
+        "503": { description: reservations_unavailable }
   /v1/admin/reservations/{id}:
     patch:
       operationId: updateReservation

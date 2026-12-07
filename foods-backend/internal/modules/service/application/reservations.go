@@ -37,6 +37,7 @@ type ReservationRepository interface {
 	CustomerAvailable(context.Context, scope, string) (bool, error)
 	TableSeats(context.Context, scope, string) (int, error)
 	Overlaps(context.Context, scope, domain.ReservationInput, string) (bool, error)
+	AvailableTables(context.Context, scope, time.Time, int, int, string) ([]ReservationTableAvailability, error)
 	Create(context.Context, scope, domain.ReservationInput, time.Time) (domain.ReservationView, error)
 	Update(context.Context, scope, string, domain.ReservationInput, time.Time) (domain.ReservationView, error)
 	Status(context.Context, scope, string, bool) (string, error)
@@ -65,7 +66,7 @@ type ReservationEditState struct {
 
 // errReservationTaken: la base rechazó el horario (reservations_table_no_overlap)
 // porque otra reserva de la mesa se confirmó entre la validación y el guardado.
-var errReservationTaken = serviceFailure(apperror.Conflict, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
+var errReservationTaken = serviceFailure(apperror.Conflict, "reservation_conflict", "La mesa está ocupada o ya tiene una reserva en ese horario.")
 
 // ReservationDefaults son los valores del local que toma una reserva nueva.
 type ReservationDefaults struct {
@@ -151,7 +152,7 @@ func (a *Reservations) validateReferences(ctx context.Context, s scope, in domai
 			// 409 en ambos caminos: la validación de la aplicación y la
 			// restricción reservations_table_no_overlap describen el mismo
 			// conflicto con el estado actual de la mesa.
-			return serviceFailure(apperror.Conflict, "reservation_conflict", "La mesa ya tiene una reserva en ese horario.")
+			return errReservationTaken
 		}
 	}
 	return nil

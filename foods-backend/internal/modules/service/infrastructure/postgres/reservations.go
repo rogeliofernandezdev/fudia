@@ -162,14 +162,8 @@ func (r *Reservations) TableSeats(ctx context.Context, s scope, id string) (int,
 func (r *Reservations) Overlaps(ctx context.Context, s scope, in domain.ReservationInput, id string) (bool, error) {
 	var ok bool
 	err := r.db(ctx).QueryRow(ctx, `
-			SELECT EXISTS(
-			 SELECT 1 FROM reservations
-			 WHERE organization_id=$1 AND location_id=$2 AND table_id=$3
-			   AND status IN ('pending','confirmed','seated')
-			   AND starts_at < $4::timestamptz + make_interval(mins=>$5)
-			   AND starts_at + make_interval(mins=>duration_minutes) > $4::timestamptz
-			   AND ($6='' OR id::text<>$6)
-			)`, s.OrganizationID, s.LocationID, *in.TableID, in.StartsAt, in.DurationMinutes, id).Scan(&ok)
+			SELECT `+reservationTableConflictSQL+` FROM tables t
+			WHERE t.organization_id=$1 AND t.location_id=$2 AND t.id=$6`, s.OrganizationID, s.LocationID, in.StartsAt, in.DurationMinutes, id, *in.TableID).Scan(&ok)
 	return ok, err
 }
 func (r *Reservations) Create(ctx context.Context, s scope, in domain.ReservationInput, startsAt time.Time) (domain.ReservationView, error) {

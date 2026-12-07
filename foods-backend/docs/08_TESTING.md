@@ -1,5 +1,15 @@
 # Pruebas
 
+`reservation_schedule_integration_test.go` contrasta consulta de disponibilidad y
+alta para intervalos anteriores, contenidos, envolventes y contiguos (08:00–09:00,
+rechazo de 08:30 y permiso a las 09:00), sin sumar tolerancia. Cubre excluir la propia
+reserva, capacidad, empresa ajena, estados terminales, más de 100 mesas, clientes
+aún sentados fuera de su duración y cuentas abiertas con productos ya entregados.
+Ejecutar con PostgreSQL temporal y todas las migraciones.
+`TestConciergeSharesManualReservationDurationConflicts` prueba el mismo ejemplo
+entre canales: una reserva manual de 08:00–09:00 bloquea la disponibilidad y la
+confirmación del chatbot a las 08:30, y permite ambas a las 09:00.
+
 `TestRecipePricingSettingsPersistForCompanyAndPreserveMenuPrices` verifica el
 35 % inicial de la migración 000174, persistencia por empresa compartida entre
 locales, aislamiento de otra empresa, validación de porcentajes, rechazo sin

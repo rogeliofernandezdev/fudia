@@ -1,5 +1,20 @@
 # API
 
+## Disponibilidad administrativa por intervalo (2026-12-07)
+
+`GET /v1/admin/reservations/availability` requiere `reservations.manage` y deriva
+empresa/local de la sesión. Parámetros: `startsAt` RFC3339, `durationMinutes`
+(15–360), `guests` (1–100), `excludeId` opcional al editar. Una sentencia devuelve
+las mesas activas de tipo table con id, nombre, capacidad y `available`, sin datos
+de otros clientes ni límite de 100 mesas. Comparte la expresión de conflicto
+con alta, edición y selección de mesas de Concierge. Se reserva el intervalo
+semiabierto `[inicio, inicio + duración)`, sin sumar tolerancia: 08:30 cruza
+08:00–09:00; 09:00 es contiguo y se permite. Estados pending/confirmed/seated
+bloquean; terminales liberan. Las cuentas abiertas y clientes aún sentados también
+bloquean un intervalo que contiene el momento actual; su ocupación sin fin conocido
+no impide programar un intervalo futuro. El guardado vuelve a validar bajo el
+candado de mesa y la exclusión de PostgreSQL. Conflicto: 409 `reservation_conflict`.
+
 ## Calendario administrativo de reservas (2026-12-07)
 
 `Reservation.canEdit` proyecta si está Pendiente/Confirmada y aún no inició.

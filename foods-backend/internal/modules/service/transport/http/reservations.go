@@ -6,11 +6,19 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/service/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
 	"net/http"
+	"strconv"
 )
 
 type Reservations struct{ service *application.Reservations }
 
 func NewReservations(service *application.Reservations) *Reservations { return &Reservations{service} }
+func (h *Reservations) ReservationAvailability(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	duration, _ := strconv.Atoi(q.Get("durationMinutes"))
+	guests, _ := strconv.Atoi(q.Get("guests"))
+	out, err := h.service.Availability(r.Context(), floorScope(r), q.Get("startsAt"), duration, guests, q.Get("excludeId"))
+	floorResponse(w, 200, out, err)
+}
 func (h *Reservations) ListReservations(w http.ResponseWriter, r *http.Request) {
 	page, size := shared.PageParams(r)
 	view := r.URL.Query().Get("view")

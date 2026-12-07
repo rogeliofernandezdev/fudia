@@ -65,6 +65,34 @@ func (f onlineReservationFixture) available(in servicecontracts.ReservationReque
 	return out.Available
 }
 
+func TestConciergeSharesManualReservationDurationConflicts(t *testing.T) {
+	f := newOnlineReservationFixture(t)
+	in := f.input("manual-duration-conflict", false)
+	start, err := time.Parse(time.RFC3339, in.Date+"T08:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.api.db.Exec(context.Background(), `INSERT INTO reservations(organization_id,location_id,table_id,customer_name,starts_at,guests,duration_minutes,status)
+	 SELECT $1,$2,id,'Reserva manual',$4,2,60,'confirmed' FROM tables WHERE qr_token=$3`, f.s.OrganizationID, f.s.LocationID, f.token, start); err != nil {
+		t.Fatal(err)
+	}
+	in.Time = "08:30"
+	if f.available(in) {
+		t.Fatal("chatbot offered a table inside the manual 08:00–09:00 reservation")
+	}
+	if w := f.call("reservations", in); w.Code != 409 {
+		t.Fatalf("chatbot write bypassed conflict: %d %s", w.Code, w.Body.String())
+	}
+	in.Time = "09:00"
+	in.RequestID = "manual-duration-adjacent"
+	if !f.available(in) {
+		t.Fatal("chatbot rejected contiguous 09:00 slot")
+	}
+	if w := f.call("reservations", in); w.Code != 200 {
+		t.Fatalf("chatbot contiguous booking: %d %s", w.Code, w.Body.String())
+	}
+}
+
 func TestConciergeReservationAutomaticAndManualPolicies(t *testing.T) {
 	f := newOnlineReservationFixture(t)
 	ctx := context.Background()

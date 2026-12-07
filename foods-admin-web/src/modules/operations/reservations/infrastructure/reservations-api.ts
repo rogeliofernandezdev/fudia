@@ -3,6 +3,13 @@ import {idempotencyHeader} from "@/shared/api/idempotency";
 import {reservationStart} from "../domain/reservation-schema";
 import type {Reservation,ReservationDepositDecision,ReservationDraft,ReservationList,ReservationStatus} from "../domain/types";
 
+export type ReservationTableAvailability={id:string;name:string;seats:number;available:boolean};
+export function reservationAvailability(input:{startsAt:string;durationMinutes:number;guests:number;excludeId?:string}){
+  const params=new URLSearchParams({startsAt:input.startsAt,durationMinutes:String(input.durationMinutes),guests:String(input.guests)});
+  if(input.excludeId)params.set("excludeId",input.excludeId);
+  return apiFetch<{items:ReservationTableAvailability[]}>(`reservations/availability?${params}`);
+}
+
 export function listReservations(input:{q:string;status:string;page:number;pageSize:number}){
   const params=new URLSearchParams({q:input.q,status:input.status,page:String(input.page),pageSize:String(input.pageSize)});
   return apiFetch<ReservationList>(`reservations?${params.toString()}`);

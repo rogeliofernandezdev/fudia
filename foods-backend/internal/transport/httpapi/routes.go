@@ -333,6 +333,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("PATCH /v1/admin/customers/{id}/status", a.auth(a.requirePermission("customers.manage", http.HandlerFunc(a.updateCustomerStatus))))
 	m.Handle("GET /v1/admin/orders", a.auth(a.requirePermission("orders.read", http.HandlerFunc(a.listOrders))))
 	m.Handle("GET /v1/admin/reservations", a.auth(a.requirePermission("reservations.read", http.HandlerFunc(a.listReservations))))
+	m.Handle("GET /v1/admin/reservations/availability", a.auth(a.requirePermission("reservations.manage", http.HandlerFunc(a.reservationAvailability))))
 	m.Handle("POST /v1/admin/reservations", a.auth(a.requirePermission("reservations.manage", http.HandlerFunc(a.createReservation))))
 	m.Handle("PATCH /v1/admin/reservations/{id}", a.auth(a.requirePermission("reservations.manage", http.HandlerFunc(a.updateReservation))))
 	m.Handle("PATCH /v1/admin/reservations/{id}/status", a.auth(a.requirePermission("reservations.manage", http.HandlerFunc(a.updateReservationStatus))))

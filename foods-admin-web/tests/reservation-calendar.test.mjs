@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import vm from 'node:vm';
-import ts from 'typescript';
+import {buildSync} from 'esbuild';
 const require=createRequire(import.meta.url);
-const exports={};
-vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/modules/operations/reservations/domain/reservation-calendar.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:name=>name==='./reservation-schema'?{parseReservationDate:value=>new Date(value.replace(/([+-]\d{2})$/,'$1:00'))}:require(name)});
-const calendar=exports;
+const compiledModule={exports:{}};
+vm.runInNewContext(buildSync({entryPoints:['src/modules/operations/reservations/domain/reservation-calendar.ts'],bundle:true,platform:'node',format:'cjs',write:false,external:['zod','react-hook-form']}).outputFiles[0].text,{module:compiledModule,exports:compiledModule.exports,require,Date,Intl,Map,Set});
+const calendar=compiledModule.exports;
 test('calendario: semana empieza en lunes, meses completos y cambio de año',()=>{
  const week=calendar.reservationCalendarRange('week','2026-12-06');
  assert.equal(week.from,'2026-11-30');assert.equal(week.to,'2026-12-07');assert.equal(week.days.length,7);
@@ -31,4 +30,17 @@ test('calendario: agrupa por la zona del local y conserva reservas que cruzan me
 test('calendario: agrupa todas las reservas del período, por encima de una página',()=>{
  const items=Array.from({length:150},(_,i)=>({id:String(i),customerName:'Cliente '+i,startsAt:'2030-12-07T17:00:00Z',durationMinutes:90}));
  assert.equal(calendar.reservationsByCalendarDay(items,['2030-12-07'],'America/Lima').get('2030-12-07').length,150);
+});
+
+test('calendario: siempre incluye las 24 franjas, incluso sin reservas',()=>{
+ assert.deepEqual(Array.from(calendar.reservationCalendarHours),Array.from({length:24},(_,hour)=>hour));
+});
+test('calendario: solo ofrece horas futuras en la zona del local',()=>{
+ const now=Date.parse('2030-12-07T17:00:00Z');
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',11,'America/Lima',now),false);
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',12,'America/Lima',now),false);
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',13,'America/Lima',now),true);
+ assert.equal(calendar.canCreateReservationSlot('2030-12-08',0,'America/Lima',now),true);
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',13,'Asia/Tokyo',now),false);
+ assert.equal(calendar.canCreateReservationSlot('2030-03-10',2,'America/New_York',Date.parse('2030-03-09T00:00Z')),false);
 });

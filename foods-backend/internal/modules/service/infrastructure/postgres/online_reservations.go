@@ -31,12 +31,13 @@ func (r *Reservations) LockOnlineTables(ctx context.Context, s scope, guests int
 func (r *Reservations) AvailableOnlineTable(ctx context.Context, s scope, starts time.Time, duration, guests int) (application.OnlineReservationTable, error) {
 	var out application.OnlineReservationTable
 	err := r.db(ctx).QueryRow(ctx, `SELECT t.id::text,t.name,t.zone FROM tables t
-	 WHERE t.organization_id=$1 AND t.location_id=$2 AND t.active AND t.service_type='table' AND t.seats>=$5
+	 WHERE t.organization_id=$1 AND t.location_id=$2 AND t.active AND t.service_type='table' AND t.seats>=$6
+	 AND NOT (`+reservationTableConflictSQL+`)
 	 AND NOT EXISTS(SELECT 1 FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id
-	   AND (r.table_id=t.id OR r.table_id IS NULL) AND r.status IN ('pending','confirmed','seated')
+	   AND r.table_id IS NULL AND r.status IN ('pending','confirmed','seated')
 	   AND r.starts_at<$3::timestamptz+make_interval(mins=>$4)
 	   AND r.starts_at+make_interval(mins=>r.duration_minutes)>$3::timestamptz)
-	 ORDER BY t.seats,t.id LIMIT 1`, s.OrganizationID, s.LocationID, starts, duration, guests).Scan(&out.ID, &out.Name, &out.Zone)
+	 ORDER BY t.seats,t.id LIMIT 1`, s.OrganizationID, s.LocationID, starts, duration, "", guests).Scan(&out.ID, &out.Name, &out.Zone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}

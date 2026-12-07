@@ -3,6 +3,8 @@ import {Dialog} from "@/design-system/dialog";
 import {Button,DetailContact,DetailHero,DetailTimeline,Icon,IconTile,ModalFooter,ModalHeader,Status,Tag,type DetailStep,type IconTileTone} from "@/design-system";
 import {parseReservationDate} from "../domain/reservation-schema";
 import type {Reservation,ReservationStatus} from "../domain/types";
+import {reservationToleranceLabel} from "../domain/reservation-clock";
+import {useReservationClock} from "./use-reservation-clock";
 
 export type ReservationStatusMeta={label:string;tone:"green"|"blue"|"sky"|"orange"|"red"|"gray"};
 export type ReservationDetailActions={
@@ -233,6 +235,8 @@ export function ReservationDetailDialog({
   editReadOnly?:boolean;
   close:()=>void;
 }){
+  const now=useReservationClock([reservation]);
+  const toleranceLabel=reservationToleranceLabel(reservation,now);
   const rawPhone=reservation.customerPhone.trim();
   const formattedPhone=rawPhone?formatReservationPhone(rawPhone):"";
   const notes=reservation.notes.trim();
@@ -296,7 +300,7 @@ export function ReservationDetailDialog({
             </div>
             <div className={reservation.expired?"is-expired":"is-tolerance"}>
               <dt><IconTile name="clock" tone={reservation.expired?"warning":"sky"} size="sm"/><span>Tolerancia</span></dt>
-              <dd>{reservation.toleranceMinutes} min{toleranceSub&&<small>{toleranceSub}</small>}</dd>
+              <dd>{toleranceLabel||`${reservation.toleranceMinutes} min`}{toleranceSub&&<small>{toleranceSub}</small>}</dd>
             </div>
           </dl>
         </section>

@@ -618,7 +618,7 @@ test("reservas respeta el contrato de formularios y jerarquia del modal",()=>{
   assert.ok(css.includes(".reservation-schedule .form-section-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"),"En móvil Fecha y Hora comparten fila");
   assert.ok(page.includes('{busy?"Guardando…":"Guardar"}'),"El CTA usa el texto estandar Guardar");
   assert.equal(page.includes("Guardar reserva"),false,"El modal no agrega sufijos al CTA Guardar");
-  assert.ok(page.includes("tablesLoading")&&page.includes("tablesError"),"La dependencia remota de mesas expone carga y error");
+  assert.ok(page.includes("availability.isPending")&&page.includes("availability.isError"),"La disponibilidad remota de mesas expone carga y error");
   assert.ok(css.includes("@media (width<=600px)"),"El modal define reorganizacion movil");
 });
 
