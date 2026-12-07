@@ -11,6 +11,8 @@ import (
 
 type FiscalRequest = domain.Request
 type Customer = domain.Customer
+type ChargeSource = domain.ChargeSource
+type ChargeItem = domain.ChargeItem
 
 const DocumentNone = domain.TypeNone
 

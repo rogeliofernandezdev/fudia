@@ -2386,8 +2386,8 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   se maneja exclusivamente desde el botón de acción de la tabla. Los
   formularios de edición no incluyen switches de estado activo/inactivo.
 - Notificaciones viven en un desplegable desde la campana. **Patrón Dinely
-  (2026-12-04, sustituye la cabecera azul marino, el punto sin leer y las
-  líneas entre filas):** panel blanco de 320 px, 16 px bajo la campana, borde
+  (2026-12-04, sustituye la cabecera azul marino y las líneas entre filas;
+  el punto sin leer se recupera a pedido del usuario el 2026-12-07):** panel blanco de 320 px, 16 px bajo la campana, borde
   `line`, `radius-card` 16 px y sombra `0 12px 30px` `ink-950` al 12 %; entra
   subiendo 8 px con fundido. Cabecera blanca con línea inferior `line` y relleno
   14 × 18 px: «Avisos»
@@ -2403,8 +2403,11 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   13 / 600 `ink-950` (interlineado 1,3), detalle 12 px `ink-400` y antigüedad
   11 px `ink-300` (`#94A3B8`, como Dinely) en su propia línea, ambos con
   interlineado 1,55 | monto de los pagos. Las filas son blancas, leídas o no,
-  como el desplegable de Dinely: lo nuevo se cuenta en «N nuevos» y cada fila
-  sin leer anuncia «Sin leer» solo a lectores de pantalla. Hover `cloud-25`.
+  como el desplegable de Dinely. Desde el 2026-12-07, por solicitud del usuario,
+  los avisos sin leer muestran un punto naranja `primary-600` de 8 px al extremo
+  derecho; los leídos no llevan punto. En pagos, el punto aparece junto al monto.
+  No hay etiquetas visibles «Sin leer»/«Leído»: ese texto se conserva solo para
+  lectores de pantalla. El contador mantiene los avisos sin leer. Hover `cloud-25`.
 - Icono de cada aviso (iconos Tabler, como Dinely): círculo suave con el color
   de su tono sobre su tinte al 12 % (ámbar al 14 %) e icono de 16 px. El tono no
   cambia al leerlo. `noticeTone`: pedido nuevo (mesa `tables`, mostrador
@@ -2672,11 +2675,12 @@ en las órdenes y los ajustes de inventario, sin cambios del contrato ni de stoc
 ## Facturación electrónica
 
 - **Cobro (POS):** si el módulo está activo pero el local aún no puede emitir
-  (emisor, credenciales o series), el pago que salda la cuenta muestra un
+  (emisor, credenciales o series), el pago que salda la cuenta o la selección de productos muestra un
   `InlineNotice` `warning` «Boleta y factura no disponibles» con el motivo del API,
   en lugar de ocultar la opción.
 - **Cobro (POS):** sección «Comprobante» al final de la columna de captura, solo si la
-  facturación está activa para el local y el monto salda la cuenta. «Sin
+  facturación está activa para el local y el monto salda la cuenta o los productos
+  elegidos para este cobro. «Sin
   comprobante / Boleta / Factura» usa `Tabs` (cambia el modo del formulario) con
   el valor inicial configurado por local. Boleta: «Documento» opcional y
   «Número»; el nombre aparece solo con documento. Factura: identificación
@@ -3599,8 +3603,10 @@ mientras el despacho siga en Delivery Fudia.
   tarjetas por bloque, alineado al patrón de *Registrar ajuste* y *Transferir a
   otro local*. Los campos se agrupan por cercanía en `section.form-section` sin
   título (la línea fina entre grupos la pone `.form-section+.form-section`) en
-  filas de a dos: Nombre (`icon="user"`) | Teléfono; Fecha | Hora (nativos con
-  `icon={false}`: el navegador ya muestra su icono), Personas con
+  filas de a dos: Nombre (`icon="user"`) | Teléfono; Fecha (nativa con
+  `icon={false}` y mínimo hoy en la zona del local) | Hora (dos `Select` de horas
+  y minutos, reloj de 24 horas con incrementos de cinco minutos y opciones
+  pasadas deshabilitadas; conserva minutos exactos al editar), Personas con
   `NumberStepper` táctil a todo el ancho de su columna | «Duración de la mesa»
   (`MoneyInput` con sufijo «min» y accesos rápidos `60` / `90` / `120`), Mesa a
   todo el ancho; política del local de solo lectura en `SummaryTiles` (desde
@@ -4809,3 +4815,15 @@ definitivo continúa perteneciendo al backend. Se conservan los colores de Statu
 ### Tarjeta de reserva en el chat web (2026-12-06)
 
 La tarjeta Tu reserva reutiliza el marco blanco redondeado de Tu pedido, los tokens verdes del chat y la tipografía compartida. Calendario y horario completo encabezan los datos de local, contacto, personas, notas y política. La vista previa ofrece Confirmar reserva y Modificar datos sin inventar estado/mesa. El recibo usa Status suave con el mapeo central reservation-status y muestra la mesa asignada; no se recolorea por pantalla. Columna fluida desde 390 px, acciones de 44 px y sin códigos internos.
+
+## Cobros por productos (2026-12-07)
+
+El formulario de Caja incorpora el selector compartido «Qué desea pagar» con
+«Toda la cuenta» (o «Todo el saldo pendiente») y «Solo algunos productos».
+La selección muestra nombre, precio, cantidad pendiente, casilla y campo de
+cantidad de al menos 44 px. Las líneas cobradas llevan `Status` verde «Pagado»
+y no se pueden elegir. Usa superficies y controles Dinely existentes.
+El visor mantiene el total de este cobro y el saldo que quedará pendiente.
+Cada cobro por productos permite elegir su propio comprobante con el catálogo
+fiscal del API; ticket y nota se eligen en el visor existente. No se repite un
+indicador de pasos ni se agrega otra confirmación antes de Cobrar.

@@ -8,8 +8,9 @@ import ts from "typescript";
 const require=createRequire(import.meta.url),root=new URL("../src/",import.meta.url);
 const read=file=>readFileSync(new URL(file,root),"utf8");
 function compile(file,resolve=require){const exports={};vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:resolve,Blob,Uint8Array,Date});return exports;}
+const receipts=compile("modules/sales/domain/payment-receipt.ts");
 const regional=compile("shared/i18n/regional-format.ts");
-const note=compile("modules/sales/domain/sales-note.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
+const note=compile("modules/sales/domain/sales-note.ts",name=>name==="@/shared/i18n/regional-format"?regional:name==="./payment-receipt"?receipts:require(name));
 const ticket=compile("shared/ticket/ticket-80mm.ts");
 
 function fixture(){return{

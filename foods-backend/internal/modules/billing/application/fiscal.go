@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	einvoicing "github.com/foods-platform/foods-backend/internal/modules/einvoicing/contracts"
@@ -17,21 +18,36 @@ func fiscalWanted(in *domain.FiscalRequestInput) bool {
 }
 
 // requestFiscal runs inside the payment transaction, after the payment is
-// stored: a rejected document request rolls the whole payment back. One
-// document per order, so it is requested by the payment that settles it.
-func (a *Payments) requestFiscal(ctx context.Context, s scope, orderID string, in *domain.FiscalRequestInput, settles bool) (*domain.FiscalDocumentRef, error) {
+// stored: a rejected document request rolls the whole payment back. Selected
+// products produce one document per charge; amount-only payments settle the order.
+type fiscalPayment struct {
+	ID     string
+	Items  []domain.PaymentItem
+	Amount float64
+}
+
+func (a *Payments) requestFiscal(ctx context.Context, s scope, orderID string, in *domain.FiscalRequestInput, settles bool, payment ...fiscalPayment) (*domain.FiscalDocumentRef, error) {
 	if !fiscalWanted(in) {
 		return nil, nil
 	}
-	if !settles {
+	itemized := len(payment) > 0 && len(payment[0].Items) > 0
+	if !settles && !itemized {
 		return nil, paymentFailure(apperror.Conflict, "fiscal_requires_full_payment", "Elige el comprobante en el cobro que completa la cuenta.")
 	}
 	if a.fiscal == nil {
 		return nil, paymentFailure(apperror.Conflict, "einvoicing_not_enabled", "La facturación electrónica no está activa para este local.")
 	}
-	ref, err := a.fiscal.Request(ctx, s, orderID, einvoicing.FiscalRequest{DocumentType: in.DocumentType, Customer: einvoicing.Customer{
+	request := einvoicing.FiscalRequest{DocumentType: in.DocumentType, Customer: einvoicing.Customer{
 		DocumentType: in.Customer.DocumentType, DocumentNumber: in.Customer.DocumentNumber, Name: in.Customer.Name, Address: in.Customer.Address,
-	}})
+	}}
+	if itemized {
+		p := payment[0]
+		request.Charge = &einvoicing.ChargeSource{PaymentID: p.ID, Total: strconv.FormatFloat(p.Amount, 'f', 2, 64)}
+		for _, item := range p.Items {
+			request.Charge.Items = append(request.Charge.Items, einvoicing.ChargeItem{Name: item.Name, Qty: item.Qty, UnitPrice: item.UnitPrice, LineTotal: item.LineTotal})
+		}
+	}
+	ref, err := a.fiscal.Request(ctx, s, orderID, request)
 	if err != nil {
 		return nil, err
 	}

@@ -31,6 +31,7 @@ type IssueContext struct {
 	DefaultDocument string
 }
 type NewDocument struct {
+	PaymentID       string
 	FiscalProfileID string
 	OrderID         string
 	Country         string

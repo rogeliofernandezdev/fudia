@@ -72,6 +72,20 @@ evals del router/tools, prueba de pedido/KDS, recepción HMAC ni estados de Meta
 No certifica throughput ni garantiza cero pérdida de datos: Redis Básico con
 RDB puede perder escrituras posteriores a la última instantánea.
 
+### Canal en vivo del chat web (2026-12-07)
+
+El servicio HTTP usa `--timeout 1200s` (20 minutos), igual que el frontend que
+actúa como proxy del chat. El canal SSE de la aplicación se renueva a los
+10 minutos; el límite anterior de 30 segundos lo cortaba antes y provocaba
+reconexiones y relecturas frecuentes. Este ajuste no cambia el procesamiento
+del worker continuo, las consultas de respaldo ni el plazo de 15 segundos de
+las operaciones HTTP del chat en el BFF.
+
+La prueba `tests/sse-deployment.test.mjs` compara estos límites entre servicios
+y con la duración del canal Python. Falta comprobar la continuidad real en la
+red del navegador después de desplegar Concierge y frontend; las pruebas
+locales no modifican ni certifican la configuración activa de Cloud Run.
+
 ## Recursos existentes y permisos pendientes de verificar
 
 El operador mostró `fudia-dev`, subred `fudia-concierge-dev` en `us-central1`,

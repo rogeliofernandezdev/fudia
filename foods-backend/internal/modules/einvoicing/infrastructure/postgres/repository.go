@@ -34,7 +34,7 @@ func classify(err error) error {
 		return application.ErrNotFound
 	case errors.As(err, &pgErr) && pgErr.Code == "22P02":
 		return application.ErrNotFound
-	case errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "fiscal_documents_one_per_order_idx":
+	case errors.As(err, &pgErr) && pgErr.Code == "23505" && (pgErr.ConstraintName == "fiscal_documents_one_per_order_idx" || pgErr.ConstraintName == "fiscal_documents_one_per_payment_idx"):
 		return application.ErrOrderHasDocument
 	case errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "einvoicing_series_organization_id_series_key":
 		return application.ErrSeriesTaken
@@ -96,12 +96,12 @@ func (r *Repository) InsertDocument(ctx context.Context, s scope, in application
 	err := r.db(ctx).QueryRow(ctx, `
 		INSERT INTO fiscal_documents(organization_id,location_id,fiscal_profile_id,order_id,country_code,document_type,series,number,
 		  issue_date,currency,customer_document_type,customer_document_number,customer_name,customer_address,
-		  net_total,tax_total,total,provider,environment,created_by)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NULLIF($20,'')::uuid)
+		  net_total,tax_total,total,provider,environment,created_by,payment_id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NULLIF($20,'')::uuid,NULLIF($21,'')::uuid)
 		RETURNING id`,
 		s.OrganizationID, s.LocationID, in.FiscalProfileID, in.OrderID, in.Country, in.DocumentType, in.Series, in.Number,
 		in.IssueDate, in.Currency, in.Customer.DocumentType, in.Customer.DocumentNumber, in.Customer.Name, in.Customer.Address,
-		b.NetTotal, b.TaxTotal, b.Total, in.Provider, in.Environment, s.UserID).Scan(&id)
+		b.NetTotal, b.TaxTotal, b.Total, in.Provider, in.Environment, s.UserID, in.PaymentID).Scan(&id)
 	if err != nil {
 		return "", classify(err)
 	}
@@ -326,7 +326,7 @@ func (r *Repository) OrderDocument(ctx context.Context, s scope, orderID string)
 	err := scanDocument(r.db(ctx).QueryRow(ctx, `
 		SELECT `+documentColumns+`
 		FROM fiscal_documents d JOIN orders o ON o.id=d.order_id AND o.organization_id=d.organization_id
-		WHERE d.order_id=$1 AND d.organization_id=$2 AND d.location_id=NULLIF($3,'')::uuid
+		WHERE d.order_id=$1 AND d.organization_id=$2 AND d.location_id=NULLIF($3,'')::uuid AND d.payment_id IS NULL
 		ORDER BY d.created_at DESC,d.id LIMIT 1`, orderID, s.OrganizationID, s.LocationID), &d)
 	return d, classify(err)
 }

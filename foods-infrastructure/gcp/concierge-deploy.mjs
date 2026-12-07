@@ -125,9 +125,11 @@ export function runtimeArgs(c, apiURL, worker = false, caAsEnv = worker) {
 }
 
 export function httpArgs(c, digest, apiURL, exists) {
+  // The web chat SSE stream renews after 10 minutes. Match the BFF's 20-minute
+  // ceiling instead of cutting the connection and forcing a resync every 30 s.
   return ["run", "deploy", c.http, "--image", digest, "--service-account", c.httpIdentity,
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",
-    "--min-instances", "0", "--max-instances", c.maxHTTP, "--concurrency", "40", "--timeout", "30s",
+    "--min-instances", "0", "--max-instances", c.maxHTTP, "--concurrency", "40", "--timeout", "1200s",
     "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
     "--update-labels", `fudia-commit=${c.sha},fudia-component=concierge`,
     "--startup-probe", "httpGet.path=/ready,httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24",

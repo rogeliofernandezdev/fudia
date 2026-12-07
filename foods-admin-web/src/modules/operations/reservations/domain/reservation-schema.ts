@@ -1,7 +1,7 @@
 import {z} from "zod";
 import type {FieldError,FieldErrors,Resolver} from "react-hook-form";
 import type {ReservationDraft} from "./types";
-import {reservationWallTime} from "./reservation-time";
+import {reservationLocalParts,reservationWallTime} from "./reservation-time";
 
 /** Fecha (YYYY-MM-DD) y hora (HH:MM) locales del formulario como instante. */
 export function reservationStart(date:string,time:string,timeZone?:string){
@@ -28,11 +28,14 @@ function makeReservationSchema(timeZone?:string){return z.object({
   notes:z.string().trim().max(500,"Las notas no pueden superar 500 caracteres."),
 }).superRefine((value,ctx)=>{
   if(value.date&&value.time){
+    const now=Date.now();
     const startsAt=reservationStart(value.date,value.time,timeZone);
     if(Number.isNaN(startsAt.getTime())){
       ctx.addIssue({code:"custom",path:["time"],message:"Selecciona una fecha y hora válidas."});
-    }else if(startsAt.getTime()<Date.now()-5*60*1000){
-      ctx.addIssue({code:"custom",path:["time"],message:"La reserva no puede quedar en el pasado."});
+    }else if(value.date<reservationLocalParts(new Date(now),timeZone).date){
+      ctx.addIssue({code:"custom",path:["date"],message:"Elige hoy o una fecha futura."});
+    }else if(startsAt.getTime()<=now){
+      ctx.addIssue({code:"custom",path:["time"],message:"Elige una hora futura para la reserva."});
     }
   }
 

@@ -7,8 +7,10 @@ import {calculateTip,canCollectTip,tipInputValue,type TipPolicy,type TipReceipt}
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {CheckoutFiscalSection,blankFiscalDraft,fiscalRequest,validateFiscalDraft,type CheckoutOptions,type FiscalDraft,type FiscalErrors} from "@/modules/einvoicing";
+import {PaymentItemsPicker} from "./payment-items-picker";
+import {paymentItemsDraft} from "../domain/payment-items";
 import {cashChange,cashSuggestions,paymentResolverFor,refundResolver} from "../domain/pos-schema";
-import type {DepositOption,POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrder,POSOrderSummary,RefundDraft} from "../domain/types";
+import type {PayableItem,DepositOption,POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrder,POSOrderSummary,RefundDraft} from "../domain/types";
 
 /** «S/ 50.00 · pagada con Yape · reserva de las 20:30 · Mesa 5» */
 function depositLine(deposit:DepositOption,formatMoney:(value:number)=>string,formatTime?:(value:string)=>string){
@@ -31,20 +33,24 @@ export function paymentMethodTones(methods:PaymentMethodOption[]){
   return Object.fromEntries(methods.map(method=>[method.code,method.affectsCash?"brand":digitalTones[digital++%digitalTones.length]])) as Record<string,IconTileTone>;
 }
 
-export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShiftId="",selectShift,busy,formatMoney,currency,close,save,tipPolicy,registeredTip,fiscalOptions,fiscalIssue,deposits=[],formatTime}:{order:POSOrderSummary&Pick<POSOrder,"waiterName">;methods:PaymentMethodOption[];shiftName:string;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;busy:boolean;formatMoney:(value:number)=>string;currency:{symbol:string;position:"before"|"after"};close:()=>void;save:(draft:PaymentDraft)=>void;tipPolicy?:TipPolicy;registeredTip?:TipReceipt;fiscalOptions?:CheckoutOptions;/** Module active but this location cannot issue yet: explained instead of hiding the receipt. */fiscalIssue?:string;/** Garantías de reserva que la cuenta puede descontar. */deposits?:DepositOption[];formatTime?:(value:string)=>string}){
-  const tipAllowed=canCollectTip(tipPolicy,order.channel,Boolean(registeredTip));
+export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShiftId="",selectShift,busy,formatMoney,currency,close,save,tipPolicy,registeredTip,fiscalOptions,fiscalIssue,deposits=[],formatTime,payableItems=[],itemPaymentIssue,hasItemPayments=false}:{payableItems?:PayableItem[];itemPaymentIssue?:string;hasItemPayments?:boolean;order:POSOrderSummary&Pick<POSOrder,"waiterName">;methods:PaymentMethodOption[];shiftName:string;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;busy:boolean;formatMoney:(value:number)=>string;currency:{symbol:string;position:"before"|"after"};close:()=>void;save:(draft:PaymentDraft)=>void;tipPolicy?:TipPolicy;registeredTip?:TipReceipt;fiscalOptions?:CheckoutOptions;/** Module active but this location cannot issue yet: explained instead of hiding the receipt. */fiscalIssue?:string;/** Garantías de reserva que la cuenta puede descontar. */deposits?:DepositOption[];formatTime?:(value:string)=>string}){
+  const[byItems,setByItems]=useState(false);
+  const[quantities,setQuantities]=useState<Record<string,string>>({});
+  const selection=byItems?paymentItemsDraft(payableItems,quantities):{items:[],amount:0,error:""};
+  const tipAllowed=canCollectTip(tipPolicy,order.channel,Boolean(registeredTip))&&(!byItems||selection.amount+0.000001>=Number(order.remainingAmount));
   const tipBase=Math.max(0,Number(order.total)-Number(order.deliveryFee??0));
   const tipPercentage=tipPolicy?.percentage??0;
   const decimals=tipPolicy?.decimals??2;
   const balance=Number(order.remainingAmount);
   // Solo se ofrecen las garantías que caben en el saldo; la de la mesa del pedido viene encendida.
-  const usable=deposits.filter(item=>Number(item.amount)<=balance+0.000001);
+  const usable=byItems||hasItemPayments?[]:deposits.filter(item=>Number(item.amount)<=balance+0.000001);
   const suggested=usable.find(item=>item.suggested);
   const[depositOn,setDepositOn]=useState(Boolean(suggested));
   const[depositId,setDepositId]=useState(suggested?.paymentId??usable[0]?.paymentId??"");
   const deposit=depositOn?usable.find(item=>item.paymentId===depositId):undefined;
   const discount=deposit?Number(deposit.amount):0;
-  const remaining=Math.max(0,balance-discount);
+  const accountRemaining=Math.max(0,balance-discount);
+  const remaining=byItems?selection.amount:accountRemaining;
   const covered=Boolean(deposit)&&remaining<=0.000001;
   // useForm toma el resolver de cada render: encender o apagar la garantía cambia el tope del cobro,
   // y si la garantía cubre todo el saldo no hay monto ni medio que validar.
@@ -60,6 +66,15 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
     const next=on?usable.find(item=>item.paymentId===id):undefined;
     setValue("amount",Math.max(0,balance-(next?Number(next.amount):0)).toFixed(decimals),{shouldDirty:true});
   }
+  function chooseProducts(on:boolean){
+    setByItems(on);setDepositOn(false);
+    setValue("amount",(on?paymentItemsDraft(payableItems,quantities).amount:balance).toFixed(decimals),{shouldDirty:true});
+    setValue("tipEnabled",false);setValue("receivedAmount","");
+  }
+  function selectProducts(next:Record<string,string>){
+    setQuantities(next);setValue("amount",paymentItemsDraft(payableItems,next).amount.toFixed(decimals),{shouldDirty:true});
+    setValue("tipEnabled",false);
+  }
   const method=useWatch({control,name:"method"});
   const amount=useWatch({control,name:"amount"});
   const received=useWatch({control,name:"receivedAmount"});
@@ -72,7 +87,7 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
   const change=cashChange(String(collected),received);
   const tendered=Number(received);
   const missing=received?.trim()&&Number.isFinite(tendered)&&tendered>0&&tendered<collected?collected-tendered:0;
-  const pending=Number(amount)>0&&Number(amount)<remaining?remaining-Number(amount):0;
+  const pending=Number(amount)>0&&Number(amount)<accountRemaining?accountRemaining-Number(amount):0;
   const suggestions=selected?.affectsCash?cashSuggestions(collected,decimals):[];
   const setTender=(next:string)=>setValue("receivedAmount",next,{shouldDirty:true,shouldValidate:Boolean(errors.receivedAmount)});
   const paid=Number(order.paidAmount);
@@ -84,25 +99,26 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
   const adjusted=tip>0||pending>0;
   const facts=[discount>0&&`Garantía ${formatMoney(discount)} de ${formatMoney(Number(order.total))}`,paid>0&&`Pagado ${formatMoney(paid)} de ${formatMoney(Number(order.total))}`,tip>0&&`Incluye propina ${formatMoney(tip)}`,pending>0&&`Queda ${formatMoney(pending)} pendiente`].filter((fact):fact is string=>Boolean(fact));
   const tones=paymentMethodTones(methods);
-  // One document per order: it is requested by the payment that settles the account.
+  // Each selected group has its own document; amount-only partial payments retain the full-account rule.
   const[fiscal,setFiscal]=useState<FiscalDraft>(()=>({...blankFiscalDraft(fiscalOptions),customerName:order.channel==="salon"?"":order.customerName??""}));
   const[fiscalErrors,setFiscalErrors]=useState<FiscalErrors>({});
   const settles=covered||Number(amount)+0.000001>=remaining;
   const offerFiscal=Boolean(fiscalOptions?.enabled)&&settles;
   function submit(draft:PaymentDraft){
     if(shiftOptions.length>1&&!selectedShiftId)return;
+    if(byItems&&(!selection.items.length||selection.error))return;
     if(offerFiscal){
-      const errors=validateFiscalDraft(fiscalOptions,fiscal,Number(order.total));
+      const errors=validateFiscalDraft(fiscalOptions,fiscal,byItems||hasItemPayments?Number(amount):Number(order.total));
       setFiscalErrors(errors);
       if(Object.keys(errors).length)return;
     }
-    save({...draft,amount:covered?"0":draft.amount,depositPaymentId:deposit?.paymentId,fiscal:offerFiscal?fiscalRequest(fiscalOptions,fiscal):undefined});
+    save({...draft,items:byItems?selection.items:undefined,amount:covered?"0":draft.amount,depositPaymentId:deposit?.paymentId,fiscal:offerFiscal?fiscalRequest(fiscalOptions,fiscal):undefined});
   }
   return <ModalForm onSubmit={handleSubmit(submit)} noValidate inert={busy}>
       <ModalBody className="pos-payment-body pos-checkout">
         <aside className="pos-checkout-summary" aria-label="Resumen del cobro">
           <div className="pos-checkout-due">
-            <span>{adjusted?"Total a cobrar":"Saldo a cobrar"}</span>
+            <span>{byItems?"Total de este cobro":adjusted?"Total a cobrar":"Saldo a cobrar"}</span>
             <strong>{formatMoney(adjusted?collected:remaining)}</strong>
             {facts.map(fact=><small key={fact}>{fact}</small>)}
           </div>
@@ -120,6 +136,10 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
             {depositOn&&usable.length>1&&<FormField label="Garantía de la reserva"><Select value={depositId} disabled={busy} onChange={event=>chooseDeposit(true,event.target.value)}>{usable.map(item=><option key={item.paymentId} value={item.paymentId}>{[item.customerName,formatMoney(Number(item.amount)),item.tableName].filter(Boolean).join(" · ")}</option>)}</Select></FormField>}
           </div>}
           {shiftOptions.length>1&&<FormField label="Caja para este cobro"><Select value={selectedShiftId} disabled={busy} onChange={event=>selectShift?.(event.target.value)} required><option value="">Selecciona una caja abierta</option>{shiftOptions.map(option=><option key={option.id} value={option.id}>{option.cashRegisterName} · {option.openedByName}</option>)}</Select></FormField>}
+          {(payableItems.length>0||itemPaymentIssue)&&<div className="pos-item-selection">
+            <FormField label="Qué desea pagar" help={itemPaymentIssue}><Select value={byItems?"items":"balance"} onChange={event=>chooseProducts(event.target.value==="items")} disabled={busy}><option value="balance">{paid>0?"Todo el saldo pendiente":"Toda la cuenta"}</option><option value="items" disabled={Boolean(itemPaymentIssue)||!payableItems.some(item=>Number(item.remainingQty)>0)}>Solo algunos productos</option></Select></FormField>
+            {byItems&&<><p className="pos-item-balance">Saldo que quedará pendiente: {formatMoney(Math.max(0,accountRemaining-(Number(amount)||0)))}</p><PaymentItemsPicker items={payableItems} quantities={quantities} onChange={selectProducts} busy={busy} formatMoney={formatMoney}/><p className={selection.error?"field-error":"pos-tip-help"}>{selection.error||"Selecciona los productos y las cantidades que paga esta persona."}</p></>}
+          </div>}
           {!covered&&<><div className="pos-checkout-group">
           <p className="pos-checkout-label" aria-hidden="true">Medio de pago</p>
           <fieldset className="pos-methods">
@@ -156,18 +176,18 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
               </div>
             </FormDisclosure>}
             {registeredTip&&<p className="pos-tip-help">Propina ya registrada: {formatMoney(Number(registeredTip.amount))}. No se vuelve a cobrar.</p>}
-            <FormDisclosure title="Cobrar solo una parte" summary={pending>0?`Queda ${formatMoney(pending)}`:"Opcional"} open={showPartial} onToggle={()=>setPartial(!showPartial)}>
+            {!byItems&&!hasItemPayments&&<FormDisclosure title="Cobrar solo una parte" summary={pending>0?`Queda ${formatMoney(pending)}`:"Opcional"} open={showPartial} onToggle={()=>setPartial(!showPartial)}>
               <FormField label="Monto de este cobro" help="El saldo restante queda pendiente para otro pago." error={errors.amount?.message}>
                 <MoneyInput symbol={currency.symbol} position={currency.position} {...register("amount")} aria-invalid={Boolean(errors.amount)}/>
               </FormField>
-            </FormDisclosure>
+            </FormDisclosure>}
           </div>
           </>}
           {offerFiscal&&fiscalOptions&&<CheckoutFiscalSection options={fiscalOptions} value={fiscal} onChange={next=>{setFiscal(next);setFiscalErrors({})}} errors={fiscalErrors} disabled={busy}/>}
           {!offerFiscal&&settles&&fiscalIssue&&<InlineNotice tone="warning" title="Boleta y factura no disponibles">{fiscalIssue}</InlineNotice>}
         </div>
       </ModalBody>
-      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||(shiftOptions.length>1&&!selectedShiftId)} loading={busy}>{busy?"Cobrando…":"Cobrar"}</Button></ModalFooter>
+      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||(shiftOptions.length>1&&!selectedShiftId)||(byItems&&(!selection.items.length||Boolean(selection.error)))} loading={busy}>{busy?"Cobrando…":"Cobrar"}</Button></ModalFooter>
     </ModalForm>;
 }
 

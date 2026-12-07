@@ -86,7 +86,8 @@ test("avisos: tono por tipo, jerarquía sin leer y aviso emergente",()=>{
  assert.deepEqual([...rules.freshNotices(items,rules.rememberNotices([{id:"n1",createdAt:"2026-11-29T12:01:00Z"}]))].map(item=>item.id),["n3"],"solo los nuevos sin leer emergen");
  const bell=read("src/modules/notifications/presentation/notification-bell.tsx");
  assert.match(bell,/<span className="notification-icon" data-tone=\{noticeTone\(kind\)\} aria-hidden="true"><Icon name=\{noticeIcons\[kind\]\?\?"bell"\} size=\{16\}\/><\/span>/,"círculo suave de Dinely con icono de 16 px; el tono no cambia al leerlo");
- assert.match(bell,/\{!item\.read&&<span className="sr-only">Sin leer<\/span>\}/,"sin leer se anuncia aunque no haya punto");
+ assert.match(bell,/\{!item\.read&&<span className="notification-unread-dot" aria-hidden="true"\/>\}/,"solo los avisos sin leer muestran el punto");
+ assert.match(bell,/<span className="sr-only">\{item\.read\?"Leído":"Sin leer"\}<\/span>/,"el estado se anuncia sin etiquetas visibles");
  assert.match(bell,/createPortal\(<section key=\{toast\.notice\.id\} className="notification-toast"/,"el aviso emergente sale de la barra superior");
  assert.match(bell,/if\(!openRef\.current&&popup\.length\)\{/,"no emerge con la campana abierta ni duplica los avisos propios de pagos");
  assert.match(bell,/className="notification-toast-main" onClick=\{\(\)=>choose\(toast\.notice\)\}/,"tocar el aviso abre el detalle como en la lista");

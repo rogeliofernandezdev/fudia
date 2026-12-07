@@ -92,7 +92,7 @@ func (r *Payments) OrderPayments(ctx context.Context, s scope, orderID string) (
 		SELECT p.id::text,p.order_id::text,o.code,p.shift_id::text,cr.name,p.method,pm.name,pm.affects_cash,p.amount::text,
 		       COALESCE((SELECT sum(pr.amount) FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id AND pr.location_id=p.location_id),0)::text,
 		       (p.amount-COALESCE((SELECT sum(pr.amount) FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id AND pr.location_id=p.location_id),0))::text,
-		       p.reference,u.full_name,to_char(p.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF')
+		       p.reference,u.full_name,to_char(p.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF') ,`+paymentItemProjection+`
 		FROM payments p
 		JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
 		JOIN cash_shifts cs ON cs.id=p.shift_id AND cs.organization_id=p.organization_id AND cs.location_id=p.location_id
@@ -109,7 +109,11 @@ func (r *Payments) OrderPayments(ctx context.Context, s scope, orderID string) (
 	items := []domain.PaymentView{}
 	for rows.Next() {
 		var item domain.PaymentView
-		if err := rows.Scan(&item.ID, &item.OrderID, &item.OrderCode, &item.ShiftID, &item.CashRegisterName, &item.Method, &item.MethodName, &item.AffectsCash, &item.Amount, &item.RefundedAmount, &item.NetAmount, &item.Reference, &item.CreatedByName, &item.CreatedAt); err != nil {
+		var itemData, fiscalData []byte
+		if err := rows.Scan(&item.ID, &item.OrderID, &item.OrderCode, &item.ShiftID, &item.CashRegisterName, &item.Method, &item.MethodName, &item.AffectsCash, &item.Amount, &item.RefundedAmount, &item.NetAmount, &item.Reference, &item.CreatedByName, &item.CreatedAt, &itemData, &fiscalData); err != nil {
+			return nil, err
+		}
+		if err := decodePaymentItems(&item, itemData, fiscalData); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -118,11 +122,12 @@ func (r *Payments) OrderPayments(ctx context.Context, s scope, orderID string) (
 }
 func (r *Payments) Payment(ctx context.Context, s scope, id string) (domain.PaymentView, error) {
 	var item domain.PaymentView
+	var itemData, fiscalData []byte
 	err := r.db(ctx).QueryRow(ctx, `
 		SELECT p.id::text,p.order_id::text,o.code,p.shift_id::text,cr.name,p.method,pm.name,pm.affects_cash,p.amount::text,
 		       COALESCE((SELECT sum(pr.amount) FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id AND pr.location_id=p.location_id),0)::text,
 		       (p.amount-COALESCE((SELECT sum(pr.amount) FROM payment_refunds pr WHERE pr.payment_id=p.id AND pr.organization_id=p.organization_id AND pr.location_id=p.location_id),0))::text,
-		       p.reference,u.full_name,to_char(p.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF')
+		       p.reference,u.full_name,to_char(p.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF') ,`+paymentItemProjection+`
 		FROM payments p
 		JOIN orders o ON o.id=p.order_id AND o.organization_id=p.organization_id
 		JOIN cash_shifts cs ON cs.id=p.shift_id AND cs.organization_id=p.organization_id AND cs.location_id=p.location_id
@@ -132,8 +137,11 @@ func (r *Payments) Payment(ctx context.Context, s scope, id string) (domain.Paym
 		WHERE p.id=$1 AND p.organization_id=$2 AND p.location_id=$3
 	`, id, s.OrganizationID, s.LocationID).Scan(
 		&item.ID, &item.OrderID, &item.OrderCode, &item.ShiftID, &item.CashRegisterName, &item.Method, &item.MethodName, &item.AffectsCash, &item.Amount,
-		&item.RefundedAmount, &item.NetAmount, &item.Reference, &item.CreatedByName, &item.CreatedAt,
+		&item.RefundedAmount, &item.NetAmount, &item.Reference, &item.CreatedByName, &item.CreatedAt, &itemData, &fiscalData,
 	)
+	if err == nil {
+		err = decodePaymentItems(&item, itemData, fiscalData)
+	}
 	return item, billingError(err)
 }
 func (r *Payments) LockPaymentOrder(ctx context.Context, s scope, in domain.PaymentInput) (string, string, float64, bool, string, bool, error) {

@@ -140,6 +140,17 @@ func (a *Documents) Request(ctx context.Context, s scope, orderID string, reques
 	if err != nil {
 		return ref, err
 	}
+	if request.Charge != nil {
+		if request.Charge.PaymentID == "" || len(request.Charge.Items) == 0 {
+			return ref, failure(apperror.Invalid, "invalid_fiscal_charge", "No pudimos comprobar los productos del cobro.")
+		}
+		order.Total = request.Charge.Total
+		order.DeliveryFee = "0"
+		order.Items = nil
+		for _, item := range request.Charge.Items {
+			order.Items = append(order.Items, ordercontracts.OrderItem{Name: item.Name, Qty: item.Qty, UnitPrice: item.UnitPrice})
+		}
+	}
 	charged, ok := domain.ParseAmount(order.Total)
 	if !ok {
 		return ref, failure(apperror.Unavailable, "einvoicing_unavailable", "No pudimos leer el total del pedido.")
@@ -152,6 +163,9 @@ func (a *Documents) Request(ctx context.Context, s scope, orderID string, reques
 		return ref, err
 	}
 	lines, err := sourceLines(order)
+	if request.Charge != nil {
+		lines, err = sourceChargeLines(request.Charge)
+	}
 	if err != nil {
 		return ref, failure(apperror.Unavailable, "einvoicing_unavailable", "No pudimos leer el detalle del pedido.")
 	}
@@ -170,7 +184,12 @@ func (a *Documents) Request(ctx context.Context, s scope, orderID string, reques
 	if err != nil {
 		return ref, failure(apperror.Unavailable, "einvoicing_unavailable", "No pudimos reservar el número del comprobante.")
 	}
+	paymentID := ""
+	if request.Charge != nil {
+		paymentID = request.Charge.PaymentID
+	}
 	id, err := a.repo.InsertDocument(ctx, s, NewDocument{
+		PaymentID:       paymentID,
 		FiscalProfileID: ic.FiscalProfileID, OrderID: orderID, Country: ic.Country, DocumentType: request.DocumentType,
 		Series: series, Number: number, IssueDate: ic.BusinessDate, Currency: ic.Currency, Provider: ic.Provider,
 		Environment: ic.Environment, Customer: request.Customer, Breakdown: breakdown,
@@ -192,6 +211,19 @@ func offered(j ports.Jurisdiction, documentType string) bool {
 		}
 	}
 	return false
+}
+
+func sourceChargeLines(charge *domain.ChargeSource) ([]domain.SourceLine, error) {
+	lines := make([]domain.SourceLine, 0, len(charge.Items))
+	for _, item := range charge.Items {
+		qty, okQty := domain.ParseAmount(item.Qty)
+		total, okTotal := domain.ParseAmount(item.LineTotal)
+		if !okQty || !okTotal || qty.Sign() <= 0 || total.Sign() < 0 {
+			return nil, errors.New("invalid charged item")
+		}
+		lines = append(lines, domain.SourceLine{Description: item.Name, UnitCode: "NIU", Quantity: qty, UnitPrice: new(big.Rat).Quo(total, qty)})
+	}
+	return lines, nil
 }
 
 func sourceLines(order ordercontracts.Order) ([]domain.SourceLine, error) {

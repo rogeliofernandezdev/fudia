@@ -577,3 +577,13 @@ en camino; tiempos o inicios desconocidos no producen atrasos ficticios. Editar
 el pedido no cambia la hora de listo. Al entregar uno aparece el siguiente.
 Sin `attention=true` se conserva el listado habitual y no se publica metadata
 de prioridad; con la cola vacía se devuelve un arreglo vacío y total cero.
+
+## Cobros por productos (migración 000181)
+
+`payment_items_test.go` cubre cantidades, productos ajenos, duplicados,
+redondeo fraccionario y liberación de cantidades por devolución completa.
+`itemized_payments_integration_test.go` verifica sobre PostgreSQL real que dos
+personas reciban comprobantes distintos, reintentos no dupliquen el pago,
+fallos fiscales reviertan las asignaciones y dos cajeros no cobren el mismo
+producto. El último cobro libera la mesa; pagos antiguos por monto conservan
+su comportamiento. Usar exclusivamente una base desechable migrada.

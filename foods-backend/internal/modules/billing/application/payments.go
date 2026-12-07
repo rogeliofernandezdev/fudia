@@ -40,15 +40,18 @@ type POSPage struct {
 	PageSize    int    `json:"pageSize"`
 }
 type POSOrderDetail struct {
-	TipPolicy       *domain.TipPolicy            `json:"tipPolicy,omitempty"`
-	Tip             *domain.TipView              `json:"tip,omitempty"`
-	ReceiptContext  domain.PaymentReceiptContext `json:"receiptContext"`
-	ReceiptSummary  domain.PaymentReceiptSummary `json:"receiptSummary"`
-	Order           ordercontracts.Order         `json:"order"`
-	PaidAmount      string                       `json:"paidAmount"`
-	RemainingAmount string                       `json:"remainingAmount"`
-	PaymentStatus   string                       `json:"paymentStatus"`
-	Payments        []domain.PaymentView         `json:"payments"`
+	PayableItems     []domain.PayableItem         `json:"payableItems"`
+	ItemPaymentIssue string                       `json:"itemPaymentIssue,omitempty"`
+	HasItemPayments  bool                         `json:"hasItemPayments"`
+	TipPolicy        *domain.TipPolicy            `json:"tipPolicy,omitempty"`
+	Tip              *domain.TipView              `json:"tip,omitempty"`
+	ReceiptContext   domain.PaymentReceiptContext `json:"receiptContext"`
+	ReceiptSummary   domain.PaymentReceiptSummary `json:"receiptSummary"`
+	Order            ordercontracts.Order         `json:"order"`
+	PaidAmount       string                       `json:"paidAmount"`
+	RemainingAmount  string                       `json:"remainingAmount"`
+	PaymentStatus    string                       `json:"paymentStatus"`
+	Payments         []domain.PaymentView         `json:"payments"`
 	// FiscalDocument is the electronic document delivered for the order, if any.
 	FiscalDocument *domain.FiscalDocumentRef `json:"fiscalDocument,omitempty"`
 	// Deposits son las garantías de reserva cobradas hoy que la cuenta puede descontar.
@@ -91,6 +94,7 @@ func validPOSDates(from, to string) bool {
 }
 
 type PaymentRepository interface {
+	SavePaymentItems(context.Context, scope, string, []domain.PaymentItem) error
 	CanReadAllShifts(context.Context, scope) (bool, error)
 	IsPlatformAdmin(context.Context, scope) (bool, error)
 	OpenCollectionShifts(context.Context, scope) ([]domain.CollectionShift, error)
@@ -192,6 +196,13 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 			return result, err
 		}
 	}
+	items, err := a.preparePaymentItems(tx.Context(), s, in, paid)
+	if err != nil {
+		return result, err
+	}
+	if len(items) > 0 && in.Tip != nil && in.Amount+0.00001 < remaining {
+		return result, paymentFailure(apperror.Conflict, "item_tip_requires_final_payment", "La propina de la cuenta se registra una sola vez, en el último cobro.")
+	}
 	if withDeposit {
 		discounted, err := a.applyDeposit(tx.Context(), s, in.OrderID, in.DepositPaymentID, remaining)
 		if err != nil {
@@ -215,6 +226,11 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 		}
 	}
 
+	if len(items) > 0 {
+		if err := a.repo.SavePaymentItems(tx.Context(), s, id, items); err != nil {
+			return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos registrar los productos de este cobro.")
+		}
+	}
 	if in.Amount > 0 && methodDef.AffectsCash {
 		if _, err := a.repo.SaleMovement(tx.Context(), s, in, shiftID, id, orderCode); err != nil {
 			return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos reflejar el cobro en caja.")
@@ -232,7 +248,7 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 	if err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar la cuenta del pedido.")
 	}
-	fiscal, err := a.requestFiscal(tx.Context(), s, in.OrderID, in.Fiscal, in.Amount+0.00001 >= remaining)
+	fiscal, err := a.requestFiscal(tx.Context(), s, in.OrderID, in.Fiscal, in.Amount+0.00001 >= remaining, fiscalPayment{ID: id, Items: items, Amount: in.Amount})
 	if err != nil {
 		return result, err
 	}
@@ -305,6 +321,16 @@ func (a *Payments) Refund(ctx context.Context, s scope, id string, in domain.Ref
 	}
 	if in.Amount > amount-refunded+0.00001 {
 		return paymentFailure(apperror.Conflict, "refund_exceeds_payment", "La devolución supera el saldo disponible del pago.")
+	}
+	if original, err := a.repo.Payment(tx.Context(), s, id); err != nil {
+		return paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar el detalle del pago.")
+	} else if len(original.Items) > 0 {
+		if original.FiscalDocument != nil && original.FiscalDocument.Status != "REJECTED" && original.FiscalDocument.Status != "CANCELLED" {
+			return paymentFailure(apperror.Conflict, "fiscal_payment_requires_credit_note", "Este cobro tiene un comprobante electrónico. Requiere una nota de crédito antes de devolverlo.")
+		}
+		if math.Abs(in.Amount-(amount-refunded)) > 0.00001 {
+			return paymentFailure(apperror.Conflict, "item_payment_refund_requires_full", "Devuelve el cobro completo para liberar sus productos sin cambiar las cantidades de otros pagos.")
+		}
 	}
 	if affectsCash {
 		expected, err := a.repo.ExpectedCash(tx.Context(), s, shiftID)
@@ -415,6 +441,15 @@ func (a *Payments) CreateBatch(ctx context.Context, s scope, in domain.PaymentBa
 			return result, err
 		}
 	}
+	if paid > 0 {
+		history, err := a.repo.OrderPayments(tx.Context(), s, in.OrderID)
+		if err != nil {
+			return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar los productos cobrados.")
+		}
+		if hasItemPayments(history) {
+			return result, paymentFailure(apperror.Conflict, "item_payment_batch_unavailable", "Esta cuenta se está pagando por productos. Selecciona los productos o cobra todo el saldo en un solo cobro.")
+		}
+	}
 	if totalBatch > remaining+0.00001 {
 		return result, paymentFailure(apperror.Conflict, "payment_exceeds_remaining", "El cobro supera el saldo pendiente del pedido.")
 	}
@@ -511,6 +546,21 @@ func (a *Payments) List(ctx context.Context, s scope, f POSFilter) (POSPage, err
 	return out, nil
 }
 func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail, error) {
+	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
+	if err != nil {
+		return POSOrderDetail{}, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar la cuenta.")
+	}
+	defer tx.Rollback(ctx)
+	out, err := a.get(tx.Context(), s, id)
+	if err != nil {
+		return out, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return POSOrderDetail{}, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos confirmar la lectura de la cuenta.")
+	}
+	return out, nil
+}
+func (a *Payments) get(ctx context.Context, s scope, id string) (POSOrderDetail, error) {
 	var result POSOrderDetail
 	collectionShift := collectionReadScope(ctx)
 	if collectionShift != "" {
@@ -536,6 +586,8 @@ func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail,
 		paid += value
 	}
 	total, _ := strconv.ParseFloat(o.Total, 64)
+	payable, itemIssue := payableOrderItems(o, payments)
+	itemized := hasItemPayments(payments)
 	if collectionShift != "" {
 		visible := make([]domain.PaymentView, 0, len(payments))
 		for _, payment := range payments {
@@ -552,6 +604,7 @@ func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail,
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar los datos del restaurante.")
 	}
 	out := POSOrderDetail{
+		PayableItems: payable, ItemPaymentIssue: itemIssue, HasItemPayments: itemized,
 		ReceiptContext:  identity,
 		Order:           o,
 		PaidAmount:      strconv.FormatFloat(paid, 'f', 2, 64),
@@ -562,6 +615,11 @@ func (a *Payments) Get(ctx context.Context, s scope, id string) (POSOrderDetail,
 	}
 	if out.ReceiptSummary, err = a.receiptSummary(ctx, s, o, payments, identity); err != nil {
 		return result, err
+	}
+	for i := range out.Payments {
+		if len(out.Payments[i].Items) > 0 {
+			out.Payments[i].ReceiptSummary = itemReceiptSummary(out.ReceiptSummary, identity, out.Payments[i])
+		}
 	}
 	if remaining > 0.00001 {
 		out.Deposits = a.depositOptions(ctx, s, o.ID)

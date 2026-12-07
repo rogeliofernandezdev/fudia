@@ -2,6 +2,15 @@
 
 ## Disponibilidad y reloj de reservas (2026-12-07)
 
+Nueva reserva y Editar reserva usan hoy como fecha mínima en la zona del local.
+La hora se elige con dos controles de horas/minutos, con opciones pasadas
+deshabilitadas. Un reloj del formulario actualiza los límites cada minuto y al
+volver a la pestaña, sin peticiones. Si la selección vence, se muestra un error,
+se bloquea Guardar y se detiene su consulta de disponibilidad. El resolver y el
+backend exigen un inicio estrictamente futuro, sin el margen anterior de cinco
+minutos. Los minutos existentes se conservan al editar aunque no sean múltiplos
+de cinco.
+
 `GET reservations/availability` entrega todas las mesas activas y su disponibilidad
 en una sola consulta por intervalo, sin paginación a 100 ni lecturas por mesa.
 El formulario agrupa cambios 300 ms e incluye empresa/local, inicio, duración,
@@ -1029,3 +1038,17 @@ Requiere backend actualizado y migración 000179; detalle operativo en
 ## Reservas del chat y preferencia del local (2026-12-06)
 
 El estado existente contiene reservationPreview, derivado del borrador de Concierge sin otra consulta. La acción confirm_reservation lleva confirmation_ref; cada mensaje puede traer reservation con el recibo real, que sobrevive a recargas. No se parsea texto ni se añade polling. Location y LocationDraft incorporan reservationAutoConfirm; saveLocation lo envía en el mismo PUT/POST y los clientes anteriores pueden omitirlo sin borrar la política.
+
+## Cobro completo y por productos (2026-12-07)
+
+El detalle de POS trae `payableItems`, `itemPaymentIssue`, `hasItemPayments` y
+snapshots de los productos de cada pago. Selección y cantidades cambian solo
+estado local; no consultan el API. `createPayment` envía únicamente identificador
+de línea y cantidad. El backend recalcula importes y valida disponibilidad bajo
+bloqueo. Ante un rechazo se relee el detalle para actualizar cantidades.
+Cada pago entrega su documento fiscal; los tickets/notas usan su `paymentId`.
+Después de un pago por productos, cobrar todo el saldo asigna automáticamente
+el resto. No se reconstruyen asignaciones para pagos antiguos por monto.
+
+Un cambio remoto del saldo reinicia el formulario de cobro para revisar el nuevo
+importe y evitar conservar una cantidad anterior con campos ocultos.

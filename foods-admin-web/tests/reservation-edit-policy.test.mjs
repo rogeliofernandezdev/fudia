@@ -26,3 +26,17 @@ test('reservas: el formulario valida la hora del local y conserva los campos ele
  const result=schema.reservationResolver(draft,{timeZone:'America/Lima'});
  assert.deepEqual({...result.errors},{});assert.equal(result.values.date,draft.date);assert.equal(result.values.time,draft.time);
 });
+
+test('reservas: no acepta días ni horas pasadas, sin margen de cinco minutos',()=>{
+ const draft={customerName:'Ana',customerPhone:'',guests:'2',durationMinutes:'90',toleranceMinutes:'15',depositEnabled:false,depositAmount:'',tableId:'',notes:''};
+ const originalNow=Date.now;
+ try{
+  Date.now=()=>Date.parse('2030-12-08T04:59:30Z'); // 7 de diciembre, 23:59:30 en Lima.
+  for(const [date,time,field] of [['2030-12-06','23:59','date'],['2030-12-07','23:55','time'],['2030-12-07','23:59','time']]){
+   assert.ok(schema.reservationResolver({...draft,date,time},{timeZone:'America/Lima'}).errors[field],`${date} ${time} se rechaza`);
+  }
+  assert.deepEqual({...schema.reservationResolver({...draft,date:'2030-12-08',time:'00:00'},{timeZone:'America/Lima'}).errors},{});
+  Date.now=()=>Date.parse('2030-12-08T05:00:00Z');
+  assert.ok(schema.reservationResolver({...draft,date:'2030-12-08',time:'00:00'},{timeZone:'America/Lima'}).errors.time,'rechaza el instante de inicio exacto');
+ }finally{Date.now=originalNow}
+});

@@ -4,6 +4,10 @@
 .reservation-edit-rule>svg{flex:none}
 .reservation-modal{width:min(var(--size-720),100%)}
 .reservation-form-flow{padding-top:var(--space-2);gap:var(--space-4)}
+.reservation-date .ds-input{min-height:var(--size-44)}
+.reservation-time-input{display:grid;grid-template-columns:minmax(var(--size-44),1fr) auto minmax(var(--size-44),1fr);align-items:center;gap:var(--space-1);min-width:0;font-variant-numeric:tabular-nums}
+.reservation-time-input .ds-select{min-width:0;min-height:var(--size-44);padding-inline:var(--space-2) var(--space-5)}
+.reservation-time-input .ds-select option{min-height:var(--size-44)}
 .reservation-stepper .ds-stepper{display:grid;width:100%;grid-template-columns:var(--control-height) minmax(0,1fr) var(--control-height)}
 .reservation-duration-row{display:flex;align-items:center;gap:var(--space-1-5);min-width:0}
 .reservation-duration-row>.money-input{flex:1;min-width:0}

@@ -21,6 +21,8 @@ import {reservationLocalParts as localParts} from "../domain/reservation-time";
 import {canEditReservation} from "../domain/reservation-rules";
 import {ReservationDepositDialog} from "./reservation-deposit-dialog";
 import {ReservationDetailDialog} from "./reservation-detail-dialog";
+import {ReservationTimePicker} from "./reservation-time-picker";
+import {useReservationFormClock} from "./use-reservation-form-clock";
 
 /** Valores del local (Locales) para una reserva nueva: 15 min de tolerancia y sin garantía si la lista aún no los trae. */
 const fallbackDefaults={toleranceMinutes:15,depositAmount:"0.00"};
@@ -138,6 +140,8 @@ function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDra
   const{organization,location}=useSession();
   const timeZone=location?.timezone||"America/Lima";
   const[operationKey]=useState(()=>newOperationKey());
+  const now=useReservationFormClock();
+  const today=localParts(new Date(now),timeZone).date;
   const[confirmDiscard,setConfirmDiscard]=useState(false);
   const{
     control,register,setValue,handleSubmit,
@@ -154,7 +158,11 @@ function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDra
   const guests=Math.max(1,Number(guestsValue)||1);
   const durationNum=Number(durationValue)||0;
   const start=reservationStart(dateValue??"",timeValue??"",timeZone);
-  const validSchedule=Number.isFinite(start.getTime())&&Number.isInteger(durationNum)&&durationNum>=15&&durationNum<=360&&Number.isInteger(Number(guestsValue))&&Number(guestsValue)>=1&&Number(guestsValue)<=100;
+  const pastDate=Boolean(dateValue&&dateValue<today);
+  const pastTime=Number.isFinite(start.getTime())&&start.getTime()<=now;
+  const dateError=pastDate?"Elige hoy o una fecha futura.":errors.date?.message;
+  const timeError=pastTime&&!pastDate?"Elige una hora futura para la reserva.":errors.time?.message;
+  const validSchedule=start.getTime()>now&&Number.isInteger(durationNum)&&durationNum>=15&&durationNum<=360&&Number.isInteger(Number(guestsValue))&&Number(guestsValue)>=1&&Number(guestsValue)<=100;
   const schedule=validSchedule?JSON.stringify({startsAt:start.toISOString(),durationMinutes:durationNum,guests,excludeId:initial.id}):"";
   const debouncedSchedule=useDebouncedValue(schedule);
   const availability=useQuery({queryKey:["reservation-availability",organization?.id,location?.id,debouncedSchedule],queryFn:()=>reservationAvailability(JSON.parse(debouncedSchedule)),enabled:Boolean(debouncedSchedule&&debouncedSchedule===schedule),staleTime:10000,meta:{live:["reservations","salon","orders"],poll:30000,liveThrottle:1000}});
@@ -188,8 +196,8 @@ function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDra
             <FormField label="Teléfono" error={errors.customerPhone?.message}><Input type="tel" inputMode="tel" autoComplete="tel" maxLength={40} {...register("customerPhone")} placeholder="Ej. 999 999 999"/></FormField>
           </div></section>
           <section className="form-section reservation-schedule"><div className="form-section-grid">
-            <FormField className="reservation-date" label="Fecha" icon={false} error={errors.date?.message}><Input type="date" {...register("date")}/></FormField>
-            <FormField className="reservation-time" label="Hora" icon={false} error={errors.time?.message}><Input type="time" step="300" {...register("time")}/></FormField>
+            <FormField className="reservation-date" label="Fecha" icon={false} error={dateError}><Input type="date" min={today} {...register("date")}/></FormField>
+            <Controller control={control} name="time" render={({field})=><ReservationTimePicker date={dateValue??""} value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} now={now} timeZone={timeZone} error={timeError} disabled={busy}/>}/>
             <FormField as="div" className="reservation-stepper" label="Personas" error={errors.guests?.message}>
               <Controller control={control} name="guests" render={({field})=><NumberStepper label="Personas" min={1} max={100} value={Math.max(1,Number(field.value)||1)} disabled={busy} onChange={next=>field.onChange(String(next))}/>}/>
             </FormField>
@@ -239,7 +247,7 @@ function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDra
         </div>
         <ModalFooter>
           <Button action="cancel" onClick={requestClose} disabled={busy}>Cancelar</Button>
-          <Button type="submit" icon="check" disabled={busy||tableConflict||tableUnchecked} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
+          <Button type="submit" icon="check" disabled={busy||pastDate||pastTime||tableConflict||tableUnchecked} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
         </ModalFooter>
       </ModalForm>
     </Dialog>

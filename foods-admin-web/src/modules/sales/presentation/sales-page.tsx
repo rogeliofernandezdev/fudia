@@ -35,9 +35,9 @@ export function SalesPage(){
   const[detailId,setDetailId]=useState<string|null>(null);
   const[from,setFrom]=useState("");
   const[to,setTo]=useState("");
-  const[ticket,setTicket]=useState<{orderId:string;notice?:string}|null>(null);
+  const[ticket,setTicket]=useState<{orderId:string;paymentId?:string;notice?:string}|null>(null);
   const[period,setPeriod]=useState<SalesPeriod>("today");
-  const[fiscal,setFiscal]=useState<{documentId:string;orderId:string}|null>(null);
+  const[fiscal,setFiscal]=useState<{documentId:string;orderId:string;paymentId?:string}|null>(null);
   const[refundTarget,setRefundTarget]=useState<Payment|null>(null);
   const[channel,setChannel]=useState("");
   const[channelCatalog,setChannelCatalog]=useState<{scope:string;options:SaleChannelOption[]}>();
@@ -88,14 +88,17 @@ export function SalesPage(){
       :<SalesResults items={sales.data.items} money={money} date={date} view={setDetailId}/>}
       {!invalidRange&&!sales.isLoading&&!sales.isError&&<Pagination page={page} size={size} total={sales.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>}
     </section>
-    {detailId&&<SaleDetailDialog loading={detail.isLoading} error={detail.error?.message} data={detail.data} preview={sales.data?.items.find(sale=>sale.id===detailId)} money={money} date={date} close={()=>setDetailId(null)} retry={()=>void detail.refetch()} refund={canRefund?payment=>setRefundTarget({...payment,methodName:payment.methodName||payment.method}):undefined} refundDisabled={!refundShift} ticket={()=>{
+    {detailId&&<SaleDetailDialog loading={detail.isLoading} error={detail.error?.message} data={detail.data} preview={sales.data?.items.find(sale=>sale.id===detailId)} money={money} date={date} close={()=>setDetailId(null)} retry={()=>void detail.refetch()} refund={canRefund?payment=>setRefundTarget({...payment,methodName:payment.methodName||payment.method}):undefined} refundDisabled={!refundShift} paymentTicket={payment=>{
+      const document=deliveredDocument(payment.fiscalDocument);setDetailId(null);
+      if(document)setFiscal({documentId:document.id,orderId:detailId,paymentId:payment.id});else setTicket({orderId:detailId,paymentId:payment.id,notice:ticketNoticeFor(payment.fiscalDocument)});
+    }} ticket={()=>{
       // Reprint what was delivered: the electronic document, or the payment ticket.
       const document=deliveredDocument(detail.data?.fiscalDocument);setDetailId(null);
       if(document)setFiscal({documentId:document.id,orderId:detailId});else setTicket({orderId:detailId,notice:ticketNoticeFor(detail.data?.fiscalDocument)});
     }}/>}
     {refundTarget&&refundShift&&canRefund&&<RefundDialog payment={refundTarget} busy={refund.isPending} formatMoney={money} close={()=>{if(!refund.isPending)setRefundTarget(null)}} save={(draft,key)=>refund.mutate({paymentId:refundTarget.id,draft,key})}/>}
-    {ticket&&<PaymentTicketDialog orderId={ticket.orderId} notice={ticket.notice} close={()=>setTicket(null)}/>}
-    {fiscal&&<FiscalPrintDialog documentId={fiscal.documentId} close={()=>setFiscal(null)} onShowTicket={()=>{setFiscal(null);setTicket({orderId:fiscal.orderId});}}/>}
+    {ticket&&<PaymentTicketDialog orderId={ticket.orderId} paymentId={ticket.paymentId} notice={ticket.notice} close={()=>setTicket(null)}/>}
+    {fiscal&&<FiscalPrintDialog documentId={fiscal.documentId} close={()=>setFiscal(null)} onShowTicket={()=>{setFiscal(null);setTicket({orderId:fiscal.orderId,paymentId:fiscal.paymentId});}}/>}
   </>;
 }
 

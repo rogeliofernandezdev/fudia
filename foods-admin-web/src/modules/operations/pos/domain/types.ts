@@ -5,6 +5,9 @@ import type {ServiceItem} from "../../orders";
 export type PaymentMethod=string;
 /** Medio activo y habilitado para ventas, en el orden del catálogo. */
 export type PaymentMethodOption={code:string;name:string;affectsCash:boolean};
+export type PaymentItemInput={orderItemId:string;qty:string};
+export type PaymentItem=PaymentItemInput&{name:string;unitPrice:string;lineTotal:string};
+export type PayableItem=PaymentItemInput&{name:string;unitPrice:string;remainingQty:string};
 export type PaymentStatus="pending"|"partial"|"paid";
 
 export type POSOrderSummary={
@@ -64,6 +67,7 @@ export type POSOrder={
 };
 
 export type Payment={
+ items?:PaymentItem[];
   /** Present on the payment that requested an electronic document. */
   fiscalDocument?:FiscalDocumentRef;
   id:string;
@@ -83,6 +87,9 @@ export type Payment={
 };
 
 export type POSOrderDetail={
+ payableItems?:PayableItem[];
+ itemPaymentIssue?:string;
+ hasItemPayments?:boolean;
  tipPolicy?:TipPolicy;
  tip?:TipReceipt;
   order:POSOrder;
@@ -109,6 +116,7 @@ export type POSCollectionShift={id:string;cashRegisterName:string;openedByName:s
 export type POSCollectionAccess={shift:POSCollectionShift|null;assignedShift?:POSCollectionShift|null;shifts?:POSCollectionShift[];canChooseShift?:boolean};
 
 export type PaymentDraft={
+ items?:PaymentItemInput[];
  shiftId?:string;
  /** Electronic document for the payment that settles the account. */
  fiscal?:FiscalRequest;

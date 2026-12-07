@@ -10,6 +10,13 @@ quede deshabilitada, agrupación de cambios y guardado en el huso del local desd
 un navegador en Tokio. Incluye error con reintento y catálogo vacío. Es emulación
 en Edge/Chromium; no sustituye una prueba en teléfono físico.
 
+El mismo helper comprueba la fecha mínima del local, horas/minutos pasados
+deshabilitados, selección de la primera opción futura y controles de al menos
+44 px. `--clock-only` ejecuta solo los casos de hora vencida y cambio de fecha
+al volver a la pestaña; `--form-only` ejecuta solo el recorrido del formulario.
+`reservation-edit-policy.test.mjs` cubre el rechazo sin margen de cinco minutos,
+el instante exacto de inicio y el paso por medianoche en la zona del local.
+
 ## Informes → Rentabilidad: verificación local del 2026-12-03
 
 Pasaron las 939 pruebas de la suite completa, 21 pruebas dirigidas,
@@ -785,7 +792,7 @@ comparten una fila y `order-channels.test.mjs` que Pedidos muestra el origen
 `notification-bell.test.mjs` fija la campana de avisos: destino de cada tipo de
 aviso en orden de preferencia, enlace con `?orderId=` que abre el detalle en
 Salón/Pedidos (y el cobro en POS solo para cuenta pedida) y consumo del parámetro,
-tono por tipo y jerarquía leído/sin leer, aviso emergente (portal, arriba a la derecha bajo la barra, solo con la
+tono por tipo, punto naranja solo en avisos sin leer y estado de lectura accesible, aviso emergente (portal, arriba a la derecha bajo la barra, solo con la
 campana cerrada, salida hacia arriba, barra de tiempo que se pausa también con la
 pestaña oculta, todo el aviso abre el detalle, sin «Ver», vibración tras
 interacción, movimiento reducido), antigüedad corta y contador «99+», montaje
@@ -853,3 +860,12 @@ y grises deshabilitadas, sin botones visibles «Nueva reserva» en celdas o
 cabecera. La revisión a 1440 y 390 px comprueba los fondos, nombres accesibles,
 áreas táctiles de al menos 44 px, bloqueo de clics en horas pasadas y conservación
 de fecha/hora y consultas únicas al guardar.
+
+## Cobro por productos (2026-12-07)
+
+`itemized-payments.test.mjs` cubre cantidades pendientes, rechazo de cantidades
+inválidas, redondeo y aislamiento del contenido de ticket/nota de venta.
+`node tests/helpers/itemized-payments-preview.mjs` verifica el formulario real
+con HTTP ficticio: toda la cuenta o productos, total local sin peticiones,
+comprobante individual, siguiente saldo, productos ya pagados y cierre final.
+Guarda capturas de escritorio y 390 px en `.cache/itemized-payments`.

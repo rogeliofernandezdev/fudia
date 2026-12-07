@@ -8,10 +8,11 @@ import ts from "typescript";
 const require=createRequire(import.meta.url),root=new URL("../src/",import.meta.url);
 const read=file=>readFileSync(new URL(file,root),"utf8");
 function compile(file,resolve=require){const exports={};vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:resolve,Blob,Uint8Array,Date});return exports;}
+const receipts=compile("modules/sales/domain/payment-receipt.ts");
 const regional=compile("shared/i18n/regional-format.ts");
-const domain=compile("modules/sales/domain/payment-ticket.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
+const domain=compile("modules/sales/domain/payment-ticket.ts",name=>name==="@/shared/i18n/regional-format"?regional:name==="./payment-receipt"?receipts:require(name));
 const ticket=compile("shared/ticket/ticket-80mm.ts");
-const salesNote=compile("modules/sales/domain/sales-note.ts",name=>name==="@/shared/i18n/regional-format"?regional:require(name));
+const salesNote=compile("modules/sales/domain/sales-note.ts",name=>name==="@/shared/i18n/regional-format"?regional:name==="./payment-receipt"?receipts:require(name));
 const builder=compile("modules/sales/infrastructure/payment-ticket-pdf.ts",name=>name.endsWith("payment-ticket")?domain:name.endsWith("sales-note")?salesNote:name==="@/shared/ticket/ticket-80mm"?ticket:require(name));
 function fixture(count=3){return{
  receiptContext:{organizationName:"La Panchita",legalName:"Panchita Restaurante SAC",taxId:"20123456789",locationName:"Local principal",address:"Av. Perú 123, Miraflores",phone:"999888777",country:"PE",timezone:"America/Lima",currency:"PEN",currencySymbol:"S/",currencyPosition:"before",currencyDecimals:2},

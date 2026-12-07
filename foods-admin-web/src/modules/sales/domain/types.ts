@@ -11,11 +11,14 @@ export type Sale={
 export type SaleChannelOption={value:string;label:string};
 export type SalesResponse={items:Sale[];total:number;page:number;pageSize:number;amountTotal?:string;channelOptions:SaleChannelOption[]};
 export type SaleItem={
-  id:string;name:string;qty:string;unitPrice:string;note:string;
+  id:string;name:string;qty:string;unitPrice:string;note:string;lineTotal?:string;
   selections?:{groupName:string;name:string;surcharge?:string}[];
   modifiers?:{groupName:string;name:string}[];
 };
 export type SalePayment={
+ items?:{orderItemId:string;name:string;qty:string;unitPrice:string;lineTotal:string}[];
+ receiptSummary?:PaymentReceiptSummary;
+ fiscalDocument?:FiscalDocumentRef;
   id:string;orderId:string;orderCode:string;shiftId:string;affectsCash:boolean;
   method:string;methodName?:string;amount:string;refundedAmount:string;netAmount:string;
   reference:string;cashRegisterName:string;createdByName:string;createdAt:string;

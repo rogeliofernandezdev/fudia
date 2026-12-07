@@ -1,10 +1,12 @@
 import {formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import type {TicketRow} from "@/shared/ticket/ticket-80mm";
 import type {SaleDetail} from "./types";
+import {paymentReceiptDetail} from "./payment-receipt";
 
 export type {TicketRow};
 
 export function paymentTicketRows(detail:SaleDetail,paymentId?:string,mode:"payment"|"prebill"="payment"):TicketRow[]{
+ if(mode==="payment")detail=paymentReceiptDetail(detail,paymentId);
  const identity=detail.receiptContext;
  if(!identity)throw new Error("No pudimos cargar los datos del restaurante. Actualiza el servicio y reintenta.");
  if(paymentId&&!detail.payments.some(payment=>payment.id===paymentId))throw new Error("El cobro fue confirmado, pero aún no aparece en el detalle. Reintenta el ticket sin volver a cobrar.");
@@ -30,7 +32,7 @@ export function paymentTicketRows(detail:SaleDetail,paymentId?:string,mode:"paym
  text(detail.order.customerName?`Cliente: ${detail.order.customerName}`:"");rule();
  const quantity=(value:string|number)=>formatRegionalNumber(Number(value),identity.country,{maximumFractionDigits:3});
  if(!detail.order.items?.length)text("Sin detalle de productos registrado.");
- for(const item of detail.order.items??[])text(`${quantity(item.qty)} x ${item.name}`,{right:money(Number(item.qty)*Number(item.unitPrice))});
+ for(const item of detail.order.items??[])text(`${quantity(item.qty)} x ${item.name}`,{right:money(item.lineTotal??Number(item.qty)*Number(item.unitPrice))});
  // Delivery is one more line, as in the document breakdown.
  if(Number(detail.order.deliveryFee)>0)text(`${quantity(1)} x Delivery`,{right:money(detail.order.deliveryFee)});
  rule();

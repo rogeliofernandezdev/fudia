@@ -601,10 +601,12 @@ test("reservas respeta el contrato de formularios y jerarquia del modal",()=>{
   assert.match(modal,/label="Nombre"[^>]*><Input icon="user"/,"Nombre usa icono de cliente en vez de lápiz");
   assert.match(modal,/title="¿Descartar los cambios\?"/,"protege cambios sin guardar");
   assert.equal(/<label>\s*\n/.test(modal)||modal.includes("FieldLabel"),false,"Cada campo usa FormField, sin etiquetas sueltas ni ayudas escondidas en la «i»");
-  const order=["label=\"Nombre\"","label=\"Teléfono\"","label=\"Fecha\"","label=\"Hora\"","label=\"Personas\"","label=\"Duración de la mesa\"","label=\"Mesa\"","className=\"reservation-policy-summary\"","label=\"Notas\""].map(label=>modal.indexOf(label));
+  const order=["label=\"Nombre\"","label=\"Teléfono\"","label=\"Fecha\"","<ReservationTimePicker ","label=\"Personas\"","label=\"Duración de la mesa\"","label=\"Mesa\"","className=\"reservation-policy-summary\"","label=\"Notas\""].map(label=>modal.indexOf(label));
   assert.ok(order.every((index,i)=>index>=0&&(i===0||index>order[i-1])),"Filas de a dos en el orden aprobado");
   assert.match(modal,/label="Fecha" icon=\{false\}[^>]*><Input type="date"/,"La fecha nativa no repite icono propio");
-  assert.match(modal,/label="Hora" icon=\{false\}[^>]*><Input type="time"/,"La hora nativa no repite icono propio");
+  const timePicker=read("src/modules/operations/reservations/presentation/reservation-time-picker.tsx");
+  assert.match(timePicker,/role="group" aria-label="Hora de la reserva"/,"La hora se presenta como un grupo accesible");
+  for(const label of ["Horas","Minutos"])assert.ok(timePicker.includes(`aria-label="${label}"`),`${label} tiene un nombre accesible`);
   assert.equal(modal.includes("Luego pasa a «No asistió»."),false,"Sin ayudas sueltas bajo una sola columna");
   assert.ok(modal.includes("<NumberStepper label=\"Personas\""),"Personas usa NumberStepper táctil");
   assert.ok(modal.includes("reservation-duration-presets"),"Duración ofrece accesos rápidos en un toque");

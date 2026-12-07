@@ -145,8 +145,8 @@ export function NotificationBell({canOpen=()=>true}:{canOpen?:(href:string)=>boo
     const origin=payment?payment.wallet:item.detail;
     return <li key={item.id}><button type="button" className="notification-item" data-read={item.read} data-payment={Boolean(payment)} onClick={()=>choose(item)}>
      {payment?<PayProviderTag provider={payment.provider} appearance="circle" decorative/>:<NoticeIcon kind={item.kind}/>}
-     <span className="notification-item-copy"><b>{payment?.title??item.title}</b>{origin&&<small>{origin}</small>}<time dateTime={item.createdAt}>{noticeAge(item.createdAt)}</time>{!item.read&&<span className="sr-only">Sin leer</span>}</span>
-     {payment?.amount&&<strong className="notification-amount">{payment.amount}</strong>}
+     <span className="notification-item-copy"><b>{payment?.title??item.title}</b>{origin&&<small>{origin}</small>}<time dateTime={item.createdAt}>{noticeAge(item.createdAt)}</time><span className="sr-only">{item.read?"Leído":"Sin leer"}</span></span>
+     {(payment?.amount||!item.read)&&<span className="notification-item-end">{payment?.amount&&<strong className="notification-amount">{payment.amount}</strong>}{!item.read&&<span className="notification-unread-dot" aria-hidden="true"/>}</span>}
     </button></li>})}</ul>}
    {/* Al pie y no en la cabecera: en móvil la cabecera ya ocupa su ancho. Mismo interruptor que el panel de reparto. */}
    <button type="button" className="notification-sound" aria-pressed={!muted} onClick={()=>setMuted(!muted)}><b>Avisos con sonido</b><i aria-hidden="true"/></button>

@@ -3,20 +3,22 @@ package domain
 import "math/big"
 
 type PaymentView struct {
-	ID               string `json:"id"`
-	OrderID          string `json:"orderId"`
-	OrderCode        string `json:"orderCode"`
-	ShiftID          string `json:"shiftId"`
-	CashRegisterName string `json:"cashRegisterName"`
-	Method           string `json:"method"`
-	MethodName       string `json:"methodName"`
-	AffectsCash      bool   `json:"affectsCash"`
-	Amount           string `json:"amount"`
-	RefundedAmount   string `json:"refundedAmount"`
-	NetAmount        string `json:"netAmount"`
-	Reference        string `json:"reference"`
-	CreatedByName    string `json:"createdByName"`
-	CreatedAt        string `json:"createdAt"`
+	Items            []PaymentItem          `json:"items,omitempty"`
+	ReceiptSummary   *PaymentReceiptSummary `json:"receiptSummary,omitempty"`
+	ID               string                 `json:"id"`
+	OrderID          string                 `json:"orderId"`
+	OrderCode        string                 `json:"orderCode"`
+	ShiftID          string                 `json:"shiftId"`
+	CashRegisterName string                 `json:"cashRegisterName"`
+	Method           string                 `json:"method"`
+	MethodName       string                 `json:"methodName"`
+	AffectsCash      bool                   `json:"affectsCash"`
+	Amount           string                 `json:"amount"`
+	RefundedAmount   string                 `json:"refundedAmount"`
+	NetAmount        string                 `json:"netAmount"`
+	Reference        string                 `json:"reference"`
+	CreatedByName    string                 `json:"createdByName"`
+	CreatedAt        string                 `json:"createdAt"`
 	// FiscalDocument is set only on the payment that requested a document.
 	FiscalDocument *FiscalDocumentRef `json:"fiscalDocument,omitempty"`
 }

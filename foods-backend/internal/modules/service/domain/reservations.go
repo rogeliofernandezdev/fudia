@@ -163,7 +163,7 @@ func ParseReservationInput(in *ReservationInput) (time.Time, bool) {
 		in.DurationMinutes = 90
 	}
 	startsAt, err := time.Parse(time.RFC3339, in.StartsAt)
-	if err != nil || startsAt.Before(time.Now().Add(-5*time.Minute)) || in.CustomerName == "" || len(in.CustomerName) > 180 || len(in.CustomerPhone) > 40 || in.Guests < 1 || in.Guests > 100 || in.DurationMinutes < 15 || in.DurationMinutes > 360 || len(in.Notes) > 500 || (in.ToleranceMinutes != nil && !ValidToleranceMinutes(*in.ToleranceMinutes)) || (in.DepositAmount != nil && !ValidDepositAmount(*in.DepositAmount)) {
+	if err != nil || !startsAt.After(time.Now()) || in.CustomerName == "" || len(in.CustomerName) > 180 || len(in.CustomerPhone) > 40 || in.Guests < 1 || in.Guests > 100 || in.DurationMinutes < 15 || in.DurationMinutes > 360 || len(in.Notes) > 500 || (in.ToleranceMinutes != nil && !ValidToleranceMinutes(*in.ToleranceMinutes)) || (in.DepositAmount != nil && !ValidDepositAmount(*in.DepositAmount)) {
 		return time.Time{}, false
 	}
 	return startsAt, true

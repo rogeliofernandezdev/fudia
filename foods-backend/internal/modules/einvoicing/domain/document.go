@@ -40,9 +40,15 @@ type Customer struct {
 }
 
 // Request is what checkout asks for: a document type and its customer.
+type ChargeItem struct{ Name, Qty, UnitPrice, LineTotal string }
+type ChargeSource struct {
+	PaymentID, Total string
+	Items            []ChargeItem
+}
 type Request struct {
-	DocumentType string   `json:"documentType"`
-	Customer     Customer `json:"customer"`
+	Charge       *ChargeSource `json:"-"`
+	DocumentType string        `json:"documentType"`
+	Customer     Customer      `json:"customer"`
 }
 
 func (r *Request) Normalize() {

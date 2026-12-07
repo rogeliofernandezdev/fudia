@@ -69,11 +69,15 @@ perfil fiscal del local. El módulo `einvoicing` tiene un núcleo neutro y dos
 puertos registrados en `cmd/api`: **jurisdicción** (reglas fiscales del país) y
 **proveedor** (transporte). En Perú el proveedor es un motor propio que firma
 con el certificado de cada empresa y envía a SUNAT; un OSE/PSE o servicio
-externo puede agregarse como otro adaptador. Las credenciales se guardan
-cifradas en PostgreSQL con una llave maestra externa. No hay servicios ni
-pantallas por país y el cobro nunca espera a la autoridad tributaria: la
-emisión sale por outbox. La
-emisión es opcional: depende del plan (desde Impulso), de que la empresa la
+externo puede agregarse como otro adaptador. Cada empresa registra sus
+credenciales SOL y certificado desde Configuración › Facturación; se guardan
+cifrados en PostgreSQL por empresa, perfil fiscal y proveedor. El backend los
+recupera al procesar cada comprobante y también para validar la configuración.
+Los locales del mismo perfil comparten credenciales y conservan series propias.
+La llave maestra externa protege esos datos almacenados; las credenciales SOL
+individuales permanecen en la base de datos. No hay servicios ni pantallas por
+país y el cobro nunca espera a la autoridad tributaria: la emisión sale por
+outbox. La emisión es opcional: depende del plan (desde Impulso), de que la empresa la
 mantenga activa y de que el cliente pida comprobante en cada venta.
 Detalle: [`foods-backend/docs/14_EINVOICING.md`](../foods-backend/docs/14_EINVOICING.md).
 

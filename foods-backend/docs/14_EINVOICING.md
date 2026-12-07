@@ -27,9 +27,9 @@ la referencia del módulo `einvoicing` (contexto EInvoicing; clave comercial
 | Archivos | `GET /v1/admin/fiscal-documents/{id}/files/{xml|cdr}` del local de la sesión; se guardan en PostgreSQL (`bytea`), pocos KB por comprobante. |
 | Representación impresa | `Jurisdiction.Printout` arma el contenido legal (Perú: «BOLETA DE VENTA ELECTRÓNICA» / «FACTURA ELECTRÓNICA», «SON: … SOLES», QR `RUC\|tipo\|serie\|número\|IGV\|total\|fecha\|tipo doc\|número doc\|valor resumen\|` y la leyenda «Representación impresa de …»). `GET /v1/admin/fiscal-documents/{id}` lo devuelve en `printout` desde que el documento está firmado, aunque SUNAT aún no responda; es `null` antes de firmar y para rechazados o anulados. En ambiente de pruebas lleva `notice` «sin validez tributaria». El XML firmado y el valor resumen se guardan también cuando el envío falla, así el reintento conserva la misma firma (el XML es determinista). La web solo maqueta el ticket de 80 mm y dibuja el QR. |
 | Reimpresión | `contracts.Issuer.OrderDocument` devuelve el comprobante más reciente del pedido en el local de la sesión; `GET /v1/admin/pos/orders/{id}` (detalle de cobro y de Ventas) lo expone en `fiscalDocument`. La web reimprime lo que se entregó: el comprobante si tiene valor fiscal; el ticket de pago si no hubo comprobante o si fue rechazado o anulado, con un aviso. |
-| Cobro | `PaymentInput.fiscal` y `PaymentBatchInput.fiscal`; Billing llama a `einvoicing/contracts.Issuer.Request` dentro de su transacción solo en el pago que salda la cuenta. Un error revierte el pago completo. Tras el commit, `Dispatch` envía en segundo plano. |
+| Cobro | `PaymentInput.fiscal` y `PaymentBatchInput.fiscal`; Billing llama a `einvoicing/contracts.Issuer.Request` dentro de su transacción en el pago que salda la cuenta o la selección de productos de una persona (migración 000181). Un error revierte el pago completo. Tras el commit, `Dispatch` envía en segundo plano. |
 | Envío | `dispatch.InProcess` en el API; `POST /internal/einvoicing/documents/{id}/process` y `POST /internal/einvoicing/sweep` con `X-Fudia-Worker-Key` (`FUDIA_EINVOICING_WORKER_KEY`) para Cloud Tasks y Cloud Scheduler. Reintentos: 1, 2, 4… hasta 60 minutos; un SENDING abandonado 5 minutos se retoma. |
-| Habilitación | `subscriptions.Access.ModuleEntitled`, con la misma regla que la sesión (`domain.ModuleEnabled`): `facturacion` es un módulo disponible (2026-11-01) y exige estar activo y en el plan (Impulso y Escala). La migración 000099 lo agrega a esos planes y lo activa para sus suscriptores; emitir sigue apagado hasta que la empresa activa su perfil fiscal. |
+| Habilitación | `subscriptions.Access.ModuleEntitled`, con la misma regla que la sesión (`domain.ModuleEnabled`): `facturacion` es un módulo disponible (2026-11-01) y exige estar activo y en el plan (Impulso y Escala). La migración 000099 lo agrega a esos planes y lo activa para sus suscriptores; el local queda listo cuando tiene emisor válido, credenciales y series. No hay un interruptor por perfil fiscal. |
 | API | `GET /v1/admin/einvoicing/settings`, `PUT /v1/admin/einvoicing/profiles/{id}`, `PUT /v1/admin/einvoicing/profiles/{id}/credentials`, `PUT /v1/admin/einvoicing/locations/{id}`, `GET /v1/admin/einvoicing/checkout-options`, `GET /v1/admin/fiscal-documents[/{id}]`, `GET /v1/admin/fiscal-documents/{id}/files/{kind}`, `POST /v1/admin/fiscal-documents/{id}/retry`. |
 | Web | Módulo `src/modules/einvoicing`: sección «Comprobante» del cobro del POS, Configuración › Facturación (estado derivado «Lista para emitir» / «Falta configurar», credenciales armadas con los campos del proveedor, series) y Comprobantes (detalle con descarga de XML y CDR). |
 | Variables | `FUDIA_EINVOICING_MASTER_KEY` (32 bytes en base64, desde Secret Manager), `FUDIA_EINVOICING_KEY_VERSION` (por defecto 1), `FUDIA_EINVOICING_PREVIOUS_KEYS` (`versión:base64,…` para leer lo cifrado con llaves anteriores) y `FUDIA_EINVOICING_WORKER_KEY`. Sin llave maestra no se guardan credenciales ni se envía a producción. |
@@ -85,7 +85,7 @@ Decisión del 2026-11-01. Tres niveles, de mayor a menor alcance:
   preguntan al cliente.
 - Si el cliente lo pide después, se puede emitir desde el detalle de la venta
   en Ventas, para un pedido ya cerrado sin comprobante y dentro del plazo que
-  defina la jurisdicción. Un pedido tiene como máximo un comprobante vigente.
+  defina la jurisdicción. El cobro por cuenta conserva un comprobante vigente; al cobrar por productos, cada pago tiene el suyo, limitado a sus líneas y cantidades.
 - El sistema no obliga a emitir. Cumplir la obligación tributaria es
   responsabilidad del negocio. Los reportes muestran ventas con y sin
   comprobante por separado para que pueda controlarlo.
@@ -165,21 +165,56 @@ reintento nunca produce dos comprobantes.
 
 ### Credenciales
 
-Decisión del 2026-11-01: **cifradas en PostgreSQL con una llave maestra
-externa**, no un secreto de Secret Manager por empresa (miles de empresas, alta
-y rotación desde la pantalla). Solo la llave maestra vive en Secret Manager.
+Decisión del 2026-11-01, aclarada el 2026-12-07: **cada restaurante guarda sus
+propias credenciales cifradas en PostgreSQL**. El backend las recupera para
+generar y enviar sus comprobantes. La unidad de almacenamiento es empresa,
+perfil fiscal y proveedor (`scope = organization`); los locales con el mismo
+perfil comparten las credenciales y mantienen series por local.
 
-- Hoy cada empresa usa su propio certificado y su usuario SOL secundario
-  (`scope = organization`, una fila por perfil fiscal y proveedor).
-- El modelo admite credenciales de plataforma (`scope = platform`, una por
-  proveedor) para un certificado o una cuenta de Fudia ante un proveedor
-  externo como llama.pe, sin migrar datos.
-- Un valor vacío al guardar conserva el anterior; el certificado se valida al
-  guardarlo (contraseña, cadena y vencimiento) y se audita
-  `einvoicing.credentials.updated` sin valores.
-- Rotar la llave: nueva versión en `FUDIA_EINVOICING_MASTER_KEY` y
-  `FUDIA_EINVOICING_KEY_VERSION`, la anterior en `FUDIA_EINVOICING_PREVIOUS_KEYS`;
-  cada fila recuerda su versión.
+Flujo implementado:
+
+1. El administrador registra usuario SOL secundario, contraseña SOL,
+   certificado `.pfx` y contraseña del certificado desde Configuración ›
+   Facturación. El endpoint exige `organizations.manage` y valida que el
+   perfil fiscal pertenezca a la empresa de la sesión.
+2. `Settings.SaveCredentials` valida los campos y cifra el conjunto con
+   AES-256-GCM. Un valor vacío conserva el anterior. PostgreSQL guarda
+   `ciphertext`, `nonce`, `key_version` y metadatos en
+   `einvoicing_credentials`. Los datos asociados del cifrado incluyen empresa,
+   perfil y proveedor; cambiar esos identificadores impide descifrar el valor.
+   Se audita `einvoicing.credentials.updated` sin valores.
+3. `Documents.Process` obtiene empresa y perfil fiscal del comprobante
+   persistido. `DocumentCredentials` consulta las credenciales con ambos
+   identificadores y el proveedor, y `documentCredentials` las descifra para
+   entregarlas al motor que firma y envía. Cada reintento repite esa lectura.
+4. Las respuestas de configuración devuelven estado y metadatos, como usuario
+   SOL, titular y vencimiento. Las contraseñas y el archivo del certificado no
+   se devuelven al navegador.
+
+El descifrado también se usa al actualizar credenciales y al comprobar si el
+perfil está listo en Configuración, las opciones de Cobros y la solicitud de
+comprobante (`verifyCredentials`). Es validación local del proveedor; en SUNAT
+revisa campos y certificado, sin enviar un comprobante. Por tanto, el flujo
+actual no limita todo acceso a las credenciales al instante del envío.
+
+Las credenciales SOL individuales se administran desde la pantalla y viven en
+la base de datos. La llave que protege su cifrado se administra por separado:
+
+- El adaptador actual carga `FUDIA_EINVOICING_MASTER_KEY` desde el entorno del
+  servidor mediante `secretbox.FromEnv`. Para producción, el diseño prevé
+  inyectarla desde Secret Manager; este documento no verifica la configuración
+  de un despliegue concreto. Sin ese mecanismo, guardar credenciales responde
+  con el error «El cifrado de credenciales no está configurado en el servidor».
+- `FUDIA_EINVOICING_KEY_VERSION` identifica la llave actual (por defecto 1).
+  `FUDIA_EINVOICING_PREVIOUS_KEYS` permite leer lo cifrado con llaves anteriores
+  cuando se rota; cada fila recuerda su versión.
+- `FUDIA_EINVOICING_WORKER_KEY` autentica llamadas HTTP a los endpoints internos
+  de procesamiento y barrido. El dispatcher dentro del API llama a `Process`
+  directamente y no necesita esa autenticación HTTP.
+- El esquema admite `scope = platform` para una futura cuenta de plataforma,
+  pero las lecturas y escrituras actuales usan exclusivamente
+  `scope = organization`; no hay sustitución automática por credenciales de
+  Fudia.
 
 Las series dejan de ser
 responsabilidad de Organizations: pertenecen a EInvoicing porque su formato y su
@@ -208,8 +243,9 @@ venta cerrada sin comprobante → «Emitir comprobante» en Ventas → mismo Req
 
 - Los datos fiscales se validan antes de registrar el pago. Una factura sin RUC
   válido rechaza el cobro completo, no solo la emisión.
-- Con pagos parciales, el comprobante se solicita en el pago que cierra el
-  pedido: un comprobante por pedido.
+- En pagos parciales por monto, el comprobante se solicita en el pago que cierra
+  el pedido. En pagos por productos, cada cobro puede solicitar su comprobante,
+  aunque el resto de la mesa siga pendiente. Ver [cobros por productos](24_ITEMIZED_PAYMENTS.md).
 
 - La serie y el correlativo se reservan con bloqueo de fila al crear el
   documento, nunca en el worker.
@@ -389,4 +425,4 @@ previene: boletas enviadas individualmente y otra vez en resumen diario; usuario
 SOL de producción sin el RUC antepuesto; descuento global fuera de las líneas;
 IGV calculado sobre la propina; nota de crédito parcial con todas las líneas;
 fecha de emisión tomada de la apertura del pedido; credenciales y certificados
-en la base o en el repositorio.
+sin cifrar en la base de datos o versionados en el repositorio.

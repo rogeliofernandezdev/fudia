@@ -140,10 +140,13 @@ export function runMigrations(config, digest, cloud) {
 }
 
 export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
+  // SSE closes after 15 minutes in the API (10 in the public chat). Both the
+  // upstream and its BFF need room to finish before Cloud Run cuts the request.
+  // Application deadlines still bound normal API and BFF operations.
   const args = ["run", "deploy", config.service, "--image", digest, "--service-account", config.identity,
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",
     "--min-instances", "0", "--max-instances", config.maxInstances, "--concurrency", config.concurrency,
-    "--timeout", "60s", "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
+    "--timeout", "1200s", "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
     "--update-labels", releaseLabels(config.sha, config.target),
     "--startup-probe", `httpGet.path=${config.target === "backend" ? "/health" : "/login"},httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24`];
   if (exists) args.push("--no-traffic");

@@ -54,10 +54,10 @@ const server=createServer((req,res)=>{
 });
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const origin=`http://127.0.0.1:${server.address().port}`;
-const require=createRequire(import.meta.url),{chromium}=require(process.env.FOODS_PLAYWRIGHT_PATH||'playwright');let browser;
+const require=createRequire(import.meta.url),{chromium}=require(process.env.FOODS_PLAYWRIGHT_PATH||'@playwright/test');let browser;
 try{
  browser=await chromium.launch({headless:true,executablePath:process.env.FOODS_BROWSER_PATH});
- for(const width of [1440,390]){
+ for(const width of process.argv.includes('--clock-only')?[]:[1440,390]){
   availabilityMode='normal';
   const context=await browser.newContext({viewport:{width,height:844},timezoneId:'Asia/Tokyo',reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)});
@@ -77,10 +77,25 @@ try{
   await dialog.locator('select[name=tableId] option[value="table-1"]').waitFor({state:'attached'});
   assert.equal(calls.slice(initial).filter(call=>call.url.startsWith('/api/admin/tables')).length,0,'sin catálogo duplicado');
   assert.equal(calls.slice(initial).filter(call=>call.url.includes('/availability')).length,1,'un batch al abrir');
+  const hours=dialog.getByRole('combobox',{name:'Horas',exact:true}),minutes=dialog.getByRole('combobox',{name:'Minutos',exact:true});
+  const chooseTime=async value=>{const [hour,minute]=value.split(':');await hours.selectOption(hour);await minutes.selectOption(minute)};
+  assert.equal(await dialog.locator('input[name=date]').getAttribute('min'),'2030-12-07','mínimo del local aunque el navegador esté en Tokio');
+  assert.equal(await hours.locator('option[value="12"]').isDisabled(),true);
+  await hours.selectOption('13');
+  assert.equal(await minutes.inputValue(),'05','al elegir la hora actual propone el primer minuto futuro');
+  assert.equal(await minutes.locator('option[value="00"]').isDisabled(),true);
+  assert.equal(await minutes.locator('option[value="05"]').isEnabled(),true);
+  await chooseTime('14:00');
+  await dialog.locator('input[name=date]').fill('2030-12-06');
+  await dialog.getByText('Elige hoy o una fecha futura.',{exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true);
+  assert.equal(await hours.locator('option:not([value=""]):enabled').count(),0,'ninguna hora para un día pasado');
+  await dialog.locator('input[name=date]').fill('2030-12-07');
+  for(const control of [hours,minutes]){const box=await control.boundingBox();assert.ok(box.width>=44&&box.height>=44,'controles táctiles de al menos 44 px')}
   await dialog.locator('input[name=customerName]').fill('Cliente de prueba');
   await dialog.locator('select[name=tableId]').selectOption('table-1');
   const beforeChange=calls.length;
-  await dialog.locator('input[name=date]').fill('2030-12-08');await dialog.locator('input[name=time]').fill('08:30');
+  await dialog.locator('input[name=date]').fill('2030-12-08');await chooseTime('08:30');
   await dialog.locator('input[name=durationMinutes]').fill('60');
   assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true,'no guarda con disponibilidad vieja');
   await dialog.getByText('La mesa no está disponible en ese horario. Elige otra mesa o cambia la hora.',{exact:true}).waitFor();
@@ -91,22 +106,49 @@ try{
   assert.equal(await dialog.locator('option[value="table-1"]').evaluate(option=>option.disabled),true);
   assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await dialog.locator('input[name=time]').fill('09:00');
+  await chooseTime('09:00');
   await page.waitForFunction(()=>!document.querySelector('select[name=tableId] option[value="table-1"]').disabled);
   assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isEnabled(),true);
   await page.screenshot({path:resolve(output,`available-${width}.png`)});
   if(width===390){
-   availabilityMode='error';await dialog.locator('input[name=time]').fill('09:05');
+   availabilityMode='error';await chooseTime('09:05');
    await dialog.getByRole('button',{name:'Reintentar',exact:true}).waitFor();
    assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true);
    availabilityMode='empty';await dialog.getByRole('button',{name:'Reintentar',exact:true}).click();
    await dialog.getByText('No hay mesas activas en este local.',{exact:true}).waitFor();
    assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true);
-   availabilityMode='normal';await dialog.locator('input[name=time]').fill('09:00');
+   availabilityMode='normal';await chooseTime('09:00');
    await page.waitForFunction(()=>!document.querySelector('select[name=tableId] option[value="table-1"]').disabled);
   }
   await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await page.getByText('Reserva guardada',{exact:true}).waitFor();
   const saved=calls.slice(initial).find(call=>call.method==='POST');assert.equal(saved.body.startsAt,'2030-12-08T14:00:00.000Z');assert.equal(saved.body.durationMinutes,60);
   assert.deepEqual(errors,[]);await context.close();console.log(`${width}px: tolerancia desde inicio, 08:30 bloqueada, 09:00 permitida, guardado y red correctos`);
  }
-}finally{await browser?.close();for(const stream of streams)stream.end();await new Promise(done=>server.close(done));}
+ for(const width of process.argv.includes('--form-only')?[]:[1440,390]){
+  const context=await browser.newContext({viewport:{width,height:844},timezoneId:'Asia/Tokyo',reducedMotion:'reduce'});
+  const page=await context.newPage();
+  await page.clock.setFixedTime(new Date('2030-12-07T18:59:00Z'));
+  await page.goto(origin);
+  const grid=page.getByRole('table',{name:width===1440?'Reservas de la semana por hora':'Reservas del día por hora'});
+  await grid.getByRole('button',{name:/Registrar reserva el .*7 de diciembre de 2030 a las 14:00/}).click();
+  const dialog=page.getByRole('dialog',{name:'Nueva reserva'});
+  await dialog.locator('select[name=tableId] option[value="table-1"]').waitFor({state:'attached'});
+  const beforeExpiry=calls.filter(call=>call.url.includes('/availability')).length;
+  await page.clock.setFixedTime(new Date('2030-12-07T19:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await dialog.getByText('Elige una hora futura para la reserva.',{exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true,'el reloj bloquea una selección vencida sin cambiar el formulario');
+  assert.equal(await dialog.getByRole('combobox',{name:'Minutos',exact:true}).locator('option[value="00"]').isDisabled(),true);
+  assert.equal(calls.filter(call=>call.url.includes('/availability')).length,beforeExpiry,'vencer la hora no consulta disponibilidad');
+  await dialog.locator('input[name=date]').scrollIntoViewIfNeeded();
+  await page.screenshot({path:resolve(output,`time-picker-${width}.png`)});
+  await page.clock.setFixedTime(new Date('2030-12-08T05:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(await dialog.locator('input[name=date]').getAttribute('min'),'2030-12-08','la fecha mínima avanza a medianoche del local');
+  await dialog.getByText('Elige hoy o una fecha futura.',{exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'Guardar',exact:true}).isDisabled(),true);
+  await page.screenshot({path:resolve(output,`expired-${width}.png`)});
+  await context.close();console.log(`${width}px: el reloj bloquea la hora vencida y actualiza la fecha mínima al cambiar de día`);
+ }
+}catch(error){console.error(error);throw error}
+finally{await browser?.close();for(const stream of streams)stream.end();server.closeAllConnections();await new Promise(done=>server.close(done));}

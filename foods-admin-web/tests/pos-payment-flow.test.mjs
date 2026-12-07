@@ -19,7 +19,7 @@ function nodes(tree){const result=[];function visit(node){if(!node||typeof node!
 function compile(file,resolve,extra=""){
  const exports={};
  const source=readFileSync(new URL(file,root),"utf8")+extra;
- vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:resolve});
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name==="./payment-items-picker"?{PaymentItemsPicker:"PaymentItemsPicker"}:name==="../domain/payment-items"?compile("../domain/payment-items.ts",require):resolve(name)});
  return exports;
 }
 function mountPage({canManage=true,shift=true,busy=false,initialOrderId="order-1",listed=[],access,selected,userId="waiter"}={}){

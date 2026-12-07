@@ -1,7 +1,7 @@
 package domain
 
 // FiscalRequestInput asks for an electronic document on the payment that
-// completes the account; documentType "none" (or omitted) issues nothing.
+// settles the account or its selected products; "none" (or omitted) issues nothing.
 type FiscalRequestInput struct {
 	DocumentType string `json:"documentType"`
 	Customer     struct {
@@ -13,6 +13,7 @@ type FiscalRequestInput struct {
 }
 
 type PaymentInput struct {
+	Items     []PaymentItemInput  `json:"items,omitempty"`
 	Fiscal    *FiscalRequestInput `json:"fiscal,omitempty"`
 	ShiftID   string              `json:"shiftId,omitempty"`
 	Tip       *TipInput           `json:"tip,omitempty"`

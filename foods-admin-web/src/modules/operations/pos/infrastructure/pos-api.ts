@@ -33,6 +33,7 @@ export function createPayment(orderId:string,draft:PaymentDraft,operationKey:str
     headers:idempotencyHeader(operationKey),
     body:JSON.stringify({
       orderId,
+      ...(draft.items?.length?{items:draft.items}:{}),
       ...(draft.shiftId?{shiftId:draft.shiftId}:{}),
       method:draft.method,
       amount:Number(draft.amount),

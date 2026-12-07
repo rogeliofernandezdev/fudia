@@ -13,8 +13,9 @@ Lotes de combos, carta bajo demanda, repartidor en vivo y medición por endpoint
 Propinas: configuración, cobro, entrega al personal y reporte separado en
 [docs/13_TIPS.md](docs/13_TIPS.md).
 
-Facturación electrónica por país (diseño aprobado, sin implementar): núcleo
-neutro, jurisdicción por país y proveedor homologado como puertos, en
+Facturación electrónica implementada para boletas y facturas de Perú desde el
+cobro, con motor SUNAT propio y credenciales cifradas por empresa. Alcance,
+pendientes y puertos por país/proveedor en
 [docs/14_EINVOICING.md](docs/14_EINVOICING.md).
 
 Imágenes GCP: carga directa firmada, sin bytes en el API; el proyecto independiente
@@ -47,7 +48,33 @@ y el onboarding exige esa asociación.
 
 `FUDIA_CONCIERGE_API_KEY` autentica las llamadas internas desde el servicio Concierge. El acceso de una organización se controla mediante `organization_modules.whatsapp_bot`, administrado únicamente desde la plataforma global.
 
-`FUDIA_EINVOICING_MASTER_KEY` (32 bytes en base64, con `FUDIA_EINVOICING_KEY_VERSION` y `FUDIA_EINVOICING_PREVIOUS_KEYS` para rotar) cifra las credenciales SOL y los certificados de cada empresa; sin ella no se guardan credenciales ni se emite en producción. `FUDIA_EINVOICING_WORKER_KEY` protege los endpoints internos de envío. Ver `docs/14_EINVOICING.md`.
+## Credenciales de facturación por restaurante
+
+Cada empresa registra su usuario y contraseña SOL, certificado digital y
+contraseña del certificado desde Configuración › Facturación. El backend los
+guarda cifrados en PostgreSQL, en `einvoicing_credentials`, por empresa, perfil
+fiscal y proveedor. Los locales con el mismo perfil fiscal comparten esas
+credenciales y mantienen sus propias series.
+
+Al procesar o reintentar un comprobante, el backend recupera las credenciales
+de la empresa y del perfil fiscal registrados en ese documento, las descifra
+y las usa para firmar y enviar. También las descifra para validar cambios y
+comprobar si Configuración y Cobros están listos para emitir. Las respuestas
+solo exponen estado y metadatos, como usuario SOL, titular y vencimiento del
+certificado; las contraseñas y el archivo del certificado no se devuelven.
+
+Las credenciales SOL de los restaurantes viven en la base de datos. La
+configuración técnica del servidor tiene otra función: el código usa
+`FUDIA_EINVOICING_MASTER_KEY` (32 bytes en base64) como llave externa para
+cifrar y descifrar esos datos. `FUDIA_EINVOICING_KEY_VERSION` identifica la
+versión actual y `FUDIA_EINVOICING_PREVIOUS_KEYS` permite leer versiones
+anteriores cuando se rota la llave. `FUDIA_EINVOICING_WORKER_KEY` autentica
+llamadas a los endpoints internos de procesamiento; el envío dentro del API
+no utiliza esa autenticación HTTP.
+
+Este diseño no certifica qué variables están configuradas en un entorno
+desplegado. Detalle del flujo y requisitos técnicos en
+[docs/14_EINVOICING.md](docs/14_EINVOICING.md#credenciales).
 
 ## Responsabilidades y Repository
 

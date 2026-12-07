@@ -106,6 +106,30 @@ No se necesita cambiar los Dockerfiles de AWS:
 - La probe HTTP de arranque y la prueba de la candidata no certifican todos los
   flujos. Validar login, consulta autenticada, foto, guardar y KDS tras desplegar.
 
+### Canales en vivo y plazos HTTP (2026-12-07)
+
+`deploy.mjs` configura `--timeout 1200s` (20 minutos) para API y frontend.
+El servicio HTTP de Concierge usa el mismo límite. El canal administrativo
+se renueva desde la aplicación a los 15 minutos y el del chat público a los
+10 minutos; el proxy del frontend necesita conservar ambos flujos hasta esa
+renovación. Los límites anteriores de 60 segundos en API/frontend y 30 segundos
+en Concierge interrumpían los canales antes y provocaban reconexiones y
+relecturas de sincronización frecuentes.
+
+Este límite externo permite conexiones largas; las operaciones normales
+conservan sus plazos de aplicación: 30 segundos en el API, 40 segundos en el
+proxy administrativo y 15 segundos en las operaciones del chat. No modifica
+latidos, polling de respaldo, concurrencia, pool SQL ni instancias mínimas.
+Una conexión SSE sigue ocupando capacidad mientras está abierta.
+
+`tests/sse-deployment.test.mjs` compara los argumentos reales de despliegue con
+las duraciones de los canales en Go/Python y comprueba que el frontend no
+corte antes que sus servicios de destino. La corrección se aplica al desplegar
+las revisiones correspondientes; agregarla al repositorio no modifica GCP.
+Después del despliegue, verificar en la red del navegador que panel y chat
+conserven el canal más allá de 60 y 30 segundos respectivamente, que no haya
+ráfagas periódicas de relecturas y que reconectar recupere los cambios perdidos.
+
 ## Recursos que hay que crear en GCP
 
 Un conjunto por entorno; preferir proyectos distintos para desarrollo,

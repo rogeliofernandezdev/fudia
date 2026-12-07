@@ -111,7 +111,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       if(fiscal){setFiscalTarget({documentId:fiscal.id,orderId:variables.orderId,paymentId:item.id,wait:true});return;}
       notify({tone:"success",title:"Cobro registrado",message:"El pago quedó asociado al turno activo.",onClose:()=>setTicketTarget({orderId:variables.orderId,paymentId:item.id})});
     },
-    onError:error=>{void current.refetch();void qc.invalidateQueries({queryKey:["session-context"]});notify({tone:"danger",title:"No se pudo registrar el cobro",message:error.message});},
+    onError:error=>{void current.refetch();void paymentOrder.refetch();void qc.invalidateQueries({queryKey:["session-context"]});notify({tone:"danger",title:"No se pudo registrar el cobro",message:error.message});},
   });
 
   const refund=useMutation({
@@ -240,6 +240,10 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       retry={()=>void detail.refetch()}
       close={()=>setDetailId(null)}
       refund={setRefundTarget}
+      paymentTicket={payment=>{
+        const document=deliveredDocument(payment.fiscalDocument);setDetailId(null);
+        if(document)setFiscalTarget({documentId:document.id,orderId:detailId,paymentId:payment.id});else setTicketTarget({orderId:detailId,paymentId:payment.id,notice:ticketNoticeFor(payment.fiscalDocument)});
+      }}
       ticket={()=>{
         // Reprint what was delivered: the electronic document, or the payment ticket.
         const document=deliveredDocument(detail.data?.fiscalDocument);setDetailId(null);
@@ -273,7 +277,7 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
     else if(!canChargeAccount(data.order))state=tableAccount(data.order)?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
     else if(!shiftName&&!shiftOptions.length)state={title:"Necesitas un turno de caja",text:"Abre un turno o únete a una caja para registrar el cobro.",icon:"register",cash:true};
     else if(!methods?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
-    else form=<PaymentForm methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
+    else form=<PaymentForm key={`${data.order.id}:${data.paidAmount}:${data.remainingAmount}`} payableItems={data.payableItems} itemPaymentIssue={data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
   }
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className={"crud-modal pos-payment-modal modal-panel-in"+(state?"":" pos-checkout-modal")} role="dialog" aria-modal="true" aria-labelledby="pos-payment-entry-title" aria-busy={busy||(!state&&!form)}>
 
@@ -292,7 +296,7 @@ function POSPaymentLoading(){return <div className="modal-body pos-payment-body 
 </div>}
 
 /** Detalle de cobro con el patrón de Detalle de pedido: cabecera con mesa o cliente, identidad, tarjeta, pestañas y resumen fijo. */
-export function POSDetailDialog({loading,error,data,preview,canManage,hasShift,formatMoney,formatDateTime,retry,close,refund,ticket,prebill}:{loading:boolean;error?:string;data?:POSOrderDetail;preview?:Pick<POSOrderSummary,"tableName"|"customerName"|"channel">;canManage:boolean;hasShift:boolean;formatMoney:(value:number)=>string;formatDateTime:(value:string)=>string;retry?:()=>void;close:()=>void;refund:(payment:Payment)=>void;ticket?:()=>void;prebill?:()=>void}){
+export function POSDetailDialog({loading,error,data,preview,canManage,hasShift,formatMoney,formatDateTime,retry,close,refund,ticket,prebill,paymentTicket}:{paymentTicket?:(payment:Payment)=>void;loading:boolean;error?:string;data?:POSOrderDetail;preview?:Pick<POSOrderSummary,"tableName"|"customerName"|"channel">;canManage:boolean;hasShift:boolean;formatMoney:(value:number)=>string;formatDateTime:(value:string)=>string;retry?:()=>void;close:()=>void;refund:(payment:Payment)=>void;ticket?:()=>void;prebill?:()=>void}){
   const closed=Boolean(data&&(data.order.completedAt||data.order.status==="cancelado"));
   // La cabecera no espera al API: con la fila del listado ya se conocen mesa, cliente y canal.
   const head=data?.order??preview;
@@ -355,8 +359,8 @@ export function POSDetailDialog({loading,error,data,preview,canManage,hasShift,f
               icon:payment.affectsCash?"cash":"wallet",
               title:payment.methodName,
               time:formatDateTime(payment.createdAt),
-              description:[payment.cashRegisterName,`Cobrado por: ${payment.createdByName||"Sin información"}`,payment.reference].filter(Boolean).join(" · "),
-              aside:<span className="pos-payment-values">{formatMoney(Number(payment.amount))}{Number(payment.refundedAmount)>0&&<small>Devuelto {formatMoney(Number(payment.refundedAmount))}</small>}{canManage&&net>0&&!closed&&<Button kind="ghost" className="pos-refund-action" icon="undo" disabled={!hasShift} onClick={()=>refund(payment)}>Devolver</Button>}</span>,
+              description:[payment.items?.map(item=>`${Number(item.qty)} × ${item.name}`).join(", "),payment.cashRegisterName,`Cobrado por: ${payment.createdByName||"Sin información"}`,payment.reference].filter(Boolean).join(" · "),
+              aside:<span className="pos-payment-values">{formatMoney(Number(payment.amount))}{net>0&&Boolean(payment.items?.length)&&paymentTicket&&<Button kind="secondary" icon="eye" onClick={()=>paymentTicket(payment)}>Previsualizar</Button>}{Number(payment.refundedAmount)>0&&<small>Devuelto {formatMoney(Number(payment.refundedAmount))}</small>}{canManage&&net>0&&!closed&&<Button kind="ghost" className="pos-refund-action" icon="undo" disabled={!hasShift} onClick={()=>refund(payment)}>Devolver</Button>}</span>,
             };
           })}/>
           :<p className="pos-detail-empty">Sin pagos registrados.</p>}

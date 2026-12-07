@@ -10,7 +10,7 @@ import "./sales.css";
 /** Datos que ya trae la fila del listado: bastan para la cabecera mientras carga el detalle. */
 export type SaleDetailPreview={tableName?:string;customerName?:string;channel:string};
 /** `refund` solo llega con permiso de caja; `refundDisabled` lo bloquea mientras no haya turno para registrar la salida. */
-type Props={loading:boolean;error?:string;data?:SaleDetail;preview?:SaleDetailPreview;money:(value:string|number)=>string;date:(value:string)=>string;close:()=>void;retry:()=>void;ticket?:()=>void;refund?:(payment:SalePayment)=>void;refundDisabled?:boolean};
+type Props={loading:boolean;error?:string;data?:SaleDetail;preview?:SaleDetailPreview;money:(value:string|number)=>string;date:(value:string)=>string;close:()=>void;retry:()=>void;ticket?:()=>void;paymentTicket?:(payment:SalePayment)=>void;refund?:(payment:SalePayment)=>void;refundDisabled?:boolean};
 const channels:Record<string,string>={salon:"Salón",mostrador:"Recojo en local",recojo:"Recojo en local",delivery:"Delivery",whatsapp:"WhatsApp"};
 const channelIcons:Record<string,IconName>={salon:"utensils",mostrador:"box",recojo:"box",delivery:"motorbike",whatsapp:"share"};
 const paymentStates={paid:{label:"Pagada",tone:"green" as const},partial:{label:"Pago parcial",tone:"orange" as const},pending:{label:"Sin pagos",tone:"gray" as const}};
@@ -20,7 +20,7 @@ const titleId="sales-detail-title";
  * Detalle de venta con el patrón de Detalle de pedido: cabecera con la mesa o el cliente,
  * identidad (estado y fecha), tarjeta de cliente, pestañas y resumen fijo al pie.
  */
-export function SaleDetailDialog({loading,error,data,preview,money,date,close,retry,ticket,refund,refundDisabled=false}:Props){
+export function SaleDetailDialog({loading,error,data,preview,money,date,close,retry,ticket,paymentTicket,refund,refundDisabled=false}:Props){
   const status=data?paymentStates[data.paymentStatus]:null;
   // La cabecera no espera al API: con la fila del listado ya se conocen mesa, cliente y canal.
   const head=data?.order??preview;
@@ -93,7 +93,7 @@ export function SaleDetailDialog({loading,error,data,preview,money,date,close,re
             title:payment.methodName||payment.method,
             time:date(payment.createdAt),
             description:[payment.cashRegisterName,`Cobrado por: ${payment.createdByName||"Sin información"}`,payment.reference?.trim()&&`Número de operación: ${payment.reference}`].filter(Boolean).join(" · "),
-            aside:<span className="sales-payment-values">{money(payment.netAmount)}{Number(payment.refundedAmount)>0&&<small>Cobrado {money(payment.amount)} · Devuelto {money(payment.refundedAmount)}</small>}{refundable&&Number(payment.netAmount)>0&&<Button kind="ghost" className="sales-refund-action" icon="undo" disabled={refundDisabled} onClick={()=>refund!(payment)}>Devolver</Button>}</span>,
+            aside:<span className="sales-payment-values">{money(payment.netAmount)}{Number(payment.refundedAmount)>0&&<small>Cobrado {money(payment.amount)} · Devuelto {money(payment.refundedAmount)}</small>}{Number(payment.netAmount)>0&&Boolean(payment.items?.length)&&paymentTicket&&<Button kind="secondary" icon="eye" onClick={()=>paymentTicket(payment)}>Previsualizar</Button>}{refundable&&Number(payment.netAmount)>0&&<Button kind="ghost" className="sales-refund-action" icon="undo" disabled={refundDisabled} onClick={()=>refund!(payment)}>Devolver</Button>}</span>,
           }))}/>:<p className="sales-detail-empty">No hay pagos registrados.</p>}
         </section>      </div>
     </div></ModalWorkspace>}

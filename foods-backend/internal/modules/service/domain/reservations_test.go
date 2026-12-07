@@ -5,6 +5,17 @@ import (
 	"time"
 )
 
+func TestReservationInputRequiresFutureStart(t *testing.T) {
+	for _, delta := range []time.Duration{-24 * time.Hour, -4 * time.Minute, -time.Second, 0, time.Minute} {
+		t.Run(delta.String(), func(t *testing.T) {
+			in := ReservationInput{CustomerName: "Ana", StartsAt: time.Now().Add(delta).Format(time.RFC3339Nano), Guests: 2}
+			if _, ok := ParseReservationInput(&in); ok != (delta > 0) {
+				t.Errorf("delta=%s: accepted=%t, want %t", delta, ok, delta > 0)
+			}
+		})
+	}
+}
+
 func TestReservationEditRequiresFuturePendingOrConfirmed(t *testing.T) {
 	now := time.Date(2030, 12, 7, 17, 0, 0, 0, time.UTC)
 	for _, status := range []string{"pending", "confirmed", "seated", "attended", "cancelled", "no_show"} {

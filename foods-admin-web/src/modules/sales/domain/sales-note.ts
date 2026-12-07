@@ -1,6 +1,7 @@
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import type {TicketRow} from "@/shared/ticket/ticket-80mm";
 import type {SaleDetail} from "./types";
+import {paymentReceiptDetail} from "./payment-receipt";
 
 const serviceLabels:Record<string,string>={salon:"SALÓN",mostrador:"RECOJO EN LOCAL",recojo:"RECOJO EN LOCAL",delivery:"DELIVERY",whatsapp:"WHATSAPP"};
 /** Product, quantity, unit price and amount over the 70 mm content area. */
@@ -23,6 +24,7 @@ function emissionTime(value:string,timeZone:string){
  * forma de pago. Con logo, el logo reemplaza al nombre comercial.
  */
 export function salesNoteRows(detail:SaleDetail,paymentId?:string,withLogo=false):TicketRow[]{
+ detail=paymentReceiptDetail(detail,paymentId);
  const identity=detail.receiptContext,summary=detail.receiptSummary;
  if(!identity)throw new Error("No pudimos cargar los datos del restaurante. Actualiza el servicio y reintenta.");
  if(paymentId&&!detail.payments.some(payment=>payment.id===paymentId))throw new Error("El cobro fue confirmado, pero aún no aparece en el detalle. Reintenta la nota sin volver a cobrar.");
@@ -59,7 +61,7 @@ export function salesNoteRows(detail:SaleDetail,paymentId?:string,withLogo=false
 
  table(["PRODUCTO","CANT","P.U","IMPORTE"]);rule();
  if(!order.items?.length)text("Sin detalle de productos registrado.");
- for(const item of order.items??[])table([item.name.toUpperCase(),quantity(item.qty),number(item.unitPrice),number(Number(item.qty)*Number(item.unitPrice))]);
+ for(const item of order.items??[])table([item.name.toUpperCase(),quantity(item.qty),number(item.unitPrice),number(item.lineTotal??Number(item.qty)*Number(item.unitPrice))]);
  rule();
 
  if(summary?.taxName&&summary.taxRate){
