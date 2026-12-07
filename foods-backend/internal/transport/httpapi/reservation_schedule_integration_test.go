@@ -144,10 +144,24 @@ func TestReservationRejectsCurrentOccupationButAllowsFutureSchedule(t *testing.T
 		api.createReservation(rec, req)
 		want := 201
 		if current {
-			want = 409
+			// Availability can inspect an interval containing now, but a new
+			// reservation must start in the future before occupancy is checked.
+			want = 400
 		}
 		if rec.Code != want {
 			t.Fatalf("create current=%t: %d %s", current, rec.Code, rec.Body.String())
+		}
+		if current {
+			var problem struct {
+				Code string `json:"code"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil || problem.Code != "invalid_reservation" {
+				t.Fatalf("past start must fail validation: %s", rec.Body.String())
+			}
+			var created int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM reservations WHERE organization_id=$1 AND location_id=$2 AND customer_name='Reserva'`, s.OrganizationID, s.LocationID).Scan(&created); err != nil || created != 0 {
+				t.Fatalf("past reservation was persisted: count=%d error=%v", created, err)
+			}
 		}
 	}
 	if _, err := pool.Exec(ctx, `DELETE FROM reservations WHERE organization_id=$1 AND location_id=$2`, s.OrganizationID, s.LocationID); err != nil {
