@@ -24,14 +24,23 @@ type ReservationPage struct {
 	// DefaultDepositAmount: garantía del local para una reserva nueva («0.00» = sin costo).
 	DefaultDepositAmount string `json:"defaultDepositAmount"`
 }
+
+// ReservationFilter permite leer hasta seis semanas completas sin paginación.
+type ReservationFilter struct {
+	Query, Status string
+	Page, Size    int
+	Calendar      bool
+	From, To      string
+}
 type ReservationRepository interface {
-	List(context.Context, scope, FloorFilter) (ReservationPage, error)
+	List(context.Context, scope, ReservationFilter) (ReservationPage, error)
 	CustomerAvailable(context.Context, scope, string) (bool, error)
 	TableSeats(context.Context, scope, string) (int, error)
 	Overlaps(context.Context, scope, domain.ReservationInput, string) (bool, error)
 	Create(context.Context, scope, domain.ReservationInput, time.Time) (domain.ReservationView, error)
 	Update(context.Context, scope, string, domain.ReservationInput, time.Time) (domain.ReservationView, error)
 	Status(context.Context, scope, string, bool) (string, error)
+	EditState(context.Context, scope, string, bool) (ReservationEditState, error)
 	SetStatus(context.Context, scope, string, string) (int64, error)
 	// Seat pasa la reserva a «En mesa» con la mesa indicada o la que ya tenía;
 	// devuelve false si quedaría sin mesa.
@@ -47,6 +56,11 @@ type ReservationRepository interface {
 	// ExpireOverdue pasa a «No asistió» las reservas pendientes o confirmadas
 	// cuya hora más la tolerancia ya pasó, en todas las empresas y locales.
 	ExpireOverdue(context.Context, int) ([]domain.ExpiredReservation, error)
+}
+
+type ReservationEditState struct {
+	Status   string
+	StartsAt time.Time
 }
 
 // errReservationTaken: la base rechazó el horario (reservations_table_no_overlap)
@@ -83,21 +97,32 @@ func (a *Reservations) WithNotices(notices noticecontracts.Publisher) *Reservati
 func NewReservations(repo ReservationRepository, work unitofwork.Manager, audit audit.Repository) *Reservations {
 	return &Reservations{repo: repo, work: work, audit: audit}
 }
-func (a *Reservations) List(ctx context.Context, s scope, f FloorFilter) (ReservationPage, error) {
+func (a *Reservations) List(ctx context.Context, s scope, f ReservationFilter) (ReservationPage, error) {
 	f.Query = strings.TrimSpace(f.Query)
 	f.Status = strings.TrimSpace(f.Status)
 	if f.Status != "" && !domain.ValidReservationStatus(f.Status) && f.Status != domain.ReservationAttended {
 		return ReservationPage{}, serviceFailure(apperror.Invalid, "invalid_reservation_status", "El estado de reserva no es válido.")
 	}
-	out, err := a.repo.List(ctx, s, f)
+	if (f.Calendar || f.From != "" || f.To != "") && (!f.Calendar || !domain.ValidReservationCalendarRange(f.From, f.To)) {
+		return ReservationPage{}, serviceFailure(apperror.Invalid, "invalid_reservation_range", "Selecciona un período válido de hasta 42 días.")
+	}
+	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
+	if err != nil {
+		return ReservationPage{}, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos cargar las reservas.")
+	}
+	defer tx.Rollback(ctx)
+	out, err := a.repo.List(tx.Context(), s, f)
 	if err != nil {
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos cargar las reservas.")
 	}
-	defaults, err := a.repo.Defaults(ctx, s)
+	defaults, err := a.repo.Defaults(tx.Context(), s)
 	if err != nil {
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos cargar las reservas.")
 	}
 	out.DefaultToleranceMinutes, out.DefaultDepositAmount = defaults.ToleranceMinutes, defaults.DepositAmount
+	if err := tx.Commit(ctx); err != nil {
+		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos cargar las reservas.")
+	}
 	return out, nil
 }
 func (a *Reservations) validateReferences(ctx context.Context, s scope, in domain.ReservationInput, exclude string) error {
@@ -213,24 +238,24 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 	if tx.Replay {
 		return tx.Result, nil
 	}
-	var current string
-	if err := func() error { v, e := a.repo.Status(tx.Context(), s, id, false); current = v; return e }(); errors.Is(err, ErrNotFound) {
+	current, err := a.repo.EditState(tx.Context(), s, id, false)
+	if errors.Is(err, ErrNotFound) {
 		return result, serviceFailure(apperror.NotFound, "reservation_not_found", "La reserva no existe.")
 	} else if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar la reserva.")
 	}
-	if current != "pending" && current != "confirmed" {
-		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "Solo una reserva pendiente o confirmada puede editarse.")
+	if !domain.CanEditReservation(current.Status, current.StartsAt, time.Now()) {
+		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "Solo puedes editar una reserva pendiente o confirmada antes de su hora de inicio.")
 	}
 	if err := a.validateReferences(tx.Context(), s, in, id); err != nil {
 		return result, err
 	}
-	current, err = a.repo.Status(tx.Context(), s, id, true)
+	current, err = a.repo.EditState(tx.Context(), s, id, true)
 	if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar la reserva.")
 	}
-	if current != "pending" && current != "confirmed" {
-		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "Solo una reserva pendiente o confirmada puede editarse.")
+	if !domain.CanEditReservation(current.Status, current.StartsAt, time.Now()) {
+		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "Solo puedes editar una reserva pendiente o confirmada antes de su hora de inicio.")
 	}
 	if err := a.linkCustomer(tx.Context(), s, &in); err != nil {
 		return result, err
@@ -240,7 +265,7 @@ func (a *Reservations) Update(ctx context.Context, s scope, id string, in domain
 		return result, errReservationTaken
 	}
 	if errors.Is(err, ErrNotFound) {
-		return result, serviceFailure(apperror.NotFound, "reservation_not_found", "La reserva no existe.")
+		return result, serviceFailure(apperror.Conflict, "reservation_not_editable", "La reserva ya inició y sus datos son de solo lectura.")
 	}
 	if err != nil {
 		return result, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")

@@ -107,13 +107,15 @@ test("acordeones, mapa y sugerencias conservan áreas táctiles",()=>{
  assert.equal(suggestion?.values["min-height"],"var(--size-44)");
 });
 
-test("Reservas presenta skeleton, error con Reintentar y vacío compartidos",()=>{
+test("Reservas presenta skeleton, error con Reintentar y fechas vacías accionables",()=>{
  const page=read("modules/operations/reservations/presentation/reservations-page.tsx");
- assert.match(page,/list\.isLoading\?<TableSkeleton columns=\{columns\} label="Cargando reservas"\/>/);
- assert.match(page,/<ErrorState title="No pudimos cargar las reservas" text=\{list\.error\.message\} onRetry=\{\(\)=>void list\.refetch\(\)\}/);
- assert.match(page,/<EmptyState icon="search" title="Sin coincidencias"/);
- assert.match(page,/<EmptyState icon="clock" title="Aún no hay reservas"/);
- assert.doesNotMatch(page,/Cargando reservas…/,"un texto suelto no es skeleton");
+ const calendar=read("modules/operations/reservations/presentation/reservation-calendar.tsx");
+ assert.match(page,/<ReservationCalendar[\s\S]*loading=\{list\.isLoading\}/);
+ assert.match(calendar,/role="status" aria-label="Cargando calendario de reservas"/);
+ assert.match(calendar,/<Skeleton key=\{index\}/);
+ assert.match(calendar,/<ErrorState title="No pudimos cargar el calendario" text=\{error\} onRetry=\{onRetry\}/);
+ assert.match(calendar,/<EmptyState icon="search" title="Sin coincidencias"/);
+ assert.match(calendar,/function emptyDay[\s\S]*className="reservation-calendar-create"[\s\S]*Sin reservas/);
 });
 
 test("Compras aplica su variante móvil: pantalla completa, una columna y 16 px",()=>{

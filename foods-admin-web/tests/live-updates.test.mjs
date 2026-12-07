@@ -137,7 +137,7 @@ test("en vivo: mesas y pedidos se sincronizan sin conexiones por fila (FE-06)",(
   assert.match(pos,/getPOSOrder\(detailId!\),\s*enabled:Boolean\(detailId\),[\s\S]{0,200}meta:\{live:\["orders","payments","kitchen"\]\}/,"el detalle abierto refleja cobros y platos de otros");
   const payment=pos.slice(pos.indexOf("const paymentOrder=useQuery"),pos.indexOf("const paymentOrder=useQuery")+400);
   assert.doesNotMatch(payment,/meta:/,"el diálogo de cobro conserva sus opciones propias");
-  assert.match(read("src/modules/operations/reservations/presentation/reservations-page.tsx"),/meta:\{live:\["reservations"\],poll:30000\}/);
+  assert.match(read("src/modules/operations/reservations/presentation/reservations-page.tsx"),/meta:\{live:\["reservations"\],poll:30000,liveThrottle:1000\}/,"lista y calendario agrupan los avisos del mismo canal");
   for(const file of ["salon/presentation/salon-manager.tsx","orders/presentation/orders-manager.tsx","pos/presentation/pos-page.tsx"]){
     assert.doesNotMatch(read(`src/modules/operations/${file}`),/new EventSource/,`${file} usa el canal único del layout`);
   }

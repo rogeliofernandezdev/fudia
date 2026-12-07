@@ -69,9 +69,11 @@ const baseReservation={
   updatedAt:"2026-12-01T13:45:00+00",
 };
 
-test("el listado ofrece Ver detalle en cualquier fila, incluso cerrada o sin permiso de gestión",()=>{
+test("el calendario abre el detalle de cualquier reserva y limita la edición autorizada",()=>{
   const page=read("src/modules/operations/reservations/presentation/reservations-page.tsx");
-  assert.match(page,/<div className="table-actions"><RowActionButton action="view" onClick=\{\(\)=>setDetailTarget\(item\)\}\/>\{canManage&&<>/);
+  assert.match(page,/<ReservationCalendar[\s\S]*onOpen=\{setDetailTarget\}/);
+  assert.doesNotMatch(page,/DataTable|Vista de reservas/);
+  assert.match(page,/onEdit:canEditReservation\(activeDetail\)\?/);
   assert.match(page,/<ReservationDetailDialog[\s\S]*actions=\{canManage\?/);
 });
 

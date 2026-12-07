@@ -23,6 +23,15 @@ export function noticePaymentSummary(notice:Pick<StaffNotice,"kind"|"title"|"det
  return {provider,wallet,amount,title:sender.join(" · ")||"Pago recibido"};
 }
 
+/** Separa el sujeto del mensaje canónico de cocina para el aviso compacto.
+ * Los textos desconocidos se conservan completos; el estado solo se extrae
+ * del aviso order_ready. El código del pedido queda en el detalle completo. */
+export function noticeToastSummary(notice:Pick<StaffNotice,"kind"|"title"|"detail">){
+ const ready=notice.kind==="order_ready"?/^(.+?)(?: ·)? listo para entregar$/i.exec(notice.title.trim()):null;
+ if(!ready)return {title:notice.title,detail:notice.detail,ready:false};
+ return {title:ready[1],detail:notice.detail.replace(/(?:^| · )PED-[A-Z0-9-]+$/i,"").trim(),ready:true};
+}
+
 /** Pantallas donde se actúa sobre el aviso, en orden de preferencia; se usa la primera que el usuario puede abrir. */
 export function noticeTargets(notice:Pick<StaffNotice,"kind"|"tableId">):string[]{
  switch(notice.kind){

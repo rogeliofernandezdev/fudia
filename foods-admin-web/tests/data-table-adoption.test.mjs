@@ -12,7 +12,6 @@ const listings={
   "src/modules/customers/presentation/customers-manager.tsx":1,
   "src/modules/menu/combos/presentation/combos-page.tsx":1,
   "src/modules/menu/products/presentation/catalog-manager.tsx":2,
-  "src/modules/operations/reservations/presentation/reservations-page.tsx":1,
   "src/modules/supply/inventory/presentation/inventory-page.tsx":1,
   "src/modules/expenses/presentation/expenses-page.tsx":2,
   "src/modules/identity/presentation/users-roles-manager.tsx":2,

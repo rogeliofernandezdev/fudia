@@ -230,16 +230,19 @@ paths:
     get:
       operationId: listReservations
       summary: Reservas del local de la sesión
-      description: "Requiere reservations.read. Primero las próximas por hora de inicio. defaultToleranceMinutes es la tolerancia de llegada del local que toma una reserva nueva."
+      description: "Requiere reservations.read. En lista, primero las próximas por hora de inicio. view=calendar exige from/to (fechas del local, intervalo semiabierto de hasta 42 días) y devuelve todas las reservas que se cruzan con el período, sin paginación ni límite de 100, ordenadas por inicio. Incluye las que comienzan antes del período y terminan dentro. Empresa, local y zona horaria se derivan de la sesión. defaultToleranceMinutes es la tolerancia de llegada del local que toma una reserva nueva."
       security: [{ sessionCookie: [] }]
       parameters:
+        - { in: query, name: view, schema: { type: string, enum: [list, calendar], default: list } }
+        - { in: query, name: from, description: "Obligatorio en calendar; fecha local inclusiva", schema: { type: string, format: date } }
+        - { in: query, name: to, description: "Obligatorio en calendar; fecha local exclusiva, hasta 42 días después de from", schema: { type: string, format: date } }
         - { in: query, name: q, schema: { type: string } }
         - { in: query, name: status, schema: { $ref: "#/components/schemas/ReservationStatus" } }
         - { in: query, name: page, schema: { type: integer, minimum: 1 } }
         - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         "200": { description: Reservas paginadas, content: { application/json: { schema: { type: object, required: [items, total, page, pageSize, defaultToleranceMinutes, defaultDepositAmount], properties: { items: { type: array, items: { $ref: "#/components/schemas/Reservation" } }, total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, defaultToleranceMinutes: { type: integer, minimum: 0, maximum: 240 }, defaultDepositAmount: { type: string, pattern: "^[0-9]{1,10}([.][0-9]{1,2})?$", description: "Garantía del local para una reserva nueva; 0.00 = sin costo" } } } } } }
-        "400": { description: invalid_reservation_status }
+        "400": { description: "invalid_reservation_status o invalid_reservation_range" }
     post:
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       operationId: createReservation
@@ -255,7 +258,7 @@ paths:
     patch:
       operationId: updateReservation
       summary: Edita una reserva pendiente o confirmada
-      description: "Requiere reservations.manage. Sin toleranceMinutes conserva la tolerancia de la reserva. Sin customerId, prerregistra en Clientes a quien reserva por su teléfono (7 dígitos o más): reutiliza el cliente si el número ya existe en la empresa, con o sin código de país, o lo crea con el nombre y teléfono escritos; sin teléfono la reserva queda sin cliente."
+      description: "Requiere reservations.manage. Solo permite editar pending/confirmed antes de su startsAt original; la regla se revalida bajo bloqueo y al escribir. En otro caso devuelve 409 reservation_not_editable. Sin toleranceMinutes conserva la tolerancia de la reserva. Sin customerId prerregistra al cliente por su teléfono; sin teléfono queda sin cliente."
       security: [{ sessionCookie: [] }]
       parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReservationInput" } } } }
@@ -4816,6 +4819,7 @@ components:
       type: object
       required: [id, customerName, customerPhone, startsAt, guests, durationMinutes, toleranceMinutes, depositAmount, depositStatus, depositMethodName, depositDocument, tableName, status, expired, notes, createdAt]
       properties:
+        canEdit: { type: boolean, readOnly: true, description: "Estado pending/confirmed y hora de inicio futura; editar además exige reservations.manage. Ausente en versiones anteriores: tratar como solo lectura." }
         id: { type: string, format: uuid }
         customerId: { type: string, format: uuid }
         customerName: { type: string }

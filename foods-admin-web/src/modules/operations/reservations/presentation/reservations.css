@@ -1,23 +1,7 @@
-/* Acciones de la tabla (opción 3 aprobada 2026-11-27): iconos de 26 px con glifo de 16 px solo
-   con mouse en escritorio; en móvil y pantallas táctiles conservan el área táctil del sistema. */
-@media (width>600px) and (not (any-pointer:coarse)){
-  .reservations-table .table-actions{gap:var(--space-1-5)}
-  .reservations-table .table-actions button{width:var(--size-26);min-width:var(--size-26);height:var(--size-26)}
-  .reservations-table .table-actions svg{width:var(--size-16);height:var(--size-16)}
-}
-
-/* Cada acción toma, en suave, el color del estado al que lleva (opción 1 aprobada 2026-11-27):
-   Ubicar en mesa verde, garantía ámbar; Editar azul y Cancelar rojo. Confirmar pasó a verde suave
-   (opción 3, 2026-11-27) porque el índigo suave no se distinguía del azul de Editar. */
-.reservations-table .table-actions button:is(.reservation-action-confirm,.reservation-action-seat){color:var(--brand-700);background:var(--brand-100);border-color:var(--brand-200)}
-.reservations-table .table-actions button.reservation-action-deposit{color:var(--warning-600);background:var(--warning-100);border-color:var(--warning-200)}
-@media (hover:hover) and (pointer:fine){
-  .reservations-table .table-actions button:is(.reservation-action-confirm,.reservation-action-seat):hover:not(:disabled){background:var(--brand-200);border-color:var(--brand-300)}
-  .reservations-table .table-actions button.reservation-action-deposit:hover:not(:disabled){background:var(--warning-200);border-color:var(--warning-500)}
-}
-
 /* Mismo ancho que «Nuevo gasto»: cuerpo blanco estándar, controles táctiles (stepper y duraciones),
    ficha de política del local (patrón Reajuste) y franja de resumen en vivo sobre el pie (patrón Traslado). */
+.reservation-edit-rule{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;color:var(--ink-600);font-size:var(--font-size-xs)}
+.reservation-edit-rule>svg{flex:none}
 .reservation-modal{width:min(var(--size-720),100%)}
 .reservation-form-flow{padding-top:var(--space-2);gap:var(--space-4)}
 .reservation-stepper .ds-stepper{display:grid;width:100%;grid-template-columns:var(--control-height) minmax(0,1fr) var(--control-height)}

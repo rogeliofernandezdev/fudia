@@ -34,7 +34,7 @@ func reservationColumns() string {
 	r.notes,to_char(r.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),to_char(r.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 	COALESCE((SELECT u.full_name FROM users u WHERE u.id=r.created_by AND u.organization_id=r.organization_id),''),
 	` + reservationOrderSQL + `,
-	` + reservationDepositSQL
+	` + reservationDepositSQL + `,(r.status IN ('pending','confirmed') AND r.starts_at>clock_timestamp())`
 }
 
 const reservationTableSQL = `COALESCE((
@@ -74,7 +74,7 @@ const reservationDepositSQL = `COALESCE((
 func scanReservation(row pgx.Row) (domain.ReservationView, error) {
 	var item domain.ReservationView
 	var tableJSON, orderJSON, deposit string
-	err := row.Scan(&item.ID, &item.CustomerID, &item.CustomerName, &item.CustomerPhone, &item.StartsAt, &item.Guests, &item.DurationMinutes, &item.ToleranceMinutes, &item.TableID, &tableJSON, &item.DepositAmount, &item.Status, &item.Expired, &item.ExpiredAt, &item.Notes, &item.CreatedAt, &item.UpdatedAt, &item.CreatedByName, &orderJSON, &deposit)
+	err := row.Scan(&item.ID, &item.CustomerID, &item.CustomerName, &item.CustomerPhone, &item.StartsAt, &item.Guests, &item.DurationMinutes, &item.ToleranceMinutes, &item.TableID, &tableJSON, &item.DepositAmount, &item.Status, &item.Expired, &item.ExpiredAt, &item.Notes, &item.CreatedAt, &item.UpdatedAt, &item.CreatedByName, &orderJSON, &deposit, &item.CanEdit)
 	if err != nil {
 		return item, err
 	}
@@ -108,21 +108,31 @@ func scanReservation(row pgx.Row) (domain.ReservationView, error) {
 	}
 	return item, nil
 }
-func (r *Reservations) List(ctx context.Context, s scope, f application.FloorFilter) (application.ReservationPage, error) {
+func (r *Reservations) List(ctx context.Context, s scope, f application.ReservationFilter) (application.ReservationPage, error) {
 	out := application.ReservationPage{Items: []domain.ReservationView{}, Page: f.Page, PageSize: f.Size}
 	where := `r.organization_id=$1 AND r.location_id=$2
 		AND ($3='' OR r.customer_name ILIKE '%'||$3||'%' OR r.customer_phone ILIKE '%'||$3||'%' OR COALESCE(t.name,'') ILIKE '%'||$3||'%')
 		AND ($4='' OR ` + reservationStatusSQL + `=$4)`
-	if err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM reservations r LEFT JOIN tables t ON t.id=r.table_id AND t.organization_id=r.organization_id AND t.location_id=r.location_id WHERE `+where, s.OrganizationID, s.LocationID, f.Query, f.Status).Scan(&out.Total); err != nil {
-		return out, err
+	args := []any{s.OrganizationID, s.LocationID, f.Query, f.Status}
+	order := ` ORDER BY CASE WHEN r.starts_at>=now() THEN 0 ELSE 1 END,r.starts_at ASC,r.created_at DESC LIMIT $5 OFFSET $6`
+	if f.Calendar {
+		where += ` AND r.starts_at < ($6::date::timestamp AT TIME ZONE l.timezone)
+		 AND r.starts_at + make_interval(mins=>r.duration_minutes) > ($5::date::timestamp AT TIME ZONE l.timezone)`
+		args = append(args, f.From, f.To)
+		order = ` ORDER BY r.starts_at ASC,r.created_at DESC,r.id`
+		out.Page = 1
+	} else {
+		if err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM reservations r LEFT JOIN tables t ON t.id=r.table_id AND t.organization_id=r.organization_id AND t.location_id=r.location_id WHERE `+where, args...).Scan(&out.Total); err != nil {
+			return out, err
+		}
+		args = append(args, f.Size, (f.Page-1)*f.Size)
 	}
 	rows, err := r.db(ctx).Query(ctx, `
 		SELECT `+reservationColumns()+`
 		FROM reservations r
+		JOIN locations l ON l.id=r.location_id AND l.organization_id=r.organization_id
 		LEFT JOIN tables t ON t.id=r.table_id AND t.organization_id=r.organization_id AND t.location_id=r.location_id
-		WHERE `+where+`
-		ORDER BY CASE WHEN r.starts_at>=now() THEN 0 ELSE 1 END,r.starts_at ASC,r.created_at DESC
-		LIMIT $5 OFFSET $6`, s.OrganizationID, s.LocationID, f.Query, f.Status, f.Size, (f.Page-1)*f.Size)
+		WHERE `+where+order, args...)
 	if err != nil {
 		return out, err
 	}
@@ -133,6 +143,9 @@ func (r *Reservations) List(ctx context.Context, s scope, f application.FloorFil
 			return out, e
 		}
 		out.Items = append(out.Items, v)
+	}
+	if f.Calendar {
+		out.Total, out.PageSize = len(out.Items), len(out.Items)
 	}
 	return out, rows.Err()
 }
@@ -172,9 +185,19 @@ func (r *Reservations) Update(ctx context.Context, s scope, id string, in domain
 		UPDATE reservations r SET customer_id=$4,customer_name=$5,customer_phone=$6,starts_at=$7,guests=$8,duration_minutes=$9,table_id=$10,notes=$11,
 		  tolerance_minutes=COALESCE($12::integer,r.tolerance_minutes),deposit_amount=CASE WHEN EXISTS(SELECT 1 FROM payments p WHERE p.reservation_id=r.id AND p.organization_id=r.organization_id) THEN r.deposit_amount ELSE COALESCE($13::numeric,r.deposit_amount) END,updated_at=now()
 		WHERE r.id=$1 AND r.organization_id=$2 AND r.location_id=$3
+		  AND r.status IN ('pending','confirmed') AND r.starts_at>clock_timestamp()
 		RETURNING `+reservationColumns()+`
 	`, id, s.OrganizationID, s.LocationID, in.CustomerID, in.CustomerName, in.CustomerPhone, startsAt, in.Guests, in.DurationMinutes, in.TableID, in.Notes, in.ToleranceMinutes, in.DepositAmount))
 	return v, serviceError(err)
+}
+func (r *Reservations) EditState(ctx context.Context, s scope, id string, lock bool) (application.ReservationEditState, error) {
+	query := `SELECT status,starts_at FROM reservations WHERE id=$1 AND organization_id=$2 AND location_id=$3`
+	if lock {
+		query += " FOR UPDATE"
+	}
+	var state application.ReservationEditState
+	err := r.db(ctx).QueryRow(ctx, query, id, s.OrganizationID, s.LocationID).Scan(&state.Status, &state.StartsAt)
+	return state, serviceError(err)
 }
 func (r *Reservations) Status(ctx context.Context, s scope, id string, lock bool) (string, error) {
 	query := `SELECT status FROM reservations WHERE id=$1 AND organization_id=$2 AND location_id=$3`

@@ -13,7 +13,12 @@ type Reservations struct{ service *application.Reservations }
 func NewReservations(service *application.Reservations) *Reservations { return &Reservations{service} }
 func (h *Reservations) ListReservations(w http.ResponseWriter, r *http.Request) {
 	page, size := shared.PageParams(r)
-	out, err := h.service.List(r.Context(), floorScope(r), application.FloorFilter{Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Page: page, Size: size})
+	view := r.URL.Query().Get("view")
+	if view != "" && view != "list" && view != "calendar" {
+		shared.Fail(w, 400, "invalid_reservation_range", "La vista de reservas no es válida.")
+		return
+	}
+	out, err := h.service.List(r.Context(), floorScope(r), application.ReservationFilter{Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Page: page, Size: size, Calendar: view == "calendar", From: r.URL.Query().Get("from"), To: r.URL.Query().Get("to")})
 	floorResponse(w, 200, out, err)
 }
 func (h *Reservations) UpdateReservationStatus(w http.ResponseWriter, r *http.Request) {

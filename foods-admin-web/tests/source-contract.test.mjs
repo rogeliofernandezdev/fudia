@@ -587,7 +587,7 @@ test("reservas respeta el contrato de formularios y jerarquia del modal",()=>{
   const css=readCss("src/modules/operations/reservations/presentation/reservations.css");
   assert.ok(page.includes("useForm<ReservationDraft>"),"Reservas usa React Hook Form");
   assert.ok(page.includes("resolver:reservationResolver"),"Reservas delega validacion a Zod");
-  assert.ok(schema.includes("reservationSchema=z.object"),"Reservas define esquema Zod");
+  assert.ok(schema.includes("function makeReservationSchema")&&schema.includes("z.object("),"Reservas valida con Zod en la zona del local");
   assert.ok(page.includes("<ModalForm")&&page.includes("<ModalBody>"),"La reserva usa cuerpo desplazable y pie fijo estándar, sin márgenes negativos");
   const sharedModal=read("src/design-system/styles/modal.css");
   assert.match(sharedModal,/\.modal-body\{[^}]*overflow-x:hidden/,"El cuerpo del modal nunca crea desplazamiento horizontal por tooltips ocultos");
@@ -628,10 +628,11 @@ test("la garantía de reserva se cobra en Caja y se descuenta en Cobros (maqueta
   const api=read("src/modules/operations/reservations/infrastructure/reservations-api.ts");
   const checkout=read("src/modules/operations/pos/presentation/pos-dialogs.tsx");
   const posApi=read("src/modules/operations/pos/infrastructure/pos-api.ts");
-  // Reservas: el estado del cobro va bajo el cliente y la fila ofrece cobrarla.
-  for(const text of ["· por cobrar","· pagada con ","· descontada","\"retenida\"","· devuelta"])assert.ok(page.includes(text),`La fila dice el estado de la garantía: ${text}`);
-  assert.ok(page.includes('item.depositStatus==="pending"&&["pending","confirmed"].includes(item.status)')&&page.includes('<IconButton icon="wallet" label="Cobrar garantía"'),"«Cobrar garantía» solo para reservas abiertas con la garantía por cobrar");
-  assert.ok(page.includes('(item.status==="seated"||item.status==="attended")&&item.depositStatus==="paid"')&&page.includes('<IconButton icon="undo" label="Devolver garantía"'),"Una reserva en mesa o que asistió con garantía sin descontar puede devolverla");
+  // Calendario único: el detalle conserva la garantía y sus acciones de Caja.
+  const detail=read("src/modules/operations/reservations/presentation/reservation-detail-dialog.tsx");
+  for(const text of ["Pendiente de cobro en Caja","Cobrada · se descontará de la cuenta","Descontada de la cuenta","Retenida en el local","Devuelta al cliente"])assert.ok(detail.includes(text),`El detalle dice el estado de la garantía: ${text}`);
+  assert.ok(detail.includes('reservation.depositStatus==="pending"')&&detail.includes('actions?.onChargeDeposit')&&page.includes("onChargeDeposit:"),"El detalle ofrece cobrar la garantía pendiente");
+  assert.ok(detail.includes('(reservation.status==="seated"||reservation.status==="attended")&&reservation.depositStatus==="paid"')&&page.includes("onRefundDeposit:"),"El detalle permite devolver una garantía cobrada sin descontar");
   assert.ok(page.includes('<Tabs label="Qué hacer con la garantía"')&&page.includes('{value:"refund",label:"Devolver"')&&page.includes('{value:"retain",label:"Retener"'),"Cancelar con garantía cobrada decide entre devolverla o retenerla");
   assert.doesNotMatch(page.slice(page.indexOf("function ReservationDialog")),/register\("depositAmount"\)/,"El importe de la garantía viene de la configuración del local y no se edita en la reserva");
   // PostgreSQL manda «+00» sin minutos: «Espera hasta» y Editar leen startsAt con el parser tolerante (2026-11-27).

@@ -1,5 +1,30 @@
 # API
 
+## Calendario administrativo de reservas (2026-12-07)
+
+`Reservation.canEdit` proyecta si está Pendiente/Confirmada y aún no inició.
+PATCH exige además `reservations.manage`, empresa y local de la sesión. Relee
+estado y hora original bajo bloqueo y la escritura comprueba `starts_at >
+clock_timestamp()`; una reserva que ya inició devuelve 409
+`reservation_not_editable`, aunque se intente moverla a una fecha futura. La
+repetición idempotente de una edición confirmada mantiene su recibo original.
+Las acciones de asistencia y garantías conservan sus transiciones propias.
+
+`GET /v1/admin/reservations?view=calendar&from=YYYY-MM-DD&to=YYYY-MM-DD`
+reutiliza `reservations.read`, empresa y local de la sesión, búsqueda `q` y
+estado `status`. El período es semiabierto, de 1 a 42 días del local. Su zona
+IANA se toma de `locations`, nunca del navegador. Incluye reservas cuyo intervalo
+se cruza con el período, incluso si empiezan antes. Devuelve todas ordenadas por
+inicio; `page` y `pageSize` no recortan el calendario. `items`, `total`, `page=1`,
+`pageSize=total` y los valores por defecto mantienen la forma de la lista.
+Rangos ausentes, invertidos, excesivos o mal formados devuelven 400
+`invalid_reservation_range`. La lista ordinaria conserva su contrato paginado.
+
+Reservas, cantidad y preferencias se leen en una transacción de solo lectura
+con aislamiento repetible; el calendario no hace consultas por día o reserva.
+La prueba `reservation_calendar_integration_test.go` cubre más de 100 reservas,
+límites de medianoche, cruce de día, filtros y aislamiento de empresa/local.
+
 ## Solicitudes de reserva desde el chat web (2026-12-06)
 
 `GET /v1/integrations/concierge/{token}/reservation-options`,

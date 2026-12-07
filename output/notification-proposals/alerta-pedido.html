@@ -1,0 +1,93 @@
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap">
+<style>
+#order-alert-proposals{font-family:Inter,system-ui,sans-serif;color-scheme:light;--notice-paper:#fff;--notice-ink:#1a202c;--notice-muted:#475569;--notice-line:#e5e7eb;--notice-purple:#681a92;--notice-soft:#f2e6f8;color:var(--notice-ink)}
+#order-alert-proposals .notice-stage{min-height:270px;display:flex;align-items:center;justify-content:center;padding:28px 16px;box-sizing:border-box}
+#order-alert-proposals .notice-product{width:100%;max-width:430px;color:var(--notice-ink);font-size:14px;line-height:1.5}
+#order-alert-proposals .notice-surface{position:relative;background:var(--notice-paper);border:1px solid var(--notice-line);border-radius:16px;box-shadow:0 8px 24px #1a202c12;overflow:hidden}
+#order-alert-proposals button{font:inherit;touch-action:manipulation}
+#order-alert-proposals .notice-open{display:flex;gap:12px;text-align:left;width:100%;padding:18px 58px 22px 18px;background:transparent;border:0;color:inherit;align-items:center;box-sizing:border-box}
+#order-alert-proposals .notice-open:hover{background:#fafbfc}
+#order-alert-proposals .notice-symbol{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--notice-soft);color:var(--notice-purple);border-radius:50%}
+#order-alert-proposals .notice-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:7px}
+#order-alert-proposals .notice-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
+#order-alert-proposals strong{font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif;font-size:16px;font-weight:700;line-height:1.4}
+#order-alert-proposals .notice-status{display:inline-flex;align-self:flex-start;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;color:var(--notice-purple);background:var(--notice-soft);white-space:nowrap;line-height:1.5}
+#order-alert-proposals .notice-meta{font-size:12px;color:var(--notice-muted)}
+#order-alert-proposals .notice-close{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#64748b}
+#order-alert-proposals .notice-close:hover{background:#f5f6fa;color:var(--notice-ink)}
+#order-alert-proposals .notice-timer{height:2px;position:absolute;left:18px;right:18px;bottom:8px;background:#f5f6fa;border-radius:999px;overflow:hidden}
+#order-alert-proposals .notice-timer:after{content:'';display:block;width:58%;height:100%;background:var(--notice-purple)}
+#order-alert-proposals .notice-code{font-size:12px;color:var(--notice-muted)}
+#order-alert-proposals .notice-code[hidden]{display:none}
+#order-alert-proposals .notice-spacious .notice-open{align-items:flex-start;padding-top:22px;padding-bottom:28px}
+#order-alert-proposals .notice-spacious .notice-copy{gap:9px}
+#order-alert-proposals .notice-spacious strong{font-size:19px}
+#order-alert-proposals .notice-footer .notice-open{padding-bottom:16px}
+#order-alert-proposals .notice-footer-row{border-top:1px solid var(--notice-line);padding:8px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#order-alert-proposals .notice-action{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 10px;margin-left:auto;color:var(--notice-ink);background:transparent;border:0;border-radius:10px;font-size:12px;font-weight:600}
+#order-alert-proposals .notice-action:hover{background:#f5f6fa}
+#order-alert-proposals .notice-footer .notice-timer{bottom:0;left:16px;right:16px}
+#order-alert-proposals .notice-restore{display:block;min-height:44px;margin:auto;border:1px solid var(--notice-line);background:var(--notice-paper);color:var(--notice-ink);padding:0 18px;border-radius:999px}
+#order-alert-proposals .notice-feedback{font-size:12px;text-align:center;color:var(--notice-muted);min-height:24px;padding-top:12px}
+#order-alert-proposals .notice-restore[hidden],#order-alert-proposals .notice-surface[hidden]{display:none}
+@media(max-width:400px){#order-alert-proposals .notice-stage{min-height:300px;padding:24px 8px}#order-alert-proposals .notice-open{padding-left:14px;gap:10px}#order-alert-proposals .notice-heading{gap:6px}}
+</style>
+<div id="order-alert-proposals">
+  <div class="viz-carousel viz-dotted-background" aria-label="Propuestas de aviso de pedido" data-previous-label="Anterior" data-next-label="Siguiente">
+    <section data-variant="Compacta" aria-label="Propuesta compacta">
+      <div class="notice-stage"><div class="notice-product" aria-label="Aviso compacto">
+        <article class="notice-surface">
+          <button type="button" class="notice-open cursor-interaction" aria-label="Abrir pedido de Mesa 1">
+            <span class="notice-symbol"><i data-lucide="concierge-bell" aria-hidden="true"></i></span>
+            <span class="notice-copy"><span class="notice-heading"><strong>Mesa 1</strong><span class="notice-status">Por entregar</span></span><span class="notice-meta">Cocina · Hace 3 min</span><span class="notice-code" hidden>PED-3D22A9FE</span></span>
+          </button>
+          <button type="button" class="notice-close cursor-interaction" aria-label="Descartar aviso"><i data-lucide="x" aria-hidden="true"></i></button>
+          <div class="notice-timer" aria-hidden="true"></div>
+        </article>
+        <button type="button" class="notice-restore cursor-interaction" hidden>Volver a mostrar</button><p class="notice-feedback" aria-live="polite"></p>
+      </div></div>
+    </section>
+    <section data-variant="Mesa protagonista" aria-label="Propuesta con mesa protagonista" hidden>
+      <div class="notice-stage"><div class="notice-product" aria-label="Aviso con mesa protagonista">
+        <article class="notice-surface notice-spacious">
+          <button type="button" class="notice-open cursor-interaction" aria-label="Abrir pedido de Mesa 1">
+            <span class="notice-symbol"><i data-lucide="check-check" aria-hidden="true"></i></span>
+            <span class="notice-copy"><strong>Mesa 1</strong><span class="notice-status">Por entregar</span><span class="notice-meta">Cocina · Hace 3 min</span><span class="notice-code" hidden>PED-3D22A9FE</span></span>
+          </button>
+          <button type="button" class="notice-close cursor-interaction" aria-label="Descartar aviso"><i data-lucide="x" aria-hidden="true"></i></button>
+          <div class="notice-timer" aria-hidden="true"></div>
+        </article>
+        <button type="button" class="notice-restore cursor-interaction" hidden>Volver a mostrar</button><p class="notice-feedback" aria-live="polite"></p>
+      </div></div>
+    </section>
+    <section data-variant="Acción explícita" aria-label="Propuesta con acción explícita" hidden>
+      <div class="notice-stage"><div class="notice-product" aria-label="Aviso con acción explícita">
+        <article class="notice-surface notice-footer">
+          <div class="notice-open"><span class="notice-symbol"><i data-lucide="check-check" aria-hidden="true"></i></span><span class="notice-copy"><span class="notice-heading"><strong>Mesa 1</strong><span class="notice-status">Por entregar</span></span><span class="notice-meta">Cocina</span><span class="notice-code" hidden>PED-3D22A9FE</span></span></div>
+          <button type="button" class="notice-close cursor-interaction" aria-label="Descartar aviso"><i data-lucide="x" aria-hidden="true"></i></button>
+          <div class="notice-footer-row"><time class="notice-meta">Hace 3 min</time><button type="button" class="notice-action cursor-interaction">Ver pedido<i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
+          <div class="notice-timer" aria-hidden="true"></div>
+        </article>
+        <button type="button" class="notice-restore cursor-interaction" hidden>Volver a mostrar</button><p class="notice-feedback" aria-live="polite"></p>
+      </div></div>
+    </section>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('order-alert-proposals');
+  root.querySelectorAll('.notice-product').forEach(product => {
+    const surface = product.querySelector('.notice-surface');
+    const restore = product.querySelector('.notice-restore');
+    const feedback = product.querySelector('.notice-feedback');
+    product.querySelector('.notice-close').addEventListener('click', () => { surface.hidden = true; restore.hidden = false; feedback.textContent = 'Aviso descartado en esta vista previa.'; restore.focus(); });
+    restore.addEventListener('click', () => { surface.hidden = false; restore.hidden = true; feedback.textContent = ''; product.querySelector('.notice-close').focus(); });
+    product.querySelectorAll('button.notice-open, .notice-action').forEach(button => button.addEventListener('click', () => { feedback.textContent = 'Aquí se abriría el detalle del pedido de Mesa 1.'; }));
+    const settings = { showCode: false };
+    if(globalThis.Tweak) {
+      const tweak = new Tweak({container:product,onChange:()=>{product.querySelectorAll('.notice-code').forEach(code=>{code.hidden=!settings.showCode;});}});
+      tweak.addToggle(settings,'showCode',{label:'Mostrar código del pedido'});
+    }
+  });
+})();
+</script>

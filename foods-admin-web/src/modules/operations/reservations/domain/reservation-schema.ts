@@ -1,10 +1,11 @@
 import {z} from "zod";
 import type {FieldError,FieldErrors,Resolver} from "react-hook-form";
 import type {ReservationDraft} from "./types";
+import {reservationWallTime} from "./reservation-time";
 
 /** Fecha (YYYY-MM-DD) y hora (HH:MM) locales del formulario como instante. */
-export function reservationStart(date:string,time:string){
-  return new Date(`${date}T${time}`);
+export function reservationStart(date:string,time:string,timeZone?:string){
+  return reservationWallTime(date,time,timeZone);
 }
 
 /** Lee startsAt del API: PostgreSQL (formato OF) puede mandar el desfase sin minutos («+00»), que Date no acepta. */
@@ -12,7 +13,7 @@ export function parseReservationDate(value:string){
   return new Date(value.trim().replace(/(T\d{2}:\d{2}:\d{2}(?:\.\d+)?)([+-]\d{2})$/,"$1$2:00"));
 }
 
-export const reservationSchema=z.object({
+function makeReservationSchema(timeZone?:string){return z.object({
   id:z.string().optional(),
   customerName:z.string().trim().min(1,"Ingresa el nombre del cliente.").max(180,"El nombre no puede superar 180 caracteres."),
   customerPhone:z.string().trim().max(40,"El teléfono no puede superar 40 caracteres."),
@@ -27,7 +28,7 @@ export const reservationSchema=z.object({
   notes:z.string().trim().max(500,"Las notas no pueden superar 500 caracteres."),
 }).superRefine((value,ctx)=>{
   if(value.date&&value.time){
-    const startsAt=reservationStart(value.date,value.time);
+    const startsAt=reservationStart(value.date,value.time,timeZone);
     if(Number.isNaN(startsAt.getTime())){
       ctx.addIssue({code:"custom",path:["time"],message:"Selecciona una fecha y hora válidas."});
     }else if(startsAt.getTime()<Date.now()-5*60*1000){
@@ -54,10 +55,11 @@ export const reservationSchema=z.object({
   if(value.depositEnabled&&(!/^[0-9]{1,10}([.][0-9]{1,2})?$/.test(deposit)||Number(deposit)<=0)){
     ctx.addIssue({code:"custom",path:["depositAmount"],message:"Ingresa un importe mayor a cero, con hasta dos decimales."});
   }
-});
+})}
+export const reservationSchema=makeReservationSchema();
 
-export const reservationResolver:Resolver<ReservationDraft>=(values)=>{
-  const result=reservationSchema.safeParse(values);
+export const reservationResolver:Resolver<ReservationDraft,{timeZone?:string}>=(values,context)=>{
+  const result=(context?.timeZone?makeReservationSchema(context.timeZone):reservationSchema).safeParse(values);
   if(result.success)return {values:result.data,errors:{}};
   const errors:Record<string,FieldError>={};
   for(const issue of result.error.issues){

@@ -3,18 +3,20 @@ import "./notification-bell.css";
 import {useEffect,useId,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {useRouter} from "next/navigation";
-import {EmptyState,ErrorState,Icon,IconButton,Skeleton,type IconName} from "@/design-system";
+import {EmptyState,ErrorState,Icon,IconButton,Skeleton,Status,Tag,type IconName} from "@/design-system";
+import {orderStatus} from "@/modules/operations/orders";
 import {PayNotificationOpener,PayProviderTag,usePayLeader} from "@/modules/payment-devices";
 import {useSession} from "@/providers/session-context";
 import {useStoredFlag} from "@/shared/hooks/use-stored-flag";
 import {useNotices} from "../application/use-notices";
-import {freshNotices,noticeAge,rememberNotices,noticeHref,noticePaymentId,noticePaymentSummary,noticeTargets,noticeTone,unreadLabel,type NoticeMemory} from "../domain/notice-rules";
+import {freshNotices,noticeAge,rememberNotices,noticeHref,noticePaymentId,noticePaymentSummary,noticeTargets,noticeToastSummary,noticeTone,unreadLabel,type NoticeMemory} from "../domain/notice-rules";
 import {noticeSoundFor} from "../domain/notice-sound";
 import type {NoticeKind,StaffNotice} from "../domain/types";
 import {useNoticeSound} from "./use-notice-sound";
 
 /** Icono Tabler de cada aviso (como Dinely): el canal del pedido nuevo o lo que pasó. */
-const noticeIcons:Record<NoticeKind,IconName>={table_order:"tables",counter_order:"store",delivery_order:"motorbike",pickup_order:"shoppingBag",order_ready:"checks",bill_requested:"receipt",assistance_requested:"handStop",stale_account:"hourglass",delivery_unassigned:"motorbike",delivery_pickup_delayed:"clockAlert",pay_detected:"wallet",reservation_no_show:"calendarX"};
+const noticeIcons:Record<NoticeKind,IconName>={table_order:"tables",counter_order:"store",delivery_order:"motorbike",pickup_order:"shoppingBag",order_ready:"serviceBell",bill_requested:"receipt",assistance_requested:"handStop",stale_account:"hourglass",delivery_unassigned:"motorbike",delivery_pickup_delayed:"clockAlert",pay_detected:"wallet",reservation_no_show:"calendarX"};
+const readyStatus=orderStatus("listo");
 
 /** Círculo suave de 38 px con el icono de 16 px en el color de su tono (patrón de avisos de Dinely). */
 function NoticeIcon({kind}:{kind:NoticeKind}){
@@ -58,6 +60,7 @@ export function NotificationBell({canOpen=()=>true}:{canOpen?:(href:string)=>boo
  const openRef=useRef(open);
  const panelId=useId();
  const unread=feed.data?.unread??0;
+ const toastSummary=toast?noticeToastSummary(toast.notice):null;
  useEffect(()=>{openRef.current=open},[open]);
 
  // Solo los avisos que llegan después de la primera carga se anuncian y, con la campana cerrada, emergen.
@@ -155,12 +158,11 @@ export function NotificationBell({canOpen=()=>true}:{canOpen?:(href:string)=>boo
    <button type="button" className="notification-toast-main" onClick={()=>choose(toast.notice)}>
     <NoticeIcon kind={toast.notice.kind}/>
     <span className="notification-toast-copy">
-     <span className="notification-toast-title"><b>{toast.notice.title}</b></span>
-     {toast.notice.detail&&<small>{toast.notice.detail}</small>}
+     <span className="notification-toast-title"><b>{toastSummary?.title}</b>{toastSummary?.ready&&<Status tone={readyStatus.tone}>{readyStatus.label}</Status>}</span>
      <span className="notification-toast-meta">
+      {toastSummary?.detail&&<><small>{toastSummary.detail}</small><span aria-hidden="true">·</span></>}
       <time dateTime={toast.notice.createdAt}>{noticeAge(toast.notice.createdAt)}</time>
-      {toast.more>0&&<em>{`+${toast.more} ${toast.more===1?"aviso más":"avisos más"}`}</em>}
-      <Icon name="chevron" size={14} className="notification-toast-arrow"/>
+      {toast.more>0&&<Tag>{`+${toast.more} ${toast.more===1?"aviso más":"avisos más"}`}</Tag>}
      </span>
     </span>
    </button>

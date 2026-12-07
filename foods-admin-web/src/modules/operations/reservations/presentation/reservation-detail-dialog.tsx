@@ -220,6 +220,7 @@ export function ReservationDetailDialog({
   formatDate,
   formatTime,
   actions,
+  editReadOnly=false,
   close,
 }:{
   reservation:Reservation;
@@ -229,6 +230,7 @@ export function ReservationDetailDialog({
   formatDate:(value:string)=>string;
   formatTime:(value:string)=>string;
   actions?:ReservationDetailActions;
+  editReadOnly?:boolean;
   close:()=>void;
 }){
   const rawPhone=reservation.customerPhone.trim();
@@ -281,6 +283,7 @@ export function ReservationDetailDialog({
           meta={<span className="reservation-detail-meta"><Icon name="calendar" size={14}/><span>{scheduleMeta}</span></span>}
         />
 
+        {editReadOnly&&<p className="reservation-edit-rule"><Icon name="lock" size={16}/><span>Datos de solo lectura. Solo se editan reservas pendientes o confirmadas antes de su hora de inicio.</span></p>}
         <section className="reservation-detail-metrics" aria-label="Resumen de la cita">
           <dl>
             <div className="is-table">

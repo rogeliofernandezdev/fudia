@@ -896,6 +896,28 @@ envía `shiftId`. Cajeros y colaboradores conservan el turno asignado. El cobro
 identifica al actor y no cambia al abridor. Devoluciones usan `assignedShift`,
 sin heredar la elección administrativa de caja.
 
+## Calendario de reservas (2026-12-07)
+
+Reservas usa una única vista de calendario, sin consultar ni montar una lista.
+Llama `GET /api/admin/reservations?view=calendar&from=YYYY-MM-DD&to=YYYY-MM-DD`
+con `q` y `status` opcionales. `to` es exclusivo y el rango máximo es de 42 días
+del local. La respuesta conserva `ReservationList` y sus valores por defecto,
+pero trae el período completo sin paginación. Las reservas que cruzan medianoche
+aparecen en cada día correspondiente; el intervalo es semiabierto.
+
+La clave incluye empresa, local, vista, búsqueda, estado y rango. La búsqueda
+se agrupa 300 ms. `meta.live` escucha `reservations`, con `liveThrottle: 1000`
+y `poll: 30000`; la política compartida evita consultar con la pestaña oculta.
+Cambiar el día seleccionado en Mes usa el lote ya cargado. El detalle y las
+mutaciones reutilizan los componentes existentes; no hay consultas por reserva
+o celda. El catálogo de mesas solo se activa en los diálogos que lo requieren.
+
+`Reservation.canEdit` refleja la regla de estado/horario del backend. La UI exige
+además gestión y revalida su reloj al ofrecer Editar; si falta el campo, consulta
+solamente. PATCH vuelve a validar bajo bloqueo y la escritura impide modificar
+una reserva cuyo inicio original ya llegó. Hora y fecha elegidas se convierten
+con la zona IANA del local tanto en Zod como en el envío y la edición.
+
 ## Campana de avisos del personal
 
 `modules/notifications` es un slice independiente: `NotificationBell` hace su

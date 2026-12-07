@@ -139,6 +139,16 @@ test("avisos: antigüedad corta y contador acotado",()=>{
  assert.equal(rules.unreadLabel(140),"99+");
 });
 
+test("aviso compacto: separa el estado canónico de cocina sin perder sujetos ni textos desconocidos",()=>{
+ const summary=(kind,title,detail)=>({...rules.noticeToastSummary({kind,title,detail})});
+ assert.deepEqual(summary("order_ready","Mesa 4 · listo para entregar","Cocina · PED-3D22A9FE"),{title:"Mesa 4",detail:"Cocina",ready:true});
+ assert.deepEqual(summary("order_ready","Pedido de Ana listo para entregar","Barra · PED-0002"),{title:"Pedido de Ana",detail:"Barra",ready:true});
+ assert.deepEqual(summary("order_ready","PED-0002 listo para entregar","Cocina · PED-0002"),{title:"PED-0002",detail:"Cocina",ready:true},"sin nombre conocido conserva el identificador permitido del pedido");
+ assert.deepEqual(summary("order_ready","Mesa 4 · listo para entregar",""),{title:"Mesa 4",detail:"",ready:true});
+ assert.deepEqual(summary("order_ready","Mensaje nuevo de cocina","Cocina · PED-0002"),{title:"Mensaje nuevo de cocina",detail:"Cocina · PED-0002",ready:false},"un formato nuevo del servidor no se recorta");
+ assert.deepEqual(summary("table_order","Mesa 4 · listo para entregar","Cocina · PED-0002"),{title:"Mesa 4 · listo para entregar",detail:"Cocina · PED-0002",ready:false},"el texto no inventa un estado en otro tipo de aviso");
+});
+
 test("campana: componente independiente montado por el shell sin lógica propia",()=>{
  const shell=read("src/shell/admin-shell.tsx");
  assert.match(shell,/import \{NotificationBell\} from "@\/modules\/notifications";/);

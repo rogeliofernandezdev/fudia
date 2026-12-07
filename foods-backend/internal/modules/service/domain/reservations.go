@@ -6,7 +6,16 @@ import (
 	"time"
 )
 
+// ValidReservationCalendarRange limita la lectura completa a un calendario de seis semanas.
+func ValidReservationCalendarRange(from, to string) bool {
+	start, startErr := time.Parse(time.DateOnly, from)
+	end, endErr := time.Parse(time.DateOnly, to)
+	return startErr == nil && endErr == nil && end.After(start) && end.Sub(start) <= 42*24*time.Hour
+}
+
 type ReservationView struct {
+	// CanEdit refleja estado y horario; editar también exige reservations.manage.
+	CanEdit         bool    `json:"canEdit"`
 	ID              string  `json:"id"`
 	CustomerID      *string `json:"customerId,omitempty"`
 	CustomerName    string  `json:"customerName"`
@@ -54,6 +63,11 @@ type ReservationView struct {
 	CreatedAt     string  `json:"createdAt"`
 	UpdatedAt     string  `json:"updatedAt,omitempty"`
 }
+
+func CanEditReservation(status string, startsAt, now time.Time) bool {
+	return (status == "pending" || status == "confirmed") && startsAt.After(now)
+}
+
 type ReservationInput struct {
 	CustomerID      *string `json:"customerId,omitempty"`
 	CustomerName    string  `json:"customerName"`
@@ -62,7 +76,7 @@ type ReservationInput struct {
 	Guests          int     `json:"guests"`
 	DurationMinutes int     `json:"durationMinutes"`
 	// ToleranceMinutes nil toma la tolerancia configurada en el local.
-	ToleranceMinutes *int    `json:"toleranceMinutes,omitempty"`
+	ToleranceMinutes *int `json:"toleranceMinutes,omitempty"`
 	// DepositAmount nil toma la garantía del local al crear y conserva la actual
 	// al editar; "0" quita la garantía.
 	DepositAmount *string `json:"depositAmount,omitempty"`

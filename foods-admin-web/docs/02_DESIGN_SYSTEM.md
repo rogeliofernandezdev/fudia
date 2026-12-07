@@ -414,8 +414,10 @@ comanda), `--z-modal` 110, `--z-sheet` 120, `--z-confirm` 130,
 Un único set en `design-system/icons.tsx`, dibujado con
 [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-react`, licencia MIT):
 retícula de 24 × 24, trazo 1.75, extremos y uniones redondeados en todos los
-glifos. Las pantallas usan solo `Icon name="…"` con los nombres de `IconName`;
-el glifo de Tabler que corresponde a cada nombre se decide únicamente en ese
+  glifos. Las pantallas usan solo `Icon name="…"` con los nombres de `IconName`.
+  `serviceBell`, campana de servicio aprobada el 2026-12-07, es una extensión
+  central del mismo set, con idéntica retícula y trazo y sin otra dependencia.
+  El glifo de Tabler que corresponde a cada nombre se decide únicamente en ese
 archivo, así que cambiar un dibujo no toca las pantallas. No se importan
 iconos de Tabler (ni de otra librería) directamente en los módulos.
 `IconSize` limita los tamaños: 14 junto a texto de 12–13 px, 16 en chips,
@@ -2407,7 +2409,8 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   de su tono sobre su tinte al 12 % (ámbar al 14 %) e icono de 16 px. El tono no
   cambia al leerlo. `noticeTone`: pedido nuevo (mesa `tables`, mostrador
   `store`, delivery `motorbike`, recojo `shoppingBag`) en verde `brand-600`;
-  listo para entregar `checks` en morado `purple-600` (Por entregar); cuenta
+  listo para entregar `serviceBell` (campana de servicio, aprobada 2026-12-07)
+  en morado `purple-600` (Por entregar); cuenta
   pedida `receipt` y cuenta sin cerrar `hourglass` en ámbar `warning-600`; llama
   al mozo `handStop` en celeste `sky-500`; delivery sin repartidor `motorbike`,
   recojo atrasado `clockAlert` y reserva cancelada por no llegar `calendarX` en
@@ -2429,7 +2432,7 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   etiqueta 13 / 600 `ink-950` y pista 40 × 24 (`primary-600` encendida) con
   perilla de 20 px, como el panel de reparto; hover `cloud-50`. Los pagos Yape
   y Plin conservan su sonido.
-- Aviso emergente (2026-11-04, pulido Dinely 2026-12-05): solo cuando llega
+- Aviso emergente (2026-11-04, compacto aprobado 2026-12-07): solo cuando llega
   un aviso nuevo con la campana cerrada, **arriba a la derecha**, 12 px bajo la
   barra superior y junto a la campana que lo originó (380 px; en móvil a todo el
   ancho con margen de 16 px, a la altura del popover), por encima de los modales
@@ -2437,10 +2440,19 @@ cambian los indicadores, las tablas o las reglas de acceso del informe.
   lista (presión `--press-scale`); la X lo descarta. Superficie blanca continua,
   borde neutro `line`, radio 16 y sombra `--elevation-3`; el hover tiñe la tarjeta
   completa de `cloud-25`, sin borde naranja ni columna separada para el cierre.
-  Círculo semántico compartido de 38 px, separación de 12 px y relleno de 16 px.
-  Título Plus Jakarta Sans 14 / 700 y detalle 12 px `ink-600`, ambos de hasta dos
-  líneas; debajo, antigüedad 11 / 500 `ink-400`, contador de avisos adicionales
-  en píldora gris y flecha de navegación `primary-700`. El cierre es neutro y
+  Círculo semántico compartido de 38 px, centrado verticalmente, separación de
+  12 px y relleno lateral de 16 px. Título Plus Jakarta Sans 16 / 700, hasta dos
+  líneas. En `order_ready` el sujeto del título canónico (mesa, cliente o pedido)
+  encabeza el aviso junto a `Status` suave «Por entregar», tomado de
+  `orderStatus("listo")`; la frase «listo para entregar» no se duplica. Debajo,
+  origen y antigüedad comparten una fila flexible de 12 px `ink-600`, separados
+  por «·». El código que acompaña al origen queda en la lista completa, sin
+  repetirse en el aviso compacto. Los textos que no siguen el formato canónico
+  se conservan íntegros. El contador adicional reutiliza `Tag` gris; sin flecha
+  aislada ni botón «Ver». La campana de servicio `serviceBell` está centralizada
+  en `design-system/icons.tsx`, con la misma retícula de 24 px y trazo 1.75 del
+  set; es el glifo específico aprobado, sin añadir otra biblioteca. Se comparte
+  entre el aviso y la lista de la campana. El cierre es neutro y
   tiene un área de 44 × 44 px en todos los tamaños, con espacio reservado en el
   contenido. Entra desde arriba
   (`--duration-slow`, `--easing-out`) y sale hacia arriba más rápido
@@ -4739,6 +4751,41 @@ en la insignia `chat-outgoing`, una frase de estado en 16 px semibold, cuatro
 pasos con círculos de 22 px y conector de 2 px (`chat-action` hecho o actual,
 `chat-line` pendiente; etiquetas de una línea), `RouteMap` y los datos «Sale
 de», «Entrega en» y «Reparto». Notas en `chat-muted`.
+
+### Calendario de reservas (2026-12-07)
+
+Reservas usa el calendario como única vista, sin lista ni pestañas para cambiar
+de listado (refinado aprobado el 2026-12-07). Inicia en Mes.
+El calendario extiende la composición de Dinely con navegación anterior/siguiente,
+«Hoy», fecha directa y vistas Día, Semana y Mes. Semana empieza en lunes y
+ordena las reservas por hora real; Mes muestra seis semanas, hasta dos reservas
+por celda y «+N más» para abrir ese día completo. Seleccionar una fecha muestra
+su agenda sin otra consulta. Si la fecha está vacía, es hoy o futura y el usuario
+tiene `reservations.manage`, abre directamente «Nueva reserva» con ese día;
+las celdas horarias vacías de Semana también proponen la hora. Un día pasado o
+sin permiso solo permite consultar. En móvil la semana usa una agenda por día y el mes
+mantiene fechas de al menos 44 px con cantidades y agenda del día seleccionado.
+
+Cada reserva abre `ReservationDetailDialog` y conserva sus acciones autorizadas.
+Cliente, intervalo horario, personas y mesa identifican el registro; `Status`
+reutiliza `reservationStatus`, sin colores nuevos ni códigos internos. `Tag`
+gris muestra cantidades. Cabecera `primary-50`, período en 20 px/700, encabezados
+`cloud-100`, fechas oscuras en 16 px/700, filetes `line-strong` y hora en tinte
+naranja con icono de reloj. Los eventos son blancos sobre `cloud-25`; los estados
+conservan su única píldora suave. Los espacios vacíos muestran «Reservar»/«+» y
+un control accesible de al menos 44 px. Skeleton y error con reintento son explícitos.
+
+Edición de datos: `canEdit` del backend, permiso de gestión y comienzo futuro;
+solo Pendiente/Confirmada. Al llegar la hora original o en otro estado, muestra
+el detalle con «Datos de solo lectura» y sin Editar. La regla de datos no sustituye
+las transiciones operativas de llegada ni la gestión autorizada de garantías.
+El formulario y el envío usan la zona del local, incluso desde otro huso horario.
+
+Una consulta carga todas las reservas que se cruzan con el período, también
+las que atraviesan medianoche; no se recortan a las 100 de una página. Fechas y
+horas pertenecen al local. La consulta comparte `meta.live: ["reservations"]`,
+respaldo de 30 s y agrupación de avisos de 1 s; su clave incluye empresa/local.
+Las mesas se cargan solo al abrir el formulario o «Ubicar en mesa».
 
 ### Tarjeta de reserva en el chat web (2026-12-06)
 

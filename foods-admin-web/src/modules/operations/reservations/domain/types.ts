@@ -8,6 +8,8 @@ export type ReservationDepositStatus="none"|"pending"|"paid"|"applied"|"retained
 /** Qué hacer con la garantía cobrada al cancelar la reserva. */
 export type ReservationDepositDecision="refund"|"retain";
 export type Reservation={
+  /** Permiso de edición por estado/horario del backend; además exige reservations.manage. */
+  canEdit?:boolean;
   id:string;customerId?:string|null;customerName:string;customerPhone:string;startsAt:string;guests:number;durationMinutes:number;
   /** Minutos que se espera al cliente después de la hora; vencidos, pasa sola a «No asistió». */
   toleranceMinutes:number;
