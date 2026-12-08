@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const root=process.cwd(),out=resolve(root,'.cache/itemized-payments');mkdirSync(out,{recursive:true});
 const bundle=await build({bundle:true,write:false,outfile:'preview.js',platform:'browser',jsx:'automatic',alias:{'@':resolve(root,'src')},define:{'process.env.NODE_ENV':'"production"','process.env':'{}'},stdin:{loader:'tsx',resolveDir:root,contents:`
 import React from 'react';import {createRoot} from 'react-dom/client';
+import './src/modules/operations/pos/presentation/pos.css';
 import {QueryClient,QueryClientProvider,useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {PaymentForm} from './src/modules/operations/pos/presentation/pos-dialogs';
 import {createPayment} from './src/modules/operations/pos/infrastructure/pos-api';
@@ -43,7 +44,7 @@ const script=bundle.outputFiles.find(file=>file.path.endsWith('.js')).text;
 const css=readdirSync(resolve(root,'.next/static/css')).filter(name=>name.endsWith('.css')).map(name=>readFileSync(resolve(root,'.next/static/css',name),'utf8')).join('\n')+'\n'+bundle.outputFiles.find(file=>file.path.endsWith('.css')).text;
 let payments=[],calls=[];
 const products=[{orderItemId:'rice',name:'Arroz con pollo',qty:'1.00',unitPrice:'20.00'},{orderItemId:'drink',name:'Chicha morada',qty:'1.00',unitPrice:'5.00'},{orderItemId:'chaufa',name:'Arroz chaufa',qty:'1.00',unitPrice:'22.00'},{orderItemId:'soda',name:'Inka Cola',qty:'1.00',unitPrice:'4.00'}];
-const detail=()=>{const paid=payments.reduce((sum,p)=>sum+Number(p.amount),0);return {order:{id:'order',code:'PED-0042',channel:'salon',status:'entregado',customerName:'',tableName:'Mesa 2',total:'51.00',createdAt:'2026-12-07T15:00:00Z'},paidAmount:paid.toFixed(2),remainingAmount:(51-paid).toFixed(2),paymentStatus:paid>=51?'paid':paid>0?'partial':'pending',payments,hasItemPayments:payments.length>0,payableItems:products.map(item=>({...item,remainingQty:(Number(item.qty)-payments.flatMap(p=>p.items).filter(p=>p.orderItemId===item.orderItemId).reduce((sum,p)=>sum+Number(p.qty),0)).toFixed(2)}))}};
+const detail=()=>{const total=products.reduce((sum,item)=>sum+Number(item.qty)*Number(item.unitPrice),0),paid=payments.reduce((sum,p)=>sum+Number(p.amount),0);return {order:{id:'order',code:'PED-0042',channel:'salon',status:'entregado',customerName:'',tableName:'Mesa 2',total:total.toFixed(2),createdAt:'2026-12-07T15:00:00Z'},paidAmount:paid.toFixed(2),remainingAmount:(total-paid).toFixed(2),paymentStatus:paid>=total?'paid':paid>0?'partial':'pending',payments,hasItemPayments:payments.length>0,payableItems:products.map(item=>({...item,remainingQty:(Number(item.qty)-payments.flatMap(p=>p.items).filter(p=>p.orderItemId===item.orderItemId).reduce((sum,p)=>sum+Number(p.qty),0)).toFixed(2)}))}};
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname.startsWith('/api/admin/')){
@@ -70,7 +71,7 @@ const require=createRequire(import.meta.url),{chromium}=require(process.env.FOOD
 try{
  browser=await chromium.launch({headless:true,executablePath:process.env.FOODS_BROWSER_PATH});
  for(const width of [1440,390]){
-  payments=[];calls=[];
+  payments=[];calls=[];products[0].qty='1.00';
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));await page.goto(`http://127.0.0.1:${server.address().port}`);
   const scope=page.getByRole('combobox',{name:/Qué desea pagar/});await scope.waitFor().catch(async error=>{console.log(JSON.stringify({width,errors,calls,body:await page.locator('body').innerText()}));await page.screenshot({path:resolve(out,'failure-'+width+'.png'),fullPage:true});throw error});assert.equal(calls.length,4);
@@ -78,13 +79,14 @@ try{
   await scope.selectOption('items');assert.equal(await page.getByRole('button',{name:'Cobrar',exact:true}).isDisabled(),true);
   await page.getByRole('checkbox',{name:/Arroz con pollo/}).check();await page.getByRole('checkbox',{name:/Chicha morada/}).check();
   assert.match(await page.locator('.pos-checkout-due strong').innerText(),/25\.00/);assert.equal(calls.length,4,'selecting products issued a request');if(width===390){assert.ok(await page.locator('.pos-item-balance').isVisible());assert.match(await page.locator('.pos-item-balance').innerText(),/26\.00/);}
-  await page.getByLabel('Cantidad a pagar de Arroz con pollo',{exact:true}).fill('2');assert.equal(await page.getByRole('button',{name:'Cobrar',exact:true}).isDisabled(),true);
-  await page.getByLabel('Cantidad a pagar de Arroz con pollo',{exact:true}).fill('1');
+  const fixed=page.getByRole('group',{name:'Cantidad a pagar de Arroz con pollo',exact:true});assert.equal(await fixed.locator('output').innerText(),'1');assert.equal(await fixed.getByRole('button',{name:/Disminuir/}).isDisabled(),true);assert.equal(await fixed.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
+  assert.equal(await page.getByText('Revisa las cantidades: no pueden superar lo pendiente.',{exact:true}).count(),0);
+  assert.equal(await page.getByText('Selecciona los productos y las cantidades que paga esta persona.',{exact:true}).count(),0);
   await page.locator('.pos-method').filter({hasText:'Tarjeta'}).click();await page.getByRole('tab',{name:'Boleta',exact:true}).click();
   await page.locator('.modal-body').evaluate(el=>el.scrollTop=0);await page.locator('.pos-checkout-main').evaluate(el=>el.scrollTop=0);
   await page.screenshot({path:resolve(out,'checkout-'+width+'.png'),fullPage:true});
-  const metrics=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,quantityHeight:document.querySelector('.pos-item-choice input[type=number]').getBoundingClientRect().height}));
-  assert.equal(metrics.overflow,false);assert.ok(metrics.quantityHeight>=44);
+  const metrics=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,quantityHeight:document.querySelector('.pos-item-quantity').getBoundingClientRect().height,aligned:[...document.querySelectorAll('.pos-item-choice')].every(row=>{const check=row.querySelector('.pos-item-checkbox').getBoundingClientRect(),qty=row.querySelector('.pos-item-quantity').getBoundingClientRect();return Math.abs(check.y+check.height/2-qty.y-qty.height/2)<1})}));
+  assert.equal(metrics.overflow,false);assert.ok(metrics.quantityHeight>=44);assert.equal(metrics.aligned,true);
   await page.getByRole('button',{name:'Cobrar',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.pos-checkout-due strong')?.textContent?.includes('26.00'));
   assert.equal(payments.length,1);assert.equal(payments[0].items.length,2);assert.equal(payments[0].fiscalDocument.number,'B001-1');
@@ -95,6 +97,21 @@ try{
   await page.getByRole('button',{name:'Cobrar',exact:true}).click();await page.getByText('Cuenta pagada',{exact:true}).waitFor();
   assert.equal(payments.length,2);assert.equal(payments[1].amount,'26.00');assert.deepEqual(payments[1].items.map(item=>item.name),['Arroz chaufa','Inka Cola']);assert.equal(payments[1].fiscalDocument.number,'B001-2');
   assert.equal(calls.filter(call=>call.method==='POST').length,2);assert.equal(calls.filter(call=>call.path==='/api/admin/pos/orders/order').length,3);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({width,...metrics,initialReads:4,selectionReads:0,charges:2,detailReads:3,documents:['B001-1','B001-2']}));await context.close();
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({width,...metrics,initialReads:4,selectionReads:0,charges:2,detailReads:3,documents:['B001-1','B001-2']}));
+  // With two identical units, select one, increase only to two, and leave one for the next person.
+  payments=[];calls=[];products[0].qty='2.00';await page.reload();await scope.waitFor();await scope.selectOption('items');
+  const counter=page.getByRole('group',{name:'Cantidad a pagar de Arroz con pollo',exact:true});
+  assert.equal(await counter.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
+  await page.getByRole('checkbox',{name:/Arroz con pollo/}).check();
+  assert.equal(await counter.locator('output').innerText(),'1');assert.equal(await counter.getByRole('button',{name:/Disminuir/}).isDisabled(),true);
+  await counter.getByRole('button',{name:/Aumentar/}).click();assert.equal(await counter.locator('output').innerText(),'2');assert.equal(await counter.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
+  await counter.getByRole('button',{name:/Disminuir/}).click();assert.equal(await counter.locator('output').innerText(),'1');assert.equal(calls.length,4);
+  await page.locator('.modal-body').evaluate(el=>el.scrollTop=0);await page.locator('.pos-checkout-main').evaluate(el=>el.scrollTop=0);
+  await page.screenshot({path:resolve(out,'multiple-'+width+'.png'),fullPage:true});
+  await page.locator('.pos-method').filter({hasText:'Tarjeta'}).click();await page.getByRole('button',{name:'Cobrar',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.pos-checkout-due strong')?.textContent?.includes('51.00'));await scope.selectOption('items');
+  const remaining=page.getByRole('group',{name:'Cantidad a pagar de Arroz con pollo',exact:true});assert.equal(await remaining.locator('output').innerText(),'1');assert.equal(await remaining.getByRole('button',{name:/Disminuir/}).isDisabled(),true);assert.equal(await remaining.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
+  assert.equal(payments.length,1);assert.equal(payments[0].items[0].qty,'1');assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({width,singleUnitLocked:true,multipleMin:1,multipleMax:2,remainingUnitLocked:true}));await context.close();
  }
 }finally{await browser?.close();await new Promise(done=>server.close(done));}

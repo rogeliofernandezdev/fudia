@@ -4820,10 +4820,20 @@ La tarjeta Tu reserva reutiliza el marco blanco redondeado de Tu pedido, los tok
 
 El formulario de Caja incorpora el selector compartido «Qué desea pagar» con
 «Toda la cuenta» (o «Todo el saldo pendiente») y «Solo algunos productos».
-La selección muestra nombre, precio, cantidad pendiente, casilla y campo de
-cantidad de al menos 44 px. Las líneas cobradas llevan `Status` verde «Pagado»
-y no se pueden elegir. Usa superficies y controles Dinely existentes.
-El visor mantiene el total de este cobro y el saldo que quedará pendiente.
+La selección usa una lista compacta con cabecera única «Producto / Cantidad»,
+casillas circulares con check de selección múltiple, área táctil de 44 px y
+columnas alineadas; las filas reducen el espacio vertical sin achicar los controles.
+Todas las líneas pendientes usan `NumberStepper` con `appearance="soft"`, igual
+que en comanda: cápsula blanca, sin divisores y botón «+» negro, sin sobrescribir
+su geometría compartida. Si queda una unidad, muestra «− 1 +» con ambos botones
+bloqueados; con varias unidades se habilita al seleccionar la fila,
+con mínimo 1 y máximo igual a lo pendiente. Desmarcar excluye el producto sin
+mostrar un cero editable. Se previene el exceso en el control y se omite el
+mensaje inferior de validación/instrucción. Las líneas cobradas llevan `Status`
+verde «Pagado» y no se pueden elegir. Usa componentes y tokens Dinely existentes.
+El contador y su contenedor conservan 44 px de alto. El visor mantiene
+el total de este cobro y destaca el saldo que quedará pendiente en una franja
+neutral de mayor contraste, con el importe en negrita de 16 px, también en móvil.
 Cada cobro por productos permite elegir su propio comprobante con el catálogo
 fiscal del API; ticket y nota se eligen en el visor existente. No se repite un
 indicador de pasos ni se agrega otra confirmación antes de Cobrar.

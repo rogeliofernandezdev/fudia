@@ -97,7 +97,7 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
   const showTip=tipOpen||Boolean(enabled)||Boolean(errors.tipKind||errors.tipValue);
   const result=missing>0?{tone:" short",label:"Falta",value:formatMoney(missing)}:change!==null?{tone:" ready",label:"Vuelto",value:formatMoney(change)}:{tone:"",label:"Vuelto",value:"—"};
   const adjusted=tip>0||pending>0;
-  const facts=[discount>0&&`Garantía ${formatMoney(discount)} de ${formatMoney(Number(order.total))}`,paid>0&&`Pagado ${formatMoney(paid)} de ${formatMoney(Number(order.total))}`,tip>0&&`Incluye propina ${formatMoney(tip)}`,pending>0&&`Queda ${formatMoney(pending)} pendiente`].filter((fact):fact is string=>Boolean(fact));
+  const facts=[discount>0&&`Garantía ${formatMoney(discount)} de ${formatMoney(Number(order.total))}`,paid>0&&`Pagado ${formatMoney(paid)} de ${formatMoney(Number(order.total))}`,tip>0&&`Incluye propina ${formatMoney(tip)}`].filter((fact):fact is string=>Boolean(fact));
   const tones=paymentMethodTones(methods);
   // Each selected group has its own document; amount-only partial payments retain the full-account rule.
   const[fiscal,setFiscal]=useState<FiscalDraft>(()=>({...blankFiscalDraft(fiscalOptions),customerName:order.channel==="salon"?"":order.customerName??""}));
@@ -121,6 +121,7 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
             <span>{byItems?"Total de este cobro":adjusted?"Total a cobrar":"Saldo a cobrar"}</span>
             <strong>{formatMoney(adjusted?collected:remaining)}</strong>
             {facts.map(fact=><small key={fact}>{fact}</small>)}
+            {pending>0&&<p className={"pos-checkout-pending"+(byItems?" pos-checkout-pending-items":"")}>Queda <b>{formatMoney(pending)}</b> pendiente</p>}
           </div>
           {selected?.affectsCash&&!covered&&<p className={"pos-checkout-row pos-checkout-result"+result.tone} role="status" aria-live="polite"><span>{result.label}</span><strong>{result.value}</strong></p>}
           {shiftOptions.length<=1&&<p className="pos-checkout-row pos-checkout-shift"><span>Caja</span><b><span>{shiftName}</span></b></p>}
@@ -138,7 +139,7 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
           {shiftOptions.length>1&&<FormField label="Caja para este cobro"><Select value={selectedShiftId} disabled={busy} onChange={event=>selectShift?.(event.target.value)} required><option value="">Selecciona una caja abierta</option>{shiftOptions.map(option=><option key={option.id} value={option.id}>{option.cashRegisterName} · {option.openedByName}</option>)}</Select></FormField>}
           {(payableItems.length>0||itemPaymentIssue)&&<div className="pos-item-selection">
             <FormField label="Qué desea pagar" help={itemPaymentIssue}><Select value={byItems?"items":"balance"} onChange={event=>chooseProducts(event.target.value==="items")} disabled={busy}><option value="balance">{paid>0?"Todo el saldo pendiente":"Toda la cuenta"}</option><option value="items" disabled={Boolean(itemPaymentIssue)||!payableItems.some(item=>Number(item.remainingQty)>0)}>Solo algunos productos</option></Select></FormField>
-            {byItems&&<><p className="pos-item-balance">Saldo que quedará pendiente: {formatMoney(Math.max(0,accountRemaining-(Number(amount)||0)))}</p><PaymentItemsPicker items={payableItems} quantities={quantities} onChange={selectProducts} busy={busy} formatMoney={formatMoney}/><p className={selection.error?"field-error":"pos-tip-help"}>{selection.error||"Selecciona los productos y las cantidades que paga esta persona."}</p></>}
+            {byItems&&<><p className="pos-checkout-pending pos-item-balance">Queda <b>{formatMoney(Math.max(0,accountRemaining-(Number(amount)||0)))}</b> pendiente</p><PaymentItemsPicker items={payableItems} quantities={quantities} onChange={selectProducts} busy={busy} formatMoney={formatMoney}/></>}
           </div>}
           {!covered&&<><div className="pos-checkout-group">
           <p className="pos-checkout-label" aria-hidden="true">Medio de pago</p>

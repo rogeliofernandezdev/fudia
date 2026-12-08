@@ -1,18 +1,28 @@
 "use client";
-import {FormField,Input,Status} from "@/design-system";
+import {Icon,NumberStepper,Status} from "@/design-system";
 import type {PayableItem} from "../domain/types";
 import "./payment-items-picker.css";
 
 export function PaymentItemsPicker({items,quantities,onChange,busy,formatMoney}:{items:PayableItem[];quantities:Record<string,string>;onChange:(next:Record<string,string>)=>void;busy:boolean;formatMoney:(value:number)=>string}){
  return <fieldset className="pos-item-picker" disabled={busy}>
   <legend className="sr-only">Productos de este cobro</legend>
-  {items.map(item=>{
-   const left=Number(item.remainingQty),value=quantities[item.orderItemId]??"0",selected=Number(value)>0;
-   const set=(qty:string)=>onChange({...quantities,[item.orderItemId]:qty});
-   return <div key={item.orderItemId} className="pos-item-choice" data-selected={selected} data-paid={left<=0}>
-    <label className="pos-item-check"><input type="checkbox" checked={selected} disabled={left<=0} onChange={event=>set(event.target.checked?String(Math.min(1,left)):"0")}/><span><b>{item.name}</b><small>{formatMoney(Number(item.unitPrice))} c/u{left>0?` · ${left} sin pagar`:""}</small></span></label>
-    {left>0?<FormField label="Cantidad" icon={false}><Input type="number" inputMode="decimal" min="0" max={item.remainingQty} step="0.01" value={value} aria-label={`Cantidad a pagar de ${item.name}`} onChange={event=>set(event.target.value)}/></FormField>:<Status tone="green">Pagado</Status>}
-   </div>;
-  })}
+  <div className="pos-item-table">
+   <div className="pos-item-head" aria-hidden="true"><span>Producto</span><span>Cantidad</span></div>
+   {items.map(item=>{
+    const left=Number(item.remainingQty),minimum=Math.min(1,left),stored=Number(quantities[item.orderItemId]??"0");
+    const selected=left>0&&stored>0,qty=selected?Math.max(minimum,Math.min(left,stored)):minimum;
+    const set=(value:number)=>onChange({...quantities,[item.orderItemId]:String(value)});
+    const label=`Cantidad a pagar de ${item.name}`;
+    return <div key={item.orderItemId} className="pos-item-choice" data-selected={selected} data-paid={left<=0}>
+     <label className="pos-item-check">
+      <span className="pos-item-checkbox"><input type="checkbox" checked={selected} disabled={left<=0||busy} aria-label={`Seleccionar ${item.name}`} onChange={event=>set(event.target.checked?minimum:0)}/><span className="pos-item-mark" aria-hidden="true"><Icon name="check" size={14}/></span></span>
+      <span className="pos-item-copy"><b>{item.name}</b><small>{formatMoney(Number(item.unitPrice))} c/u{left>1?` · ${left} pendientes`:""}</small></span>
+     </label>
+     <div className="pos-item-quantity">
+      {left<=0?<Status tone="green">Pagado</Status>:<NumberStepper appearance="soft" label={label} value={qty} min={minimum} max={left} disabled={left<=1||!selected||busy} onChange={value=>set(Math.max(minimum,Math.min(left,value)))}/>}
+     </div>
+    </div>;
+   })}
+  </div>
  </fieldset>;
 }
