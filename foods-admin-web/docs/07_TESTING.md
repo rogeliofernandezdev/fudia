@@ -79,7 +79,18 @@ entorno habitual. Esta suite es independiente de `npm test`.
 apertura bloqueada (también ante un clic obsoleto), conteo libre correcto,
 comanda habilitada al ubicar al cliente con su nombre precargado y conservación
 del acceso al detalle de una cuenta existente. El tablero escucha también el
-tema `reservations` y se refresca tras cambios de asistencia.
+tema `reservations` y se refresca tras cambios de asistencia. Incluye carga
+sin caché con offsets PostgreSQL positivos/negativos, fracciones de segundo,
+tolerancia cero, cruce de medianoche y fecha inválida: comprueba la hora límite
+con el cálculo y formateador reales y que las demás mesas sigan disponibles.
+
+`node tests/helpers/salon-date-preview.mjs` verifica el tablero real con HTTP
+aislado: tres pestañas con el mismo contexto de usuario y un segundo contexto
+de navegador, a 1440/390 px y en zonas Lima/Tokio. Comprueba ausencia de errores
+JavaScript y desborde, reserva bloqueada, mesa libre disponible y una sola lectura
+del plano y un canal SSE por pestaña, sin duplicar la carga al conectar.
+También recarga con fecha inválida. Usa sesión y datos de prueba, sin autenticar
+contra el servicio desplegado ni acceder a la base del restaurante.
 
 ## Pagos detectados
 

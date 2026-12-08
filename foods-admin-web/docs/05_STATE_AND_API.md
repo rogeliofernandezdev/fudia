@@ -24,7 +24,10 @@ El calendario comparte un reloj local por vista: duerme hasta el siguiente inici
 avanza cada segundo solo durante una tolerancia activa, se pausa al ocultar la
 pestaña y se detiene para reservas vencidas, sentadas o terminales. El detalle
 usa el mismo cálculo; no se consulta la red para avanzar el contador. Ambos
-entienden los offsets abreviados de PostgreSQL (`+00`). Salón reutiliza el cálculo.
+entienden los offsets abreviados de PostgreSQL (`+00`). Salón reutiliza el cálculo
+también para la hora límite de llegada, sin pasar la fecha cruda a `Date.parse`.
+Si el límite no es una fecha válida, muestra «—» y conserva la mesa reservada;
+un dato de fecha inválido no interrumpe el resto del tablero.
 
 Informes recibe sus tipos de atención desde `meta.channelOptions` del reporte:
 Salón, Recojo en local y Delivery. Conserva el catálogo de la misma empresa y local

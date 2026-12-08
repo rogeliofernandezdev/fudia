@@ -7,6 +7,14 @@ import ts from "typescript";
 const require=createRequire(import.meta.url);
 const source=readFileSync(new URL("../src/modules/operations/salon/presentation/salon-manager.tsx",import.meta.url),"utf8");
 const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+function loadShared(path){
+ const exports={};
+ const source=readFileSync(new URL(`../src/shared/${path}.ts`,import.meta.url),"utf8");
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,Date,Intl});
+ return exports;
+}
+const regional=loadShared("i18n/regional-format");
+const arrival=loadShared("reservation-arrival");
 function render(tables){
  const exports={},changes=[];
  vm.runInNewContext(code,{exports,Date,Intl,require:name=>{
@@ -15,11 +23,12 @@ function render(tables){
   if(name==="react")return{useState:initial=>[typeof initial==="function"?initial():initial,value=>changes.push(value)],useEffect:()=>{},useCallback:fn=>fn};
   if(name==="react/jsx-runtime")return require(name);
   if(name==="@tanstack/react-query")return{useQueryClient:()=>({invalidateQueries:()=>Promise.resolve()}),useQuery:options=>options.queryKey[0]==="salon-floor"?{data:{items:tables},isLoading:false,isError:false}:{},useMutation:()=>({})};
-  if(name==="@/providers/session-context")return{useSession:()=>({can:()=>true,user:{id:"waiter"}})};
+  if(name==="@/providers/session-context")return{useSession:()=>({can:()=>true,user:{id:"waiter"},location:{country:"PE",timezone:"America/Lima"}})};
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
   if(name==="@/providers")return{useMoney:()=>value=>String(value)};
   if(name.endsWith("/occupation-time"))return{formatTableOccupation:()=>null};
-  if(name.endsWith("/regional-format"))return{formatRegionalDateTime:()=>"13:00"};
+  if(name.endsWith("/regional-format"))return{formatRegionalDateTime:(value,context,options)=>regional.formatRegionalDateTime(value,context,{...options,hourCycle:"h23"})};
+  if(name==="@/shared/reservation-arrival")return arrival;
   if(name.endsWith("/use-order-deep-link"))return{useOrderDeepLink:()=>{}};
   if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name.endsWith("/order-meta"))return{statusMeta:{nuevo:{label:"Sin enviar",tone:"gray"}}};
@@ -34,7 +43,7 @@ const reservation={id:"reservation",customerName:"Rosa Quispe",startsAt:"2026-11
 test("la mesa reservada identifica al cliente, bloquea la apertura y no cuenta como libre",()=>{
  const {tree,changes}=render([table("01",reservation),table("02")]);
  const all=nodes(tree),card=all.find(node=>node?.props?.className==="salon-table occupied awaiting has-guest");
- assert.ok(card);assert.equal(card.props.disabled,true);assert.match(card.props["aria-label"],/reserva de Rosa Quispe, reservada, espera hasta las 13:00/);
+ assert.ok(card);assert.equal(card.props.disabled,true);assert.match(card.props["aria-label"],/reserva de Rosa Quispe, reservada, espera hasta las 13:15/);
  const content=nodes(card);assert.ok(content.includes("Reserva 13:00"),"la cabecera dice la hora de la reserva");assert.ok(content.includes("Reservada"));assert.ok(content.includes("Esperando al cliente"));
  const wait=content.find(node=>node?.props?.startsAt===reservation.startsAt);assert.equal(wait.props.toleranceMinutes,15,"el anillo cuenta la tolerancia configurada");assert.equal(wait.props.customerName,"Rosa Quispe","el nombre va bajo la mesa");
  card.props.onClick();assert.equal(changes.length,0,"una tarjeta obsoleta tampoco abre una comanda reservada");
@@ -55,4 +64,34 @@ test("una mesa atendida vuelve libre y la reserva no oculta el detalle de una cu
  assert.equal(freeCard.props.disabled,false);assert.ok(nodes(freeCard).includes("Libre"));freeCard.props.onClick();assert.ok(free.changes.some(value=>value?.tableId==="01"));
  const active=render([table("02",reservation,{id:"order",code:"PED-1",status:"nuevo",total:"10"})]);
  const card=nodes(active.tree).find(node=>node?.props?.className==="salon-table occupied has-guest");assert.equal(card.props.disabled,false);card.props.onClick();assert.ok(active.changes.includes("order"));
+});
+
+test("Salón carga desde una sesión nueva con offsets PostgreSQL y conserva las demás mesas",()=>{
+ for(const startsAt of ["2026-11-28T18:00:00+00","2026-11-28T13:00:00-05","2026-11-28T23:00:00+05","2026-11-28T18:00:00Z","2026-11-28T13:00:00-05:00"," 2026-11-28T18:00:00.123+00 "]){
+  const {tree}=render([table("01",{...reservation,startsAt}),table("02"),table("03",null,{id:"order",code:"PED-1",status:"nuevo",total:"10"})]);
+  const cards=nodes(tree).filter(node=>node?.type==="button"&&node.props.className?.startsWith("salon-table "));
+  assert.equal(cards.length,3);
+  assert.match(cards[0].props["aria-label"],/espera hasta las 13:15/);
+  assert.ok(nodes(cards[0]).includes("Reserva 13:00"));
+  assert.equal(cards[0].props.disabled,true);
+  assert.equal(cards[1].props.disabled,false);
+  assert.equal(cards[2].props.disabled,false);
+ }
+});
+
+test("la hora límite respeta tolerancia cero y el cruce de medianoche del local",()=>{
+ for(const [startsAt,toleranceMinutes,expected] of [["2026-11-28T18:00:00+00",0,"13:00"],["2026-11-29T04:55:00+00",15,"00:10"]]){
+  const {tree}=render([table("01",{...reservation,startsAt,toleranceMinutes})]);
+  const card=nodes(tree).find(node=>node?.props?.className==="salon-table occupied awaiting has-guest");
+  assert.ok(card.props["aria-label"].endsWith(`espera hasta las ${expected}`));
+ }
+});
+
+test("una fecha inválida no rompe Salón ni libera la mesa reservada",()=>{
+ for(const startsAt of ["","invalida"]){
+  const {tree}=render([table("01",{...reservation,startsAt}),table("02")]);
+  const card=nodes(tree).find(node=>node?.props?.className==="salon-table occupied awaiting has-guest");
+  assert.equal(card.props.disabled,true);
+  assert.match(card.props["aria-label"],/espera hasta las —/);
+ }
 });

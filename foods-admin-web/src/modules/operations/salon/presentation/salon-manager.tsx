@@ -5,6 +5,7 @@ import "../../styles/salon-comanda.css";
 import "../../styles/salon.css";
 import {useState,useCallback,useEffect} from "react";
 import {formatTableOccupation} from "../domain/occupation-time";
+import {reservationArrival} from "@/shared/reservation-arrival";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {ReservationWait} from "./reservation-wait";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
@@ -235,7 +236,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             const viaQR=o?.channel==="whatsapp";
             const seats=`${t.seats} ${t.seats===1?"persona":"personas"}`;
             const tableCaption=!o?seats:viaQR?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>;
-            const arrivalLimit=awaiting&&reservation?reservationTime(new Date(Date.parse(reservation.startsAt)+reservation.toleranceMinutes*60000).toISOString()):"";
+            const arrival=awaiting&&reservation?reservationArrival(reservation.startsAt,reservation.toleranceMinutes,clock):null;
+            const arrivalLimit=arrival&&Number.isFinite(arrival.deadlineMs)?reservationTime(new Date(arrival.deadlineMs).toISOString()):"—";
             return(
               <button
                 key={t.id}
