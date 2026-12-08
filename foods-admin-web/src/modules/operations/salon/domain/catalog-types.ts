@@ -1,6 +1,8 @@
 export type CatalogProduct={id:string;name:string;description?:string;allergens?:string[];price:string;categoryId:string|null;imageUrl:string|null;availabilityStatus?:"available"|"low"|"sold_out"|"unavailable";remaining?:number|null;
  /** El plato pide opciones al tomarlo (término, acompañamiento, adicionales). */
- hasModifiers?:boolean};
+ hasModifiers?:boolean;
+ /** Destino de atención del producto (cocina, barra o entrega directa). */
+ serviceDestination?:"kitchen"|"bar"|"direct"};
 /** Opción elegida de un plato simple; el recargo se suma al precio del plato. */
 export type ModifierSelection={groupId:string;groupName:string;optionId:string;name:string;surcharge:number};
 export type ProductModifierOption={id:string;name:string;surcharge:string};

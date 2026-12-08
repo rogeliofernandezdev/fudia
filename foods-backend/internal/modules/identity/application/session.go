@@ -140,6 +140,22 @@ func (s *Service) Authorize(ctx context.Context, scope requestscope.Scope, permi
 	return nil
 }
 
+// AuthorizeAny autoriza si el usuario cuenta con al menos uno de los permisos indicados.
+func (s *Service) AuthorizeAny(ctx context.Context, scope requestscope.Scope, permissions ...string) error {
+	if len(permissions) == 0 {
+		return nil
+	}
+	var lastErr error
+	for _, permission := range permissions {
+		err := s.Authorize(ctx, scope, permission)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+	}
+	return lastErr
+}
+
 // AuthorizeLocation exige el permiso también en el local objetivo cuando la ruta
 // actúa sobre otro local de la empresa: tenerlo en el local de la sesión no basta.
 // El administrador de empresa lo tiene en todos sus locales.

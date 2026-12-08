@@ -1526,6 +1526,31 @@ paths:
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AllergenInput" } } } }
       responses: { "201": { description: Alérgeno creado, content: { application/json: { schema: { $ref: "#/components/schemas/Allergen" } } } }, "400": { $ref: "#/components/responses/BadRequest" }, "401": { $ref: "#/components/responses/Unauthorized" }, "403": { $ref: "#/components/responses/Forbidden" }, "409": { description: Ya existe un alérgeno con ese nombre (allergen_conflict) }, "503": { description: No se pudo registrar el alérgeno } }
+  /v1/admin/note-shortcuts:
+    get:
+      operationId: listNoteShortcuts
+      summary: Lista los atajos rápidos de nota de la organización y sus opciones de destino
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { in: query, name: activeOnly, schema: { type: boolean, default: false } }
+      responses: { "200": { description: Atajos de nota de la organización }, "401": { $ref: "#/components/responses/Unauthorized" }, "403": { $ref: "#/components/responses/Forbidden" } }
+    post:
+      operationId: createNoteShortcut
+      summary: Registra un atajo rápido de nota para las comandas de la organización
+      security: [{ sessionCookie: [] }]
+      responses: { "201": { description: Atajo creado }, "400": { $ref: "#/components/responses/BadRequest" }, "401": { $ref: "#/components/responses/Unauthorized" }, "403": { $ref: "#/components/responses/Forbidden" }, "409": { description: Ya existe un atajo con ese texto o se alcanzó el límite } }
+  /v1/admin/note-shortcuts/{id}:
+    parameters: [{ $ref: "#/components/parameters/EntityId" }]
+    patch:
+      operationId: updateNoteShortcut
+      summary: Actualiza el texto, destino, orden o estado de un atajo de nota
+      security: [{ sessionCookie: [] }]
+      responses: { "200": { description: Atajo actualizado }, "400": { $ref: "#/components/responses/BadRequest" }, "401": { $ref: "#/components/responses/Unauthorized" }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: No encontrado }, "409": { description: Duplicado } }
+    delete:
+      operationId: deleteNoteShortcut
+      summary: Elimina un atajo rápido de nota de la organización
+      security: [{ sessionCookie: [] }]
+      responses: { "204": { description: Atajo eliminado }, "401": { $ref: "#/components/responses/Unauthorized" }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: No encontrado } }
   /v1/admin/categories:
     get:
       operationId: listCategories

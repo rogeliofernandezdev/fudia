@@ -139,6 +139,20 @@ func (h *Handler) RequirePermission(permission string, next http.Handler) http.H
 	})
 }
 
+func (h *Handler) RequireAnyPermission(permissions []string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s, ok := shared.Scope(w, r)
+		if !ok {
+			return
+		}
+		if err := h.service.AuthorizeAny(r.Context(), s, permissions...); err != nil {
+			shared.WriteError(w, err)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // RequireLocationPermission exige el permiso en el local de la sesión y en el
 // local que nombra la ruta (path value `param`). Así una acción sobre otro local
 // de la empresa no se autoriza solo con el permiso del local actual.

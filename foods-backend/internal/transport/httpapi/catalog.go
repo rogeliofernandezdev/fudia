@@ -19,6 +19,18 @@ func (a *API) listAllergens(w http.ResponseWriter, r *http.Request) {
 func (a *API) createAllergen(w http.ResponseWriter, r *http.Request) {
 	a.handlers.MenuCatalog.CreateAllergen(w, r)
 }
+func (a *API) listNoteShortcuts(w http.ResponseWriter, r *http.Request) {
+	a.handlers.MenuCatalog.ListNoteShortcuts(w, r)
+}
+func (a *API) createNoteShortcut(w http.ResponseWriter, r *http.Request) {
+	a.handlers.MenuCatalog.CreateNoteShortcut(w, r)
+}
+func (a *API) updateNoteShortcut(w http.ResponseWriter, r *http.Request) {
+	a.handlers.MenuCatalog.UpdateNoteShortcut(w, r)
+}
+func (a *API) deleteNoteShortcut(w http.ResponseWriter, r *http.Request) {
+	a.handlers.MenuCatalog.DeleteNoteShortcut(w, r)
+}
 func (a *API) uploadProductImage(w http.ResponseWriter, r *http.Request) {
 	a.handlers.MenuCatalog.UploadProductImage(w, r)
 }
@@ -74,6 +86,10 @@ type MenuCatalogHandler interface {
 	GetProduct(http.ResponseWriter, *http.Request)
 	ListAllergens(http.ResponseWriter, *http.Request)
 	CreateAllergen(http.ResponseWriter, *http.Request)
+	ListNoteShortcuts(http.ResponseWriter, *http.Request)
+	CreateNoteShortcut(http.ResponseWriter, *http.Request)
+	UpdateNoteShortcut(http.ResponseWriter, *http.Request)
+	DeleteNoteShortcut(http.ResponseWriter, *http.Request)
 	UploadProductImage(http.ResponseWriter, *http.Request)
 	CreateCategory(http.ResponseWriter, *http.Request)
 	UpdateCategory(http.ResponseWriter, *http.Request)

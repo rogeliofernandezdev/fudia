@@ -66,6 +66,8 @@ function hooksMount(file,props,overrides={}){
   if(name.endsWith("manual-order-schema"))return schema;
   if(name==="../domain/draft-availability")return compile("orders/domain/draft-availability.ts");
   if(name.endsWith("comanda-catalog"))return{ComandaCatalog:"ComandaCatalog",ComboConfigurator:"ComboConfigurator"};
+  if(name==="./comanda-note-shortcuts")return{ComandaNoteShortcuts:"ComandaNoteShortcuts"};
+  if(name==="@/modules/menu")return{listNoteShortcuts:async()=>({items:[],scopeOptions:[]}),createNoteShortcut:async()=>({id:"ns1",label:"Sin ají",scope:"kitchen",sortOrder:0,active:true})};
   if(name==="./comanda-view")return{ComandaView:"ComandaView"};
   if(name==="./order-meta")return{channelIcons:{delivery:"truck",recojo:"box",mostrador:"store"},channelTone:()=>"primary"};
   return require(name);

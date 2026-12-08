@@ -20,6 +20,8 @@ export type LineDraft={
  modifiers?:ModifierSelection[];
  /** Imagen de presentación del catálogo; no forma parte del payload del pedido. */
  imageUrl?:string|null;
+ /** Destino de atención del producto para priorizar atajos de nota en la comanda. */
+ serviceDestination?:"kitchen"|"bar"|"direct";
 };
 export type Draft={
  channel:string;customerName:string;customerPhone:string;address:string;reference:string;tableId:string;notes:string;

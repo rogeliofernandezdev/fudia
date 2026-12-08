@@ -139,6 +139,7 @@ type IdentityHandler interface {
 	Logout(http.ResponseWriter, *http.Request)
 	Auth(http.Handler) http.Handler
 	RequirePermission(string, http.Handler) http.Handler
+	RequireAnyPermission([]string, http.Handler) http.Handler
 	// RequireLocationPermission also demands the permission in the local named by the path value.
 	RequireLocationPermission(string, string, http.Handler) http.Handler
 }
@@ -159,6 +160,9 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) { a.handlers.Identi
 func (a *API) auth(next http.Handler) http.Handler           { return a.handlers.Identity.Auth(next) }
 func (a *API) requirePermission(permission string, next http.Handler) http.Handler {
 	return a.handlers.Identity.RequirePermission(permission, next)
+}
+func (a *API) requireAnyPermission(permissions []string, next http.Handler) http.Handler {
+	return a.handlers.Identity.RequireAnyPermission(permissions, next)
 }
 func (a *API) listCustomers(w http.ResponseWriter, r *http.Request) { a.handlers.Customers.List(w, r) }
 func (a *API) getCustomer(w http.ResponseWriter, r *http.Request)   { a.handlers.Customers.Get(w, r) }

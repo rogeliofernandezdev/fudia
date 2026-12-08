@@ -31,6 +31,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 		       EXISTS (SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=p.organization_id),
 		       COALESCE(sb.quantity,0)::float8,ii.unit,COALESCE(ii.minimum_stock,0)::float8,
 		       EXISTS (SELECT 1 FROM product_modifier_groups pmg WHERE pmg.product_id=p.id AND pmg.organization_id=p.organization_id),
+		       COALESCE(p.service_destination,'kitchen'),
 		       EXISTS (SELECT 1 FROM product_recipes pr WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'),
 		       COALESCE((SELECT sum(kb.remaining_portions) FROM kitchen_batches kb WHERE kb.organization_id=p.organization_id AND kb.location_id=$2 AND kb.product_id=p.id AND kb.status='open'),0)::int
 		FROM products p
@@ -57,7 +58,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 	for rows.Next() {
 		var raw domain.AvailabilitySnapshot
 		item := &raw.Item
-		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &raw.BatchMode, &raw.BatchRemaining); err != nil {
+		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &item.ServiceDestination, &raw.BatchMode, &raw.BatchRemaining); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, raw)

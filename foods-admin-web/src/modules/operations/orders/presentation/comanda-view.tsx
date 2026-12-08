@@ -9,8 +9,10 @@ import {useQuery} from "@tanstack/react-query";
 import {lineAvailability,productUsage} from "../domain/draft-availability";
 import type {ComboDetail} from "../../salon/domain/catalog-types";
 import {listOrderComboDetails,listSelectedProductAvailability} from "../../salon/infrastructure/catalog-api";
+import {createNoteShortcut,listNoteShortcuts,type NoteShortcut,type NoteShortcutScope} from "@/modules/menu";
 import {useFeedback} from "@/providers/feedback-provider";
 import {CatalogProduct,ComboConfigurator,ComboSelection,ConfiguredCombo,ConfiguredProduct,ComandaCatalog,ModifierSelection,ProductOptionsConfigurator} from "../../salon/presentation/comanda-catalog";
+import {ComandaNoteShortcuts} from "./comanda-note-shortcuts";
 import type {Draft,FloorTable,LineDraft} from "../../salon/domain/types";
 import type {IconName} from "@/design-system/icons";
 
@@ -27,7 +29,8 @@ const sameDraft=(a:Draft,b:Draft)=>JSON.stringify([a.lines,a.notes,a.customerNam
  */
 export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel="Salón",onBack,onResponseClose}:{initial:Draft;mode:"create"|"edit"|"append";allTables:FloorTable[];busy:boolean;close:(draft:Draft)=>void;save:(v:Draft,sendToKitchen:boolean)=>void|Promise<void>;notify:(n:{tone:"danger"|"success";title:string;message:string})=>void;channelLabel?:string;onBack?:(draft:Draft)=>void;onResponseClose?:()=>void}){
   const money=useMoney();
-  const {location}=useSession();
+  const {location,organization,can}=useSession();
+  const canCreateShortcut=Boolean(can?.("orders.manage")||can?.("menu.manage"));
   const adding=mode==="append";
   const editing=mode!=="create";
   const salon=initial.channel==="salon";
@@ -77,6 +80,9 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   });
   const selectedComboIds=Array.from(new Set(v.lines.filter(line=>line.itemType==="combo").map(line=>line.productId))).sort();
   const selectedCombos=useQuery({queryKey:["order-selected-combos",location?.id,selectedComboIds],queryFn:()=>listOrderComboDetails(selectedComboIds),enabled:selectedComboIds.length>0,meta:{live:["availability","catalog","orders"],poll:10000},refetchIntervalInBackground:false,refetchOnWindowFocus:"always",staleTime:0});
+  const noteShortcuts=useQuery({queryKey:["note-shortcuts",organization?.id,"active"],queryFn:()=>listNoteShortcuts({activeOnly:true}),staleTime:60000,meta:{live:["catalog"]}});
+  const shortcutItems=(noteShortcuts.data?.items??[]).filter((item):item is NoteShortcut=>Boolean(item&&typeof item.label==="string"));
+  const handleCreateShortcut=async(input:{label:string;scope:NoteShortcutScope})=>{const created=await createNoteShortcut(input);void noteShortcuts.refetch();return created};
   useEffect(()=>{if(selectedCombos.data)recordComboAvailability(selectedCombos.data)},[selectedCombos.data,selectedCombos.dataUpdatedAt,recordComboAvailability]);
   const stockFor=(line:LineDraft,lines:LineDraft[],details=comboAvailabilityRef.current)=>lineAvailability(line,lines,initial.lines,availabilityRef.current,details);
   useEffect(()=>{if(selectedAvailability.data)recordAvailability(selectedAvailability.data.items)},[selectedAvailability.data,selectedAvailability.dataUpdatedAt,recordAvailability]);
@@ -111,7 +117,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
       if(limit!==undefined&&selected+1>limit)return prev;
       const i=prev.lines.findIndex(l=>l.itemType==="product"&&l.productId===p.id);
       if(i>=0)return{...prev,lines:prev.lines.map((l,n)=>n===i?{...l,qty:l.qty+1}:l)};
-      return{...prev,lines:[...prev.lines,{lineKey:p.id,itemType:"product",productId:p.id,name:p.name,qty:1,unitPrice:Number(p.price)||0,note:"",selections:[],imageUrl:p.imageUrl}]};
+      return{...prev,lines:[...prev.lines,{lineKey:p.id,itemType:"product",productId:p.id,name:p.name,qty:1,unitPrice:Number(p.price)||0,note:"",selections:[],imageUrl:p.imageUrl,serviceDestination:current.serviceDestination??p.serviceDestination}]};
     });
     setValidationError("");
     setAnnouncement(`${p.name} agregado. Cantidad: ${(existing?.qty??0)+1}.`);
@@ -158,7 +164,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
         if(limit!==undefined&&selected+1>limit)return prev;
         const i=prev.lines.findIndex(line=>line.itemType==="product"&&line.productId===configured.productId&&!line.note&&modifiersKey(line.modifiers)===key);
         if(i>=0)return{...prev,lines:prev.lines.map((line,n)=>n===i?{...line,qty:line.qty+1}:line)};
-        return{...prev,lines:[...prev.lines,{lineKey:`${configured.productId}-${uniqueKey()}`,itemType:"product",productId:configured.productId,name:configured.name,qty:1,unitPrice:configured.unitPrice,note:"",selections:[],modifiers:configured.modifiers,imageUrl:configured.imageUrl}]};
+        return{...prev,lines:[...prev.lines,{lineKey:`${configured.productId}-${uniqueKey()}`,itemType:"product",productId:configured.productId,name:configured.name,qty:1,unitPrice:configured.unitPrice,note:"",selections:[],modifiers:configured.modifiers,imageUrl:configured.imageUrl,serviceDestination:current?.serviceDestination}]};
       });
     }
     setProductEditor(null);setValidationError("");
@@ -289,7 +295,10 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
                         {(l.modifiers??[]).map(modifier=><li key={modifier.groupId+modifier.optionId}><b>{modifier.groupName}</b> {modifier.name}{modifier.surcharge>0?` (+ ${money(modifier.surcharge)})`:""}</li>)}
                       </ul>}
                       {!inlineControls&&controls}
-                      {noteOpen&&<Input disabled={busy} maxLength={240} className="cmd-line-note" value={l.note} autoFocus={!l.note} onChange={e=>patchLine(i,{note:e.target.value})} placeholder="Ej. sin ají, término medio" aria-label={"Nota para "+l.name}/>}
+                      {noteOpen&&<div className="cmd-line-note-box">
+                        <Input disabled={busy} maxLength={240} className="cmd-line-note" value={l.note} autoFocus={!l.note} onChange={e=>patchLine(i,{note:e.target.value})} placeholder="Ej. sin ají, término medio" aria-label={"Nota para "+l.name}/>
+                        <ComandaNoteShortcuts note={l.note} destination={l.serviceDestination??availability[l.productId]?.serviceDestination} shortcuts={shortcutItems} canCreate={canCreateShortcut} disabled={busy} onChange={note=>patchLine(i,{note})} onCreate={handleCreateShortcut}/>
+                      </div>}
                     </li>
                   );
                 })}

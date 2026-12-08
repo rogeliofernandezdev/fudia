@@ -23,6 +23,8 @@ type AvailabilityItem struct {
 	BusinessDate    string   `json:"businessDate"`
 	// HasModifiers: el plato pide opciones al tomarlo (término, acompañamiento…).
 	HasModifiers bool `json:"hasModifiers"`
+	// ServiceDestination indica si el producto va a cocina, barra o entrega directa.
+	ServiceDestination string `json:"serviceDestination,omitempty"`
 	// HasRecipe indica si el plato tiene una receta activa cuando el plan habilita Recetas.
 	HasRecipe bool `json:"hasRecipe"`
 	// RecipeMaxPortions indica cuántas porciones enteras alcanzan con las existencias actuales del local.

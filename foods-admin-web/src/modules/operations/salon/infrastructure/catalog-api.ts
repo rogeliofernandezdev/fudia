@@ -9,7 +9,7 @@ export async function listSalonProducts(input:{categoryId:string;q:string;page:n
  if(input.categoryId)params.set("categoryId",input.categoryId);
  if(input.q.trim())params.set("q",input.q.trim());
  if(input.productIds?.length)params.set("productIds",input.productIds.join(","));
- const data=await apiFetch<{items:Array<{productId:string;name:string;description:string;allergens:string[];price:string;categoryId:string|null;imageUrl:string|null;status:"available"|"low"|"sold_out"|"unavailable";remaining:number|null;hasModifiers?:boolean}>;total:number}>(`product-availability?${params.toString()}`,{signal});
+ const data=await apiFetch<{items:Array<{productId:string;name:string;description:string;allergens:string[];price:string;categoryId:string|null;imageUrl:string|null;status:"available"|"low"|"sold_out"|"unavailable";remaining:number|null;hasModifiers?:boolean;serviceDestination?:"kitchen"|"bar"|"direct"}>;total:number}>(`product-availability?${params.toString()}`,{signal});
  return{
   total:data.total,
   items:data.items.map(item=>({
@@ -23,6 +23,7 @@ export async function listSalonProducts(input:{categoryId:string;q:string;page:n
    availabilityStatus:item.status,
    remaining:item.remaining,
    hasModifiers:Boolean(item.hasModifiers),
+   serviceDestination:item.serviceDestination,
   })),
  };
 }
