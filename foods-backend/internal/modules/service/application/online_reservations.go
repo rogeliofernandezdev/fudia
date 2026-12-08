@@ -68,13 +68,16 @@ func (a *OnlineReservations) Options(ctx context.Context, s scope) (contracts.Re
 var reservationPhone = regexp.MustCompile(`^\+?[1-9][0-9]{7,14}$`)
 
 func reservationStart(options contracts.ReservationOptions, date, hour string, guests int) (time.Time, error) {
+	if guests < 1 || guests > 100 {
+		return time.Time{}, serviceFailure(apperror.Invalid, "invalid_reservation_guests", "Indica una cantidad válida de personas (entre 1 y 100).")
+	}
 	zone, err := time.LoadLocation(options.Timezone)
 	if err != nil {
 		return time.Time{}, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos validar el horario del local.")
 	}
 	start, err := time.ParseInLocation("2006-01-02 15:04", date+" "+hour, zone)
-	if err != nil || start.Format("2006-01-02 15:04") != date+" "+hour || !start.After(time.Now()) || guests < 1 || guests > 100 {
-		return time.Time{}, serviceFailure(apperror.Invalid, "invalid_reservation_date", "Elige una fecha y hora futuras y entre 1 y 100 personas.")
+	if err != nil || start.Format("2006-01-02 15:04") != date+" "+hour || !start.After(time.Now()) {
+		return time.Time{}, serviceFailure(apperror.Invalid, "invalid_reservation_date", "Elige una fecha y hora futuras.")
 	}
 	return start, nil
 }

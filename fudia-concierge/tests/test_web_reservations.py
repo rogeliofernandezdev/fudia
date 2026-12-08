@@ -189,7 +189,7 @@ async def test_invalid_values_do_not_advance_and_options_are_loaded_only_once() 
     service = ConciergeService(store, backend, NoModel())
     await service.process_inbound(message("start", "FUDIA:" + QR))
     await service.process_inbound(message("reserve", "Reservar"))
-    for value in ("2020-01-01", "2027-02-30", "mañana", "20270101"):
+    for value in ("2020-01-01", "2027-02-30", "20270101", "nunca"):
         result = await service.process_inbound(message(value, value))
         assert "fecha válida" in result.reply
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
@@ -197,7 +197,7 @@ async def test_invalid_values_do_not_advance_and_options_are_loaded_only_once() 
     for value in ("25:00", "19:30:00", "1930"):
         assert "hora válida" in (await service.process_inbound(message(value, value))).reply
     await service.process_inbound(message("time", "19:30"))
-    for value in ("0", "101", "2.5", "dos"):
+    for value in ("0", "101", "2.5", "muchos"):
         assert "entre 1 y 100" in (await service.process_inbound(message(value, value))).reply
     assert backend.options_calls == 1
 
@@ -394,3 +394,107 @@ async def test_outbox_delivers_the_persisted_receipt_without_another_backend_rea
     await dispatcher.deliver(confirm, record)
     assert len(delivered) == 1 and delivered[0] == next(iter(backend.receipts.values()))
     assert backend.options_calls == len(backend.availability_calls) == 1
+
+
+async def test_natural_spanish_single_message_reservation_and_guests_phrases() -> None:
+    store, backend = MemoryConversationStore(), ReservationBackend()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+    today = datetime.now(UTC).date()
+
+    result = await service.process_inbound(
+        message("nl-1", "Quiero reservar para 2 personas a las 8:00 pm del día de hoy")
+    )
+    assert "nombres y apellidos" in result.reply
+    assert backend.availability_calls == [
+        {"date": today.isoformat(), "time": "20:00", "guests": 2}
+    ]
+    session = await store.get("browser-session", "web-route")
+    assert session and session.reservation and session.reservation.step == "name"
+
+
+async def test_natural_spanish_date_time_guests_step_by_step_and_morning_phrase() -> None:
+    store, backend = MemoryConversationStore(), ReservationBackend()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+    today = datetime.now(UTC).date()
+    tomorrow = today + timedelta(days=1)
+
+    await service.process_inbound(message("s1", "Reservar"))
+    r_date = await service.process_inbound(message("s2", "mañana"))
+    assert tomorrow.isoformat() in r_date.reply
+    r_time = await service.process_inbound(message("s3", "9 de la mañana"))
+    assert "09:00" in r_time.reply
+    r_guests = await service.process_inbound(message("s4", "2 personas"))
+    assert "nombres y apellidos" in r_guests.reply
+    assert backend.availability_calls == [
+        {"date": tomorrow.isoformat(), "time": "09:00", "guests": 2}
+    ]
+
+
+async def test_past_time_breaks_loop_and_accepts_full_correction_sentence() -> None:
+    class PastOnceBackend(ReservationBackend):
+        async def get_reservation_availability(
+            self, token: str, slot: dict[str, Any]
+        ) -> dict[str, Any]:
+            if slot["time"] == "08:00":
+                raise FudiaError(400, "invalid_reservation_date", "Elige una fecha y hora futuras.")
+            return await super().get_reservation_availability(token, slot)
+
+    store, backend = MemoryConversationStore(), PastOnceBackend()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+    today = datetime.now(UTC).date().isoformat()
+
+    await service.process_inbound(message("p1", "Reservar"))
+    await service.process_inbound(message("p2", "hoy"))
+    await service.process_inbound(message("p3", "08:00"))
+    past_reply = await service.process_inbound(message("p4", "2 personas"))
+    assert "ya pasó" in past_reply.reply
+    assert "1 y 100" not in past_reply.reply
+    session = await store.get("browser-session", "web-route")
+    assert session and session.reservation
+    assert session.reservation.step == "time"
+    assert session.reservation.guests == 2
+
+    # User responds with full natural sentence correcting date, time and guests:
+    fixed = await service.process_inbound(
+        message(
+            "p5",
+            "Te estoy diciendo para 2 personas a las 8:00 pm del día de hoy",
+        )
+    )
+    assert "nombres y apellidos" in fixed.reply
+    assert backend.availability_calls == [{"date": today, "time": "20:00", "guests": 2}]
+
+
+def test_parse_reservation_slot_spanish_month_and_past_day_in_current_month() -> None:
+    from datetime import date as dt_date
+
+    from src.services.reservations import parse_reservation_slot
+
+    today = dt_date(2026, 12, 8)
+    # Yesterday in current month is flagged as past instead of silently booking next year:
+    past = parse_reservation_slot(
+        "7 de diciembre para 2 personas a las 8:00 pm", today, allow_bare_guests=True
+    )
+    assert past.date is None
+    assert past.date_in_past == "2026-12-07"
+    assert past.time == "20:00"
+    assert past.guests == 2
+
+    # Future month in next year rolls over naturally:
+    next_year = parse_reservation_slot(
+        "2 de enero a las 7:30 p.m. para cuatro personas", today, allow_bare_guests=False
+    )
+    assert next_year.date == "2027-01-02"
+    assert next_year.time == "19:30"
+    assert next_year.guests == 4
+
+    # Same-day Spanish month works and "de la mañana" does not trigger tomorrow:
+    morning_today = parse_reservation_slot(
+        "hoy a las 9 de la mañana para dos", today, allow_bare_guests=False
+    )
+    assert morning_today.date == "2026-12-08"
+    assert morning_today.time == "09:00"
+    assert morning_today.guests == 2

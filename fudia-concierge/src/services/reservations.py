@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import date, time
+from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -15,6 +16,327 @@ from src.services.ports import FudiaBackend, FudiaError
 from src.services.tooling import EffectJournal
 
 RESERVATION_REVIEW_REPLY = "Revisa los datos de tu reserva y toca **Confirmar reserva** para guardarla."
+
+_MONTHS: dict[str, int] = {
+    "enero": 1,
+    "ene": 1,
+    "febrero": 2,
+    "feb": 2,
+    "marzo": 3,
+    "mar": 3,
+    "abril": 4,
+    "abr": 4,
+    "mayo": 5,
+    "may": 5,
+    "junio": 6,
+    "jun": 6,
+    "julio": 7,
+    "jul": 7,
+    "agosto": 8,
+    "ago": 8,
+    "septiembre": 9,
+    "setiembre": 9,
+    "sep": 9,
+    "set": 9,
+    "octubre": 10,
+    "oct": 10,
+    "noviembre": 11,
+    "nov": 11,
+    "diciembre": 12,
+    "dic": 12,
+}
+
+_WEEKDAYS: dict[str, int] = {
+    "lunes": 0,
+    "martes": 1,
+    "miercoles": 2,
+    "jueves": 3,
+    "viernes": 4,
+    "sabado": 5,
+    "domingo": 6,
+}
+
+_SPANISH_NUMBERS: dict[str, int] = {
+    "un": 1,
+    "una": 1,
+    "uno": 1,
+    "dos": 2,
+    "tres": 3,
+    "cuatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "siete": 7,
+    "ocho": 8,
+    "nueve": 9,
+    "diez": 10,
+    "once": 11,
+    "doce": 12,
+    "trece": 13,
+    "catorce": 14,
+    "quince": 15,
+    "dieciseis": 16,
+    "diecisiete": 17,
+    "dieciocho": 18,
+    "diecinueve": 19,
+    "veinte": 20,
+}
+
+_MONTH_ALT = "|".join(sorted(_MONTHS, key=len, reverse=True))
+_WEEKDAY_ALT = "|".join(_WEEKDAYS)
+_NUM_WORDS_ALT = "|".join(sorted(_SPANISH_NUMBERS, key=len, reverse=True))
+_NUM_TOKEN = rf"(?:\d{{1,4}}|{_NUM_WORDS_ALT})"
+
+_RE_TIME_AMPM = re.compile(
+    r"(?<!\d)(?:a\s+las?\s+|las?\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)(?![a-z0-9])"
+)
+_RE_TIME_PERIOD = re.compile(
+    r"(?<!\d)(?:a\s+las?\s+|las?\s+)?(\d{1,2})(?::(\d{2}))?\s+(?:de|en|por)\s+la\s+"
+    r"(manana|tarde|noche|madrugada)\b"
+)
+_RE_TIME_NOON = re.compile(r"\b(?:al\s+|a\s+las?\s+)?mediodia\b")
+_RE_TIME_24H = re.compile(r"(?<!\d)(?<!:)(?:a\s+las?\s+|las?\s+)?(\d{1,2}):(\d{2})(?![:\d])")
+_RE_TIME_HOUR_ONLY = re.compile(
+    r"(?<!\d)(?:a\s+las?\s+(\d{1,2})\b(?!\s*(?:de\s+(?:" + _MONTH_ALT + r")|:|\.\d))|"
+    r"(\d{1,2})\s*(?:horas?|hrs?\.?|h)\b)"
+)
+
+_RE_DATE_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
+_RE_DATE_SPANISH = re.compile(
+    rf"(?<!\d)(\d{{1,2}})\s*(?:de\s+)?({_MONTH_ALT})\b(?:\s*(?:de|del)?\s*(\d{{4}}))?"
+)
+_RE_DATE_SLASH = re.compile(r"(?<!\d)(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?!\d)")
+_RE_DATE_DMY_DASH = re.compile(r"(?<!\d)(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)")
+_RE_DATE_DAY_AFTER = re.compile(r"\bpasado\s+manana\b")
+_RE_DATE_TODAY = re.compile(r"\b(?:(?:del|el)\s+dia\s+de\s+|dia\s+de\s+)?hoy\b|\besta\s+(?:noche|tarde)\b")
+_RE_DATE_TOMORROW = re.compile(r"(?<!\bla\s)\bmanana\b")
+_RE_DATE_WEEKDAY = re.compile(
+    rf"\b(?:(este|el|para\s+el|proximo|proxima|siguiente)\s+)?({_WEEKDAY_ALT})\b"
+)
+
+_RE_GUESTS_DECIMAL = re.compile(
+    r"(?<!\d)\d+[.,]\d+\s*(?:personas?|comensales?|invitados?|adultos?|pax)\b"
+)
+_RE_GUESTS_UNIT = re.compile(
+    rf"(?<!\d)(?<!\.)({_NUM_TOKEN})(?!\.\d)\s*(?:personas?|comensales?|invitados?|adultos?|asientos?|pax)\b"
+)
+_RE_GUESTS_PREFIX = re.compile(
+    rf"\b(?:mesa\s+para|para|somos|seremos)\s+({_NUM_TOKEN})(?!\.\d)"
+    rf"(?!\s*(?:de\s+(?:{_MONTH_ALT})|:|am\b|pm\b|a\.|p\.|horas?|hrs?\.?|h\b))"
+    r"(?:\s*(?:personas?|comensales?|invitados?))?\b"
+)
+
+
+@dataclass(frozen=True)
+class ParsedReservationSlot:
+    date: str | None = None
+    date_in_past: str | None = None
+    time: str | None = None
+    ambiguous_time: bool = False
+    guests: int | None = None
+    guests_out_of_range: bool = False
+
+    @property
+    def has_any_valid(self) -> bool:
+        return bool(self.date or self.time or self.guests is not None)
+
+
+def _fold(text: str) -> str:
+    return "".join(
+        char for char in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(char)
+    )
+
+
+def _mask(text: str, spans: list[tuple[int, int]]) -> str:
+    if not spans:
+        return text
+    chars = list(text)
+    for start, end in spans:
+        for index in range(start, end):
+            chars[index] = " "
+    return "".join(chars)
+
+
+def _parse_int_token(token: str) -> int | None:
+    if token.isdigit():
+        return int(token)
+    return _SPANISH_NUMBERS.get(token)
+
+
+def _resolve_day_month(
+    day: int, month: int, year_raw: str | None, today: date
+) -> tuple[str | None, str | None]:
+    if year_raw:
+        year = int(year_raw)
+        if len(year_raw) == 2:
+            year += 2000
+        try:
+            candidate = date(year, month, day)
+        except ValueError:
+            return None, None
+        return (
+            (candidate.isoformat(), None) if candidate >= today else (None, candidate.isoformat())
+        )
+    try:
+        candidate = date(today.year, month, day)
+    except ValueError:
+        if month == 2 and day == 29:
+            try:
+                candidate = date(today.year + 1, month, day)
+            except ValueError:
+                return None, None
+            return candidate.isoformat(), None
+        return None, None
+    if candidate >= today:
+        return candidate.isoformat(), None
+    if month < today.month:
+        try:
+            next_year = date(today.year + 1, month, day)
+        except ValueError:
+            return None, None
+        return next_year.isoformat(), None
+    return None, candidate.isoformat()
+
+
+def _extract_time(folded: str) -> tuple[str | None, bool, list[tuple[int, int]]]:
+    match = _RE_TIME_AMPM.search(folded)
+    if match:
+        hour, minute_raw, meridiem = int(match.group(1)), match.group(2), match.group(3)
+        minute = int(minute_raw) if minute_raw is not None else 0
+        if 1 <= hour <= 12 and 0 <= minute <= 59:
+            is_pm = meridiem.startswith("p")
+            hour24 = (12 if hour == 12 else hour + 12) if is_pm else (0 if hour == 12 else hour)
+            return f"{hour24:02d}:{minute:02d}", False, [match.span()]
+
+    match = _RE_TIME_PERIOD.search(folded)
+    if match:
+        hour, minute_raw, period = int(match.group(1)), match.group(2), match.group(3)
+        minute = int(minute_raw) if minute_raw is not None else 0
+        if 1 <= hour <= 12 and 0 <= minute <= 59:
+            if period == "tarde":
+                hour24 = 12 if hour == 12 else hour + 12
+            elif period == "noche":
+                hour24 = 0 if hour == 12 else hour + 12
+            else:
+                hour24 = 0 if hour == 12 else hour
+            return f"{hour24:02d}:{minute:02d}", False, [match.span()]
+
+    match = _RE_TIME_NOON.search(folded)
+    if match:
+        return "12:00", False, [match.span()]
+
+    match = _RE_TIME_24H.search(folded)
+    if match:
+        hour, minute = int(match.group(1)), int(match.group(2))
+        if 0 <= hour <= 23 and 0 <= minute <= 59:
+            return f"{hour:02d}:{minute:02d}", False, [match.span()]
+
+    match = _RE_TIME_HOUR_ONLY.search(folded)
+    if match:
+        hour = int(match.group(1) or match.group(2))
+        if 13 <= hour <= 23 or hour in {0, 12}:
+            return f"{hour:02d}:00", False, [match.span()]
+        if 1 <= hour <= 11:
+            return None, True, [match.span()]
+
+    return None, False, []
+
+
+def _extract_date(
+    folded: str, today: date, masked_spans: list[tuple[int, int]]
+) -> tuple[str | None, str | None, list[tuple[int, int]]]:
+    text = _mask(folded, masked_spans)
+
+    match = _RE_DATE_ISO.search(text)
+    if match:
+        try:
+            selected = date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        except ValueError:
+            return None, None, [match.span()]
+        if selected < today:
+            return None, selected.isoformat(), [match.span()]
+        return selected.isoformat(), None, [match.span()]
+
+    match = _RE_DATE_SPANISH.search(text)
+    if match:
+        iso, past = _resolve_day_month(
+            int(match.group(1)), _MONTHS[match.group(2)], match.group(3), today
+        )
+        return iso, past, [match.span()]
+
+    match = _RE_DATE_SLASH.search(text)
+    if match:
+        iso, past = _resolve_day_month(int(match.group(1)), int(match.group(2)), match.group(3), today)
+        return iso, past, [match.span()]
+
+    match = _RE_DATE_DMY_DASH.search(text)
+    if match:
+        iso, past = _resolve_day_month(int(match.group(1)), int(match.group(2)), match.group(3), today)
+        return iso, past, [match.span()]
+
+    match = _RE_DATE_DAY_AFTER.search(text)
+    if match:
+        return (today + timedelta(days=2)).isoformat(), None, [match.span()]
+
+    match = _RE_DATE_TODAY.search(text)
+    if match:
+        return today.isoformat(), None, [match.span()]
+
+    match = _RE_DATE_TOMORROW.search(text)
+    if match:
+        return (today + timedelta(days=1)).isoformat(), None, [match.span()]
+
+    match = _RE_DATE_WEEKDAY.search(text)
+    if match:
+        qualifier, day_name = match.group(1) or "", match.group(2)
+        delta = (_WEEKDAYS[day_name] - today.weekday()) % 7
+        if delta == 0 and qualifier in {"proximo", "proxima", "siguiente"}:
+            delta = 7
+        return (today + timedelta(days=delta)).isoformat(), None, [match.span()]
+
+    return None, None, []
+
+
+def _extract_guests(
+    folded: str, masked_spans: list[tuple[int, int]], allow_bare: bool
+) -> tuple[int | None, bool]:
+    text = _mask(folded, masked_spans)
+
+    if _RE_GUESTS_DECIMAL.search(text):
+        return None, True
+
+    for pattern in (_RE_GUESTS_UNIT, _RE_GUESTS_PREFIX):
+        match = pattern.search(text)
+        if match:
+            count = _parse_int_token(match.group(1))
+            if count is not None:
+                return (count, False) if 1 <= count <= 100 else (None, True)
+
+    if allow_bare and not masked_spans:
+        bare = text.strip(" \t\r\n¿?¡!.,")
+        if re.fullmatch(r"\d+[.,]\d+", bare):
+            return None, True
+        count = _parse_int_token(bare)
+        if count is not None:
+            return (count, False) if 1 <= count <= 100 else (None, True)
+
+    return None, False
+
+
+def parse_reservation_slot(text: str, today: date, *, allow_bare_guests: bool) -> ParsedReservationSlot:
+    folded = _fold(text)
+    parsed_time, ambiguous_time, time_spans = _extract_time(folded)
+    parsed_date, date_in_past, date_spans = _extract_date(folded, today, time_spans)
+    parsed_guests, guests_out_of_range = _extract_guests(
+        folded, time_spans + date_spans, allow_bare_guests
+    )
+    return ParsedReservationSlot(
+        date=parsed_date,
+        date_in_past=date_in_past,
+        time=parsed_time,
+        ambiguous_time=ambiguous_time,
+        guests=parsed_guests,
+        guests_out_of_range=guests_out_of_range,
+    )
 
 
 def reservation_preview(session: ConversationSession | None) -> dict[str, Any] | None:
@@ -77,6 +399,19 @@ def reservation_receipt(receipt: dict[str, Any]) -> str:
     )
 
 
+def _format_people(count: int) -> str:
+    return "1 persona" if count == 1 else f"{count} personas"
+
+
+def _clear_slot(draft: ReservationDraft) -> None:
+    draft.date = ""
+    draft.time = ""
+    draft.guests = 0
+    draft.availability = {}
+    draft.request_id = ""
+    draft.step = "date"
+
+
 class WebReservations:
     def __init__(self, backend: FudiaBackend) -> None:
         self.backend = backend
@@ -111,67 +446,25 @@ class WebReservations:
                 return exc.message
             draft = ReservationDraft(options=options)
             session.reservation = draft
+            if not restart:
+                today = date.fromisoformat(options["currentDate"])
+                parsed = parse_reservation_slot(text, today, allow_bare_guests=False)
+                if parsed.has_any_valid or parsed.date_in_past or parsed.guests_out_of_range:
+                    return await self._advance_slot(
+                        session, session.qr_token, draft, parsed, today, journal
+                    )
             reply = (
                 f"Puedes solicitar una reserva en {options['locationName']}. "
                 "Primero comprobaremos la disponibilidad.\n\n"
-                f"¿Para qué fecha? Escríbela como AAAA-MM-DD (hoy en el local: {options['currentDate']}). "
+                "¿Para qué fecha, hora y cuántas personas deseas reservar? "
+                "(Por ejemplo: hoy a las 8:00 pm para 2 personas; "
+                f"hoy en el local es {options['currentDate']}). "
                 "Puedes escribir Cancelar reserva para salir."
             )
-        elif draft.step == "date":
-            try:
-                selected = date.fromisoformat(text.strip())
-                if selected.isoformat() != text.strip() or selected < date.fromisoformat(
-                    draft.options["currentDate"]
-                ):
-                    raise ValueError
-            except ValueError:
-                return "Escribe una fecha válida desde hoy como AAAA-MM-DD."
-            draft.date, draft.step = selected.isoformat(), "time"
-            reply = "¿A qué hora? Usa HH:MM en formato de 24 horas, según la hora del local."
-        elif draft.step == "time":
-            try:
-                selected_time = time.fromisoformat(text.strip())
-                if selected_time.strftime("%H:%M") != text.strip():
-                    raise ValueError
-            except ValueError:
-                return "Escribe una hora válida como HH:MM; por ejemplo, 19:30."
-            draft.time, draft.step = text.strip(), "guests"
-            reply = "¿Para cuántas personas? Escribe un número entre 1 y 100."
-        elif draft.step == "guests":
-            if not re.fullmatch(r"[0-9]{1,3}", text.strip()) or not 1 <= int(text) <= 100:
-                return "Escribe un número de personas entre 1 y 100."
-            draft.guests = int(text)
-            try:
-                availability = await self.backend.get_reservation_availability(
-                    session.qr_token,
-                    {
-                        "date": draft.date,
-                        "time": draft.time,
-                        "guests": draft.guests,
-                    },
-                )
-            except FudiaError as exc:
-                return exc.message + " Vuelve a indicar la cantidad de personas para comprobar el horario."
-            if not availability["available"]:
-                draft.step = "date"
-                reply = (
-                    "No hay una mesa disponible para esa fecha, hora y cantidad de personas. "
-                    "¿Qué otra fecha deseas? Escríbela como AAAA-MM-DD."
-                )
-                await journal.local_effect("reservation", {"reply": reply})
-                return reply
-            draft.availability = availability
-            if draft.customer_name and draft.customer_phone:
-                draft.step, draft.request_id = "confirm", uuid4().hex
-                reply = RESERVATION_REVIEW_REPLY
-                await journal.local_effect("reservation", {"reply": reply})
-                return reply
-            draft.step = "name"
-            if full_customer_name(session.delivery.customer_name):
-                draft.customer_name, draft.step = session.delivery.customer_name, "phone"
-            reply = "¿Cuáles son los nombres y apellidos de quien reserva?"
-            if draft.step == "phone":
-                reply = self._phone_or_notes(session, draft)
+        elif draft.step in {"date", "time", "guests"}:
+            today = date.fromisoformat(draft.options["currentDate"])
+            parsed = parse_reservation_slot(text, today, allow_bare_guests=(draft.step == "guests"))
+            return await self._advance_slot(session, session.qr_token, draft, parsed, today, journal)
         elif draft.step == "name":
             if not full_customer_name(text.strip()):
                 return "Escribe los nombres y apellidos de quien reserva (hasta 160 caracteres)."
@@ -228,11 +521,10 @@ class WebReservations:
                     draft.request_id = uuid4().hex
                     reply = exc.message + "\n\n" + RESERVATION_REVIEW_REPLY
                 elif exc.code in {"reservation_unavailable", "reservation_conflict"}:
-                    draft.step = "date"
-                    draft.request_id = ""
+                    _clear_slot(draft)
                     reply = (
                         "Ese horario ya no está disponible. No se registró la reserva. "
-                        "¿Qué otra fecha deseas? Escríbela como AAAA-MM-DD."
+                        "¿Qué otra fecha y hora deseas? (Por ejemplo: mañana a las 8:00 pm para 4 personas)."
                     )
                 else:
                     session.reservation = None
@@ -242,6 +534,153 @@ class WebReservations:
             session.reservation = None
             await journal.after_effect(receipt)
             return reservation_receipt(receipt)
+        await journal.local_effect("reservation", {"reply": reply})
+        return reply
+
+    async def _advance_slot(
+        self,
+        session: ConversationSession,
+        qr_token: str,
+        draft: ReservationDraft,
+        parsed: ParsedReservationSlot,
+        today: date,
+        journal: EffectJournal,
+    ) -> str:
+        if parsed.date:
+            draft.date = parsed.date
+        if parsed.time:
+            draft.time = parsed.time
+        if parsed.guests is not None:
+            draft.guests = parsed.guests
+
+        if parsed.date_in_past:
+            draft.date = ""
+            draft.step = "date"
+            reply = (
+                f"La fecha {parsed.date_in_past} ya pasó (hoy en el local es {today.isoformat()}). "
+                "Escribe una fecha válida desde hoy (por ejemplo: hoy, mañana o AAAA-MM-DD)."
+            )
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        if parsed.guests_out_of_range:
+            draft.guests = 0
+            draft.step = "guests"
+            reply = "Indica una cantidad válida de personas (entre 1 y 100)."
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        if parsed.ambiguous_time and not parsed.time:
+            draft.time = ""
+            draft.step = "time"
+            reply = "Indica una hora válida especificando AM o PM (por ejemplo: 8:00 pm o 20:00)."
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        if not parsed.has_any_valid:
+            if draft.step == "date":
+                return (
+                    "Escribe una fecha válida desde hoy "
+                    "(por ejemplo: hoy, mañana, 15 de diciembre o AAAA-MM-DD)."
+                )
+            if draft.step == "time":
+                return "Escribe una hora válida (por ejemplo: 8:00 pm o 19:30)."
+            return "Indica cuántas personas vendrán (un número entre 1 y 100)."
+
+        if not draft.date:
+            draft.step = "date"
+            parts = []
+            if draft.time:
+                parts.append(f"a las {draft.time}")
+            if draft.guests:
+                parts.append(f"para {_format_people(draft.guests)}")
+            prefix = f"Anoté {' '.join(parts)}. " if parts else ""
+            reply = (
+                f"{prefix}¿Para qué fecha deseas la reserva? "
+                "(Por ejemplo: hoy, mañana o 15 de diciembre)."
+            )
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        if not draft.time:
+            draft.step = "time"
+            extra = f" para {_format_people(draft.guests)}" if draft.guests else ""
+            reply = f"¿A qué hora el {draft.date}{extra}? (Por ejemplo: 8:00 pm o 19:30)."
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        if not draft.guests:
+            draft.step = "guests"
+            reply = f"¿Para cuántas personas el {draft.date} a las {draft.time}?"
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        try:
+            availability = await self.backend.get_reservation_availability(
+                qr_token,
+                {
+                    "date": draft.date,
+                    "time": draft.time,
+                    "guests": draft.guests,
+                },
+            )
+        except FudiaError as exc:
+            if exc.code == "invalid_reservation_guests":
+                draft.guests = 0
+                draft.step = "guests"
+                reply = "Indica una cantidad válida de personas (entre 1 y 100)."
+                await journal.local_effect("reservation", {"reply": reply})
+                return reply
+            if exc.code == "invalid_reservation_date":
+                if draft.date == today.isoformat():
+                    bad_time = draft.time
+                    draft.time = ""
+                    draft.step = "time"
+                    reply = (
+                        f"La hora {bad_time} ya pasó para hoy ({draft.date}). "
+                        "¿A qué otra hora o fecha deseas reservar? "
+                        "(Por ejemplo: 8:00 pm o mañana a las 7:30 pm)."
+                    )
+                else:
+                    draft.date = ""
+                    draft.time = ""
+                    draft.step = "date"
+                    reply = (
+                        "La fecha y hora elegidas ya pasaron. "
+                        "¿Para qué fecha y hora deseas reservar? "
+                        "(Por ejemplo: hoy a las 8:00 pm o mañana a las 7:30 pm)."
+                    )
+                await journal.local_effect("reservation", {"reply": reply})
+                return reply
+            return exc.message + " Inténtalo nuevamente."
+
+        if not availability["available"]:
+            _clear_slot(draft)
+            reply = (
+                "No hay una mesa disponible para esa fecha, hora y cantidad de personas. "
+                "¿Qué otra fecha y hora deseas? (Por ejemplo: mañana a las 8:00 pm para 4 personas)."
+            )
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        draft.availability = availability
+        if draft.customer_name and draft.customer_phone:
+            draft.step, draft.request_id = "confirm", uuid4().hex
+            reply = RESERVATION_REVIEW_REPLY
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        draft.step = "name"
+        if full_customer_name(session.delivery.customer_name):
+            draft.customer_name, draft.step = session.delivery.customer_name, "phone"
+        slot_summary = (
+            f"Hay disponibilidad para el {draft.date} a las {draft.time} "
+            f"({_format_people(draft.guests)}). "
+        )
+        if draft.step == "phone":
+            reply = slot_summary + self._phone_or_notes(session, draft)
+        else:
+            reply = slot_summary + "¿Cuáles son los nombres y apellidos de quien reserva?"
         await journal.local_effect("reservation", {"reply": reply})
         return reply
 
