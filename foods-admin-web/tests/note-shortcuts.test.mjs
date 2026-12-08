@@ -58,9 +58,10 @@ test("atajos de nota: API sin prefijo duplicado, pestaña en Carta y chips con b
   const comanda = read("src/modules/operations/orders/presentation/comanda-view.tsx");
   assert.ok(comanda.includes('queryKey:["note-shortcuts",organization?.id,"active"]'));
   assert.ok(comanda.includes("<ComandaNoteShortcuts"));
+  assert.equal(comanda.includes('className="cmd-line-note"'), false);
   assert.ok(comanda.includes('can?.("orders.manage")||can?.("menu.manage")'));
 
   const bar = read("src/modules/operations/orders/presentation/comanda-note-shortcuts.tsx");
-  assert.ok(bar.includes("Guardar «{suggested}»"));
+  assert.ok(bar.includes('enterKeyHint="done"'));
   assert.ok(bar.includes('aria-label="Nuevo atajo de nota"'));
 });

@@ -296,8 +296,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
                       </ul>}
                       {!inlineControls&&controls}
                       {noteOpen&&<div className="cmd-line-note-box">
-                        <Input disabled={busy} maxLength={240} className="cmd-line-note" value={l.note} autoFocus={!l.note} onChange={e=>patchLine(i,{note:e.target.value})} placeholder="Ej. sin ají, término medio" aria-label={"Nota para "+l.name}/>
-                        <ComandaNoteShortcuts note={l.note} destination={l.serviceDestination??availability[l.productId]?.serviceDestination} shortcuts={shortcutItems} canCreate={canCreateShortcut} disabled={busy} onChange={note=>patchLine(i,{note})} onCreate={handleCreateShortcut}/>
+                        <ComandaNoteShortcuts note={l.note} destination={l.serviceDestination??availability[l.productId]?.serviceDestination} shortcuts={shortcutItems} loading={noteShortcuts.isLoading} loadError={noteShortcuts.isError} onRetry={()=>{void noteShortcuts.refetch()}} canCreate={canCreateShortcut} disabled={busy} onChange={note=>patchLine(i,{note})} onCreate={handleCreateShortcut}/>
                       </div>}
                     </li>
                   );

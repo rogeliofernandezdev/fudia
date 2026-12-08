@@ -8,5 +8,5 @@ export {CombosPage} from "./combos/presentation/combos-page";
 export {RecipesPage} from "./recipes/presentation/recipes-page";
 export {PreparationsPage} from "./preparations/presentation/preparations-page";
 export {listNoteShortcuts,createNoteShortcut} from "./products/infrastructure/note-shortcuts-api";
-export {defaultScopeForDestination,hasNoteShortcut,normalizeShortcutText,shortcutsForDestination,suggestNewShortcut,toggleNoteShortcut} from "./products/domain/note-shortcuts";
+export {defaultScopeForDestination,hasNoteShortcut,normalizeShortcutText,shortcutsForDestination,splitNoteSegments,suggestNewShortcut,toggleNoteShortcut} from "./products/domain/note-shortcuts";
 export type {NoteShortcut,NoteShortcutScope,NoteShortcutScopeOption} from "./products/domain/note-shortcuts";

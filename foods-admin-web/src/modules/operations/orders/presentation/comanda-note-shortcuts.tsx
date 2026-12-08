@@ -1,11 +1,12 @@
 "use client";
 import {useState} from "react";
-import {Icon,Input} from "@/design-system";
+import {Icon,Input,Skeleton} from "@/design-system";
 import {
  defaultScopeForDestination,
  hasNoteShortcut,
+ normalizeShortcutText,
  shortcutsForDestination,
- suggestNewShortcut,
+ splitNoteSegments,
  toggleNoteShortcut,
  type NoteShortcut,
  type NoteShortcutScope,
@@ -15,6 +16,9 @@ export function ComandaNoteShortcuts({
  note,
  destination,
  shortcuts,
+ loading = false,
+ loadError = false,
+ onRetry,
  canCreate,
  disabled,
  onChange,
@@ -23,6 +27,9 @@ export function ComandaNoteShortcuts({
  note: string;
  destination?: string;
  shortcuts: readonly NoteShortcut[];
+ loading?: boolean;
+ loadError?: boolean;
+ onRetry?: () => void;
  canCreate: boolean;
  disabled: boolean;
  onChange: (nextNote: string) => void;
@@ -35,9 +42,9 @@ export function ComandaNoteShortcuts({
  const inferredScope = defaultScopeForDestination(destination);
 
  const visible = shortcutsForDestination(shortcuts, destination);
- const suggested = canCreate ? suggestNewShortcut(note, shortcuts) : null;
-
- if (!visible.length && !canCreate) return null;
+ const visibleKeys = new Set(visible.map((item) => normalizeShortcutText(item.label)));
+ // Conserva como chips removibles cualquier nota previa que no esté en los atajos activos (p. ej. pedidos del bot o editados).
+ const extraSelected = splitNoteSegments(note).filter((segment) => !visibleKeys.has(normalizeShortcutText(segment)));
 
  async function saveShortcut(labelToSave: string, scopeToSave: NoteShortcutScope) {
   const clean = labelToSave.trim().replace(/\s+/g, " ");
@@ -61,6 +68,18 @@ export function ComandaNoteShortcuts({
   }
  }
 
+ if (loading && !visible.length && !extraSelected.length) {
+  return (
+   <div className="cmd-note-shortcuts" aria-label="Cargando atajos de nota" aria-busy="true">
+    <div className="cmd-note-chips">
+     <Skeleton width="var(--size-72)" height="var(--size-32)" radius="var(--radius-pill)" />
+     <Skeleton width="var(--size-96)" height="var(--size-32)" radius="var(--radius-pill)" />
+     <Skeleton width="var(--size-80)" height="var(--size-32)" radius="var(--radius-pill)" />
+    </div>
+   </div>
+  );
+ }
+
  return (
   <div className="cmd-note-shortcuts" aria-label="Atajos rápidos de nota">
    <div className="cmd-note-chips">
@@ -81,17 +100,19 @@ export function ComandaNoteShortcuts({
      );
     })}
 
-    {canCreate && !adding && suggested && (
+    {extraSelected.map((segment) => (
      <button
+      key={`custom:${normalizeShortcutText(segment)}`}
       type="button"
-      className="cmd-note-chip cmd-note-chip-save"
+      className="cmd-note-chip is-active"
+      aria-pressed={true}
       disabled={disabled || saving}
-      onClick={() => void saveShortcut(suggested, inferredScope)}
+      onClick={() => onChange(toggleNoteShortcut(note, segment))}
      >
-      <Icon name="plus" size={14} />
-      <span>Guardar «{suggested}»</span>
+      <Icon name="check" size={14} />
+      <span>{segment}</span>
      </button>
-    )}
+    ))}
 
     {canCreate && !adding && (
      <button
@@ -101,7 +122,7 @@ export function ComandaNoteShortcuts({
       disabled={disabled || saving}
       onClick={() => {
        setAdding(true);
-       setNewLabel(suggested ?? "");
+       setNewLabel("");
        setError("");
       }}
      >
@@ -110,6 +131,21 @@ export function ComandaNoteShortcuts({
      </button>
     )}
    </div>
+
+   {loadError && (
+    <p className="cmd-note-status is-error" role="alert">
+     No pudimos cargar los atajos.
+     {onRetry && (
+      <button type="button" className="cmd-note-retry" onClick={onRetry}>
+       Reintentar
+      </button>
+     )}
+    </p>
+   )}
+
+   {!loadError && !visible.length && !extraSelected.length && !canCreate && (
+    <p className="cmd-note-status">Sin atajos configurados.</p>
+   )}
 
    {canCreate && adding && (
     <div className="cmd-note-creator">
