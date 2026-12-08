@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestReservationCalendarReturnsWholeLocalPeriodAndPreservesTenantScope(t *testing.T) {
@@ -49,11 +50,15 @@ func TestReservationCalendarReturnsWholeLocalPeriodAndPreservesTenantScope(t *te
 		t.Fatalf("calendar: %d %s", rec.Code, rec.Body.String())
 	}
 	var response struct {
-		Items []reservationView
-		Total int
+		Items      []reservationView
+		Total      int
+		ObservedAt string
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
+	}
+	if observed, err := time.Parse(time.RFC3339Nano, response.ObservedAt); err != nil || time.Since(observed) > time.Minute || time.Until(observed) > time.Second {
+		t.Fatalf("invalid server clock %q: %v", response.ObservedAt, err)
 	}
 	if len(response.Items) != 122 || response.Total != 122 {
 		t.Fatalf("calendar truncated or outside local interval: %d/%d", len(response.Items), response.Total)

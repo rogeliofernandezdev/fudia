@@ -1,5 +1,31 @@
 # Pruebas
 
+## Desfase de relojes entre Reservas y Salón (2026-12-08)
+
+server-clock.test.mjs comprueba navegadores adelantados y atrasados cuatro
+minutos, comienzo exacto, cuenta regresiva, vencimiento, validación del formulario
+y temporizador del hook. El helper salon-reservation-start-preview.mjs monta
+Salón y Calendario reales; --clock-skew ejecuta ambos desfases a 390 y 1440 px.
+Comprueba que no haya tolerancia antes del inicio, que el bloqueo y ambos
+contadores coincidan, y que el plano se libere con una sola lectura al vencer.
+También verifica pestaña oculta, retorno, cancelación por SSE y ausencia de
+consultas por tarjeta. Las APIs del helper están aisladas; no cambia reservas
+reales ni la configuración de hora del equipo.
+
+Resultado: backend completo con PostgreSQL temporal, arquitectura, go vet y build
+del API correctos. Frontend: typecheck y build de producción correctos; suite de
+998 casos con 997 correctos inicialmente y un contrato de fuente actualizado
+para exigir serverClockTime, verificado en las ocho pruebas dirigidas finales.
+Lint del cambio limpio; quedan cinco advertencias anteriores fuera del alcance.
+Navegador Edge: cuatro recorridos correctos (390/1440 px × ±4 minutos), más
+retorno de pestaña oculta y cancelación por SSE; sin errores JavaScript ni
+desborde horizontal. Una lectura inicial del plano y una por inicio/vencimiento,
+un solo canal SSE y una fuente adicional para el calendario, sin N+1.
+La comprobación del entorno publicado confirmó un desfase de aproximadamente
+3 min 44 s entre el equipo y la hora HTTP/SQL del servicio. No se cambiaron la
+zona horaria del local, el reloj de Windows ni datos de reservas reales.
+No se desplegó; requiere backend primero y frontend después.
+
 `floor-schedule.test.mjs` cubre 22:09 → 22:10, desfase del reloj del dispositivo,
 pausa oculta, retorno, cambio de horario, cancelación, fechas inválidas y un
 solo refresco por vista. `salon-reservation-start-preview.mjs` reproduce el

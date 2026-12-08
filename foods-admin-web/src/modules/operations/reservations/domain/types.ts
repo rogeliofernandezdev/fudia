@@ -35,4 +35,4 @@ export type Reservation={
 /** depositLocked: la garantía ya se cobró y su importe no se edita. */
 export type ReservationDraft={id?:string;customerName:string;customerPhone:string;date:string;time:string;guests:string;durationMinutes:string;toleranceMinutes:string;depositEnabled:boolean;depositAmount:string;depositLocked?:boolean;tableId:string;notes:string};
 /** defaultToleranceMinutes: tolerancia del local (Locales) que toma una reserva nueva. */
-export type ReservationList={items:Reservation[];total:number;page:number;pageSize:number;defaultToleranceMinutes:number;defaultDepositAmount:string};
+export type ReservationList={observedAt?:string;items:Reservation[];total:number;page:number;pageSize:number;defaultToleranceMinutes:number;defaultDepositAmount:string};

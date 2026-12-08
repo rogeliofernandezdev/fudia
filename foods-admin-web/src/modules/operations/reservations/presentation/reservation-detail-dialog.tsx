@@ -5,6 +5,7 @@ import {parseReservationDate} from "../domain/reservation-schema";
 import type {Reservation,ReservationStatus} from "../domain/types";
 import {reservationToleranceLabel} from "../domain/reservation-clock";
 import {useReservationClock} from "./use-reservation-clock";
+import type {ServerClock} from "@/shared/time/server-clock";
 
 export type ReservationStatusMeta={label:string;tone:"green"|"blue"|"sky"|"orange"|"red"|"gray"};
 export type ReservationDetailActions={
@@ -223,6 +224,7 @@ export function ReservationDetailDialog({
   formatTime,
   actions,
   editReadOnly=false,
+  clock,
   close,
 }:{
   reservation:Reservation;
@@ -233,9 +235,10 @@ export function ReservationDetailDialog({
   formatTime:(value:string)=>string;
   actions?:ReservationDetailActions;
   editReadOnly?:boolean;
+  clock?:ServerClock;
   close:()=>void;
 }){
-  const now=useReservationClock([reservation]);
+  const now=useReservationClock([reservation],clock);
   const toleranceLabel=reservationToleranceLabel(reservation,now);
   const rawPhone=reservation.customerPhone.trim();
   const formattedPhone=rawPhone?formatReservationPhone(rawPhone):"";

@@ -1,5 +1,6 @@
 "use client";
 
+import type {ServerClock} from "@/shared/time/server-clock";
 import {useReservationClock} from "../../reservations/presentation/use-reservation-clock";
 import {Icon} from "@/design-system";
 import {reservationArrival} from "../domain/reservation-arrival";
@@ -9,14 +10,15 @@ import {reservationArrival} from "../domain/reservation-arrival";
  * con la tolerancia; bajo él, quién reservó y la cuenta regresiva. Al llegar a
  * cero el reloj compartido del plano relee una sola vez todas las mesas.
  */
-export function ReservationWait({plate,plateClassName,customerName,startsAt,toleranceMinutes}:{
+export function ReservationWait({plate,plateClassName,customerName,startsAt,toleranceMinutes,clock}:{
   plate:string;
   plateClassName:string;
   customerName:string;
   startsAt:string;
   toleranceMinutes:number;
+  clock?:ServerClock;
 }){
-  const now=useReservationClock([{startsAt,toleranceMinutes,status:"confirmed"}]);
+  const now=useReservationClock([{startsAt,toleranceMinutes,status:"confirmed"}],clock);
   const arrival=reservationArrival(startsAt,toleranceMinutes,now);
   const tone=arrival.warning?" is-warning":"";
   return(

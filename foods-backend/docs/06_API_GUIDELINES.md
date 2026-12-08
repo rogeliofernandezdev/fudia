@@ -1,5 +1,15 @@
 # API
 
+## Hora de referencia del calendario de reservas (2026-12-08)
+
+GET /v1/admin/reservations agrega observedAt con la hora del snapshot de PostgreSQL,
+tanto en lista como en calendario. Se obtiene junto con los defaults del local
+en la transacción de lectura existente, sin otra consulta ni reloj por fila.
+Los clientes lo anclan a la recepción del resultado para que un reloj local
+adelantado o atrasado no cambie el comienzo o duración visual de la tolerancia.
+La conversión de startsAt y la zona horaria del local no se modifican. La
+autorización, disponibilidad, bloqueo y barrido de No asistió siguen en backend.
+
 ## Próximo cambio horario del plano de Salón (2026-12-07)
 
 GET /v1/admin/orders/floor agrega observedAt (hora de PostgreSQL) y nextChangeAt

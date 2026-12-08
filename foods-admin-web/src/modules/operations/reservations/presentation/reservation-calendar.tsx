@@ -10,32 +10,33 @@ import {canEditReservation} from "../domain/reservation-rules";
 import {reservationLocalParts} from "../domain/reservation-time";
 import {reservationToleranceLabel} from "../domain/reservation-clock";
 import {useReservationClock} from "./use-reservation-clock";
+import type {ServerClock} from "@/shared/time/server-clock";
 import "./reservation-calendar.css";
 
 export type ReservationCalendarSlot={date:string;time?:string};
-type Props={items:Reservation[];mode:ReservationCalendarMode;anchor:string;timeZone:string;country?:string;loading:boolean;error?:string;fetching:boolean;filtered:boolean;onRetry:()=>void;onMode:(mode:ReservationCalendarMode)=>void;onAnchor:(day:string)=>void;onOpen:(item:Reservation)=>void;onCreate?:(slot:ReservationCalendarSlot)=>void};
+type Props={clock?:ServerClock;items:Reservation[];mode:ReservationCalendarMode;anchor:string;timeZone:string;country?:string;loading:boolean;error?:string;fetching:boolean;filtered:boolean;onRetry:()=>void;onMode:(mode:ReservationCalendarMode)=>void;onAnchor:(day:string)=>void;onOpen:(item:Reservation)=>void;onCreate?:(slot:ReservationCalendarSlot)=>void};
 /** Vista del período: una sola fuente de datos, detalle y estados compartidos con la lista. */
-export function ReservationCalendar({items,mode,anchor,timeZone,country,loading,error,fetching,filtered,onRetry,onMode,onAnchor,onOpen,onCreate}:Props){
+export function ReservationCalendar({clock,items,mode,anchor,timeZone,country,loading,error,fetching,filtered,onRetry,onMode,onAnchor,onOpen,onCreate}:Props){
  const calendarRef=useRef<HTMLElement>(null);
- const now=useReservationClock(items);
+ const now=useReservationClock(items,clock);
  const [selection,setSelection]=useState({anchor,day:anchor});
  const {days,from,to}=reservationCalendarRange(mode,anchor);
  const grouped=reservationsByCalendarDay(items,days,timeZone);
- const today=reservationCalendarDay(new Date(),timeZone);
+ const today=reservationCalendarDay(new Date(now),timeZone);
+ const hour=Number(reservationLocalParts(new Date(now),timeZone).time.slice(0,2));
  const selectedDay=selection.anchor===anchor&&days.includes(selection.day)?selection.day:days.includes(anchor)?anchor:from;
  useEffect(()=>{
   if(loading||error)return;
-  const hour=Number(reservationLocalParts(new Date(),timeZone).time.slice(0,2));
   calendarRef.current?.querySelectorAll<HTMLElement>(".reservation-calendar-timeline").forEach(timeline=>{
    const row=timeline.querySelector<HTMLElement>(`[data-hour="${hour}"]`);
    if(row)timeline.scrollTop=row.offsetTop-(timeline.querySelector<HTMLElement>(".reservation-calendar-time-heading")?.offsetHeight??0);
   });
- },[mode,anchor,selectedDay,loading,error,timeZone]);
+ },[mode,anchor,selectedDay,loading,error,hour]);
  const calendarDate=(day:string,options:Intl.DateTimeFormatOptions)=>formatRegionalCalendarDate(day,country,options);
  const dateTime=(value:string)=>formatRegionalDateTime(value,{country,timeZone},{hour:"2-digit",minute:"2-digit",hour12:false});
  const rangeLabel=mode==="month"?calendarDate(anchor,{month:"long",year:"numeric"}):mode==="day"?calendarDate(anchor,{weekday:"long",day:"numeric",month:"long",year:"numeric"}):`${calendarDate(from,{day:"numeric",month:"short"})} – ${calendarDate(shiftCalendarDay(to,-1),{day:"numeric",month:"short",year:"numeric"})}`;
  const openDay=(day:string)=>{onAnchor(day);onMode("day")};
- const canCreate=(day:string,hour?:number)=>Boolean(onCreate&&day>=today&&!loading&&!error&&(hour===undefined||canCreateReservationSlot(day,hour,timeZone)));
+ const canCreate=(day:string,hour?:number)=>Boolean(onCreate&&day>=today&&!loading&&!error&&(hour===undefined||canCreateReservationSlot(day,hour,timeZone,now)));
  const createSlot=(day:string,hour:number)=>{if(canCreate(day,hour))onCreate?.({date:day,time:`${String(hour).padStart(2,"0")}:00`})};
  const selectDay=(day:string)=>setSelection({anchor,day});
  function emptyDay(day:string,hour:number){
@@ -51,7 +52,7 @@ export function ReservationCalendar({items,mode,anchor,timeZone,country,loading,
    <strong>{item.customerName}</strong>
    {!compact&&<span className="reservation-calendar-event-context">{item.guests} {item.guests===1?"persona":"personas"} · {item.tableName||"Mesa por asignar"}</span>}
    {reservationToleranceLabel(item,now)&&<span className="reservation-calendar-event-context">{reservationToleranceLabel(item,now)}</span>}
-   <span className="reservation-calendar-event-footer"><Status tone={meta.tone}>{meta.label}</Status>{(!onCreate||!canEditReservation(item))&&<span role="img" aria-label="Datos de solo lectura"><Icon name="lock" size={14}/></span>}</span>
+   <span className="reservation-calendar-event-footer"><Status tone={meta.tone}>{meta.label}</Status>{(!onCreate||!canEditReservation(item,now))&&<span role="img" aria-label="Datos de solo lectura"><Icon name="lock" size={14}/></span>}</span>
   </button>;
  }
  function timeline(timelineDays:string[],weekly=false){

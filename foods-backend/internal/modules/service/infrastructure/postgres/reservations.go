@@ -298,7 +298,11 @@ func (r *Reservations) RegisterCustomer(ctx context.Context, s scope, phone, nam
 }
 func (r *Reservations) Defaults(ctx context.Context, s scope) (application.ReservationDefaults, error) {
 	var out application.ReservationDefaults
-	err := r.db(ctx).QueryRow(ctx, `SELECT reservation_tolerance_minutes,reservation_deposit_amount::text FROM locations WHERE id=$1 AND organization_id=$2`, s.LocationID, s.OrganizationID).Scan(&out.ToleranceMinutes, &out.DepositAmount)
+	var observed time.Time
+	err := r.db(ctx).QueryRow(ctx, `SELECT reservation_tolerance_minutes,reservation_deposit_amount::text,now() FROM locations WHERE id=$1 AND organization_id=$2`, s.LocationID, s.OrganizationID).Scan(&out.ToleranceMinutes, &out.DepositAmount, &observed)
+	if err == nil {
+		out.ObservedAt = observed.UTC().Format(time.RFC3339Nano)
+	}
 	return out, serviceError(err)
 }
 

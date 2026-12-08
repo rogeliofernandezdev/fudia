@@ -8,6 +8,7 @@ import {formatTableOccupation} from "../domain/occupation-time";
 import {reservationArrival} from "@/shared/reservation-arrival";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {ReservationWait} from "./reservation-wait";
+import {serverClockTime} from "@/shared/time/server-clock";
 import {useFloorSchedule} from "./use-floor-schedule";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
@@ -101,6 +102,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     refetchIntervalInBackground:false,
   });
   useFloorSchedule(floor.data,floor.dataUpdatedAt,floor.refetch);
+  const serverClock={observedAt:floor.data?.observedAt,receivedAt:floor.dataUpdatedAt};
   // Hora de la reserva en la zona horaria del local, nunca la del navegador.
   const reservationTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   const detail=useQuery({
@@ -237,7 +239,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             const viaQR=o?.channel==="whatsapp";
             const seats=`${t.seats} ${t.seats===1?"persona":"personas"}`;
             const tableCaption=!o?seats:viaQR?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>;
-            const arrival=awaiting&&reservation?reservationArrival(reservation.startsAt,reservation.toleranceMinutes,clock):null;
+            const arrival=awaiting&&reservation?reservationArrival(reservation.startsAt,reservation.toleranceMinutes,serverClockTime(serverClock,clock)):null;
             const arrivalLimit=arrival&&Number.isFinite(arrival.deadlineMs)?reservationTime(new Date(arrival.deadlineMs).toISOString()):"—";
             return(
               <button
@@ -259,7 +261,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                   {/* Tiempo ocupada en la esquina superior del casetón (opción B, 2026-11-28). */}
                   {elapsed?.known&&<small className={`salon-table-elapsed${elapsed.needsReview?" is-stale":""}`} title={elapsed.description}><Icon name="clock" size={14}/>{elapsed.label}</small>}
                   {awaiting&&reservation?(
-                    <ReservationWait plate={plate} plateClassName={`salon-table-plate is-awaiting ${plateSize}`} customerName={reservation.customerName} startsAt={reservation.startsAt} toleranceMinutes={reservation.toleranceMinutes}/>
+                    <ReservationWait plate={plate} plateClassName={`salon-table-plate is-awaiting ${plateSize}`} customerName={reservation.customerName} startsAt={reservation.startsAt} toleranceMinutes={reservation.toleranceMinutes} clock={serverClock}/>
                   ):<>
                     <strong className={`salon-table-plate ${plateSize}`} aria-hidden="true">
                       <span>{plate}</span>

@@ -1,5 +1,20 @@
 # Estado e integración
 
+## Reloj común de Reservas y Salón (2026-12-08)
+
+La zona horaria del local convierte la cita; no sincroniza la hora actual del
+navegador. Calendario, detalle, formulario (incluido su resolver) y contador de
+Salón anclan su reloj a observedAt del mismo snapshot y dataUpdatedAt de TanStack
+Query. serverClockTime usa el dispositivo solo para medir el tiempo transcurrido.
+El listado de reservas entrega observedAt sin otra consulta: se obtiene junto a
+los valores del local en la transacción de lectura existente. Salón reutiliza
+el observedAt de su plano. Ninguna tarjeta consulta la hora por separado.
+Así el calendario no adelanta una reserva ni acorta la tolerancia por un equipo
+adelantado, y el formulario no rechaza un horario futuro por ese desfase.
+El backend mantiene la autoridad del bloqueo y el vencimiento. La zona Lima
+no cambia. Versiones anteriores sin metadata conservan compatibilidad; desplegar
+backend antes que frontend. No requiere migración, Cloud Tasks ni Scheduler.
+
 ## Inicio automático de reservas en Salón (2026-12-07)
 
 El plano entrega observedAt y nextChangeAt en su misma respuesta. El segundo

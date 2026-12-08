@@ -75,7 +75,7 @@ test("el calendario abre el detalle de cualquier reserva y limita la edición au
   const page=read("src/modules/operations/reservations/presentation/reservations-page.tsx");
   assert.match(page,/<ReservationCalendar[\s\S]*onOpen=\{setDetailTarget\}/);
   assert.doesNotMatch(page,/DataTable|Vista de reservas/);
-  assert.match(page,/onEdit:canEditReservation\(activeDetail\)\?/);
+  assert.match(page,/onEdit:canEditReservation\(activeDetail,serverClockTime\(clock\)\)\?/);
   assert.match(page,/<ReservationDetailDialog[\s\S]*actions=\{canManage\?/);
 });
 

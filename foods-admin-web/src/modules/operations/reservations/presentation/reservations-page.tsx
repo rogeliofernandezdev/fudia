@@ -1,4 +1,5 @@
 "use client";
+import {serverClockTime,type ServerClock} from "@/shared/time/server-clock";
 import {Dialog} from "@/design-system/dialog";
 import "./reservations.css";
 import {useState} from "react";
@@ -52,6 +53,7 @@ export function ReservationsPage(){
   const[detailTarget,setDetailTarget]=useState<Reservation|null>(null);
   const money=useMoney();
   const list=useQuery({queryKey:["reservations",organization?.id,location?.id,"calendar",search,status,calendarRange.from,calendarRange.to],queryFn:()=>listReservationCalendar({q:search,status,from:calendarRange.from,to:calendarRange.to}),enabled:Boolean(organization&&location&&can("reservations.read")),staleTime:10000,meta:{live:["reservations"],poll:30000,liveThrottle:1000}});
+  const clock:ServerClock={observedAt:list.data?.observedAt,receivedAt:list.dataUpdatedAt};
   const tables=useQuery({queryKey:["reservation-tables",organization?.id,location?.id],queryFn:()=>listTables({q:"",status:"active",page:1,pageSize:100}),enabled:Boolean(seatTarget),staleTime:30000});
   const save=useMutation({mutationFn:({draft,key}:{draft:ReservationDraft;key:string})=>saveReservation(draft,key,timeZone),onSuccess:()=>{setDraft(null);void qc.invalidateQueries({queryKey:["reservations"]});notify({tone:"success",title:"Reserva guardada",message:"La reserva quedó disponible para el equipo del local."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
   const refreshCash=()=>{for(const key of ["reservations","salon-floor","cash-shift","cash-registers","pos-order","sales","dashboard"])void qc.invalidateQueries({queryKey:[key]})};
@@ -65,24 +67,24 @@ export function ReservationsPage(){
   const waitUntil=(item:Reservation)=>{const start=parseReservationDate(item.startsAt).getTime();return Number.isNaN(start)?item.startsAt:new Date(start+item.toleranceMinutes*60000).toISOString()};
   const create=(slot?:ReservationCalendarSlot)=>{
     if(!canManage)return;
-    const today=reservationCalendarDay(new Date(),timeZone);
+    const today=reservationCalendarDay(new Date(serverClockTime(clock)),timeZone);
     const date=slot?.date??(calendarAnchor<today?today:calendarAnchor);
     if(date<today)return;
     const candidate=slot?.time??"";
-    if(candidate&&!(reservationStart(date,candidate,timeZone).getTime()>Date.now()))return;
+    if(candidate&&!(reservationStart(date,candidate,timeZone).getTime()>serverClockTime(clock)))return;
     const time=candidate;
     setDraft({...blankDraft(list.data?{toleranceMinutes:list.data.defaultToleranceMinutes,depositAmount:list.data.defaultDepositAmount}:fallbackDefaults),date,time});
   };
-  const edit=(item:Reservation)=>{if(!canManage||!canEditReservation(item))return;setDraft({id:item.id,customerName:item.customerName,customerPhone:item.customerPhone,...localParts(parseReservationDate(item.startsAt),timeZone),guests:String(item.guests),durationMinutes:String(item.durationMinutes),toleranceMinutes:String(item.toleranceMinutes),depositEnabled:hasDeposit(item.depositAmount),depositAmount:hasDeposit(item.depositAmount)?item.depositAmount:"",depositLocked:item.depositStatus!=="none"&&item.depositStatus!=="pending",tableId:item.tableId??"",notes:item.notes})};
+  const edit=(item:Reservation)=>{if(!canManage||!canEditReservation(item,serverClockTime(clock)))return;setDraft({id:item.id,customerName:item.customerName,customerPhone:item.customerPhone,...localParts(parseReservationDate(item.startsAt),timeZone),guests:String(item.guests),durationMinutes:String(item.durationMinutes),toleranceMinutes:String(item.toleranceMinutes),depositEnabled:hasDeposit(item.depositAmount),depositAmount:hasDeposit(item.depositAmount)?item.depositAmount:"",depositLocked:item.depositStatus!=="none"&&item.depositStatus!=="pending",tableId:item.tableId??"",notes:item.notes})};
   const items=list.data?.items??[];
   const activeDetail=detailTarget?(items.find(item=>item.id===detailTarget.id)??detailTarget):null;
   return <><PageHeader title="Reservas" description="Agenda clientes, asigna mesas y controla asistencia por local."/>
 
     <section className="panel management standardized-management">
       <div className="toolbar"><label><Icon name="search" size={18}/><Input value={q} onChange={e=>{setQ(e.target.value)}} placeholder="Buscar cliente, teléfono o mesa..."/></label><Select chip value={status} onChange={e=>{setStatus(e.target.value)}}><option value="">Todos los estados</option>{Object.entries(statusMeta).map(([value,meta])=><option value={value} key={value}>{meta.label}</option>)}</Select></div>
-      <ReservationCalendar items={items} mode={calendarMode} anchor={calendarAnchor} timeZone={timeZone} country={location?.country} loading={list.isLoading} error={list.isError?list.error.message:undefined} fetching={list.isFetching} filtered={Boolean(q||status)} onRetry={()=>void list.refetch()} onMode={setCalendarMode} onAnchor={setCalendarAnchor} onOpen={setDetailTarget} onCreate={canManage?create:undefined}/>
+      <ReservationCalendar clock={clock} items={items} mode={calendarMode} anchor={calendarAnchor} timeZone={timeZone} country={location?.country} loading={list.isLoading} error={list.isError?list.error.message:undefined} fetching={list.isFetching} filtered={Boolean(q||status)} onRetry={()=>void list.refetch()} onMode={setCalendarMode} onAnchor={setCalendarAnchor} onOpen={setDetailTarget} onCreate={canManage?create:undefined}/>
     </section>
-    {draft&&<ReservationDialog value={draft} busy={save.isPending} close={()=>setDraft(null)} save={(v,key)=>save.mutate({draft:v,key})}/>}
+    {draft&&<ReservationDialog clock={clock} value={draft} busy={save.isPending} close={()=>setDraft(null)} save={(v,key)=>save.mutate({draft:v,key})}/>}
     <ConfirmDialog open={Boolean(statusTarget)} title={depositHeld?"Cancelar reserva":"Actualizar reserva"} description={statusTarget?(depositHeld?`${statusTarget.item.customerName} pagó una garantía de ${money(Number(statusTarget.item.depositAmount))} con ${statusTarget.item.depositMethodName}.`:`Cambiar ${statusTarget.item.customerName} a “${statusMeta[statusTarget.status].label}”.`):""} confirmLabel="Confirmar" pending={change.isPending} onCancel={()=>setStatusTarget(null)} onConfirm={()=>statusTarget&&change.mutate({id:statusTarget.item.id,status:statusTarget.status,...(depositHeld?{deposit:depositDecision}:{})})}>
       {depositHeld&&<div className="reservation-cancel-deposit">
         <Tabs label="Qué hacer con la garantía" value={depositDecision} onChange={setDepositDecision} items={[{value:"refund",label:"Devolver",icon:"undo"},{value:"retain",label:"Retener",icon:"wallet"}]}/>
@@ -96,6 +98,7 @@ export function ReservationsPage(){
       </Select></FormField>}
     </ConfirmDialog>
     {activeDetail&&<ReservationDetailDialog
+      clock={clock}
       reservation={activeDetail}
       status={statusMeta[activeDetail.status]}
       waitUntil={waitUntil(activeDetail)}
@@ -107,10 +110,10 @@ export function ReservationsPage(){
         onSeat:()=>{setDetailTarget(null);setSeatTable(activeDetail.tableId??"");setSeatTarget(activeDetail)},
         onChargeDeposit:()=>{setDetailTarget(null);setChargeTarget(activeDetail)},
         onRefundDeposit:()=>{setDetailTarget(null);setRefundTarget(activeDetail)},
-        onEdit:canEditReservation(activeDetail)?()=>{setDetailTarget(null);edit(activeDetail)}:undefined,
+        onEdit:canEditReservation(activeDetail,serverClockTime(clock))?()=>{setDetailTarget(null);edit(activeDetail)}:undefined,
         onCancel:()=>{setDetailTarget(null);setDepositDecision("refund");setStatusTarget({item:activeDetail,status:"cancelled"})},
       }:undefined}
-      editReadOnly={!canEditReservation(activeDetail)}
+      editReadOnly={!canEditReservation(activeDetail,serverClockTime(clock))}
       close={()=>setDetailTarget(null)}
     />}
     {chargeTarget&&<ReservationDepositDialog reservation={chargeTarget} busy={charge.isPending} formatMoney={money} formatDate={date} close={()=>setChargeTarget(null)} save={draft=>charge.mutate({id:chargeTarget.id,draft})}/>}
@@ -127,20 +130,20 @@ function reservationTimeWindow(time:string,durationMinutes:number){
   const pad=(n:number)=>String(n).padStart(2,"0");
   return `${match[1]}:${match[2]} – ${pad(Math.floor(end/60))}:${pad(end%60)}`;
 }
-function formatShortDate(isoDate:string,timeZone?:string){
+function formatShortDate(isoDate:string,timeZone?:string,now=Date.now()){
   const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
   if(!match)return "";
-  const today=localParts(new Date(),timeZone).date;
+  const today=localParts(new Date(now),timeZone).date;
   if(isoDate===today)return "Hoy";
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
-function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDraft;busy:boolean;close:()=>void;save:(v:ReservationDraft,operationKey:string)=>void}){
+function ReservationDialog({value:initial,busy,close,save,clock}:{clock?:ServerClock;value:ReservationDraft;busy:boolean;close:()=>void;save:(v:ReservationDraft,operationKey:string)=>void}){
   // Clave del intento: cubre el alta y también la edición de una reserva existente.
   const{organization,location}=useSession();
   const timeZone=location?.timezone||"America/Lima";
   const[operationKey]=useState(()=>newOperationKey());
-  const now=useReservationFormClock();
+  const now=useReservationFormClock(clock);
   const today=localParts(new Date(now),timeZone).date;
   const[confirmDiscard,setConfirmDiscard]=useState(false);
   const{
@@ -149,7 +152,7 @@ function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDra
   }=useForm<ReservationDraft>({
     defaultValues:initial,
     resolver:reservationResolver,
-    context:{timeZone},
+    context:{timeZone,clock},
     mode:"onSubmit",
     reValidateMode:"onChange",
   });
@@ -175,7 +178,7 @@ function ReservationDialog({value:initial,busy,close,save}:{value:ReservationDra
   const tablesHelp=!validSchedule?"Completa fecha, hora, duración y personas para consultar las mesas.":checking?"Comprobando disponibilidad…":availability.isError?"No pudimos comprobar las mesas. Reintenta o asigna después.":!tables.length?"No hay mesas activas en este local.":!eligibleTables.some(table=>table.available)?"No hay mesas disponibles para este horario y cantidad de personas.":"Se bloquea la mesa durante toda la duración; al terminar puede comenzar otra reserva.";
   const depositLabel=initial.depositEnabled?money(Number(initial.depositAmount)):"Sin garantía";
   const timeWindow=reservationTimeWindow(timeValue??"",durationNum);
-  const shortDate=formatShortDate(dateValue??"",timeZone);
+  const shortDate=formatShortDate(dateValue??"",timeZone,now);
   const summaryTitle=[customerName?.trim()||(initial.id?"Reserva":"Nueva reserva"),`${guests} ${guests===1?"persona":"personas"}`].join(" · ");
   const hasErrors=Object.keys(errors).length>0;
   function requestClose(){

@@ -15,10 +15,11 @@ import (
 )
 
 type ReservationPage struct {
-	Items    []domain.ReservationView `json:"items"`
-	Total    int                      `json:"total"`
-	Page     int                      `json:"page"`
-	PageSize int                      `json:"pageSize"`
+	ObservedAt string                   `json:"observedAt"`
+	Items      []domain.ReservationView `json:"items"`
+	Total      int                      `json:"total"`
+	Page       int                      `json:"page"`
+	PageSize   int                      `json:"pageSize"`
 	// DefaultToleranceMinutes: tolerancia del local que toma una reserva nueva.
 	DefaultToleranceMinutes int `json:"defaultToleranceMinutes"`
 	// DefaultDepositAmount: garantía del local para una reserva nueva («0.00» = sin costo).
@@ -70,6 +71,7 @@ var errReservationTaken = serviceFailure(apperror.Conflict, "reservation_conflic
 
 // ReservationDefaults son los valores del local que toma una reserva nueva.
 type ReservationDefaults struct {
+	ObservedAt       string
 	ToleranceMinutes int
 	DepositAmount    string
 }
@@ -121,6 +123,7 @@ func (a *Reservations) List(ctx context.Context, s scope, f ReservationFilter) (
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos cargar las reservas.")
 	}
 	out.DefaultToleranceMinutes, out.DefaultDepositAmount = defaults.ToleranceMinutes, defaults.DepositAmount
+	out.ObservedAt = defaults.ObservedAt
 	if err := tx.Commit(ctx); err != nil {
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos cargar las reservas.")
 	}

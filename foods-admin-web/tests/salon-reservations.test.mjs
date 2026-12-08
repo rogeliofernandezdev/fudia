@@ -31,6 +31,7 @@ function render(tables){
   if(name.endsWith("/occupation-time"))return{formatTableOccupation:()=>null};
   if(name.endsWith("/regional-format"))return{formatRegionalDateTime:(value,context,options)=>regional.formatRegionalDateTime(value,context,{...options,hourCycle:"h23"})};
   if(name==="@/shared/reservation-arrival")return arrival;
+  if(name==="@/shared/time/server-clock")return loadShared("time/server-clock");
   if(name.endsWith("/use-order-deep-link"))return{useOrderDeepLink:()=>{}};
   if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
   if(name.endsWith("/order-meta"))return{statusMeta:{nuevo:{label:"Sin enviar",tone:"gray"}}};
