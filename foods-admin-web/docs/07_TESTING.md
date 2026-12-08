@@ -1,5 +1,22 @@
 # Pruebas
 
+`floor-schedule.test.mjs` cubre 22:09 → 22:10, desfase del reloj del dispositivo,
+pausa oculta, retorno, cambio de horario, cancelación, fechas inválidas y un
+solo refresco por vista. `salon-reservation-start-preview.mjs` reproduce el
+inicio y fin del bloqueo con SSE conectado a 390/1440 px y cuenta las peticiones.
+
+Verificación del inicio automático (2026-12-07): backend completo con PostgreSQL
+temporal migrado, arquitectura, go vet y build del API correctos. Frontend:
+typecheck y build correctos; suite completa con 992 casos correctos inicialmente
+y dos contratos de reloj actualizados, comprobados junto con las regresiones
+en 17 pruebas dirigidas. Lint de los archivos modificados limpio; el resto
+conserva cinco advertencias previas. Navegador real Edge a 390 y 1440 px,
+con reloj simulado y HTTP aislado: dos reservas simultáneas, bloqueo, contador,
+liberación, pausa oculta, retorno y cancelación por SSE correctos. Una carga
+inicial, una lectura al inicio y una al vencer para todo el plano; un solo SSE,
+sin errores JavaScript ni desborde horizontal. No se desplegó ni se modificó
+la base del negocio; Cloud Tasks y Scheduler quedan para una fase posterior.
+
 `reservation-clock.test.mjs` comprueba el comienzo exacto de la tolerancia,
 cuenta regresiva, fin, tolerancia cero, offsets PostgreSQL y detención al sentar
 o finalizar. El reloj duerme hasta el próximo inicio en lugar de consultar la red.

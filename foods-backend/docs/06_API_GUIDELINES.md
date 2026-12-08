@@ -1,5 +1,14 @@
 # API
 
+## Próximo cambio horario del plano de Salón (2026-12-07)
+
+GET /v1/admin/orders/floor agrega observedAt (hora de PostgreSQL) y nextChangeAt
+(opcional): el próximo inicio o fin de bloqueo por reserva pendiente/confirmada
+del mismo local, con mesa activa. Se excluyen tolerancia cero, estados terminales
+y esperas vencidas; el fin usa el mínimo de duración y tolerancia. Las mesas y
+este plazo se leen en un batch, sin consultas por mesa ni escrituras periódicas.
+El cliente relee una vez en ese instante; SSE sigue cubriendo cambios de datos.
+
 ## Disponibilidad administrativa por intervalo (2026-12-07)
 
 `GET /v1/admin/reservations/availability` requiere `reservations.manage` y deriva

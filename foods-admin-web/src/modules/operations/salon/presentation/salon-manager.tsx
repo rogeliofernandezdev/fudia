@@ -8,6 +8,7 @@ import {formatTableOccupation} from "../domain/occupation-time";
 import {reservationArrival} from "@/shared/reservation-arrival";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {ReservationWait} from "./reservation-wait";
+import {useFloorSchedule} from "./use-floor-schedule";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
 import {ComandaView} from "../../orders/presentation/comanda-view";
@@ -99,7 +100,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments","salon","reservations"],poll:10000},
     refetchIntervalInBackground:false,
   });
-  const refetchFloor=floor.refetch;
+  useFloorSchedule(floor.data,floor.dataUpdatedAt,floor.refetch);
   // Hora de la reserva en la zona horaria del local, nunca la del navegador.
   const reservationTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   const detail=useQuery({
@@ -258,7 +259,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                   {/* Tiempo ocupada en la esquina superior del casetón (opción B, 2026-11-28). */}
                   {elapsed?.known&&<small className={`salon-table-elapsed${elapsed.needsReview?" is-stale":""}`} title={elapsed.description}><Icon name="clock" size={14}/>{elapsed.label}</small>}
                   {awaiting&&reservation?(
-                    <ReservationWait plate={plate} plateClassName={`salon-table-plate is-awaiting ${plateSize}`} customerName={reservation.customerName} startsAt={reservation.startsAt} toleranceMinutes={reservation.toleranceMinutes} onExpire={refetchFloor}/>
+                    <ReservationWait plate={plate} plateClassName={`salon-table-plate is-awaiting ${plateSize}`} customerName={reservation.customerName} startsAt={reservation.startsAt} toleranceMinutes={reservation.toleranceMinutes}/>
                   ):<>
                     <strong className={`salon-table-plate ${plateSize}`} aria-hidden="true">
                       <span>{plate}</span>

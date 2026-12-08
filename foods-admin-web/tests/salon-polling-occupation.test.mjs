@@ -87,11 +87,12 @@ test("la pantalla conserva el centrado, el polling parcial y estados semánticos
  assert.match(page,/<span className="salon-table-who">\{awaiting&&reservation\?`Reserva \$\{reservationTime\(reservation\.startsAt\)\}`:reservation\?\(t\.zone\|\|seats\):o\?\(o\.customerName\|\|t\.zone\|\|seats\):t\.zone\}<\/span>/,"a la espera la cabecera dice la hora; ya sentada, la zona como las demás mesas; si no, quién está o dónde");
  assert.match(page,/\{reservation\?<span className="salon-table-wait">\s*<span className="salon-table-guest"><span title=\{reservation\.customerName\}>\{reservation\.customerName\}<\/span><\/span>\s*<small className="salon-table-caption">\{tableCaption\}<\/small>/,"ya sentada, quien reservó sigue bajo el plato, sobre el mozo");
  assert.match(page,/customerName=\{reservation\.customerName\}/,"a la espera, el nombre de quien reservó va bajo la mesa");
+ assert.match(page,/useFloorSchedule\(floor.data,floor.dataUpdatedAt,floor.refetch\)/,"un solo reloj de red para los inicios y vencimientos");
  const wait=readFileSync(new URL("../src/modules/operations/salon/presentation/reservation-wait.tsx",import.meta.url),"utf8");
  assert.match(wait,/<span className="salon-table-guest"><Icon name="calendar" size=\{14\}\/><span title=\{customerName\}>\{customerName\}<\/span><\/span>\s*<small className="salon-table-caption">Tolerancia/,"nombre y cuenta regresiva juntos bajo el anillo");
  assert.match(page,/const plateSize=plate\.length<=3\?"is-short":plate\.length<=6\?"is-medium":"is-long"/,"el tamaño del nombre en el plato sigue a su largo");
  assert.match(page,/className=\{`salon-table-plate \$\{plateSize\}`\}/);
- assert.match(page,/<ReservationWait plate=\{plate\} plateClassName=\{`salon-table-plate is-awaiting \$\{plateSize\}`\}[^>]*onExpire=\{refetchFloor\}\/>/,"la reserva a la espera muestra el anillo de tolerancia y refresca el plano al vencer");
+ assert.match(page,/<ReservationWait plate=\{plate\} plateClassName=\{`salon-table-plate is-awaiting \$\{plateSize\}`\}[^>]*\/>/,"la reserva a la espera muestra el anillo de tolerancia");
  assert.match(page,/\{reservation&&<span className=\{`salon-table-reserved\$\{viaQR\?" is-start":""\}`\}><Icon name="calendar" size=\{14\}\/><\/span>\}/,"la mesa sentada desde una reserva conserva el calendario sobre el plato");
  assert.match(page,/formatRegionalDateTime\(value,\{country:location\?\.country,timeZone:location\?\.timezone\}/,"la hora de la reserva usa la zona horaria del local");
  assert.match(page,/viaQR&&<span className="salon-table-qr"><Icon name="whatsapp"/,"el pedido QR por WhatsApp lleva su distintivo sobre el plato");

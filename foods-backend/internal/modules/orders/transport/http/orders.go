@@ -33,7 +33,7 @@ func (h *Handler) ListOrders(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) GetOrdersFloor(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Floor(r.Context(), scopeFor(r))
-	respond(w, 200, map[string]any{"items": out}, err)
+	respond(w, 200, out, err)
 }
 func (h *Handler) GetOrder(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Get(r.Context(), scopeFor(r), r.PathValue("id"))

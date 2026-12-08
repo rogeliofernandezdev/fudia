@@ -1,6 +1,6 @@
 import {apiFetch} from "@/shared/api/client";
 import {idempotencyHeader} from "@/shared/api/idempotency";
-import type {Draft,FloorTable,Order} from "../domain/types";
+import type {Draft,FloorSnapshot,Order} from "../domain/types";
 
 function linesPayload(draft:Draft){
  return draft.lines.map(line=>({
@@ -15,7 +15,7 @@ function linesPayload(draft:Draft){
   modifiers:(line.modifiers??[]).map(modifier=>({groupId:modifier.groupId,optionId:modifier.optionId})),
  }));
 }
-export function getSalonFloor(){return apiFetch<{items:FloorTable[]}>("orders/floor")}
+export function getSalonFloor(){return apiFetch<FloorSnapshot>("orders/floor")}
 export function getSalonOrder(id:string){return apiFetch<Order>(`orders/${id}`)}
 /** «Enviar comanda» de la mesa: pasa a Cocina lo guardado sin enviar (también las rondas del bot). */
 export function sendSalonOrder(id:string,operationKey:string){return apiFetch<Order>(`orders/${id}/send`,{method:"POST",headers:idempotencyHeader(operationKey)})}

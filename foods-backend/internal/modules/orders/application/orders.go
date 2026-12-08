@@ -174,7 +174,7 @@ type OrderRepository interface {
 	ReopenForAppend(ctx context.Context, s scope, o domain.Order) (int64, error)
 	AddOrderTotal(ctx context.Context, s scope, o domain.Order, added float64) (int64, error)
 	List(context.Context, scope, Filter) (Page, error)
-	Floor(context.Context, scope) ([]domain.FloorTable, error)
+	Floor(context.Context, scope) (domain.FloorSnapshot, error)
 	CreateOrder(ctx context.Context, s scope, in domain.OrderInput, customerID *string, tableID *string, subtotal float64, total float64, initialStatus string) (domain.Order, error)
 	CustomerActive(ctx context.Context, s scope, in domain.OrderInput) (bool, error)
 	LocationPoint(ctx context.Context, s scope) (latitude *float64, longitude *float64, err error)

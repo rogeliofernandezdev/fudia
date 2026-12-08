@@ -6,6 +6,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/jackc/pgx/v5"
 	"strings"
+	"time"
 )
 
 // El orden depende del estado operativo, no de la cuenta. La expresión coincide
@@ -135,8 +136,10 @@ func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (appli
 	out.CurrencySymbol = currencySymbol
 	return out, nil
 }
-func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error) {
-	rows, err := r.db(ctx).Query(ctx, `
+func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, error) {
+	out := domain.FloorSnapshot{Items: []domain.FloorTable{}}
+	batch := &pgx.Batch{}
+	batch.Queue(`
 		SELECT t.id,t.name,t.zone,t.seats,
 		  o.id,COALESCE(o.code,''),COALESCE(o.channel,''),COALESCE(o.status,''),COALESCE(o.customer_id::text,''),COALESCE(o.customer_name,''),COALESCE(o.customer_phone,''),COALESCE(o.address,''),COALESCE(o.reference,''),COALESCE(o.table_id::text,''),'',COALESCE(o.notes,''),COALESCE(o.subtotal::text,'0'),COALESCE(o.delivery_fee::text,'0'),COALESCE(o.total::text,'0'),COALESCE(to_char(o.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),COALESCE(to_char(o.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(item_totals.item_count,0),COALESCE(payment_totals.paid,0)::text,COALESCE(to_char(o.completed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
@@ -185,8 +188,26 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		WHERE t.organization_id=$1 AND t.location_id=$2 AND t.active AND t.service_type='table'
 		ORDER BY t.zone,t.name
 	`, s.OrganizationID, s.LocationID)
+	// One batch for the floor and its next time boundary; PostgreSQL now() is
+	// shared by both statements. No per-table calls or periodic database writes.
+	batch.Queue(`SELECT now(), min(CASE WHEN r.starts_at>now() THEN r.starts_at
+   ELSE LEAST(r.starts_at+make_interval(mins=>r.duration_minutes),
+              r.starts_at+make_interval(mins=>r.tolerance_minutes)) END)
+ FROM reservations r JOIN tables t ON t.id=r.table_id
+   AND t.organization_id=r.organization_id AND t.location_id=r.location_id
+ WHERE r.organization_id=$1 AND r.location_id=$2 AND t.active AND t.service_type='table'
+   AND r.status IN ('pending','confirmed') AND r.tolerance_minutes>0
+   AND LEAST(r.starts_at+make_interval(mins=>r.duration_minutes),
+             r.starts_at+make_interval(mins=>r.tolerance_minutes))>now()
+   AND (r.order_id IS NULL OR EXISTS(SELECT 1 FROM orders o WHERE o.id=r.order_id
+     AND o.organization_id=r.organization_id AND o.location_id=r.location_id
+     AND (o.status='cancelado' OR (o.status<>'entregado' OR o.completed_at IS NULL))))`,
+		s.OrganizationID, s.LocationID)
+	results := r.db(ctx).SendBatch(ctx, batch)
+	defer results.Close()
+	rows, err := results.Query()
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 	defer rows.Close()
 	items := []domain.FloorTable{}
@@ -204,7 +225,7 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 			&o.Total, &o.CreatedAt, &o.UpdatedAt, &o.ItemCount, &paidText, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt,
 			&reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt, &reservation.ToleranceMinutes,
 		); err != nil {
-			return nil, err
+			return out, err
 		}
 		if oid != nil {
 			o.ID = *oid
@@ -221,7 +242,21 @@ func (r *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error
 		items = append(items, ft)
 	}
 	if err = rows.Err(); err != nil {
-		return nil, err
+		return out, err
 	}
-	return items, nil
+	rows.Close()
+	var observed time.Time
+	var next *time.Time
+	if err = results.QueryRow().Scan(&observed, &next); err != nil {
+		return out, err
+	}
+	if err = results.Close(); err != nil {
+		return out, err
+	}
+	out.Items = items
+	out.ObservedAt = observed.UTC().Format(time.RFC3339Nano)
+	if next != nil {
+		out.NextChangeAt = next.UTC().Format(time.RFC3339Nano)
+	}
+	return out, nil
 }

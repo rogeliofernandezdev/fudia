@@ -26,6 +26,8 @@ function render(tables){
   if(name==="@/providers/session-context")return{useSession:()=>({can:()=>true,user:{id:"waiter"},location:{country:"PE",timezone:"America/Lima"}})};
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
   if(name==="@/providers")return{useMoney:()=>value=>String(value)};
+  if(name.endsWith("/use-floor-schedule"))return{useFloorSchedule:()=>{}};
+  if(name.endsWith("/use-reservation-clock"))return{useReservationClock:()=>Date.now()};
   if(name.endsWith("/occupation-time"))return{formatTableOccupation:()=>null};
   if(name.endsWith("/regional-format"))return{formatRegionalDateTime:(value,context,options)=>regional.formatRegionalDateTime(value,context,{...options,hourCycle:"h23"})};
   if(name==="@/shared/reservation-arrival")return arrival;

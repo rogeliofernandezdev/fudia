@@ -11,6 +11,7 @@ export type Order={
  createdAt:string;updatedAt:string;itemCount?:number;items?:OrderItem[];paidAmount?:string;remainingAmount?:string;paymentStatus?:"pending"|"partial"|"paid";
 };
 export type FloorReservation={id:string;customerName:string;startsAt:string;endsAt:string;toleranceMinutes:number;status:"pending"|"confirmed"|"seated"};
+export type FloorSnapshot={items:FloorTable[];observedAt?:string;nextChangeAt?:string};
 export type FloorTable={id:string;name:string;zone:string;seats:number;occupiedSince?:string;reservation?:FloorReservation;order:Order|null};
 export type LineDraft={
  lineKey:string;sourceItemId?:string;repriceCombo?:boolean;itemType:"product"|"combo";productId:string;name:string;

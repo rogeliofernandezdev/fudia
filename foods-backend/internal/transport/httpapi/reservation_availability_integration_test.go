@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func reservationSeatCall(s scope, api *integrationAPI, id, tableID string) *httptest.ResponseRecorder {
@@ -35,6 +36,7 @@ func TestReservationFloorUsesScheduleToleranceAndTerminalStates(t *testing.T) {
 		reserved             bool
 	}{
 		{"future", "confirmed", "1 hour", 90, 15, false},
+		{"zero tolerance future", "confirmed", "1 hour", 90, 0, false},
 		{"pending at start", "pending", "-1 minute", 90, 15, true},
 		{"confirmed at start", "confirmed", "-1 minute", 90, 15, true},
 		{"arrival tolerance passed before sweep", "confirmed", "-16 minutes", 90, 15, false},
@@ -52,12 +54,33 @@ func TestReservationFloorUsesScheduleToleranceAndTerminalStates(t *testing.T) {
 			}
 			defer pool.Exec(ctx, `DELETE FROM reservations WHERE id=$1`, reservationID)
 			response := serviceSafetyCall(t, s, "", "", api.getOrdersFloor, 200)
-			var floor struct{ Items []orderdomain.FloorTable }
+			var floor orderdomain.FloorSnapshot
 			if err := json.Unmarshal(response.Body.Bytes(), &floor); err != nil {
 				t.Fatal(err)
 			}
 			if len(floor.Items) != 1 {
 				t.Fatalf("floor: %s", response.Body.String())
+			}
+			observed, err := time.Parse(time.RFC3339Nano, floor.ObservedAt)
+			if err != nil {
+				t.Fatalf("observedAt: %v", err)
+			}
+			scheduled := tc.tolerance > 0 && (tc.name == "future" || tc.name == "pending at start" || tc.name == "confirmed at start")
+			if (floor.NextChangeAt != "") != scheduled {
+				t.Fatalf("nextChangeAt=%q scheduled=%v", floor.NextChangeAt, scheduled)
+			}
+			if scheduled {
+				next, err := time.Parse(time.RFC3339Nano, floor.NextChangeAt)
+				if err != nil || !next.After(observed) {
+					t.Fatalf("next change: %q observed=%v err=%v", floor.NextChangeAt, observed, err)
+				}
+				expected := 14 * time.Minute
+				if tc.name == "future" {
+					expected = time.Hour
+				}
+				if diff := next.Sub(observed) - expected; diff < -time.Second || diff > time.Second {
+					t.Fatalf("next change delay=%v expected=%v", next.Sub(observed), expected)
+				}
 			}
 			item := floor.Items[0]
 			if (item.Reservation != nil) != tc.reserved {
@@ -100,5 +123,43 @@ func TestReservationSeatingSerializesTableAssignment(t *testing.T) {
 	}
 	if counts[204] != 1 || counts[409] != 1 {
 		t.Fatalf("exactly one guest may occupy the table: %v", counts)
+	}
+}
+
+func TestReservationFloorNextChangeIsScopedAndTracksEarlierDuration(t *testing.T) {
+	pool := integrationPool(t)
+	ctx := context.Background()
+	s := seedInventoryScope(t, pool)
+	other := seedInventoryScope(t, pool)
+	api := New(pool)
+	create := func(s scope, name string, offset string, duration, tolerance int) {
+		t.Helper()
+		var tableID string
+		if err := pool.QueryRow(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,qr_token) VALUES($1,$2,$3,4,md5(random()::text)) RETURNING id`, s.OrganizationID, s.LocationID, name).Scan(&tableID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO reservations(organization_id,location_id,table_id,customer_name,starts_at,guests,status,duration_minutes,tolerance_minutes) VALUES($1,$2,$3,'Rosa',now()+$4::interval,2,'confirmed',$5,$6)`, s.OrganizationID, s.LocationID, tableID, offset, duration, tolerance); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create(other, "Otra empresa", "1 second", 90, 15)
+	response := serviceSafetyCall(t, s, "", "", api.getOrdersFloor, 200)
+	var floor orderdomain.FloorSnapshot
+	if err := json.Unmarshal(response.Body.Bytes(), &floor); err != nil {
+		t.Fatal(err)
+	}
+	if len(floor.Items) != 0 || floor.NextChangeAt != "" || floor.ObservedAt == "" {
+		t.Fatalf("empty scoped floor: %s", response.Body.String())
+	}
+	create(s, "8", "-1 minute", 15, 60)
+	create(s, "9", "1 hour", 90, 15)
+	response = serviceSafetyCall(t, s, "", "", api.getOrdersFloor, 200)
+	if err := json.Unmarshal(response.Body.Bytes(), &floor); err != nil {
+		t.Fatal(err)
+	}
+	observed, _ := time.Parse(time.RFC3339Nano, floor.ObservedAt)
+	next, err := time.Parse(time.RFC3339Nano, floor.NextChangeAt)
+	if err != nil || next.Sub(observed) < 13*time.Minute+59*time.Second || next.Sub(observed) > 14*time.Minute {
+		t.Fatalf("duration ends before tolerance: %s", response.Body.String())
 	}
 }

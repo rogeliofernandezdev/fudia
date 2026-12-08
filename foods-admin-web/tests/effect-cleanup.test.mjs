@@ -47,6 +47,8 @@ test("rendimiento: ningún efecto vuelve a pedir datos por su cuenta; TanStack Q
 
 test("rendimiento: los relojes de un segundo viven en el elemento que los muestra",()=>{
   const ticking=files.filter(({source})=>/setInterval\(.*,\s*1000\)/.test(source)).map(({path})=>path).sort();
-  assert.deepEqual(ticking,["modules/delivery-panel/presentation/use-ticking-clock.ts","modules/operations/salon/presentation/reservation-wait.tsx"]);
+  assert.deepEqual(ticking,["modules/delivery-panel/presentation/use-ticking-clock.ts"]);
+  assert.match(files.find(file=>file.path==="modules/operations/salon/presentation/reservation-wait.tsx").source,/const now=useReservationClock/);
+  assert.doesNotMatch(files.find(file=>file.path==="modules/operations/salon/presentation/salon-manager.tsx").source,/useReservationClock/);
   assert.match(files.find(file=>file.path==="modules/delivery-panel/presentation/dispatch-workspace.tsx").source,/function OfferCountdown\(\{order,receivedAt\}[^)]*\)\{\s*const clock=useTickingClock\(true,receivedAt\)/,"la cuenta regresiva no re-renderiza la lista");
 });

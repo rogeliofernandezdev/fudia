@@ -1,5 +1,20 @@
 # Estado e integración
 
+## Inicio automático de reservas en Salón (2026-12-07)
+
+El plano entrega observedAt y nextChangeAt en su misma respuesta. El segundo
+indica el próximo inicio o fin del bloqueo por tolerancia/duración, calculado
+por PostgreSQL para el local. Salón programa un solo temporizador por vista y
+relee una vez al llegar ese instante, aunque no exista una escritura/evento SSE.
+El plazo se mide desde la recepción del snapshot usando la diferencia de las
+horas del servidor. Reutiliza una consulta en curso (cancelRefetch:false), se
+pausa con la pestaña oculta y actualiza una sola vez al volver si venció el plazo.
+Los cambios por SSE reemplazan el plazo; no se crea polling adicional.
+Cada contador reutiliza useReservationClock dentro de su tarjeta para no
+redibujar todo el plano cada segundo; deja de consultar individualmente al vencer.
+Sin próximos cambios no hay timer de red.
+Backend primero y frontend después; no requiere migración ni servicio nuevo.
+
 ## Disponibilidad y reloj de reservas (2026-12-07)
 
 Nueva reserva y Editar reserva usan hoy como fecha mínima en la zona del local.

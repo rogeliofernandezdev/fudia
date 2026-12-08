@@ -3023,6 +3023,8 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/FloorTable" } }
+                  observedAt: { type: string, format: date-time, description: "Hora del snapshot en PostgreSQL. Permite programar cambios sin depender del reloj del dispositivo." }
+                  nextChangeAt: { type: string, format: date-time, description: "Próximo inicio o fin de bloqueo por reserva del local. Se omite sin cambios horarios pendientes. Releer el plano una vez en este instante, solo con la pestaña visible." }
         "403": { $ref: "#/components/responses/Forbidden" }
   /v1/admin/orders/{id}:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]

@@ -1,31 +1,23 @@
 "use client";
 
-import {useEffect,useRef,useState} from "react";
+import {useReservationClock} from "../../reservations/presentation/use-reservation-clock";
 import {Icon} from "@/design-system";
 import {reservationArrival} from "../domain/reservation-arrival";
 
 /**
  * Mesa reservada a la espera del cliente: un anillo alrededor del plato se vacía
  * con la tolerancia; bajo él, quién reservó y la cuenta regresiva. Al llegar a
- * cero pide el plano de nuevo: el API ya no envía la reserva y la mesa vuelve a «Libre».
+ * cero el reloj compartido del plano relee una sola vez todas las mesas.
  */
-export function ReservationWait({plate,plateClassName,customerName,startsAt,toleranceMinutes,onExpire}:{
+export function ReservationWait({plate,plateClassName,customerName,startsAt,toleranceMinutes}:{
   plate:string;
   plateClassName:string;
   customerName:string;
   startsAt:string;
   toleranceMinutes:number;
-  onExpire:()=>void;
 }){
-  const[now,setNow]=useState(()=>Date.now());
+  const now=useReservationClock([{startsAt,toleranceMinutes,status:"confirmed"}]);
   const arrival=reservationArrival(startsAt,toleranceMinutes,now);
-  const expireRef=useRef(onExpire);
-  useEffect(()=>{expireRef.current=onExpire},[onExpire]);
-  useEffect(()=>{
-    if(arrival.expired){expireRef.current();return}
-    const timer=window.setInterval(()=>setNow(Date.now()),1000);
-    return()=>window.clearInterval(timer);
-  },[arrival.expired]);
   const tone=arrival.warning?" is-warning":"";
   return(
     <>

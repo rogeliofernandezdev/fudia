@@ -69,22 +69,22 @@ func PresentStatusOptions(present map[string]bool, selected string) []map[string
 	}
 	return options
 }
-func (a *Orders) Floor(ctx context.Context, s scope) ([]domain.FloorTable, error) {
+func (a *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, error) {
 	out, err := a.repo.Floor(ctx, s)
 	if err != nil {
-		return nil, orderFailure(apperror.Unavailable, "orders_unavailable", "No pudimos cargar el salón.")
+		return out, orderFailure(apperror.Unavailable, "orders_unavailable", "No pudimos cargar el salón.")
 	}
-	for i := range out {
-		t := &out[i]
+	for i := range out.Items {
+		t := &out.Items[i]
 		if t.Order == nil {
 			continue
 		}
 		paid, err := strconv.ParseFloat(t.PaidText, 64)
 		if err != nil {
-			return nil, orderFailure(apperror.Unavailable, "orders_unavailable", "No pudimos calcular el estado de cobro del salón.")
+			return out, orderFailure(apperror.Unavailable, "orders_unavailable", "No pudimos calcular el estado de cobro del salón.")
 		}
 		if err = domain.ApplyPaymentSummary(t.Order, paid); err != nil {
-			return nil, orderFailure(apperror.Unavailable, "orders_unavailable", "No pudimos calcular el estado de cobro del salón.")
+			return out, orderFailure(apperror.Unavailable, "orders_unavailable", "No pudimos calcular el estado de cobro del salón.")
 		}
 	}
 	return out, nil
