@@ -396,7 +396,7 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	one("handoff", `INSERT INTO concierge_handoffs(organization_id,location_id,table_id,conversation_id,reason) VALUES($1,$2,$3,$4,$5) RETURNING id`, org, location, out["table"], fmt.Sprintf("conv-%d", nonce), "Ayuda "+isolationMarker)
 	one("recipe", `INSERT INTO product_recipes(organization_id,product_id,yield_quantity,consumption_mode,created_by,updated_by) VALUES($1,$2,1,'batch',$3,$3) RETURNING id`, org, out["product"], user)
 	one("kitchenbatch", `INSERT INTO kitchen_batches(organization_id,location_id,product_id,recipe_id,business_date,prepared_portions,total_cost,unit_cost,note,created_by) VALUES($1,$2,$3,$4,current_date,10,30,3,$5,$6) RETURNING id`, org, location, out["product"], out["recipe"], "Lote "+isolationMarker, user)
-	one("noteshortcut", `INSERT INTO note_shortcuts(organization_id,label,scope) VALUES($1,$2,'kitchen') RETURNING id`, org, "Atajo "+isolationMarker)
+	one("noteshortcut", `INSERT INTO note_shortcuts(organization_id,label,scope) VALUES($1,$2,'kitchen') RETURNING id`, org, fmt.Sprintf("Atajo %s %s %d", isolationMarker, location[:6], nonce%100000))
 	// Images are signed uploads of a storage provider: an unknown identifier
 	// still proves the route answers without data.
 	out["image"] = randomUUID()
