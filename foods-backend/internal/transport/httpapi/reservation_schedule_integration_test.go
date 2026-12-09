@@ -200,7 +200,7 @@ func TestReservationBlocksActiveOrderForTwoHoursAndReleasesWhenClosed(t *testing
 	}
 	var orderID string
 	var createdAt time.Time
-	if err := pool.QueryRow(ctx, `INSERT INTO orders(organization_id,location_id,table_id,channel,status) VALUES($1,$2,$3,'salon','en_preparacion') RETURNING id,created_at`, s.OrganizationID, s.LocationID, tableID).Scan(&orderID, &createdAt); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO orders(organization_id,location_id,table_id,channel,status) VALUES($1,$2,$3,'salon','preparando') RETURNING id,created_at`, s.OrganizationID, s.LocationID, tableID).Scan(&orderID, &createdAt); err != nil {
 		t.Fatal(err)
 	}
 	check := func(at time.Time) (bool, int) {
