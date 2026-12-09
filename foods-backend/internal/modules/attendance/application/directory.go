@@ -61,7 +61,7 @@ func fromContractEmployee(in contracts.EmploymentRecord) domain.Employee {
 func directoryCatalogs() map[string][]contracts.Option {
 	raw := catalogs()
 	out := map[string][]contracts.Option{}
-	for _, key := range []string{"modes", "weekdays"} {
+	for _, key := range []string{"modes", "weekdays", "documentTypes"} {
 		items := make([]contracts.Option, 0, len(raw[key]))
 		for _, opt := range raw[key] {
 			items = append(items, contracts.Option{Value: opt.Value, Label: opt.Label})

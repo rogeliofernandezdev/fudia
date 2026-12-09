@@ -10,11 +10,11 @@ test("personal unificado y asistencias operativas con tres pestañas y red sin r
   await page.getByRole("button",{name:"Nuevo integrante"}).first().click();
   const dialog=page.getByRole("dialog");
   await expect(dialog.getByRole("heading",{name:"Nuevo integrante"})).toBeVisible();
-  const suffix=crypto.randomUUID().slice(0,6);
-  const name=`Colaborador ${info.project.name} ${suffix}`;
+  const suffix=String(Math.floor(10000000+Math.random()*89999999));
+  const name=`Colaborador ${info.project.name} ${suffix.slice(0,6)}`;
   await dialog.getByLabel("Nombre completo").fill(name);
   await dialog.getByLabel("Permitir acceso a FudIA").uncheck();
-  await dialog.getByLabel("Identificación",{exact:true}).fill("E2E-"+info.project.name+suffix);
+  await dialog.getByLabel("Número de documento",{exact:true}).fill(suffix);
   await dialog.getByLabel("Cargo laboral").fill("Cocina");
   await dialog.getByLabel("Importe o tarifa").fill("1500");
   await dialog.getByRole("button",{name:"Guardar",exact:true}).click();

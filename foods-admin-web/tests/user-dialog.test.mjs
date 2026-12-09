@@ -35,6 +35,8 @@ test("Personal y Nuevo/Editar integrante siguen el estándar vivid homologado si
   assert.match(dialog,/<FormSection icon="calendar" tone="digital" appearance="vivid" title="Condiciones laborales" bare>/);
   assert.match(dialog,/Permitir acceso a FudIA/);
   assert.match(dialog,/Incluir en Asistencias y planilla/);
+  assert.match(dialog,/label="Tipo de documento"/);
+  assert.match(dialog,/label="Número de documento"/);
 
   // Campos: sin autoFocus en táctil, icono de usuario en Nombre completo, contraseña plegable al editar y descripción viva del rol.
   assert.doesNotMatch(dialog,/\bautoFocus\b/);

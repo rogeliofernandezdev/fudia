@@ -41,6 +41,27 @@ function defaultToday(fallback?:string,timezone?:string){
   }
 }
 
+function splitDocument(raw:string|undefined,documentTypes:StaffCatalogOption[]):{documentType:string;document:string}{
+  const clean=(raw??"").trim();
+  const fallback=documentTypes[0]?.value??"";
+  if(!clean)return {documentType:fallback,document:""};
+  const upper=clean.toUpperCase();
+  for(const opt of documentTypes){
+    const prefix=`${opt.value.toUpperCase()} `;
+    if(upper.startsWith(prefix)){
+      return {documentType:opt.value,document:clean.slice(prefix.length).trim()};
+    }
+  }
+  return {documentType:fallback,document:clean};
+}
+
+function formatDocument(documentType:string,document:string){
+  const type=documentType.trim();
+  const num=document.trim();
+  if(!num)return "";
+  return type?`${type} ${num}`:num;
+}
+
 function buildStaffPayload(draft:StaffDraft,canManageUsers:boolean,canManageAttendance:boolean):StaffPayload{
   const payload:StaffPayload={
     fullName:draft.fullName.trim(),
@@ -62,7 +83,7 @@ function buildStaffPayload(draft:StaffDraft,canManageUsers:boolean,canManageAtte
       }
     }
     payload.employment={
-      document:draft.employment.document.trim(),
+      document:formatDocument(draft.employment.documentType,draft.employment.document),
       contact:draft.employment.contact.trim(),
       jobTitle:draft.employment.jobTitle.trim(),
       locationId:draft.employment.locationId,
@@ -114,6 +135,7 @@ export function UsersRolesManager(){
   const today=defaultToday(staff.data?.today,location?.timezone);
   const modeCatalog=staff.data?.catalogs?.modes??[];
   const weekdayCatalog=staff.data?.catalogs?.weekdays??[];
+  const documentTypeCatalog=staff.data?.catalogs?.documentTypes??[];
 
   const saveStaff=useMutation({
     mutationFn:(v:StaffDraft)=>persistStaff(v.id,buildStaffPayload(v,canManage,canManageAttendance)),
@@ -206,6 +228,7 @@ export function UsersRolesManager(){
 
   function blankEmployment(locationId:string,jobTitle=""):StaffDraft["employment"]{
     return {
+      documentType:documentTypeCatalog[0]?.value??"",
       document:"",
       contact:"",
       jobTitle,
@@ -227,7 +250,8 @@ export function UsersRolesManager(){
     if(!canCreateStaff||createStaffBlocked)return;
     const first=scopeLocations[0];
     const defaultRoleId=first?.assignableRoleIds[0]??"";
-    const defaultRoleName=roleItems.find(r=>r.id===defaultRoleId)?.name??"";
+    const defaultRole=roleItems.find(r=>r.id===defaultRoleId);
+    const defaultRoleName=defaultRole&&defaultRole.systemKey!=="administrator"?defaultRole.name:"";
     const startWithAccess=canManage&&!accessBlocked;
     const startWithEmployment=attendanceEnabled&&canManageAttendance&&!startWithAccess;
     setEditingActive(undefined);
@@ -246,7 +270,9 @@ export function UsersRolesManager(){
     const terms=currentTermsAt(m.employment,today);
     const first=scopeLocations[0];
     const fallbackAssignments=m.assignments.length?m.assignments.map(a=>({roleId:a.roleId,locationId:a.locationId})):[{roleId:first?.assignableRoleIds[0]??"",locationId:first?.id??""}];
-    const firstRoleName=m.assignments[0]?.roleName??roleItems.find(r=>r.id===fallbackAssignments[0]?.roleId)?.name??"";
+    const firstRole=roleItems.find(r=>r.id===fallbackAssignments[0]?.roleId);
+    const firstRoleName=m.hasAccess&&firstRole?.systemKey!=="administrator"?(m.assignments[0]?.roleName??firstRole?.name??""):"";
+    const parsedDoc=splitDocument(m.employment?.document,documentTypeCatalog);
     setEditingActive(m.active);
     setStaffDraft({
       id:m.id,
@@ -259,7 +285,8 @@ export function UsersRolesManager(){
       password:"",
       assignments:fallbackAssignments,
       employment:{
-        document:m.employment?.document??"",
+        documentType:parsedDoc.documentType,
+        document:parsedDoc.document,
         contact:m.employment?.contact??"",
         jobTitle:terms?.jobTitle??firstRoleName,
         locationId:terms?.locationId??m.assignments[0]?.locationId??location?.id??activeLocations[0]?.id??"",
@@ -356,7 +383,7 @@ export function UsersRolesManager(){
       <Pagination page={page} size={size} total={staff.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>
     </section>:<RolesTable items={roleItems} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} loading={roles.isLoading} error={roles.error?.message} retry={()=>void roles.refetch()} canManage={canManage} create={create} edit={setRoleDraft} changeStatus={setRoleTarget}/>}
 
-    {staffDraft&&(roles.isLoading||locations.isLoading||(canManage&&scope.isLoading)?<RemoteModalSkeleton className="access-modal" label="Cargando datos del integrante" title={staffDraft.id?"Editar integrante":"Nuevo integrante"} close={closeStaffDialog}/>:canManage&&scope.isError?<UserScopeError title={staffDraft.id?"Editar integrante":"Nuevo integrante"} message={scope.error.message} retry={()=>void scope.refetch()} close={closeStaffDialog}/>:<StaffDialog value={staffDraft} active={editingActive} roles={roleItems.filter(r=>r.active)} locations={accessLocations} allLocations={activeLocations} scope={scopeLocations} attendanceEnabled={attendanceEnabled} canManageUsers={canManage} canManageAttendance={canManageAttendance} accessBlocked={accessBlocked} accessBlockedReason={capacity.reason} today={today} modes={modeCatalog} weekdays={weekdayCatalog} busy={saveStaff.isPending} close={closeStaffDialog} save={v=>saveStaff.mutate(v)}/>)}
+    {staffDraft&&(roles.isLoading||locations.isLoading||(canManage&&scope.isLoading)?<RemoteModalSkeleton className="access-modal" label="Cargando datos del integrante" title={staffDraft.id?"Editar integrante":"Nuevo integrante"} close={closeStaffDialog}/>:canManage&&scope.isError?<UserScopeError title={staffDraft.id?"Editar integrante":"Nuevo integrante"} message={scope.error.message} retry={()=>void scope.refetch()} close={closeStaffDialog}/>:<StaffDialog value={staffDraft} active={editingActive} roles={roleItems.filter(r=>r.active)} locations={accessLocations} allLocations={activeLocations} scope={scopeLocations} attendanceEnabled={attendanceEnabled} canManageUsers={canManage} canManageAttendance={canManageAttendance} accessBlocked={accessBlocked} accessBlockedReason={capacity.reason} today={today} modes={modeCatalog} weekdays={weekdayCatalog} documentTypes={documentTypeCatalog} busy={saveStaff.isPending} close={closeStaffDialog} save={v=>saveStaff.mutate(v)}/>)}
 
     {roleDraft&&(permissions.isLoading?<RemoteModalSkeleton className="role-editor-modal" label="Cargando permisos del rol" rows={8} title={roleDraft.name?.trim()||"Nuevo rol"} close={()=>setRoleDraft(null)}/>:<RoleDialog value={roleDraft} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} busy={saveRole.isPending} close={()=>setRoleDraft(null)} save={v=>saveRole.mutate(v)}/>)}
 
@@ -412,12 +439,13 @@ type StaffDialogProps={
   today:string;
   modes:StaffCatalogOption[];
   weekdays:StaffCatalogOption[];
+  documentTypes:StaffCatalogOption[];
   busy:boolean;
   close:()=>void;
   save:(v:StaffDraft)=>void;
 };
 
-function StaffDialog({value:initial,active,roles,locations,allLocations,scope,attendanceEnabled,canManageUsers,canManageAttendance,accessBlocked,accessBlockedReason,today,modes,weekdays,busy,close,save}:StaffDialogProps){
+function StaffDialog({value:initial,active,roles,locations,allLocations,scope,attendanceEnabled,canManageUsers,canManageAttendance,accessBlocked,accessBlockedReason,today,modes,weekdays,documentTypes,busy,close,save}:StaffDialogProps){
   const editing=Boolean(initial.id);
   const existingUser=Boolean(initial.userId);
   const existingEmployee=Boolean(initial.employeeId);
@@ -429,6 +457,9 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
   const hasAccess=useWatch({control,name:"hasAccess"});
   const hasEmployment=useWatch({control,name:"hasEmployment"});
   const employmentMode=useWatch({control,name:"employment.mode"});
+  const documentType=useWatch({control,name:"employment.documentType"})??"";
+  const documentMaxLength=documentType==="DNI"?8:documentType==="CE"?12:documentType==="PASAPORTE"?20:25;
+  const documentPlaceholder=documentType==="DNI"?"Ej. 45891234":documentType==="CE"?"Ej. 001234567":documentType==="PASAPORTE"?"Ej. AB123456":"Número de documento";
   const[showPassword,setShowPassword]=useState(false);
   const[showPasswordSection,setShowPasswordSection]=useState(false);
   const[showTermsHistory,setShowTermsHistory]=useState(false);
@@ -467,9 +498,9 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
   }
   function syncJobTitleFromRole(roleId:string){
     if(jobTitleManual)return;
-    const roleName=roles.find(r=>r.id===roleId)?.name??"";
-    if(roleName){
-      setValue("employment.jobTitle",roleName,{shouldDirty:false});
+    const role=roles.find(r=>r.id===roleId);
+    if(role&&role.systemKey!=="administrator"){
+      setValue("employment.jobTitle",role.name,{shouldDirty:false});
     }
   }
   function handleLocationChange(index:number,nextLocationId:string){
@@ -497,6 +528,9 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
     setValue("hasAccess",checked,{shouldDirty:true});
     if(!checked&&attendanceEnabled&&canManageAttendance){
       setValue("hasEmployment",true,{shouldDirty:true});
+      if(!jobTitleManual){
+        setValue("employment.jobTitle","",{shouldDirty:false});
+      }
     }
     if(checked&&!rows?.length){
       const first=scope[0];
@@ -682,11 +716,13 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
             {hasEmployment&&!canManageAttendance&&<InlineNotice tone="info">Solo lectura. Necesitas el permiso de gestionar asistencias para modificar las condiciones laborales.</InlineNotice>}
             {hasEmployment&&canManageAttendance&&<>
               <div className="form-grid access-form-grid">
-                <FormField label="Identificación" error={errors.employment?.document?.message}>
-                  <Input icon="badge" maxLength={32} placeholder="Ej. 45891234" {...register("employment.document")}/>
+                <FormField label="Tipo de documento" icon={false} error={errors.employment?.documentType?.message}>
+                  <Select {...register("employment.documentType",{onChange:()=>clearErrors("employment.document")})}>
+                    {documentTypes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+                  </Select>
                 </FormField>
-                <FormField label="Contacto" optional error={errors.employment?.contact?.message}>
-                  <Input icon="phone" maxLength={180} placeholder="Celular o correo alterno" {...register("employment.contact")}/>
+                <FormField label="Número de documento" error={errors.employment?.document?.message}>
+                  <Input icon="badge" maxLength={documentMaxLength} inputMode={documentType==="DNI"?"numeric":undefined} placeholder={documentPlaceholder} {...register("employment.document")}/>
                 </FormField>
                 <FormField label="Cargo laboral" help="No concede permisos de seguridad." error={errors.employment?.jobTitle?.message}>
                   <Input icon="userCheck" maxLength={100} placeholder="Ej. Mozo, Cocinero" {...register("employment.jobTitle",{onChange:()=>setJobTitleManual(true)})}/>
@@ -696,6 +732,9 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
                     <option value="">Seleccionar</option>
                     {allLocations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
                   </Select>
+                </FormField>
+                <FormField className="span-2" label="Contacto" optional error={errors.employment?.contact?.message}>
+                  <Input icon="phone" maxLength={180} placeholder="Celular o correo alterno" {...register("employment.contact")}/>
                 </FormField>
               </div>
 

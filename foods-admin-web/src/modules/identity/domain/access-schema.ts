@@ -37,6 +37,7 @@ export const staffSchema=z.object({
     locationId:z.string(),
   })),
   employment:z.object({
+    documentType:z.string(),
     document:z.string(),
     contact:z.string(),
     jobTitle:z.string(),
@@ -78,8 +79,24 @@ export const staffSchema=z.object({
   }
   if(value.hasEmployment){
     const emp=value.employment;
+    const docType=emp.documentType.trim();
     const doc=emp.document.trim();
-    if(doc.length<3||doc.length>32)ctx.addIssue({code:"custom",path:["employment","document"],message:"Ingresa una identificación válida (3 a 32 caracteres)."});
+    if(!docType){
+      ctx.addIssue({code:"custom",path:["employment","documentType"],message:"Selecciona el tipo de documento."});
+    }
+    const rules:Record<string,{pattern:RegExp;message:string}>={
+      DNI:{pattern:/^\d{8}$/,message:"El DNI tiene 8 dígitos."},
+      CE:{pattern:/^[A-Za-z0-9]{8,12}$/,message:"El carné de extranjería tiene entre 8 y 12 caracteres."},
+      PASAPORTE:{pattern:/^[A-Za-z0-9]{6,20}$/,message:"El pasaporte tiene entre 6 y 20 caracteres."},
+    };
+    const rule=rules[docType];
+    if(!doc){
+      ctx.addIssue({code:"custom",path:["employment","document"],message:"Ingresa el número de documento."});
+    }else if(rule&&!rule.pattern.test(doc)){
+      ctx.addIssue({code:"custom",path:["employment","document"],message:rule.message});
+    }else if(!rule&&(doc.length<3||doc.length>25)){
+      ctx.addIssue({code:"custom",path:["employment","document"],message:"Ingresa un número de documento válido (3 a 25 caracteres)."});
+    }
     if(emp.contact.trim().length>180)ctx.addIssue({code:"custom",path:["employment","contact"],message:"El contacto no puede superar 180 caracteres."});
     if(!emp.jobTitle.trim()||emp.jobTitle.trim().length>100)ctx.addIssue({code:"custom",path:["employment","jobTitle"],message:"Ingresa el cargo laboral."});
     if(!emp.locationId)ctx.addIssue({code:"custom",path:["employment","locationId"],message:"Selecciona el local principal."});

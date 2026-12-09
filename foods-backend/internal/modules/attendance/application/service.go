@@ -123,7 +123,8 @@ func catalogs() map[string][]domain.Option {
 		"modes": {option("monthly", "Mensual"), option("daily", "Diaria"), option("hourly", "Por horas")}, "breakModes": {option("none", "Ninguno"), option("fixed", "Fijo"), option("marked", "Marcado")},
 		"weekdays":     {option("1", "Lunes"), option("2", "Martes"), option("3", "Miércoles"), option("4", "Jueves"), option("5", "Viernes"), option("6", "Sábado"), option("0", "Domingo")},
 		"statuses":     {option("pending", "Pendiente"), option("on_time", "Puntual"), option("late", "Tardanza"), option("absent", "Ausente"), option("justified", "Justificada"), option("incomplete", "Incompleta"), option("corrected", "Corregida"), option("cancelled", "Cancelada")},
-		"monthlyRules": {option("calendar_days", "Días calendario; distribución por minutos programados en cada local")}, "absenceRules": {option("none", "Sin descuento automático"), option("calendar_proration", "Descuento diario sobre días calendario (validar régimen)")},
+		"documentTypes": {option("DNI", "DNI"), option("CE", "Carné de extranjería"), option("PASAPORTE", "Pasaporte")},
+		"monthlyRules":  {option("calendar_days", "Días calendario; distribución por minutos programados en cada local")}, "absenceRules": {option("none", "Sin descuento automático"), option("calendar_proration", "Descuento diario sobre días calendario (validar régimen)")},
 	}
 }
 func (a *Service) Workspace(ctx context.Context, s Scope, f Filter) (Workspace, error) {

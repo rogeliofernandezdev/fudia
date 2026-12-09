@@ -42,6 +42,7 @@ export type StaffPage={
   catalogs?:Record<string,StaffCatalogOption[]>;
 };
 export type StaffEmploymentDraft={
+  documentType:string;
   document:string;
   contact:string;
   jobTitle:string;
