@@ -136,7 +136,7 @@
 .location-toggle:has(input:checked) .location-toggle-track::after{transform:translateX(var(--size-14))}
 .location-toggle:has(input:focus-visible){outline:var(--stroke-2) solid var(--primary-600);outline-offset:var(--space-0-5)}
 .location-toggle:has(input:disabled){cursor:not-allowed;opacity:var(--opacity-disabled)}
-.location-reservations-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
+.location-reservations-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4)}
 .location-dialog .geographic-fields-grid{gap:var(--space-4)}
 @media (hover:hover) and (pointer:fine){
  .location-toggle:hover:not(:has(input:disabled,input:checked)){border-color:var(--primary-200);background:var(--primary-25)}
@@ -146,7 +146,7 @@
 /* Tableta: 2 columnas (con 3 el horario se corta); Datos queda en 2×3. */
 @media (600px<width<=760px){
  .form-grid.location-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .location-row-identity,.location-row-schedule{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .location-row-identity,.location-row-schedule,.location-reservations-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .location-row-schedule>:nth-child(2){grid-column:1/-1}
 }
 @media (width<=600px){

@@ -188,3 +188,60 @@ func TestReservationRejectsCurrentOccupationButAllowsFutureSchedule(t *testing.T
 		}
 	}
 }
+
+func TestReservationBlocksActiveOrderForTwoHoursAndReleasesWhenClosed(t *testing.T) {
+	pool := integrationPool(t)
+	s := seedInventoryScope(t, pool)
+	api := New(pool)
+	ctx := context.Background()
+	var tableID string
+	if err := pool.QueryRow(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,qr_token) VALUES($1,$2,'Mesa 8',4,md5(random()::text)) RETURNING id`, s.OrganizationID, s.LocationID).Scan(&tableID); err != nil {
+		t.Fatal(err)
+	}
+	var orderID string
+	var createdAt time.Time
+	if err := pool.QueryRow(ctx, `INSERT INTO orders(organization_id,location_id,table_id,channel,status) VALUES($1,$2,$3,'salon','en_preparacion') RETURNING id,created_at`, s.OrganizationID, s.LocationID, tableID).Scan(&orderID, &createdAt); err != nil {
+		t.Fatal(err)
+	}
+	check := func(at time.Time) (bool, int) {
+		t.Helper()
+		q := url.Values{"startsAt": {at.UTC().Format(time.RFC3339)}, "durationMinutes": {"60"}, "guests": {"2"}}
+		req := httptest.NewRequest("GET", "/v1/admin/reservations/availability?"+q.Encode(), nil)
+		req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
+		rec := httptest.NewRecorder()
+		api.reservationAvailability(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("availability: %d %s", rec.Code, rec.Body.String())
+		}
+		avail := strings.Contains(rec.Body.String(), `"available":true`)
+		body := fmt.Sprintf(`{"customerName":"Ana","startsAt":%q,"guests":2,"durationMinutes":60,"tableId":%q}`, at.UTC().Format(time.RFC3339), tableID)
+		createReq := httptest.NewRequest("POST", "/v1/admin/reservations", strings.NewReader(body))
+		createReq = createReq.WithContext(context.WithValue(createReq.Context(), scopeKey{}, s))
+		createRec := httptest.NewRecorder()
+		api.createReservation(createRec, createReq)
+		if createRec.Code == 201 {
+			var created reservationView
+			_ = json.Unmarshal(createRec.Body.Bytes(), &created)
+			_, _ = pool.Exec(ctx, `DELETE FROM reservations WHERE id=$1`, created.ID)
+		}
+		return avail, createRec.Code
+	}
+	base := createdAt.Truncate(time.Minute)
+	// Inside the 2-hour occupation window: blocked in both availability and POST.
+	for _, offset := range []time.Duration{10 * time.Minute, 90 * time.Minute, 119 * time.Minute} {
+		if avail, code := check(base.Add(offset)); avail || code != 409 {
+			t.Fatalf("offset=%v must be blocked: available=%t code=%d", offset, avail, code)
+		}
+	}
+	// Exactly 2 hours after order creation: contiguous slot is allowed.
+	if avail, code := check(base.Add(2 * time.Hour)); !avail || code != 201 {
+		t.Fatalf("at +2h must be available: available=%t code=%d", avail, code)
+	}
+	// Released early: table becomes immediately reservable again.
+	if _, err := pool.Exec(ctx, `UPDATE orders SET status='entregado',completed_at=now(),bill_closed_at=now() WHERE id=$1`, orderID); err != nil {
+		t.Fatal(err)
+	}
+	if avail, code := check(base.Add(15 * time.Minute)); !avail || code != 201 {
+		t.Fatalf("released table must be available: available=%t code=%d", avail, code)
+	}
+}

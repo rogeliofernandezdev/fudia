@@ -35,11 +35,16 @@ test('calendario: agrupa todas las reservas del período, por encima de una pág
 test('calendario: siempre incluye las 24 franjas, incluso sin reservas',()=>{
  assert.deepEqual(Array.from(calendar.reservationCalendarHours),Array.from({length:24},(_,hour)=>hour));
 });
-test('calendario: solo ofrece horas futuras en la zona del local',()=>{
+test('calendario: ofrece el siguiente bloque de cinco minutos que sigue en el futuro',()=>{
  const now=Date.parse('2030-12-07T17:00:00Z');
  assert.equal(calendar.canCreateReservationSlot('2030-12-07',11,'America/Lima',now),false);
- assert.equal(calendar.canCreateReservationSlot('2030-12-07',12,'America/Lima',now),false);
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',12,'America/Lima',now),true);
  assert.equal(calendar.canCreateReservationSlot('2030-12-07',13,'America/Lima',now),true);
+ assert.equal(calendar.nextReservationCalendarTime('2030-12-07',12,'America/Lima',now),'12:05');
+ const afterStart=Date.parse('2030-12-08T04:06:00Z');
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',23,'America/Lima',afterStart),true);
+ assert.equal(calendar.nextReservationCalendarTime('2030-12-07',23,'America/Lima',afterStart),'23:10');
+ assert.equal(calendar.canCreateReservationSlot('2030-12-07',23,'America/Lima',Date.parse('2030-12-08T04:56:00Z')),false);
  assert.equal(calendar.canCreateReservationSlot('2030-12-08',0,'America/Lima',now),true);
  assert.equal(calendar.canCreateReservationSlot('2030-12-07',13,'Asia/Tokyo',now),false);
  assert.equal(calendar.canCreateReservationSlot('2030-03-10',2,'America/New_York',Date.parse('2030-03-09T00:00Z')),false);

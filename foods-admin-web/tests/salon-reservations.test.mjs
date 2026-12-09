@@ -40,7 +40,7 @@ function render(tables){
  return{tree:exports.SalonManager(),changes};
 }
 function nodes(root){return[root,...(Array.isArray(root)?root:root?.props?.children?Array.isArray(root.props.children)?root.props.children:[root.props.children]:[]).flatMap(child=>typeof child==="object"&&child?nodes(child):[child])].filter(Boolean)}
-const table=(id,reservation,order=null)=>({id,name:id,zone:"Salón",seats:4,reservation,order});
+const table=(id,reservation,order=null,upcomingReservation=undefined)=>({id,name:id,zone:"Salón",seats:4,reservation,upcomingReservation,order});
 const reservation={id:"reservation",customerName:"Rosa Quispe",startsAt:"2026-11-28T18:00:00Z",endsAt:"2026-11-28T19:30:00Z",toleranceMinutes:15,status:"confirmed"};
 
 test("la mesa reservada identifica al cliente, bloquea la apertura y no cuenta como libre",()=>{
@@ -97,4 +97,28 @@ test("una fecha inválida no rompe Salón ni libera la mesa reservada",()=>{
   assert.equal(card.props.disabled,true);
   assert.match(card.props["aria-label"],/espera hasta las —/);
  }
+});
+
+test("el preaviso se muestra en mesas ocupadas y libres sin bloquear la atención ni alterar el conteo",()=>{
+ const upcoming={...reservation,startsAt:new Date(Date.now()+30*60_000).toISOString()};
+ const {tree,changes}=render([
+  table("01",null,{id:"order",code:"PED-1",status:"nuevo",total:"45"},upcoming),
+  table("02",null,null,upcoming),
+ ]);
+ const all=nodes(tree);
+ const occupiedCard=all.find(node=>node?.props?.className==="salon-table occupied has-prenotice");
+ const freeCard=all.find(node=>node?.props?.className==="salon-table free has-prenotice");
+ assert.ok(occupiedCard,"la mesa ocupada muestra el preaviso al mozo");
+ assert.ok(freeCard,"la mesa libre también avisa que comenzará una reserva");
+ assert.equal(occupiedCard.props.disabled,false);
+ assert.equal(freeCard.props.disabled,false);
+ assert.match(occupiedCard.props["aria-label"],/en 30 min comenzará la reserva de Rosa Quispe/);
+ assert.match(freeCard.props["aria-label"],/en 30 min comenzará la reserva de Rosa Quispe/);
+ const preNoticeNode=nodes(occupiedCard).find(node=>node?.props?.startsAt===upcoming.startsAt&&node?.props?.customerName==="Rosa Quispe");
+ assert.ok(preNoticeNode,"renderiza el componente de preaviso en la tarjeta");
+ const freeStat=all.find(node=>node?.props?.className==="free");
+ assert.ok(nodes(freeStat).some(node=>node?.type==="b"&&node.props.children===1),"la mesa libre con preaviso aún cuenta como libre");
+ occupiedCard.props.onClick();
+ assert.ok(changes.includes("order"),"la mesa ocupada sigue permitiendo abrir su cuenta");
+ assert.equal(arrival.reservationPreNotice(upcoming.startsAt,Date.now()).label,"En 30 min");
 });

@@ -11,6 +11,7 @@ export const locationSchema=z.object({
  openingHours:z.string().trim().max(120,"El horario no puede superar 120 caracteres."),
  timezone:z.string().trim().min(3,"Indica la zona horaria."),
  fiscalProfileId:z.string().min(1,"Selecciona el perfil fiscal."),
+ reservationPreNoticeMinutes:z.union([z.string(),z.number()]).refine(value=>{const minutes=Number(value);return String(value).trim()!==""&&Number.isInteger(minutes)&&minutes>=0&&minutes<=240},"Usa un preaviso entre 0 y 240 minutos."),
  reservationToleranceMinutes:z.union([z.string(),z.number()]).refine(value=>{const minutes=Number(value);return String(value).trim()!==""&&Number.isInteger(minutes)&&minutes>=0&&minutes<=240},"Usa una tolerancia entre 0 y 240 minutos."),
  reservationAutoConfirm:z.boolean().optional(),
  reservationDepositEnabled:z.boolean().optional(),

@@ -1,1 +1,1 @@
-export {reservationArrival,RESERVATION_WARNING_MS,type ReservationArrival} from "@/shared/reservation-arrival";
+export {reservationArrival,reservationPreNotice,RESERVATION_WARNING_MS,type ReservationArrival,type ReservationPreNotice} from "@/shared/reservation-arrival";

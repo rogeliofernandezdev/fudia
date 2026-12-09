@@ -147,8 +147,13 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 		  reservation.id::text,COALESCE(reservation.customer_name,''),COALESCE(reservation.status,''),
 		  COALESCE(to_char(reservation.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(to_char(reservation.starts_at+make_interval(mins=>reservation.duration_minutes),'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
-		  COALESCE(reservation.tolerance_minutes,0)
+		  COALESCE(reservation.tolerance_minutes,0),
+		  upcoming.id::text,COALESCE(upcoming.customer_name,''),COALESCE(upcoming.status,''),
+		  COALESCE(to_char(upcoming.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
+		  COALESCE(to_char(upcoming.starts_at+make_interval(mins=>upcoming.duration_minutes),'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
+		  COALESCE(upcoming.tolerance_minutes,0)
 		FROM tables t
+		JOIN locations loc ON loc.id=t.location_id AND loc.organization_id=t.organization_id
 		LEFT JOIN orders o
 		  ON o.table_id=t.id
 		 AND o.organization_id=t.organization_id
@@ -164,6 +169,15 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 		   AND r.starts_at+make_interval(mins=>r.tolerance_minutes)>now()))
 		 ORDER BY CASE WHEN r.status='seated' THEN 0 ELSE 1 END,r.starts_at,r.id LIMIT 1
 		) reservation ON true
+		LEFT JOIN LATERAL (
+		 SELECT r.* FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id AND r.table_id=t.id
+		 AND loc.reservation_pre_notice_minutes>0
+		 AND r.status IN ('pending','confirmed')
+		 AND r.order_id IS NULL
+		 AND r.starts_at>now()
+		 AND r.starts_at-make_interval(mins=>loc.reservation_pre_notice_minutes)<=now()
+		 ORDER BY r.starts_at,r.id LIMIT 1
+		) upcoming ON true
 		LEFT JOIN LATERAL (
 		  SELECT COALESCE(sum(i.qty)::int,0) AS item_count
 		  FROM order_items i
@@ -190,19 +204,35 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 	`, s.OrganizationID, s.LocationID)
 	// One batch for the floor and its next time boundary; PostgreSQL now() is
 	// shared by both statements. No per-table calls or periodic database writes.
-	batch.Queue(`SELECT now(), min(CASE WHEN r.starts_at>now() THEN r.starts_at
-   ELSE LEAST(r.starts_at+make_interval(mins=>r.duration_minutes),
-              r.starts_at+make_interval(mins=>r.tolerance_minutes)) END)
- FROM reservations r JOIN tables t ON t.id=r.table_id
-   AND t.organization_id=r.organization_id AND t.location_id=r.location_id
- WHERE r.organization_id=$1 AND r.location_id=$2 AND t.active AND t.service_type='table'
-   AND r.status IN ('pending','confirmed') AND r.tolerance_minutes>0
-   AND LEAST(r.starts_at+make_interval(mins=>r.duration_minutes),
-             r.starts_at+make_interval(mins=>r.tolerance_minutes))>now()
-   AND (r.order_id IS NULL OR EXISTS(SELECT 1 FROM orders o WHERE o.id=r.order_id
-     AND o.organization_id=r.organization_id AND o.location_id=r.location_id
-     AND (o.status='cancelado' OR (o.status<>'entregado' OR o.completed_at IS NULL))))`,
-		s.OrganizationID, s.LocationID)
+	batch.Queue(`SELECT now(), min(boundary) FROM (
+		SELECT CASE WHEN r.starts_at>now() THEN r.starts_at
+		  ELSE LEAST(r.starts_at+make_interval(mins=>r.duration_minutes),
+		             r.starts_at+make_interval(mins=>r.tolerance_minutes)) END AS boundary
+		FROM reservations r JOIN tables t ON t.id=r.table_id
+		  AND t.organization_id=r.organization_id AND t.location_id=r.location_id
+		WHERE r.organization_id=$1 AND r.location_id=$2 AND t.active AND t.service_type='table'
+		  AND r.status IN ('pending','confirmed') AND r.tolerance_minutes>0
+		  AND LEAST(r.starts_at+make_interval(mins=>r.duration_minutes),
+		            r.starts_at+make_interval(mins=>r.tolerance_minutes))>now()
+		  AND (r.order_id IS NULL OR EXISTS(SELECT 1 FROM orders o WHERE o.id=r.order_id
+		    AND o.organization_id=r.organization_id AND o.location_id=r.location_id
+		    AND (o.status='cancelado' OR (o.status<>'entregado' OR o.completed_at IS NULL))))
+		UNION ALL
+		SELECT CASE
+		  WHEN r.starts_at-make_interval(mins=>l.reservation_pre_notice_minutes)>now()
+		    THEN r.starts_at-make_interval(mins=>l.reservation_pre_notice_minutes)
+		  ELSE r.starts_at
+		END AS boundary
+		FROM reservations r
+		JOIN locations l ON l.id=r.location_id AND l.organization_id=r.organization_id
+		JOIN tables t ON t.id=r.table_id
+		  AND t.organization_id=r.organization_id AND t.location_id=r.location_id
+		WHERE r.organization_id=$1 AND r.location_id=$2 AND t.active AND t.service_type='table'
+		  AND l.reservation_pre_notice_minutes>0
+		  AND r.status IN ('pending','confirmed')
+		  AND r.order_id IS NULL
+		  AND r.starts_at>now()
+	) boundaries`, s.OrganizationID, s.LocationID)
 	results := r.db(ctx).SendBatch(ctx, batch)
 	defer results.Close()
 	rows, err := results.Query()
@@ -218,12 +248,15 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 		var paidText string
 		var reservationID *string
 		var reservation domain.FloorReservation
+		var upcomingID *string
+		var upcoming domain.FloorReservation
 		if err = rows.Scan(
 			&ft.ID, &ft.Name, &ft.Zone, &ft.Seats,
 			&oid, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone,
 			&o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee,
 			&o.Total, &o.CreatedAt, &o.UpdatedAt, &o.ItemCount, &paidText, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt,
 			&reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt, &reservation.ToleranceMinutes,
+			&upcomingID, &upcoming.CustomerName, &upcoming.Status, &upcoming.StartsAt, &upcoming.EndsAt, &upcoming.ToleranceMinutes,
 		); err != nil {
 			return out, err
 		}
@@ -238,6 +271,10 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 		if reservationID != nil {
 			reservation.ID = *reservationID
 			ft.Reservation = &reservation
+		}
+		if upcomingID != nil {
+			upcoming.ID = *upcomingID
+			ft.UpcomingReservation = &upcoming
 		}
 		items = append(items, ft)
 	}

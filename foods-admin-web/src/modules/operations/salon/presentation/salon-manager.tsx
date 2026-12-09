@@ -5,8 +5,9 @@ import "../../styles/salon-comanda.css";
 import "../../styles/salon.css";
 import {useState,useCallback,useEffect} from "react";
 import {formatTableOccupation} from "../domain/occupation-time";
-import {reservationArrival} from "@/shared/reservation-arrival";
+import {reservationArrival,reservationPreNotice} from "@/shared/reservation-arrival";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
+import {ReservationPreNotice} from "./reservation-pre-notice";
 import {ReservationWait} from "./reservation-wait";
 import {serverClockTime} from "@/shared/time/server-clock";
 import {useFloorSchedule} from "./use-floor-schedule";
@@ -169,7 +170,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const visible=tables.filter(t=>{
     const matchZone=!zone||t.zone===zone;
     const needle=q.trim().toLowerCase();
-    const matchQ=!needle||t.name.toLowerCase().includes(needle)||t.zone.toLowerCase().includes(needle)||(t.order?.code??"").toLowerCase().includes(needle)||(t.order?.customerName??"").toLowerCase().includes(needle)||(t.reservation?.customerName??"").toLowerCase().includes(needle);
+    const matchQ=!needle||t.name.toLowerCase().includes(needle)||t.zone.toLowerCase().includes(needle)||(t.order?.code??"").toLowerCase().includes(needle)||(t.order?.customerName??"").toLowerCase().includes(needle)||(t.reservation?.customerName??"").toLowerCase().includes(needle)||(t.upcomingReservation?.customerName??"").toLowerCase().includes(needle);
     return matchZone&&matchQ;
   });
   const occupiedCount=tables.filter(t=>t.order||t.reservation?.status==="seated").length;
@@ -228,6 +229,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
           {visible.map(t=>{
             const o=t.order;
             const reservation=t.reservation;
+            const upcoming=t.upcomingReservation;
             const reserved=Boolean(reservation&&reservation.status!=="seated");
             const meta=o?statusMeta[o.status]??{label:o.status,tone:"gray" as const}:null;
             const elapsed=o?formatTableOccupation(t.occupiedSince,clock):null;
@@ -239,16 +241,19 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             const viaQR=o?.channel==="whatsapp";
             const seats=`${t.seats} ${t.seats===1?"persona":"personas"}`;
             const tableCaption=!o?seats:viaQR?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>;
-            const arrival=awaiting&&reservation?reservationArrival(reservation.startsAt,reservation.toleranceMinutes,serverClockTime(serverClock,clock)):null;
+            const nowMs=serverClockTime(serverClock,clock);
+            const arrival=awaiting&&reservation?reservationArrival(reservation.startsAt,reservation.toleranceMinutes,nowMs):null;
             const arrivalLimit=arrival&&Number.isFinite(arrival.deadlineMs)?reservationTime(new Date(arrival.deadlineMs).toISOString()):"—";
+            const preNotice=upcoming?reservationPreNotice(upcoming.startsAt,nowMs):null;
+            const upcomingStart=upcoming?reservationTime(upcoming.startsAt):"";
             return(
               <button
                 key={t.id}
                 type="button"
-                className={`salon-table ${tableState}${awaiting?" awaiting":""}${reservation?" has-guest":""}`}
+                className={`salon-table ${tableState}${awaiting?" awaiting":""}${reservation?" has-guest":""}${upcoming?" has-prenotice":""}`}
                 onClick={()=>o?setDetailId(o.id):canManage&&openNewDraft(t.id)}
                 disabled={!o&&(!canManage||reserved)}
-                aria-label={`Mesa ${t.name}${o?`, ocupada, pedido ${o.code}${viaQR?", pedido por QR":""}${reservation?`, reserva de ${reservation.customerName}`:""}`:reservation?`, reserva de ${reservation.customerName}${reserved?`, reservada, espera hasta las ${arrivalLimit}`:", en mesa"}`:", libre"}`}
+                aria-label={`Mesa ${t.name}${o?`, ocupada, pedido ${o.code}${viaQR?", pedido por QR":""}${reservation?`, reserva de ${reservation.customerName}`:""}`:reservation?`, reserva de ${reservation.customerName}${reserved?`, reservada, espera hasta las ${arrivalLimit}`:", en mesa"}`:", libre"}${upcoming&&preNotice?`, ${preNotice.started?"comienza":`${preNotice.label.toLowerCase()} comenzará`} la reserva de ${upcoming.customerName} a las ${upcomingStart}`:""}`}
               >
                 {/* Plano de mesa: quién o dónde y estado arriba; el plato es la mesa (lleno = ocupada). */}
                 <header className="salon-table-head">
@@ -276,6 +281,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                     </span>:<small className="salon-table-caption">{tableCaption}</small>}
                   </>}
                 </div>
+
+                {upcoming&&<ReservationPreNotice customerName={upcoming.customerName} startsAt={upcoming.startsAt} startLabel={upcomingStart} nowMs={nowMs}/>}
 
                 <footer className="salon-table-foot">
                   {o?<span className="salon-table-amount">

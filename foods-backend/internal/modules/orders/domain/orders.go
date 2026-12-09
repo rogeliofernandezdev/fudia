@@ -346,8 +346,9 @@ type FloorSnapshot struct {
 }
 
 type FloorTable struct {
-	Reservation   *FloorReservation `json:"reservation,omitempty"`
-	OccupiedSince string            `json:"occupiedSince,omitempty"`
+	Reservation         *FloorReservation `json:"reservation,omitempty"`
+	UpcomingReservation *FloorReservation `json:"upcomingReservation,omitempty"`
+	OccupiedSince       string            `json:"occupiedSince,omitempty"`
 	ID            string            `json:"id"`
 	Name          string            `json:"name"`
 	Zone          string            `json:"zone"`

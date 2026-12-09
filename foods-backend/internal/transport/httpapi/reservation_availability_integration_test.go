@@ -26,6 +26,9 @@ func TestReservationFloorUsesScheduleToleranceAndTerminalStates(t *testing.T) {
 	s := seedInventoryScope(t, pool)
 	api := New(pool)
 	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `UPDATE locations SET reservation_pre_notice_minutes=0 WHERE id=$1`, s.LocationID); err != nil {
+		t.Fatal(err)
+	}
 	var tableID string
 	if err := pool.QueryRow(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,qr_token) VALUES($1,$2,'Mesa reserva',4,md5(random()::text)) RETURNING id`, s.OrganizationID, s.LocationID).Scan(&tableID); err != nil {
 		t.Fatal(err)
@@ -98,6 +101,9 @@ func TestReservationSeatingSerializesTableAssignment(t *testing.T) {
 	s := seedInventoryScope(t, pool)
 	api := New(pool)
 	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `UPDATE locations SET reservation_pre_notice_minutes=0 WHERE id=$1`, s.LocationID); err != nil {
+		t.Fatal(err)
+	}
 	var tableID string
 	if err := pool.QueryRow(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,qr_token) VALUES($1,$2,'Mesa única',4,md5(random()::text)) RETURNING id`, s.OrganizationID, s.LocationID).Scan(&tableID); err != nil {
 		t.Fatal(err)
@@ -161,5 +167,57 @@ func TestReservationFloorNextChangeIsScopedAndTracksEarlierDuration(t *testing.T
 	next, err := time.Parse(time.RFC3339Nano, floor.NextChangeAt)
 	if err != nil || next.Sub(observed) < 13*time.Minute+59*time.Second || next.Sub(observed) > 14*time.Minute {
 		t.Fatalf("duration ends before tolerance: %s", response.Body.String())
+	}
+}
+
+func TestReservationFloorPreNoticeWindowAndNextChange(t *testing.T) {
+	pool := integrationPool(t)
+	ctx := context.Background()
+	s := seedInventoryScope(t, pool)
+	api := New(pool)
+	if _, err := pool.Exec(ctx, `UPDATE locations SET reservation_pre_notice_minutes=30 WHERE id=$1`, s.LocationID); err != nil {
+		t.Fatal(err)
+	}
+	var tableID string
+	if err := pool.QueryRow(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,qr_token) VALUES($1,$2,'Mesa preaviso',4,md5(random()::text)) RETURNING id`, s.OrganizationID, s.LocationID).Scan(&tableID); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, offset                string
+		wantUpcoming, wantReserved  bool
+		wantNextDelay               time.Duration
+	}{
+		{"before pre-notice window", "50 minutes", false, false, 20 * time.Minute},
+		{"inside pre-notice window", "20 minutes", true, false, 20 * time.Minute},
+		{"after start enters tolerance", "-1 minute", false, true, 14 * time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var reservationID string
+			if err := pool.QueryRow(ctx, `INSERT INTO reservations(organization_id,location_id,table_id,customer_name,starts_at,guests,status,duration_minutes,tolerance_minutes)
+ VALUES($1,$2,$3,'Rosa Preaviso',now()+$4::interval,2,'confirmed',90,15) RETURNING id`, s.OrganizationID, s.LocationID, tableID, tc.offset).Scan(&reservationID); err != nil {
+				t.Fatal(err)
+			}
+			defer pool.Exec(ctx, `DELETE FROM reservations WHERE id=$1`, reservationID)
+			response := serviceSafetyCall(t, s, "", "", api.getOrdersFloor, 200)
+			var floor orderdomain.FloorSnapshot
+			if err := json.Unmarshal(response.Body.Bytes(), &floor); err != nil {
+				t.Fatal(err)
+			}
+			item := floor.Items[0]
+			if (item.UpcomingReservation != nil) != tc.wantUpcoming || (item.Reservation != nil) != tc.wantReserved {
+				t.Fatalf("upcoming=%v (want %v) reserved=%v (want %v): %s", item.UpcomingReservation != nil, tc.wantUpcoming, item.Reservation != nil, tc.wantReserved, response.Body.String())
+			}
+			observed, err := time.Parse(time.RFC3339Nano, floor.ObservedAt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, err := time.Parse(time.RFC3339Nano, floor.NextChangeAt)
+			if err != nil {
+				t.Fatalf("nextChangeAt=%q err=%v", floor.NextChangeAt, err)
+			}
+			if diff := next.Sub(observed) - tc.wantNextDelay; diff < -2*time.Second || diff > 2*time.Second {
+				t.Fatalf("next delay=%v want=%v", next.Sub(observed), tc.wantNextDelay)
+			}
+		})
 	}
 }

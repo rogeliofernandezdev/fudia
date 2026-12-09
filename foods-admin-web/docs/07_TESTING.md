@@ -898,7 +898,9 @@ web-chat-reservation-card.test.mjs verifica recibos manual/automático, depósit
 ## Horarios del calendario de reservas (2026-12-07)
 
 `reservation-calendar.test.mjs` cubre las 24 franjas sin depender de reservas,
-horas pasadas, zona del local y horas inexistentes por cambio de horario.
+el siguiente bloque futuro de cinco minutos dentro de una franja (incluido
+23:10 cuando son las 23:06), franjas vencidas, zona del local y horas
+inexistentes por cambio de horario.
 `node tests/helpers/reservation-calendar-preview.mjs` monta el calendario, el
 formulario, el cliente HTTP y el canal en vivo reales con respuestas ilustrativas.
 Revisión en Chromium a 1440 y 390 px: fecha/hora precargadas y guardado correcto

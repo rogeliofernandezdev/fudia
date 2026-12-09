@@ -5,8 +5,16 @@ import type {Reservation} from "./types";
 export type ReservationCalendarMode="day"|"week"|"month";
 /** Franjas del reloj civil; no representan disponibilidad de mesas ni horario comercial. */
 export const reservationCalendarHours=Array.from({length:24},(_,hour)=>hour);
+/** Primera hora reservable dentro de la franja, en los mismos bloques de 5 min del formulario. */
+export function nextReservationCalendarTime(day:string,hour:number,timeZone:string,now=Date.now()){
+ for(let minute=0;minute<60;minute+=5){
+  const time=`${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
+  if(reservationWallTime(day,time,timeZone).getTime()>now)return time;
+ }
+ return "";
+}
 export function canCreateReservationSlot(day:string,hour:number,timeZone:string,now=Date.now()){
- return reservationWallTime(day,`${String(hour).padStart(2,"0")}:00`,timeZone).getTime()>now;
+ return Boolean(nextReservationCalendarTime(day,hour,timeZone,now));
 }
 const dateFormats=new Map<string,Intl.DateTimeFormat>();
 function formatter(timeZone:string,withHour=false){

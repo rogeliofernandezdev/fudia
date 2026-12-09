@@ -9,19 +9,24 @@ import (
 
 // The same half-open interval is used by preview, writes and the database
 // exclusion constraint. Tolerance never extends the reserved interval.
-// Current occupation has no known end; it only blocks a slot containing now.
+// An active table order blocks from its creation time for 2 hours (or until now
+// if still open past 2 hours) and releases immediately once closed/cancelled.
+// A seated reservation without an order still blocks slots containing now.
 const reservationTableConflictSQL = `EXISTS(
  SELECT 1 FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id
  AND r.table_id=t.id AND r.status IN ('pending','confirmed','seated')
  AND r.starts_at<$3::timestamptz+make_interval(mins=>$4)
  AND r.starts_at+make_interval(mins=>r.duration_minutes)>$3::timestamptz
  AND ($5='' OR r.id::text<>$5)
-) OR ($3::timestamptz<=now() AND $3::timestamptz+make_interval(mins=>$4)>now() AND (
- EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=t.organization_id AND o.location_id=t.location_id
+) OR EXISTS(
+ SELECT 1 FROM orders o WHERE o.organization_id=t.organization_id AND o.location_id=t.location_id
  AND o.table_id=t.id AND o.status<>'cancelado'
- AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL)))
- OR EXISTS(SELECT 1 FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id
- AND r.table_id=t.id AND r.status='seated' AND ($5='' OR r.id::text<>$5))
+ AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))
+ AND $3::timestamptz<GREATEST(date_trunc('minute',o.created_at)+interval '2 hours',now())
+ AND $3::timestamptz+make_interval(mins=>$4)>date_trunc('minute',o.created_at)
+) OR ($3::timestamptz<=now() AND $3::timestamptz+make_interval(mins=>$4)>now() AND EXISTS(
+ SELECT 1 FROM reservations r WHERE r.organization_id=t.organization_id AND r.location_id=t.location_id
+ AND r.table_id=t.id AND r.status='seated' AND ($5='' OR r.id::text<>$5)
 ))`
 
 func (r *Reservations) AvailableTables(ctx context.Context, s scope, start time.Time, duration, guests int, excludeID string) ([]application.ReservationTableAvailability, error) {

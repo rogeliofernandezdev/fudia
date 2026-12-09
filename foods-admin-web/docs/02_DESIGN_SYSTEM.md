@@ -4771,6 +4771,8 @@ Mes muestra seis semanas, hasta dos reservas
 por celda y «+N más» para abrir ese día completo. Seleccionar una fecha muestra
 sus horarios sin otra consulta. Con `reservations.manage`, seleccionar una franja
 futura abre «Nueva reserva» con la fecha y la hora precargadas y editables.
+Si ya pasó el inicio de una franja, esta sigue seleccionable cuando queda un
+bloque futuro de cinco minutos; el formulario se precarga con el siguiente bloque.
 También se permite registrar otra reserva en una hora con registros existentes;
 la disponibilidad definitiva se valida al guardar. Las horas pasadas no abren el formulario.
 Un día pasado o sin permiso solo permite consultar. En móvil la semana usa un selector

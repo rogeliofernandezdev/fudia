@@ -43,6 +43,7 @@ test("Editar local sigue el patrón de Nuevo cliente (Datos y Ubicación visible
     assert.match(dialog, /<FormDisclosure className="location-disclosure" title="Reservas" summary=\{reservationsSummary\}/, "Reservas usa FormDisclosure con resumen vivo");
     assert.match(dialog, /className="location-toggle is-warning"/, "la garantía de reservas usa interruptor táctil ámbar coherente con Reservas");
     assert.match(dialog, /Política del local: se aplica automáticamente a todas las reservas nuevas\./, "aclara que Reservas define la política global del local");
+    assert.match(dialog, /symbol="min" position="after" \{\.\.\.register\("reservationPreNoticeMinutes"\)\}/, "el preaviso en mesa usa el mismo sufijo en minutos");
     assert.match(dialog, /symbol="min" position="after" \{\.\.\.register\("reservationToleranceMinutes"\)\}/, "los minutos usan el mismo sufijo que Nueva reserva");
     assert.match(dialog, /<FormDisclosure className="location-disclosure" title="Propinas" summary=\{tipsSummary\}/, "Propinas usa FormDisclosure con resumen vivo");
     assert.match(tips, /<ChoiceGroup /, "Propinas elige el funcionamiento con ChoiceGroup");

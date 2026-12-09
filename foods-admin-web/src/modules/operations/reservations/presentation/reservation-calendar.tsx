@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Button,EmptyState,ErrorState,Icon,IconButton,Input,Skeleton,Status,Tabs,Tag} from "@/design-system";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {reservationStatus} from "@/shared/reservation-status";
-import {canCreateReservationSlot,moveReservationCalendar,reservationCalendarDay,reservationCalendarHour,reservationCalendarHours,reservationCalendarRange,reservationsByCalendarDay,shiftCalendarDay,type ReservationCalendarMode} from "../domain/reservation-calendar";
+import {canCreateReservationSlot,moveReservationCalendar,nextReservationCalendarTime,reservationCalendarDay,reservationCalendarHour,reservationCalendarHours,reservationCalendarRange,reservationsByCalendarDay,shiftCalendarDay,type ReservationCalendarMode} from "../domain/reservation-calendar";
 import {parseReservationDate} from "../domain/reservation-schema";
 import type {Reservation} from "../domain/types";
 import {canEditReservation} from "../domain/reservation-rules";
@@ -37,10 +37,11 @@ export function ReservationCalendar({clock,items,mode,anchor,timeZone,country,lo
  const rangeLabel=mode==="month"?calendarDate(anchor,{month:"long",year:"numeric"}):mode==="day"?calendarDate(anchor,{weekday:"long",day:"numeric",month:"long",year:"numeric"}):`${calendarDate(from,{day:"numeric",month:"short"})} – ${calendarDate(shiftCalendarDay(to,-1),{day:"numeric",month:"short",year:"numeric"})}`;
  const openDay=(day:string)=>{onAnchor(day);onMode("day")};
  const canCreate=(day:string,hour?:number)=>Boolean(onCreate&&day>=today&&!loading&&!error&&(hour===undefined||canCreateReservationSlot(day,hour,timeZone,now)));
- const createSlot=(day:string,hour:number)=>{if(canCreate(day,hour))onCreate?.({date:day,time:`${String(hour).padStart(2,"0")}:00`})};
+ const createSlot=(day:string,hour:number)=>{const time=nextReservationCalendarTime(day,hour,timeZone,now);if(canCreate(day,hour)&&time)onCreate?.({date:day,time})};
  const selectDay=(day:string)=>setSelection({anchor,day});
  function emptyDay(day:string,hour:number){
-  return <button type="button" className="reservation-calendar-create" disabled={!canCreate(day,hour)} aria-label={canCreate(day,hour)?`Registrar reserva el ${calendarDate(day,{dateStyle:"full"})} a las ${String(hour).padStart(2,"0")}:00`:`${onCreate?"No disponible":"Sin reservas"}, ${calendarDate(day,{dateStyle:"full"})} a las ${String(hour).padStart(2,"0")}:00`} onClick={()=>createSlot(day,hour)}/>;
+  const time=nextReservationCalendarTime(day,hour,timeZone,now);
+  return <button type="button" className="reservation-calendar-create" disabled={!canCreate(day,hour)} aria-label={time?`Registrar reserva el ${calendarDate(day,{dateStyle:"full"})} a las ${time}`:`${onCreate?"No disponible":"Sin reservas"}, ${calendarDate(day,{dateStyle:"full"})} a las ${String(hour).padStart(2,"0")}:00`} onClick={()=>createSlot(day,hour)}/>;
  }
  function event(item:Reservation,day:string,compact=false){
   const meta=reservationStatus[item.status];
