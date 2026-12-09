@@ -4,6 +4,8 @@ API oficial en Go. Antes de implementar, leer AGENTS.md y todos los documentos d
 
 Verificación: go test ./..., go vet ./... y go build ./cmd/api.
 
+Asistencias y pagos desde Caja: [docs/25_ATTENDANCE.md](docs/25_ATTENDANCE.md).
+
 Consultas de informes, índices y benchmark reproducible:
 [docs/21_REPORT_QUERY_PERFORMANCE.md](docs/21_REPORT_QUERY_PERFORMANCE.md).
 

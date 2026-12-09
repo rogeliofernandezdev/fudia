@@ -1,6 +1,9 @@
 package main
 
 import (
+	attendanceapp "github.com/foods-platform/foods-backend/internal/modules/attendance/application"
+	attendancepg "github.com/foods-platform/foods-backend/internal/modules/attendance/infrastructure/postgres"
+	attendancehttp "github.com/foods-platform/foods-backend/internal/modules/attendance/transport/http"
 	auditpg "github.com/foods-platform/foods-backend/internal/modules/audit/infrastructure/postgres"
 	billingapp "github.com/foods-platform/foods-backend/internal/modules/billing/application"
 	billingpg "github.com/foods-platform/foods-backend/internal/modules/billing/infrastructure/postgres"
@@ -143,6 +146,9 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 
 	paymentsRepo := billingpg.NewPayments(db)
 	methods := billingapp.NewMethods(billingpg.NewMethods(db), work)
+	attendanceRepo := attendancepg.New(db)
+	personnel := billingapp.NewPersonnel(billingpg.NewPersonnel(paymentsRepo), attendanceRepo, paymentsRepo, billingpg.NewExpenses(db), methods, work, identityService, notices).WithAccess(access)
+	attendance := attendanceapp.New(attendanceRepo, work, identityService, access).WithFinances(personnel)
 	identityAdminRepo := identitypg.NewAdministration(db)
 	tips := billingapp.NewTips(paymentsRepo, work)
 	platform.WithTips(tips)
@@ -180,6 +186,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports}, mailingpg.NewAlertStates(db), work)
 
 	return httpapi.NewWithHandlers(httpapi.Handlers{
+		Attendance: attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).
 			WithOperators(operators, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithLive(live),

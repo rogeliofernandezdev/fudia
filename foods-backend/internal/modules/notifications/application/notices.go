@@ -61,7 +61,11 @@ func (a *Notices) audiences(ctx context.Context, s scope) []string {
 	allowed := func(permission string) bool {
 		return a.authorizer != nil && a.authorizer.Authorize(ctx, s, permission) == nil
 	}
-	return domain.Audiences(allowed("tables.read"), allowed("cash.manage"))
+	out := domain.Audiences(allowed("tables.read"), allowed("cash.manage"))
+	if allowed("personnel.approve") {
+		out = append(out, "personnel_approver")
+	}
+	return out
 }
 
 func (a *Notices) Feed(ctx context.Context, s scope) (domain.Feed, error) {

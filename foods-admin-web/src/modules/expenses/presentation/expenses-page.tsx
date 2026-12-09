@@ -14,6 +14,7 @@ import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/r
 import type {Expense,ExpenseCategory,ExpenseDraft,ExpensePaymentMethod,ExpenseTab} from "../domain/expense";
 import {expenseResolver} from "../domain/expense-schema";
 import {PaymentMethodPicker,type PaymentMethodOption} from "@/modules/operations/pos";
+import {PersonnelLauncher} from "@/modules/attendance";
 import {createExpense,listExpenseCategories,listExpensePaymentMethods,listExpenses,saveExpenseCategory,setExpenseCategoryActive,voidExpense} from "../infrastructure/expenses-api";
 
 function todayLocal(){const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)}
@@ -48,7 +49,7 @@ export function ExpensesPanel({renderTabsBar}:{renderTabsBar:(action?:ReactNode)
  function changeTab(next:ExpenseTab){setTab(next);setQ("");setStatus("");setCategoryId("");setFrom("");setTo("");setPage(1)}
  const expenseFiltered=Boolean(q||categoryId||status||from||to);const categoryFiltered=Boolean(q||status);const newExpense=()=>setDraft(emptyDraft());const newCategory=()=>setCategoryDraft({id:"",name:"",active:true});
  const headerAction=tab==="expenses"
-  ?<><Button kind="secondary" icon="layers" onClick={()=>changeTab("categories")}>Categorías</Button>{canManage&&<Button icon="plus" onClick={newExpense}>Nuevo gasto</Button>}</>
+  ?<><PersonnelLauncher/><Button kind="secondary" icon="layers" onClick={()=>changeTab("categories")}>Categorías</Button>{canManage&&<Button icon="plus" onClick={newExpense}>Nuevo gasto</Button>}</>
   :<><Button kind="secondary" icon="chevronLeft" onClick={()=>changeTab("expenses")}>Gastos</Button>{canManage&&<Button icon="plus" onClick={newCategory}>Nueva categoría</Button>}</>;
  return <>
   {renderTabsBar(headerAction)}

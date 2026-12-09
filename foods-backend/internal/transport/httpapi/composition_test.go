@@ -2,6 +2,9 @@ package httpapi
 
 import (
 	"context"
+	attendanceapp "github.com/foods-platform/foods-backend/internal/modules/attendance/application"
+	attendancepg "github.com/foods-platform/foods-backend/internal/modules/attendance/infrastructure/postgres"
+	attendancehttp "github.com/foods-platform/foods-backend/internal/modules/attendance/transport/http"
 	auditpg "github.com/foods-platform/foods-backend/internal/modules/audit/infrastructure/postgres"
 	billingapp "github.com/foods-platform/foods-backend/internal/modules/billing/application"
 	billingpg "github.com/foods-platform/foods-backend/internal/modules/billing/infrastructure/postgres"
@@ -112,6 +115,9 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	orders.WithDispatch(dispatcher)
 	tips := billingapp.NewTips(billingpg.NewPayments(db), database.NewUnitOfWork(db))
 	access := subscriptionapp.NewAccess(subscriptionpg.NewAccess(db))
+	attendanceRepo := attendancepg.New(db)
+	personnel := billingapp.NewPersonnel(billingpg.NewPersonnel(billingpg.NewPayments(db)), attendanceRepo, billingpg.NewPayments(db), billingpg.NewExpenses(db), billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db)), database.NewUnitOfWork(db), identityService, notices).WithAccess(access)
+	attendance := attendanceapp.New(attendanceRepo, database.NewUnitOfWork(db), identityService, access).WithFinances(personnel)
 	taxRepository := orgpg.NewTaxes(db)
 	taxes := orgapp.NewTaxes(taxRepository)
 	registry := einvoicingports.NewRegistry().WithJurisdiction(pe.New()).WithProvider(fake.New()).WithProvider(sunat.New().WithEndpoints(os.Getenv("FUDIA_TEST_SUNAT_URL"), os.Getenv("FUDIA_TEST_SUNAT_URL")))
@@ -126,6 +132,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	mailingService := mailingapp.NewService(mailingpg.NewSettings(db), mailingpg.NewMessages(db), nil, func() bool { return false }, nil, nil)
 	concierge.WithReservations(serviceapp.NewOnlineReservations(reservations, servicepg.NewReservations(db), access))
 	return &integrationAPI{db: db, fiscal: fiscal, dispatcher: dispatcher, payments: payments, reservations: reservations, API: NewWithHandlers(Handlers{
+		Attendance: attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliverypg.New(db), database.NewUnitOfWork(db)), dispatcher).
 			WithOperators(deliveryapp.NewOperators(deliverypg.New(db), database.NewUnitOfWork(db), credentials.Credentials{}), false),
 		Tips:                   billinghttp.NewTips(tips),

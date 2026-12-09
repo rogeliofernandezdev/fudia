@@ -15,7 +15,7 @@ import type {NoticeKind,StaffNotice} from "../domain/types";
 import {useNoticeSound} from "./use-notice-sound";
 
 /** Icono Tabler de cada aviso (como Dinely): el canal del pedido nuevo o lo que pasó. */
-const noticeIcons:Record<NoticeKind,IconName>={table_order:"tables",counter_order:"store",delivery_order:"motorbike",pickup_order:"shoppingBag",order_ready:"serviceBell",bill_requested:"receipt",assistance_requested:"handStop",stale_account:"hourglass",delivery_unassigned:"motorbike",delivery_pickup_delayed:"clockAlert",pay_detected:"wallet",reservation_no_show:"calendarX"};
+const noticeIcons:Record<NoticeKind,IconName>={personnel_approval:"users",table_order:"tables",counter_order:"store",delivery_order:"motorbike",pickup_order:"shoppingBag",order_ready:"serviceBell",bill_requested:"receipt",assistance_requested:"handStop",stale_account:"hourglass",delivery_unassigned:"motorbike",delivery_pickup_delayed:"clockAlert",pay_detected:"wallet",reservation_no_show:"calendarX"};
 const readyStatus=orderStatus("listo");
 
 /** Círculo suave de 38 px con el icono de 16 px en el color de su tono (patrón de avisos de Dinely). */

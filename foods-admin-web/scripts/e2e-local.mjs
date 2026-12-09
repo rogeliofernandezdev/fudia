@@ -181,6 +181,8 @@ async function seed(platformAdmin){
     locationName:"Local E2E",locationCode:"E2E",address:"Av. Prueba 123",adminName:admin.name,adminEmail:admin.email,adminPassword:admin.password,
   }})).data;
   const cookie=await login(admin.email,admin.password);
+  // Asistencias remains a pilot; enable it only in this disposable company.
+  sql(`INSERT INTO organization_modules(organization_id,module_key,active) VALUES('${onboarding.organizationId}'::uuid,'personal',true) ON CONFLICT(organization_id,module_key) DO UPDATE SET active=true`);
   const category=(await api("/v1/admin/categories",{cookie})).data.items[0];
   const products=[];
   for(const[name,price]of[["Lomo saltado E2E","40.00"],["Chicha morada E2E","8.00"]]){

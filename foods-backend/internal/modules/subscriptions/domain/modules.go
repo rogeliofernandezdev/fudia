@@ -23,6 +23,7 @@ var MvpModuleKeys = map[string]bool{
 	"facturacion": true,
 }
 var DevelopmentModuleKeys = map[string]bool{
+	"personal":      true,
 	"carta_qr":      true,
 	"integraciones": true,
 }
@@ -61,7 +62,7 @@ var ModuleCatalog = []ModuleDef{
 	{Key: "crm", Name: "CRM y fidelización", Description: "Segmentación, campañas y fidelización", Icon: "users", Category: "Negocio"},
 	{Key: "puntos", Name: "Plaza puntos", Description: "Sistema de puntos acumulables", Icon: "users", Category: "Negocio"},
 	{Key: "ofertas", Name: "Ofertas y descuentos", Description: "Promociones, cupones y descuentos por horario", Icon: "sales", Category: "Negocio"},
-	{Key: "personal", Name: "Personal y asistencias", Description: "Reloj checador, horarios y tardanzas", Icon: "users", Category: "Negocio"},
+	{Key: "personal", Name: "Asistencias", Description: "Colaboradores, horarios, marcaciones y remuneraciones estimadas", Icon: "users", Category: "Negocio"},
 	{Key: "locales", Name: "Locales", Description: "Gestión de sedes y configuración por local", Icon: "store", Category: "Negocio"},
 
 	// Inteligencia

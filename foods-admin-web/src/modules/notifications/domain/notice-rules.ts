@@ -35,6 +35,7 @@ export function noticeToastSummary(notice:Pick<StaffNotice,"kind"|"title"|"detai
 /** Pantallas donde se actúa sobre el aviso, en orden de preferencia; se usa la primera que el usuario puede abrir. */
 export function noticeTargets(notice:Pick<StaffNotice,"kind"|"tableId">):string[]{
  switch(notice.kind){
+  case "personnel_approval":return [pageRoutes.cash];
   case "pay_detected":return [pageRoutes.cash];
   case "table_order":case "assistance_requested":return [pageRoutes.diningRoom,pageRoutes.orders];
   case "bill_requested":return [pageRoutes.pos,pageRoutes.diningRoom];
@@ -58,6 +59,7 @@ export function noticeTargets(notice:Pick<StaffNotice,"kind"|"tableId">):string[
  * cuenta pedida abre el cobro del pedido; los demás avisos llegan a la pantalla.
  */
 export function noticeHref(target:string,notice:Pick<StaffNotice,"kind"|"orderId">){
+ if(notice.kind==="personnel_approval"&&target===pageRoutes.cash)return `${target}?tab=outflows`;
  if(notice.kind==="pay_detected"&&target===pageRoutes.cash)return `${target}?tab=payments`;
  const opensDetail=target===pageRoutes.diningRoom||target===pageRoutes.orders||(target===pageRoutes.pos&&(notice.kind==="bill_requested"||notice.kind==="stale_account"));
  return notice.orderId&&opensDetail?`${target}?orderId=${encodeURIComponent(notice.orderId)}`:target;

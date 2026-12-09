@@ -24,6 +24,7 @@ const (
 	// KindReservationNoShow: venció la tolerancia de una reserva sin que el
 	// cliente llegara y pasó sola a «No asistió».
 	KindReservationNoShow = "reservation_no_show"
+	KindPersonnelApproval = "personnel_approval"
 )
 
 // Audiencias: el servicio de salón (mozos), la caja (cajeros) o ambos.
@@ -79,11 +80,11 @@ func Audiences(service, cashier bool) []string {
 // Normalize recorta los textos a sus límites y rechaza tipos o audiencias desconocidos.
 func Normalize(in Input) (Input, bool) {
 	switch in.Kind {
-	case KindTableOrder, KindCounterOrder, KindDelivery, KindPickup, KindOrderReady, KindBill, KindAssistance, KindStaleAccount, KindDeliveryUnassigned, KindDeliveryPickupDelayed, KindPayDetected, KindReservationNoShow:
+	case KindTableOrder, KindCounterOrder, KindDelivery, KindPickup, KindOrderReady, KindBill, KindAssistance, KindStaleAccount, KindDeliveryUnassigned, KindDeliveryPickupDelayed, KindPayDetected, KindReservationNoShow, KindPersonnelApproval:
 	default:
 		return in, false
 	}
-	if in.Audience != AudienceService && in.Audience != AudienceCashier && in.Audience != AudienceAll {
+	if in.Audience != AudienceService && in.Audience != AudienceCashier && in.Audience != AudienceAll && in.Audience != "personnel_approver" {
 		return in, false
 	}
 	in.Title = clip(in.Title, 120)

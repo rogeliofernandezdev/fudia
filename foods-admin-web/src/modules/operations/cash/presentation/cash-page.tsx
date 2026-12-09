@@ -10,6 +10,7 @@ import {PayNotificationsPanel} from "@/modules/payment-devices";
 // Import directo: el barrel `@/modules/expenses` cambió de exportación y next dev
 // conserva el mapa viejo de `optimizePackageImports` hasta borrar su caché.
 import {ExpensesPanel} from "@/modules/expenses/presentation/expenses-page";
+import {PersonnelPanel} from "@/modules/attendance";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {useSettings} from "@/providers/settings-context";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
@@ -23,7 +24,7 @@ import {CashClosingDialog} from "./cash-closing-dialog";
 import {CashReportDialog} from "./cash-report-dialog";
 import {CashOperationDialog,CashTeamDialog} from "./cash-advanced-dialogs";
 
-export type CashTab="registers"|"history"|"payments"|"expenses";
+export type CashTab="registers"|"history"|"payments"|"expenses"|"outflows";
 const historyColumns=["Caja","Día operativo","Cajero / cierre","Apertura","Cierre","Efectivo esperado","Efectivo contado","Resultado","Estado","Acciones"];
 
 function recordedAmount(value:string|null|undefined){
@@ -42,7 +43,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   const canManage=can("cash.manage");
   const canManageRegisters=can("cash.registers.manage");
   // Gastos es la pestaña del módulo `costos`: solo con el plan y el permiso de ver gastos.
-  const showExpenses=Boolean(user?.platformAdmin)||(Boolean(modules?.costos)&&can("expenses.read"));
+  const showExpenses=Boolean(user?.platformAdmin)||(Boolean(modules?.costos)&&can("expenses.read"))||(Boolean(modules?.personal)&&(can("personnel.pay")||can("personnel.approve")));
   // Con el módulo `costos`, el egreso del turno se registra como gasto (un solo registro).
   const cashExpenses=Boolean(modules?.costos);
   const[tab,setTab]=useState<CashTab>(initialTab==="expenses"&&!showExpenses?"registers":initialTab);
@@ -238,6 +239,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
     {value:"history",label:"Turnos",icon:"clock"},
     {value:"payments",label:"Pagos detectados",icon:"wallet"},
     ...(showExpenses?[{value:"expenses" as const,label:"Gastos",icon:"receipt" as const}]:[]),
+    ...(modules?.personal&&(can("personnel.pay")||can("personnel.approve"))?[{value:"outflows" as const,label:"Egresos",icon:"wallet" as const}]:[]),
   ];
   const tabsBar=(action?:ReactNode)=><TabsBar action={action}>
       <Tabs label="Caja y turnos" value={tab} onChange={changeTab} items={tabItems}/>
@@ -249,11 +251,11 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
       description="Controla las cajas del local, sus turnos y el efectivo esperado en tiempo real."
     />
 
-    {tab==="expenses"?<ExpensesPanel renderTabsBar={tabsBar}/>:<>{tabsBar(headerAction)}
+    {tab==="expenses"?(can("expenses.read")?<ExpensesPanel renderTabsBar={tabsBar}/>:<>{tabsBar()}<section className="panel standardized-management cash-panel"><h2 className="attendance-section-title">Pago de personal</h2><PersonnelPanel kind="habitual"/></section></>):<>{tabsBar(headerAction)}
 
     <section className="panel standardized-management cash-panel">
 
-      {tab==="payments"
+      {tab==="outflows"?<><h2 className="attendance-section-title">Pago de jornal</h2><PersonnelPanel kind="eventual"/></>:tab==="payments"
         ?<><h2 className="sr-only">Pagos detectados</h2><PayNotificationsPanel dateTime={dateTime}/></>
         :tab==="registers"
         ?<><h2 className="sr-only">Cajas</h2><CashRegisters

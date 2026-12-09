@@ -1,0 +1,314 @@
+# Referenced by openapi.yaml. All monetary integers are minor currency units.
+paths:
+  workspace:
+    get:
+      operationId: attendanceWorkspace
+      security: [{sessionCookie: []}]
+      description: Asistencias del local de sesión. attendance.read ve su ámbito; attendance.self solo registros propios. Una instantánea sin N+1. Período inclusivo de hasta 62 días. Nunca recibe organizationId/locationId del cliente.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Instantánea, content: {application/json: {schema: {$ref: '#/schemas/Workspace'}}}}
+        '400': {$ref: '#/responses/invalid'}
+        '403': {$ref: '#/responses/forbidden'}
+  employees:
+    post:
+      operationId: createAttendanceEmployee
+      security: [{sessionCookie: []}]
+      description: attendance.manage. Colaborador único por identificación y cuenta opcional; no crea otra cuenta de usuario. Condiciones con vigencia. PostgreSQL genera el UUID.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/Employee'}}}}
+      responses:
+        '200': {description: Colaborador guardado, content: {application/json: {schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}}}}
+        '409': {$ref: '#/responses/conflict'}
+  employee:
+    parameters: [{$ref: '#/parameters/id'}]
+    patch:
+      operationId: updateAttendanceEmployee
+      security: [{sessionCookie: []}]
+      description: attendance.manage en los locales de origen y destino. Agrega condiciones vigentes; no reescribe jornadas devengadas ni elimina historia.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/Employee'}}}}
+      responses: {'200': {description: Colaborador actualizado, content: {application/json: {schema: {type: object, properties: {id: {type: string, format: uuid}}}}}}, '409': {$ref: '#/responses/conflict'}}
+  policies:
+    post:
+      operationId: createAttendancePolicyVersion
+      security: [{sessionCookie: []}]
+      description: attendance.manage. locationId vacío configura empresa (solo administrador); otro valor debe ser el local activo. Valores nulos/vacíos heredan empresa. Sin radio, precisión o reglas no se suponen valores.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/PolicyVersion'}}}}
+      responses: {'204': {description: Versión registrada}, '409': {$ref: '#/responses/conflict'}}
+  schedules:
+    post:
+      operationId: scheduleAttendanceWork
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: attendance.manage. Programa antes del inicio, vigencia máxima de 366 días. id opcional versiona ese horario desde from, conservando jornadas pasadas. Cruces se validan entre todos los locales. End menor que Start termina al día siguiente. Jornales requieren actividad y monto pactado, con una fecha única.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/Schedule'}}}}
+      responses: {'204': {description: Programación registrada}, '400': {$ref: '#/responses/invalid'}, '409': {$ref: '#/responses/conflict'}}
+  marks:
+    parameters: [{$ref: '#/parameters/id'}]
+    post:
+      operationId: markOwnAttendance
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: attendance.self. Solo propio usuario vinculado. Hora de PostgreSQL; no se admite hora manual. Valida secuencia, inicio y radio del local efectivo considerando precisión. Un rechazo no crea una marcación válida. No hay seguimiento continuo.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/MarkInput'}}}}
+      responses: {'200': {description: Jornada con evidencia, content: {application/json: {schema: {$ref: '#/schemas/Journey'}}}}, '400': {$ref: '#/responses/invalid'}, '403': {$ref: '#/responses/forbidden'}, '409': {$ref: '#/responses/conflict'}}
+  review:
+    parameters: [{$ref: '#/parameters/id'}]
+    post:
+      operationId: reviewAttendanceJourney
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: correct/justify requieren attendance.correct; validate requiere attendance.validate; cancel requiere attendance.manage. Nunca se permite revisión propia. Guarda originales, corrección, actor, fecha y motivo. Justificada y remunerada son atributos independientes. Sin cierre mensual obligatorio.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [action, reason], properties: {action: {enum: [correct, justify, validate, cancel]}, reason: {type: string, minLength: 4, maxLength: 500}, marks: {type: array, maxItems: 40, items: {$ref: '#/schemas/Mark'}}, justified: {type: boolean}, paidAbsence: {type: boolean}}}}}}
+      responses: {'204': {description: Revisión auditada}, '403': {$ref: '#/responses/forbidden'}, '409': {$ref: '#/responses/conflict'}}
+  settlements:
+    post:
+      operationId: validateAttendanceRemuneration
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: attendance.validate. Habilita remuneración habitual del período para Caja; descarta duplicados y períodos superpuestos. Recalcula con condiciones históricas y reglas explícitas. Jornales quedan separados. No desembolsa. La regla mensual configurada permite adelantos sin cierre mensual.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [employeeId, from, to], properties: {employeeId: {type: string, format: uuid}, from: {type: string, format: date}, to: {type: string, format: date}}}}}}
+      responses: {'204': {description: Obligación validada}, '409': {$ref: '#/responses/conflict'}}
+  holidays:
+    get:
+      operationId: listOfficialAttendanceHolidays
+      security: [{sessionCookie: []}]
+      description: attendance.manage. Calendario anual del país del perfil fiscal del local activo, con su fuente conservada.
+      parameters: [{name: year, in: query, required: true, schema: {type: integer, minimum: 2000, maximum: 2200}}]
+      responses: {'200': {description: Calendario anual, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/schemas/Holiday'}}}}}}}}
+    post:
+      operationId: importOfficialAttendanceHolidays
+      security: [{sessionCookie: []}]
+      description: attendance.manage. Carga anual del calendario oficial documentado con su fuente HTTPS. País del perfil fiscal activo; datos por empresa. Inserción inmutable, fechas existentes se conservan. No modifica descanso semanal ni apertura operativa.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [year, source, items], properties: {year: {type: integer, minimum: 2000, maximum: 2200}, source: {type: string, format: uri}, items: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/schemas/Holiday'}}}}}}}
+      responses: {'204': {description: Calendario cargado}, '400': {$ref: '#/responses/invalid'}}
+  holidayMarks:
+    post:
+      operationId: markUnscheduledOfficialHoliday
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: attendance.self. Sin jornada programada hoy, conserva evidencia GPS de trabajo en feriado oficial con estado pendiente de revisión. No crea un jornal ni un recargo legal automático.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/MarkInput'}}}}
+      responses: {'200': {description: Evidencia registrada, content: {application/json: {schema: {$ref: '#/schemas/Journey'}}}}, '409': {$ref: '#/responses/conflict'}}
+  personnel:
+    get:
+      operationId: listPersonnelPaymentWorkspace
+      security: [{sessionCookie: []}]
+      description: personnel.pay o personnel.approve. Pendientes e historial del local activo. Habitual en Gastos, eventual en Egresos; listados con nombre, período, validado, pagado y saldo.
+      responses: {'200': {description: Pendientes y solicitudes, content: {application/json: {schema: {type: object, required: [items, requests], properties: {items: {type: array, items: {$ref: '#/schemas/Balance'}}, requests: {type: array, items: {$ref: '#/schemas/PaymentRequest'}}}}}}}}
+  pay:
+    parameters: [{$ref: '#/parameters/id'}]
+    post:
+      operationId: disbursePersonnelFromCash
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: cash.manage + personnel.pay, módulo personal y asignación a caja abierta. action=request solicita aprobación y no desembolsa; action=pay confirma pago directo o solicitud aprobada con el mismo importe y medio. Bloquea obligación y caja, admite abonos sin superar saldo. Habitual crea Gasto; eventual Egreso. Solo affectsCash reduce efectivo.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [payableId, amount, paymentMethod, action], properties: {payableId: {type: string, format: uuid}, amount: {type: integer, minimum: 1, description: Centavos}, paymentMethod: {type: string}, action: {enum: [request, pay]}, requestId: {type: string}}}}}}
+      responses: {'200': {description: Resultado idempotente, content: {application/json: {schema: {$ref: '#/schemas/PaymentRequest'}}}}, '409': {$ref: '#/responses/conflict'}}
+  decision:
+    parameters: [{$ref: '#/parameters/id'}]
+    post:
+      operationId: decidePersonnelPaymentRequest
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      description: personnel.approve. Aprobar no desembolsa; rechazar no mueve dinero. No se puede aprobar una solicitud propia. Una sola decisión auditada.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [decision, reason], properties: {decision: {enum: [approved, rejected]}, reason: {type: string, minLength: 4, maxLength: 240}}}}}}
+      responses: {'204': {description: Decisión registrada}, '403': {$ref: '#/responses/forbidden'}, '409': {$ref: '#/responses/conflict'}}
+parameters:
+  id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  key: {name: Idempotency-Key, in: header, schema: {type: string, maxLength: 160}}
+responses:
+  invalid: {description: Datos inválidos; error con code/message/correlationId}
+  forbidden: {description: Módulo, empresa, local o acción no autorizados}
+  conflict: {description: Conflicto de estado, secuencia, horario, vigencia, aprobación o saldo}
+schemas:
+  CashPersonnelPayment:
+    type: object
+    properties:
+      employeeName: {type: string}
+      concept: {type: string}
+      method: {type: string}
+      amount: {type: string}
+      actor: {type: string}
+      at: {type: string, format: date-time}
+      affectsCash: {type: boolean}
+  Terms:
+    type: object
+    required: [effectiveFrom, jobTitle, locationId, active, mode, rate, weekdayRates]
+    properties:
+      effectiveFrom: {type: string, format: date}
+      jobTitle: {type: string}
+      locationId: {type: string, format: uuid}
+      active: {type: boolean}
+      mode: {enum: [monthly, daily, hourly]}
+      rate: {type: integer, minimum: 1, description: Centavos}
+      weekdayRates: {type: object, additionalProperties: {type: integer, minimum: 0}, description: Tarifa diaria por día 0 domingo a 6 sábado}
+  Employee:
+    type: object
+    required: [document, name, contact, userId, terms]
+    properties:
+      id: {type: string}
+      document: {type: string, minLength: 3, maxLength: 32}
+      name: {type: string, minLength: 2, maxLength: 160}
+      contact: {type: string, maxLength: 180}
+      userId: {type: string, description: Vacío si no tiene cuenta}
+      terms: {type: array, items: {$ref: '#/schemas/Terms'}, description: Escritura envía una versión; lectura devuelve historial. attendance.self recibe lista vacía.}
+  Policy:
+    type: object
+    properties:
+      radiusMeters: {type: [number, 'null'], minimum: 1, maximum: 10000}
+      maxAccuracyMeters: {type: [number, 'null'], minimum: 1, maximum: 1000}
+      toleranceMinutes: {type: [integer, 'null'], minimum: 0, maximum: 240}
+      breakMode: {enum: ['', none, fixed, marked]}
+      fixedBreakMinutes: {type: [integer, 'null'], minimum: 0, maximum: 480}
+      extraHourlyRate: {type: [integer, 'null'], minimum: 0}
+      holidayHourlyRate: {type: [integer, 'null'], minimum: 0, description: Importe adicional por hora; no es una tasa legal supuesta}
+      monthlyRule: {enum: ['', calendar_days]}
+      absenceRule: {enum: ['', none, calendar_proration]}
+      paymentApproval: {type: [boolean, 'null']}
+      worksHolidays: {type: [boolean, 'null']}
+  PolicyVersion:
+    type: object
+    required: [locationId, effectiveFrom, policy]
+    properties:
+      locationId: {type: string}
+      effectiveFrom: {type: string, format: date}
+      policy: {$ref: '#/schemas/Policy'}
+  Schedule:
+    type: object
+    required: [employeeId, locationId, from, to, slots, kind]
+    properties:
+      id: {type: string, format: uuid}
+      employeeId: {type: string, format: uuid}
+      locationId: {type: string, format: uuid}
+      from: {type: string, format: date}
+      to: {type: string, format: date}
+      slots: {type: array, minItems: 1, maxItems: 28, items: {type: object, required: [weekday, start, end], properties: {weekday: {type: integer, minimum: 0, maximum: 6}, start: {type: string, pattern: '^\d{2}:\d{2}$'}, end: {type: string, pattern: '^\d{2}:\d{2}$'}}}}
+      kind: {enum: [ordinary, eventual]}
+      activity: {type: string}
+      amount: {type: integer, minimum: 0}
+  MarkInput:
+    type: object
+    additionalProperties: false
+    required: [kind, latitude, longitude, accuracy]
+    properties:
+      kind: {enum: [entry, break_start, break_end, exit]}
+      latitude: {type: number, minimum: -90, maximum: 90}
+      longitude: {type: number, minimum: -180, maximum: 180}
+      accuracy: {type: number, exclusiveMinimum: 0}
+  Mark:
+    type: object
+    required: [kind, at]
+    properties:
+      kind: {enum: [entry, break_start, break_end, exit]}
+      at: {type: string, format: date-time}
+      latitude: {type: number}
+      longitude: {type: number}
+      accuracy: {type: number}
+  Revision:
+    type: object
+    properties:
+      action: {enum: [correct, justify, validate, cancel]}
+      actor: {type: string}
+      at: {type: string, format: date-time}
+      reason: {type: string}
+      original: {type: array, items: {$ref: '#/schemas/Mark'}}
+      corrected: {type: array, items: {$ref: '#/schemas/Mark'}}
+      justified: {type: boolean}
+      paidAbsence: {type: boolean}
+  Journey:
+    type: object
+    properties:
+      id: {type: string, format: uuid}
+      scheduleId: {type: string}
+      employeeId: {type: string, format: uuid}
+      employeeName: {type: string}
+      locationId: {type: string, format: uuid}
+      locationName: {type: string}
+      date: {type: string, format: date}
+      kind: {enum: [ordinary, eventual]}
+      activity: {type: string}
+      agreedAmount: {type: integer}
+      segments: {type: array, items: {type: object, properties: {start: {type: string, format: date-time}, end: {type: string, format: date-time}}}}
+      marks: {type: array, items: {$ref: '#/schemas/Mark'}}
+      revisions: {type: array, items: {$ref: '#/schemas/Revision'}}
+      justified: {type: boolean}
+      paidAbsence: {type: boolean}
+      justification: {type: string}
+      validated: {type: boolean}
+      cancelled: {type: boolean}
+      holiday: {type: string}
+      unscheduled: {type: boolean}
+      policy: {$ref: '#/schemas/Policy'}
+      terms: {$ref: '#/schemas/Terms'}
+      calculation: {$ref: '#/schemas/Calculation'}
+  Calculation:
+    type: object
+    properties:
+      status: {enum: [pending, on_time, late, absent, justified, incomplete, corrected, cancelled]}
+      shiftStatus: {enum: [scheduled, in_progress, finished, review, cancelled]}
+      plannedMinutes: {type: integer}
+      effectiveMinutes: {type: integer}
+      breakMinutes: {type: integer}
+      lateMinutes: {type: integer}
+      beyondTolerance: {type: integer}
+      earlyMinutes: {type: integer}
+      extraMinutes: {type: integer}
+      incidents: {type: array, items: {type: string}}
+      nextActions: {type: array, items: {$ref: '#/schemas/Option'}}
+  Estimate:
+    type: object
+    properties:
+      habitual: {type: integer}
+      adjustments: {type: integer}
+      additional: {type: integer}
+      eventual: {type: integer}
+      total: {type: integer}
+      pending: {type: array, items: {type: string}}
+  Balance:
+    type: object
+    properties:
+      id: {type: string, format: uuid}
+      employeeId: {type: string, format: uuid}
+      employeeName: {type: string}
+      kind: {enum: [habitual, eventual]}
+      from: {type: string, format: date}
+      to: {type: string, format: date}
+      amount: {type: integer}
+      requireApproval: {type: [boolean, 'null']}
+      needsReview: {type: boolean, description: Una corrección posterior suspende nuevos pagos hasta revalidar; conserva desembolsos anteriores}
+      paid: {type: integer}
+      pending: {type: integer}
+      payments: {type: array, items: {type: object, properties: {id: {type: string}, payableId: {type: string}, amount: {type: integer}, method: {type: string}, actor: {type: string}, at: {type: string, format: date-time}}}}
+  PaymentRequest:
+    type: object
+    properties:
+      id: {type: string}
+      payableId: {type: string}
+      employeeName: {type: string}
+      amount: {type: integer}
+      method: {type: string}
+      status: {enum: [requested, approved, rejected, paid]}
+      requestedBy: {type: string}
+      decidedBy: {type: string}
+      reason: {type: string}
+      at: {type: string}
+  Option: {type: object, required: [value, label], properties: {value: {type: string}, label: {type: string}}}
+  Holiday: {type: object, required: [date, name], properties: {date: {type: string, format: date}, name: {type: string}, source: {type: string}}}
+  Workspace:
+    type: object
+    required: [observedAt, location, employees, rows, policies, holidays, users, locations, catalogs, summaries, balances]
+    properties:
+      observedAt: {type: string, format: date-time}
+      location: {type: object, properties: {id: {type: string}, name: {type: string}, timezone: {type: string}, country: {type: string}}}
+      employees: {type: array, items: {$ref: '#/schemas/Employee'}}
+      rows: {type: array, items: {$ref: '#/schemas/Journey'}}
+      journeys: {type: array, maxItems: 0}
+      policies: {type: array, items: {$ref: '#/schemas/PolicyVersion'}}
+      holidays: {type: array, items: {$ref: '#/schemas/Holiday'}}
+      users: {type: array, items: {$ref: '#/schemas/Option'}}
+      locations: {type: array, items: {$ref: '#/schemas/Option'}}
+      catalogs: {type: object, additionalProperties: {type: array, items: {$ref: '#/schemas/Option'}}}
+      summaries: {type: array, items: {type: object, properties: {employeeId: {type: string}, name: {type: string}, estimate: {$ref: '#/schemas/Estimate'}}}}
+      balances: {type: array, items: {$ref: '#/schemas/Balance'}}

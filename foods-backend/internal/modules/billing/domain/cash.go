@@ -112,25 +112,35 @@ type CashReportMethod struct {
 	Amount string `json:"amount"`
 }
 type CashShiftReport struct {
-	Tips               *TipReport          `json:"tips,omitempty"`
-	Version            int                 `json:"version"`
-	Persisted          bool                `json:"persisted"`
-	GeneratedAt        string              `json:"generatedAt"`
-	OrganizationName   string              `json:"organizationName"`
-	LocationName       string              `json:"locationName"`
-	Timezone           string              `json:"timezone"`
-	Country            string              `json:"country"`
-	Currency           string              `json:"currency"`
-	CurrencySymbol     string              `json:"currencySymbol"`
-	CurrencyPosition   string              `json:"currencyPosition"`
-	CurrencyDecimals   int                 `json:"currencyDecimals"`
-	Shift              CashShiftView       `json:"shift"`
-	Sales              []CashReportSale    `json:"sales"`
-	Payments           []CashReportPayment `json:"payments"`
-	Refunds            []CashReportPayment `json:"refunds"`
-	Methods            []CashReportMethod  `json:"methods"`
-	Counts             []CashReportCount   `json:"counts"`
-	CollectedAmount    string              `json:"collectedAmount"`
-	RefundedAmount     string              `json:"refundedAmount"`
-	NetCollectedAmount string              `json:"netCollectedAmount"`
+	PersonnelPayments  []CashPersonnelPayment `json:"personnelPayments,omitempty"`
+	Tips               *TipReport             `json:"tips,omitempty"`
+	Version            int                    `json:"version"`
+	Persisted          bool                   `json:"persisted"`
+	GeneratedAt        string                 `json:"generatedAt"`
+	OrganizationName   string                 `json:"organizationName"`
+	LocationName       string                 `json:"locationName"`
+	Timezone           string                 `json:"timezone"`
+	Country            string                 `json:"country"`
+	Currency           string                 `json:"currency"`
+	CurrencySymbol     string                 `json:"currencySymbol"`
+	CurrencyPosition   string                 `json:"currencyPosition"`
+	CurrencyDecimals   int                    `json:"currencyDecimals"`
+	Shift              CashShiftView          `json:"shift"`
+	Sales              []CashReportSale       `json:"sales"`
+	Payments           []CashReportPayment    `json:"payments"`
+	Refunds            []CashReportPayment    `json:"refunds"`
+	Methods            []CashReportMethod     `json:"methods"`
+	Counts             []CashReportCount      `json:"counts"`
+	CollectedAmount    string                 `json:"collectedAmount"`
+	RefundedAmount     string                 `json:"refundedAmount"`
+	NetCollectedAmount string                 `json:"netCollectedAmount"`
+}
+type CashPersonnelPayment struct {
+	EmployeeName string `json:"employeeName"`
+	Concept      string `json:"concept"`
+	Method       string `json:"method"`
+	Amount       string `json:"amount"`
+	Actor        string `json:"actor"`
+	At           string `json:"at"`
+	AffectsCash  bool   `json:"affectsCash"`
 }

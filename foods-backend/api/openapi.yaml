@@ -2,6 +2,32 @@ openapi: 3.1.0
 info: { title: Foods API, version: 0.15.0, description: API operativa y administrativa multiempresa. }
 servers: [{ url: http://localhost:8080 }]
 paths:
+  /v1/admin/attendance:
+    $ref: './attendance.yaml#/paths/workspace'
+  /v1/admin/attendance/employees:
+    $ref: './attendance.yaml#/paths/employees'
+  /v1/admin/attendance/employees/{id}:
+    $ref: './attendance.yaml#/paths/employee'
+  /v1/admin/attendance/policies:
+    $ref: './attendance.yaml#/paths/policies'
+  /v1/admin/attendance/schedules:
+    $ref: './attendance.yaml#/paths/schedules'
+  /v1/admin/attendance/journeys/{id}/marks:
+    $ref: './attendance.yaml#/paths/marks'
+  /v1/admin/attendance/journeys/{id}/review:
+    $ref: './attendance.yaml#/paths/review'
+  /v1/admin/attendance/settlements:
+    $ref: './attendance.yaml#/paths/settlements'
+  /v1/admin/attendance/holidays:
+    $ref: './attendance.yaml#/paths/holidays'
+  /v1/admin/attendance/holiday-marks:
+    $ref: './attendance.yaml#/paths/holidayMarks'
+  /v1/admin/personnel-payments:
+    $ref: './attendance.yaml#/paths/personnel'
+  /v1/admin/cash-shifts/{id}/personnel-payments:
+    $ref: './attendance.yaml#/paths/pay'
+  /v1/admin/personnel-payment-requests/{id}/decision:
+    $ref: './attendance.yaml#/paths/decision'
   /v1/platform/whatsapp-channels:
     get: {"operationId": "listPlatformWhatsAppChannels", "security": [{"sessionCookie": []}], "description": "Solo administrador global. Un registro actual por país; consulta estado operativo sin revelar credenciales.", "responses": {"200": {"description": "Resultado", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "providerOptions"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/PlatformWhatsAppChannel"}}, "providerOptions": {"type": "array", "items": {"$ref": "#/components/schemas/Option"}}}}}}}, "400": {"description": "Solicitud inválida"}, "401": {"description": "Sin autenticación"}, "403": {"description": "Solo administrador global"}, "409": {"description": "País duplicado, configuración modificada o proveedor no operativo"}, "503": {"description": "Servicio no disponible"}}}
     post: {"operationId": "createPlatformWhatsAppChannel", "security": [{"sessionCookie": []}], "description": "Meta por defecto. Alta rechazada si el país ya tiene configuración. Activar exige verificación real del proveedor.", "responses": {"201": {"description": "Resultado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PlatformWhatsAppChannel"}}}}, "400": {"description": "Solicitud inválida"}, "401": {"description": "Sin autenticación"}, "403": {"description": "Solo administrador global"}, "409": {"description": "País duplicado, configuración modificada o proveedor no operativo"}, "503": {"description": "Servicio no disponible"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PlatformWhatsAppChannelInput"}}}}}
@@ -3987,7 +4013,7 @@ components:
       required: [id, kind, title, detail, createdAt, read]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [table_order, counter_order, delivery_order, pickup_order, order_ready, bill_requested, assistance_requested, stale_account, delivery_unassigned, delivery_pickup_delayed, pay_detected, reservation_no_show], description: "reservation_no_show: una reserva venció su tolerancia sin que el cliente llegara y pasó a No asistió (audiencia caja). pay_detected: pago de Yape o Plin pendiente de revisar en Caja. delivery_unassigned: ninguna central aceptó tras las 3 vueltas automáticas. delivery_pickup_delayed: histórico; ya no se genera desde 2026-11-23." }
+        kind: { type: string, enum: [table_order, counter_order, delivery_order, pickup_order, order_ready, bill_requested, assistance_requested, stale_account, delivery_unassigned, delivery_pickup_delayed, pay_detected, reservation_no_show, personnel_approval], description: "personnel_approval: solicitud de pago de personal dirigida a aprobadores. reservation_no_show: una reserva venció su tolerancia sin que el cliente llegara y pasó a No asistió (audiencia caja). pay_detected: pago de Yape o Plin pendiente de revisar en Caja. delivery_unassigned: ninguna central aceptó tras las 3 vueltas automáticas. delivery_pickup_delayed: histórico; ya no se genera desde 2026-11-23." }
         title: { type: string, maxLength: 120, description: Texto final redactado por el backend }
         detail: { type: string, maxLength: 240 }
         orderId: { type: string, format: uuid }
@@ -4658,6 +4684,7 @@ components:
       type: object
       required: [version, persisted, generatedAt, organizationName, locationName, timezone, country, currency, currencySymbol, currencyPosition, currencyDecimals, shift, sales, payments, refunds, methods, counts, collectedAmount, refundedAmount, netCollectedAmount]
       properties:
+        personnelPayments: {type: array, items: {$ref: './attendance.yaml#/schemas/CashPersonnelPayment'}}
         version: { type: integer, const: 1 }
         persisted: { type: boolean }
         generatedAt: { type: string, format: date-time }

@@ -4,6 +4,24 @@ import "net/http"
 
 func (a *API) Routes() *http.ServeMux {
 	m := http.NewServeMux()
+	if h := a.handlers.Attendance; h != nil {
+		m.Handle("GET /v1/admin/attendance", a.auth(http.HandlerFunc(h.Workspace)))
+		m.Handle("POST /v1/admin/attendance/employees", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Employee))))
+		m.Handle("PATCH /v1/admin/attendance/employees/{id}", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Employee))))
+		m.Handle("POST /v1/admin/attendance/policies", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Policy))))
+		m.Handle("POST /v1/admin/attendance/schedules", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Schedule))))
+		m.Handle("POST /v1/admin/attendance/journeys/{id}/marks", a.auth(a.requirePermission("attendance.self", http.HandlerFunc(h.Mark))))
+		m.Handle("POST /v1/admin/attendance/journeys/{id}/review", a.auth(http.HandlerFunc(h.Review)))
+		m.Handle("POST /v1/admin/attendance/settlements", a.auth(a.requirePermission("attendance.validate", http.HandlerFunc(h.Settle))))
+		m.Handle("POST /v1/admin/attendance/holidays", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Holidays))))
+		m.Handle("GET /v1/admin/attendance/holidays", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Holidays))))
+		m.Handle("POST /v1/admin/attendance/holiday-marks", a.auth(a.requirePermission("attendance.self", http.HandlerFunc(h.HolidayMark))))
+	}
+	if h := a.handlers.Personnel; h != nil {
+		m.Handle("GET /v1/admin/personnel-payments", a.auth(http.HandlerFunc(h.Workspace)))
+		m.Handle("POST /v1/admin/cash-shifts/{id}/personnel-payments", a.auth(a.requirePermission("cash.manage", http.HandlerFunc(h.Pay))))
+		m.Handle("POST /v1/admin/personnel-payment-requests/{id}/decision", a.auth(a.requirePermission("personnel.approve", http.HandlerFunc(h.Decide))))
+	}
 	if a.handlers.Live != nil {
 		// Solo dice qué tema cambió (pedidos, cocina, caja…); cada pantalla vuelve a
 		// leer por su endpoint, que aplica sus permisos.
@@ -14,9 +32,9 @@ func (a *API) Routes() *http.ServeMux {
 	}
 	if a.handlers.Notices != nil {
 		// Campana del panel: cada usuario ve solo las audiencias de sus permisos en el local.
-		m.Handle("GET /v1/admin/notices", a.auth(a.requirePermission("orders.read", http.HandlerFunc(a.handlers.Notices.Feed))))
-		m.Handle("POST /v1/admin/notices/read", a.auth(a.requirePermission("orders.read", http.HandlerFunc(a.handlers.Notices.MarkAllRead))))
-		m.Handle("POST /v1/admin/notices/{id}/read", a.auth(a.requirePermission("orders.read", http.HandlerFunc(a.handlers.Notices.MarkRead))))
+		m.Handle("GET /v1/admin/notices", a.auth(a.requireAnyPermission([]string{"orders.read", "personnel.approve"}, http.HandlerFunc(a.handlers.Notices.Feed))))
+		m.Handle("POST /v1/admin/notices/read", a.auth(a.requireAnyPermission([]string{"orders.read", "personnel.approve"}, http.HandlerFunc(a.handlers.Notices.MarkAllRead))))
+		m.Handle("POST /v1/admin/notices/{id}/read", a.auth(a.requireAnyPermission([]string{"orders.read", "personnel.approve"}, http.HandlerFunc(a.handlers.Notices.MarkRead))))
 		// Bandeja de salida de avisos al cliente: solo Concierge con su clave de servicio.
 		m.Handle("GET /v1/integrations/concierge/notices/pending", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Notices.ClaimCustomer)))
 		m.Handle("POST /v1/integrations/concierge/notices/{id}/dispatched", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Notices.MarkCustomerDispatched)))

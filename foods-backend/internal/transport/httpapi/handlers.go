@@ -7,6 +7,22 @@ import (
 
 // Handlers injects the extracted verticals. Only cmd/api composes production adapters.
 type Handlers struct {
+	Attendance interface {
+		Workspace(http.ResponseWriter, *http.Request)
+		Employee(http.ResponseWriter, *http.Request)
+		Policy(http.ResponseWriter, *http.Request)
+		Schedule(http.ResponseWriter, *http.Request)
+		Mark(http.ResponseWriter, *http.Request)
+		Review(http.ResponseWriter, *http.Request)
+		Settle(http.ResponseWriter, *http.Request)
+		Holidays(http.ResponseWriter, *http.Request)
+		HolidayMark(http.ResponseWriter, *http.Request)
+	}
+	Personnel interface {
+		Workspace(http.ResponseWriter, *http.Request)
+		Pay(http.ResponseWriter, *http.Request)
+		Decide(http.ResponseWriter, *http.Request)
+	}
 	// Live transmite por SSE los temas que cambian en el local (GET /v1/admin/events).
 	Live interface {
 		Serve(http.ResponseWriter, *http.Request)

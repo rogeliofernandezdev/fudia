@@ -41,6 +41,7 @@ const (
 
 // locationScoped kinds live in one local; the cross-location attack applies to them.
 var locationScoped = map[string]bool{
+	"attendanceemployee": true, "attendancejourney": true, "personnelrequest": true,
 	"location": true, "order": true, "cashshift": true, "cashregister": true, "reservation": true,
 	"table": true, "zone": true, "paynotification": true, "notice": true, "fiscaldoc": true,
 	"expense": true, "purchaseorder": true, "purchasereceipt": true, "payment": true, "handoff": true,
@@ -49,6 +50,11 @@ var locationScoped = map[string]bool{
 
 // isolationRoutes classifies every route pattern with path values.
 var isolationRoutes = map[string]string{
+	"PATCH /v1/admin/attendance/employees/{id}":                                      "attendanceemployee",
+	"POST /v1/admin/attendance/journeys/{id}/marks":                                  "attendancejourney",
+	"POST /v1/admin/attendance/journeys/{id}/review":                                 "attendancejourney",
+	"POST /v1/admin/cash-shifts/{id}/personnel-payments":                             "cashshift",
+	"POST /v1/admin/personnel-payment-requests/{id}/decision":                        "personnelrequest",
 	"POST /v1/admin/notices/{id}/read":                                               "notice",
 	"GET /v1/admin/locations/{id}/delivery-link":                                     "location",
 	"POST /v1/admin/locations/{id}/delivery-link":                                    "location",
@@ -360,6 +366,10 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 		out[kind] = id
 	}
 	nonce := time.Now().UnixNano()
+	one("attendanceemployee", `INSERT INTO attendance_employees(organization_id,document,data) VALUES($1,$2,jsonb_build_object('name',$3::text,'terms','[]'::jsonb)) RETURNING id`, org, fmt.Sprintf("attendance-%d", nonce), "Colaborador "+isolationMarker)
+	one("attendancejourney", `INSERT INTO attendance_journeys(organization_id,location_id,employee_id,work_date,starts_at,ends_at,kind,data,created_by) VALUES($1,$2,$3::uuid,current_date,now(),now()+interval '1 hour','ordinary',jsonb_build_object('employeeId',($3::uuid)::text,'date',current_date::text,'marks','[]'::jsonb,'revisions','[]'::jsonb),$4) RETURNING id`, org, location, out["attendanceemployee"], user)
+	one("attendancepayable", `INSERT INTO attendance_payables(organization_id,location_id,employee_id,kind,period_from,period_to,amount_minor,data,validated_by) VALUES($1,$2,$3,'habitual',current_date,current_date,100,'{}',$4) RETURNING id`, org, location, out["attendanceemployee"], user)
+	one("personnelrequest", `INSERT INTO personnel_payment_requests(organization_id,location_id,payable_id,amount_minor,payment_method,employee_name,status,requested_by) VALUES($1,$2,$3,100,'cash',$4,'requested',$5) RETURNING id`, org, location, out["attendancepayable"], "Colaborador "+isolationMarker, user)
 	one("category", `INSERT INTO menu_categories(organization_id,name) VALUES($1,$2) RETURNING id`, org, fmt.Sprintf("Categoria %s %d", isolationMarker, nonce))
 	one("product", `INSERT INTO products(organization_id,name,price,sku,category_id) VALUES($1,$2,12.5,$3,$4) RETURNING id`, org, "Plato "+isolationMarker, fmt.Sprintf("SKU-%d", nonce), out["category"])
 	one("customer", `INSERT INTO customers(organization_id,display_name,email,phone) VALUES($1,$2,$3,'+51999888777') RETURNING id`, org, "Cliente "+isolationMarker, fmt.Sprintf("cliente-%d@secreto.test", nonce))

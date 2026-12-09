@@ -10,6 +10,7 @@ import type {NoticeKind,StaffNotice} from "./types";
 export type NoticeSound="general"|"alert";
 
 const soundByKind:Record<NoticeKind,NoticeSound|null>={
+ personnel_approval:"general",
   table_order:"general",
   delivery_order:"general",
   pickup_order:"general",

@@ -25,6 +25,7 @@ export function buildCashReportPdf(report:CashShiftReport,logo:Uint8Array,palett
   y=(doc as jsPDF&{lastAutoTable:{finalY:number}}).lastAutoTable.finalY+6;
  }
  section("Empresa y local",["Empresa","Local"],[[report.organizationName,report.locationName]],"",[132,133]);
+ if(report.personnelPayments?.length)section("Pagos de personal",["Fecha","Colaborador","Concepto","Medio","Registrado por","Importe"],report.personnelPayments.map(p=>[f.date(p.at),p.employeeName,p.concept,p.method,p.actor,f.money(p.amount)]),"");
  section("Datos del turno",["Caja","Encargado","Apertura","Cierre / responsable"],[[s.cashRegisterName,s.openedByName,f.date(s.openedAt),`${s.closedAt?f.date(s.closedAt):"Turno abierto"}\n${s.closedByName||"Sin cierre"}`]],"",[65,65,65,70]);
  if(s.openingNote||s.closingNote)section("Observaciones del turno",["Apertura","Cierre"],[[s.openingNote||"Sin observación",s.closingNote||"Sin observación"]],"");
  const hasRefunds=Number(report.refundedAmount)>0;

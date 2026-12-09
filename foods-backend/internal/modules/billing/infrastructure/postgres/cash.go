@@ -112,6 +112,7 @@ func (r *Payments) CreateMovement(ctx context.Context, s scope, shiftID string, 
 		Scan(&item.ID, &item.MovementType, &item.SourceType, &item.SourceID, &item.Amount, &item.Reason, &item.Note, &item.CreatedByName, &item.CreatedAt)
 	return item, billingError(err)
 }
+
 // CashExpensesEnabled: con el módulo `costos` el egreso del turno es un gasto.
 func (r *Payments) CashExpensesEnabled(ctx context.Context, s scope) (bool, error) {
 	var enabled bool
@@ -792,7 +793,22 @@ func (r *Payments) BuildReport(ctx context.Context, s scope, id string) (domain.
 			out.Tips = &tips
 		}
 	}
-	return out, billingError(err)
+	if err != nil {
+		return out, billingError(err)
+	}
+	personnelRows, err := r.db(ctx).Query(ctx, `SELECT p.employee_name,p.concept,m.name,(p.amount_minor::numeric/100)::numeric(14,2)::text,u.full_name,to_char(p.paid_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),p.affects_cash FROM personnel_payments p JOIN payment_methods m ON m.organization_id=p.organization_id AND m.code=p.payment_method JOIN users u ON u.id=p.paid_by AND u.organization_id=p.organization_id WHERE p.organization_id=$1 AND p.location_id=$2 AND p.cash_shift_id=$3 AND (p.expense_id IS NULL OR EXISTS(SELECT 1 FROM expenses e WHERE e.id=p.expense_id AND e.status='active')) ORDER BY p.paid_at,p.id`, s.OrganizationID, s.LocationID, id)
+	if err != nil {
+		return out, err
+	}
+	defer personnelRows.Close()
+	for personnelRows.Next() {
+		var p domain.CashPersonnelPayment
+		if err = personnelRows.Scan(&p.EmployeeName, &p.Concept, &p.Method, &p.Amount, &p.Actor, &p.At, &p.AffectsCash); err != nil {
+			return out, err
+		}
+		out.PersonnelPayments = append(out.PersonnelPayments, p)
+	}
+	return out, billingError(personnelRows.Err())
 }
 func (r *Payments) StoredReport(ctx context.Context, s scope, id string) ([]byte, error) {
 	var stored []byte

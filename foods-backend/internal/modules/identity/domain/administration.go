@@ -42,6 +42,7 @@ type UserInput struct {
 }
 
 var PermissionCatalog = []map[string]any{
+	{"group": "Asistencias", "items": []map[string]string{{"value": "attendance.self", "label": "Consultar y marcar mi asistencia"}, {"value": "attendance.read", "label": "Consultar asistencias y reportes del local"}, {"value": "attendance.manage", "label": "Gestionar colaboradores, políticas y horarios"}, {"value": "attendance.correct", "label": "Corregir y justificar incidencias"}, {"value": "attendance.validate", "label": "Validar jornadas y remuneraciones"}, {"value": "personnel.pay", "label": "Pagar personal desde Caja"}, {"value": "personnel.approve", "label": "Aprobar solicitudes de pago de personal"}}},
 	{"group": "Administración", "items": []map[string]string{{"value": "dashboard.read", "label": "Ver resumen operativo"}, {"value": "users.read", "label": "Ver usuarios y roles"}, {"value": "users.manage", "label": "Administrar usuarios y roles"}, {"value": "organizations.read", "label": "Ver empresa y locales"}, {"value": "organizations.manage", "label": "Administrar empresa y locales"}, {"value": "subscription.read", "label": "Ver plan y suscripción de la empresa"}}},
 	{"group": "Carta y clientes", "items": []map[string]string{{"value": "menu.read", "label": "Ver carta y productos"}, {"value": "menu.manage", "label": "Administrar carta y productos"}, {"value": "recipes.manage", "label": "Administrar recetas"}, {"value": "customers.read", "label": "Ver clientes"}, {"value": "customers.manage", "label": "Administrar clientes"}}},
 	{"group": "Operación", "items": []map[string]string{{"value": "orders.read", "label": "Ver pedidos y comandas"}, {"value": "orders.manage", "label": "Gestionar pedidos"}, {"value": "kitchen.manage", "label": "Preparar en Cocina"}, {"value": "bar.manage", "label": "Preparar en Barra"}, {"value": "tables.read", "label": "Ver mesas"}, {"value": "tables.manage", "label": "Administrar mesas"}, {"value": "reservations.read", "label": "Ver reservas"}, {"value": "reservations.manage", "label": "Gestionar reservas"}, {"value": "cash.read", "label": "Ver caja"}, {"value": "cash.registers.manage", "label": "Administrar cajas"}, {"value": "cash.manage", "label": "Operar turnos y cobros"}, {"value": "cash.expected.read", "label": "Ver saldo esperado en cierre ciego"}}},
@@ -121,6 +122,7 @@ var RolePermissionModules = map[string][]string{
 	"orders": {"pedidos", "pos", "cocina", "reportes"}, "kitchen": {"cocina"}, "bar": {"cocina"},
 	"tables": {"mesas"}, "reservations": {"reservas"}, "cash": {"caja", "pos"},
 	"inventory": {"inventario"}, "purchases": {"compras"}, "expenses": {"costos"},
+	"attendance": {"personal"}, "personnel": {"personal"},
 }
 
 type OrganizationRoleSeed struct {
@@ -138,6 +140,7 @@ var CompanyAdministratorMenuAccess = []string{
 	"integraciones",
 }
 var CompanyAdministratorPermissions = []string{
+	"attendance.self", "attendance.read", "attendance.manage", "attendance.correct", "attendance.validate", "personnel.pay", "personnel.approve",
 	"dashboard.read", "users.read", "users.manage", "organizations.read", "organizations.manage", "subscription.read",
 	"menu.read", "menu.manage", "recipes.manage", "customers.read", "customers.manage",
 	"orders.read", "orders.manage", "kitchen.manage", "bar.manage", "tables.read", "tables.manage", "reservations.read", "reservations.manage",

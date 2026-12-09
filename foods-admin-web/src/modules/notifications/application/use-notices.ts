@@ -9,7 +9,7 @@ export const NOTICES_REFRESH_MS=15000;
 
 export function useNotices(){
  const{user,organization,location,can}=useSession();
- const enabled=Boolean(user&&organization&&location&&(can("tables.read")||can("cash.manage")));
+ const enabled=Boolean(user&&organization&&location&&(can("tables.read")||can("cash.manage")||can("personnel.approve")));
  const queryKey=["staff-notices",organization?.id,location?.id,user?.id];
  const queryClient=useQueryClient();
   // Al recuperar el foco solo consulta si la última respuesta tiene más de 10 s (antes,

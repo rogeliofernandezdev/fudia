@@ -16,6 +16,7 @@ type ScreenAction struct {
 // dashboard, pero solo se muestra en Caja y turnos).
 // Al proteger una pantalla con un permiso nuevo, se agrega aquí.
 var ScreenActions = map[string][]ScreenAction{
+	"personal":       {{"attendance.self", "Consultar y marcar mi asistencia"}, {"attendance.read", "Consultar asistencias y reportes del local"}, {"attendance.manage", "Gestionar colaboradores, políticas y horarios"}, {"attendance.correct", "Corregir y justificar incidencias"}, {"attendance.validate", "Validar jornadas y remuneraciones"}},
 	"dashboard":      {{"dashboard.read", "Ver el dashboard"}},
 	"ventas":         {{"orders.read", "Ver ventas y reimprimir comprobantes"}},
 	"informes":       {{"dashboard.read", "Ver y exportar informes"}},
@@ -25,7 +26,7 @@ var ScreenActions = map[string][]ScreenAction{
 	"salon":          {{"orders.read", "Ver el plano del salón"}, {"menu.read", "Ver la carta al tomar pedidos"}, {"orders.manage", "Abrir mesas, agregar productos y cerrar cuentas"}},
 	"cocina":         {{"orders.read", "Ver las comandas"}, {"kitchen.manage", "Iniciar y marcar listo en Cocina"}, {"bar.manage", "Iniciar y marcar listo en Barra"}},
 	"mesas":          {{"tables.read", "Ver mesas"}, {"menu.read", "Ver zonas"}, {"tables.manage", "Crear, editar e imprimir QR de mesas"}, {"menu.manage", "Crear y editar zonas"}},
-	"caja":           {{"cash.read", "Ver cajas, turnos y reportes de cierre"}, {"cash.registers.manage", "Registrar y editar cajas"}, {"cash.manage", "Abrir y cerrar turnos, registrar ingresos y egresos, asociar pagos detectados"}, {"cash.expected.read", "Ver el saldo esperado en el cierre ciego"}, {"expenses.read", "Ver gastos"}, {"expenses.manage", "Registrar gastos y categorías"}, {"expenses.void", "Anular gastos"}},
+	"caja":           {{"cash.read", "Ver cajas, turnos y reportes de cierre"}, {"cash.registers.manage", "Registrar y editar cajas"}, {"cash.manage", "Abrir y cerrar turnos, registrar ingresos y egresos, asociar pagos detectados"}, {"cash.expected.read", "Ver el saldo esperado en el cierre ciego"}, {"expenses.read", "Ver gastos"}, {"expenses.manage", "Registrar gastos y categorías"}, {"expenses.void", "Anular gastos"}, {"personnel.pay", "Pagar remuneraciones y jornales"}, {"personnel.approve", "Aprobar solicitudes de pago de personal"}},
 	"reservas":       {{"reservations.read", "Ver reservas"}, {"tables.read", "Ver mesas para asignarlas"}, {"reservations.manage", "Crear, confirmar, sentar y cancelar reservas"}},
 	"productos":      {{"menu.read", "Ver carta y productos"}, {"menu.manage", "Crear y editar productos y categorías"}},
 	"disponibilidad": {{"menu.read", "Ver la disponibilidad"}, {"menu.manage", "Agotar y reponer productos"}},

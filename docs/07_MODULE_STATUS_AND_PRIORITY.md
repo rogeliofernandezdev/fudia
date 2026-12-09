@@ -222,7 +222,7 @@ central acepte. La tabla queda como historial del alcance.
 | CRM y fidelización | `crm` | ⚪ Planificado | Pendiente. |
 | Plaza puntos | `puntos` | ⚪ Planificado | Pendiente. |
 | Ofertas y descuentos | `ofertas` | ⚪ Planificado | Pendiente. |
-| Personal y asistencias | `personal` | ⚪ Planificado | Pendiente. |
+| Asistencias | `personal` | 🟡 En desarrollo / piloto | Colaboradores, horarios por vigencia, marcaciones GPS, revisiones, remuneraciones estimadas y pago desde Caja. Migración 000182; no incorporado automáticamente a planes. Ver `foods-backend/docs/25_ATTENDANCE.md`. |
 
 ### Inteligencia
 
