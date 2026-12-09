@@ -260,6 +260,8 @@ async def chat_state(request: Request) -> dict[str, Any]:
     failed = False
     settled = polled_stages(request)
     # Read the durable processing status, not a timeout that could resubmit an order.
+    # Only the latest user turn drives the bottom alert so an old failure clears
+    # as soon as a newer message is sent or succeeds.
     for entry in messages[-20:]:
         if entry["role"] == "user":
             if entry["id"] in failures:
@@ -277,7 +279,7 @@ async def chat_state(request: Request) -> dict[str, Any]:
                     settled[entry["id"]] = stage
             entry["status"] = stage
             pending = pending or stage not in TERMINAL_STAGES
-            failed = failed or stage == "failed"
+            failed = stage == "failed"
     if session is None:
         start = f"web:{data.capability}:{bound.get('start') or 'start'}"
         record = await store.get_record(start)

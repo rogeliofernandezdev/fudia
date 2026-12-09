@@ -46,7 +46,8 @@ async def test_name_then_phone_preserves_the_order_until_confirmation(delivery: 
     saved = await service.process_inbound(name_message)
     repeated = await service.process_inbound(name_message)
     assert saved.reply == repeated.reply
-    assert "Guardé tus nombres y apellidos" in saved.reply and "9 dígitos" in saved.reply
+    assert "Guardé tus nombres y apellidos" in saved.reply and "número de contacto" in saved.reply
+    assert "Perú" not in saved.reply and "9 dígitos" not in saved.reply
     assert "¿Qué deseas pedir?" not in saved.reply and not backend.delivery_orders
     session = await store.get("browser-session", "web-route")
     assert session and session.delivery.customer_name == "Ana María Quispe Huamán"
@@ -79,7 +80,7 @@ async def test_phone_then_name_resumes_checkout_without_repeating_phone_question
     assert CUSTOMER_NAME_PROMPT in phone.reply
     named = await service.process_inbound(message("name", "Me llamo José Pérez"))
     assert "**Confirmar pedido**" in named.reply and "Total:" not in named.reply
-    assert "9 dígitos" not in named.reply and not backend.delivery_orders
+    assert "número de contacto" not in named.reply and not backend.delivery_orders
     session = await store.get("browser-session", "web-route")
     assert session and session.delivery.customer_name == "José Pérez"
     assert session.contact_phone == "51987654321" and not session.profile_phone
@@ -102,4 +103,4 @@ async def test_old_single_name_summary_cannot_be_confirmed_without_surnames() ->
     assert rejected.reply == CUSTOMER_NAME_PROMPT and not backend.delivery_orders
     fixed = await service.process_inbound(message("full-name", "Ana Quispe"))
     assert "**Confirmar pedido**" in fixed.reply and "Total:" not in fixed.reply
-    assert "9 dígitos" not in fixed.reply
+    assert "número de contacto" not in fixed.reply

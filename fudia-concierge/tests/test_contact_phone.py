@@ -82,7 +82,9 @@ async def test_contact_completes_checkout_without_losing_order(phone: str, deliv
     review = await service.process_inbound(message(
         "review", "Revisar mi pedido", WebAction(name="prepare_confirmation"),
     ))
-    assert "9 dígitos" in review.reply and "código de país" not in review.reply
+    assert "número de contacto" in review.reply
+    assert "Perú" not in review.reply and "9 dígitos" not in review.reply
+    assert "código de país" not in review.reply
     session = await store.get("browser-session", "web-route")
     assert session and session.awaiting_contact_phone and not session.awaiting_confirmation
     assert not session.pending_order_request_id and not session.order_submission_started
@@ -135,7 +137,8 @@ async def test_old_prepared_order_requests_contact_without_starting_submission()
         "old-confirm", "Sí, confirmo mi pedido",
         WebAction(name="confirm_order", confirmation_ref="old-summary"),
     ))
-    assert "9 dígitos" in reply.reply and not backend.delivery_orders
+    assert "número de contacto" in reply.reply and not backend.delivery_orders
+    assert "Perú" not in reply.reply and "9 dígitos" not in reply.reply
     session = await store.get("browser-session", "web-route")
     assert session and session.awaiting_contact_phone and not session.order_submission_started
     resumed = await service.process_inbound(message("phone", "+51987654321"))
@@ -162,7 +165,8 @@ async def test_invalid_phone_keeps_checkout_pending_and_arithmetic_stays_out_of_
     store, backend, service = await checkout()
     await service.process_inbound(message("review", "Mi pedido", WebAction(name="prepare_confirmation")))
     invalid = await service.process_inbound(message("invalid-phone", "98765"))
-    assert "celular válido de 9 dígitos" in invalid.reply
+    assert "número de contacto válido" in invalid.reply
+    assert "Perú" not in invalid.reply and "9 dígitos" not in invalid.reply
     rejected = await service.process_inbound(message("math", "2+2"))
     assert rejected.reply == OFF_SCOPE_REPLY
     session = await store.get("browser-session", "web-route")

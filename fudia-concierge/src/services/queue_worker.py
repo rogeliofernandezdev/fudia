@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 # never left without an answer while the delivery moves to the dead letter.
 FAILURE_REPLY = (
     "Tuvimos un problema para atender tu mensaje. Inténtalo nuevamente en unos "
-    "minutos o pide ayuda al personal de tu mesa."
+    "minutos o pide ayuda al personal del local."
 )
 
 # Conditions that are not failures of the message itself: the entry stays

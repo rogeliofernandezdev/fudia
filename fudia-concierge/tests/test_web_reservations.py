@@ -251,7 +251,7 @@ async def test_unavailable_slot_is_rejected_before_contact_and_can_choose_anothe
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
     for i, text in enumerate(("Reservar", future, "19:30", "4")):
         record = await service.process_inbound(message(f"unavailable-{i}", text))
-    assert "No hay una mesa disponible" in record.reply and not backend.reservation_calls
+    assert "No tenemos disponible una mesa con 4 asientos" in record.reply and not backend.reservation_calls
     session = await store.get("browser-session", "web-route")
     assert session and session.reservation and session.reservation.step == "date"
     backend.available = True
@@ -420,12 +420,15 @@ async def test_natural_spanish_date_time_guests_step_by_step_and_morning_phrase(
     today = datetime.now(UTC).date()
     tomorrow = today + timedelta(days=1)
 
-    await service.process_inbound(message("s1", "Reservar"))
+    intro = await service.process_inbound(message("s1", "Reservar"))
+    assert "fecha, hora y cantidad de personas" in intro.reply
+    assert "Puedes solicitar una reserva" not in intro.reply
     r_date = await service.process_inbound(message("s2", "mañana"))
-    assert tomorrow.isoformat() in r_date.reply
+    assert "hora y la cantidad de personas" in r_date.reply
+    assert str(tomorrow.day) in r_date.reply
     r_time = await service.process_inbound(message("s3", "9 de la mañana"))
-    assert "09:00" in r_time.reply
-    r_guests = await service.process_inbound(message("s4", "2 personas"))
+    assert "9:00 am" in r_time.reply
+    r_guests = await service.process_inbound(message("s4", "2 sillas"))
     assert "nombres y apellidos" in r_guests.reply
     assert backend.availability_calls == [
         {"date": tomorrow.isoformat(), "time": "09:00", "guests": 2}
@@ -498,3 +501,74 @@ def test_parse_reservation_slot_spanish_month_and_past_day_in_current_month() ->
     assert morning_today.date == "2026-12-08"
     assert morning_today.time == "09:00"
     assert morning_today.guests == 2
+
+
+async def test_unavailable_slot_keeps_date_and_time_when_user_changes_only_guests_or_time() -> None:
+    class CapacityTwoBackend(ReservationBackend):
+        async def get_reservation_availability(
+            self, token: str, slot: dict[str, Any]
+        ) -> dict[str, Any]:
+            self.available = slot["guests"] <= 2 and slot["time"] != "19:00"
+            return await super().get_reservation_availability(token, slot)
+
+    store, backend = MemoryConversationStore(), CapacityTwoBackend()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+    future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
+
+    await service.process_inbound(message("u1", "Reservar"))
+    await service.process_inbound(message("u2", future))
+    await service.process_inbound(message("u3", "8pm"))
+    rejected = await service.process_inbound(message("u4", "4"))
+    assert "No tenemos disponible una mesa con 4 asientos" in rejected.reply
+
+    # Replying just "2" keeps the same date and 20:00 without asking for date again:
+    fixed = await service.process_inbound(message("u5", "2"))
+    assert "nombres y apellidos" in fixed.reply
+    assert backend.availability_calls[-1] == {"date": future, "time": "20:00", "guests": 2}
+
+    # Same if time is unavailable and the customer replies only another time:
+    store2, backend2 = MemoryConversationStore(), CapacityTwoBackend()
+    service2 = ConciergeService(store2, backend2, NoModel())
+    await service2.process_inbound(message("start2", "FUDIA:" + QR))
+    await service2.process_inbound(message("t1", f"Quiero reservar el {future} a las 7pm para 2"))
+    fixed_time = await service2.process_inbound(message("t2", "8pm"))
+    assert "nombres y apellidos" in fixed_time.reply
+    assert backend2.availability_calls[-1] == {"date": future, "time": "20:00", "guests": 2}
+
+
+async def test_reservation_phone_prompt_omits_country_and_digit_count_for_configured_local() -> None:
+    store, backend = MemoryConversationStore(), ReservationBackend()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+    future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
+    await service.process_inbound(message("r1", f"Quiero reservar el {future} a las 8pm para 2 personas"))
+    phone_prompt = await service.process_inbound(message("r2", "Rogelio Fernandez"))
+    assert phone_prompt.reply == "¿Cuál es tu número de contacto?"
+    assert "Perú" not in phone_prompt.reply and "9 dígitos" not in phone_prompt.reply
+    invalid = await service.process_inbound(message("r3", "12345"))
+    assert "número de contacto válido" in invalid.reply
+    assert "Perú" not in invalid.reply and "9 dígitos" not in invalid.reply
+    restarted = await service.process_inbound(message("r-restart", "reserva"))
+    assert "fecha, hora y cantidad de personas" in restarted.reply
+    await service.process_inbound(message("r-slot", f"{future} 8pm 2 personas"))
+    await service.process_inbound(message("r-name", "Rogelio Fernandez"))
+    notes_prompt = await service.process_inbound(message("r4", "987654321"))
+    assert "Sin notas" in notes_prompt.reply
+    session = await store.get("browser-session", "web-route")
+    assert session and session.reservation and session.reservation.customer_phone == "51987654321"
+
+
+async def test_starting_reservation_clears_unused_delivery_fulfillment_only_when_cart_is_empty() -> None:
+    store, backend = MemoryConversationStore(), ReservationBackend()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+    session = await store.get("browser-session", "web-route")
+    assert session
+    session.mode = "delivery"
+    session.delivery.fulfillment = "delivery"
+    await store.save(session)
+
+    await service.process_inbound(message("res", "Reservar"))
+    updated = await store.get("browser-session", "web-route")
+    assert updated and updated.reservation and updated.delivery.fulfillment is None

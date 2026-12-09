@@ -15,7 +15,8 @@ function render(overrides={}){
  const queries=[{isSuccess:true},{data:state},{data:{items:[],currencySymbol:"S/"}}];
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
-  if(name.endsWith(".css")||name.endsWith("order-tracking")||name.endsWith("reservation-card"))return {};
+  if(name.endsWith("reservation-card"))return {ReservationCard:()=>null};
+  if(name.endsWith(".css")||name.endsWith("order-tracking"))return {};
   if(name==="@/shared/format/plain-text")return {plainText:value=>String(value??"").replace(/<[^>]*>/g,"").trim()};
   if(name==="@/shared/live/use-query-events")return {useQueryEvents:()=>false};
   if(name.includes("chat-api"))return {chatMenuEventsUrl:()=>"/menu-events"};
@@ -50,6 +51,33 @@ test("Seguir pedido aparece solo cuando el chat tiene un pedido registrado para 
 test("el QR del local ofrece tres modalidades sin atención de mesa",()=>{
  const html=render({context:{organizationName:"Restaurante de prueba",locationName:"Local principal",name:"Delivery",serviceType:"delivery"},mode:"delivery",orderSummary:{fulfillment:null}});
  assert.match(html,/aria-label="Servicios del local"/);
- for(const label of ["Delivery","Reserva","Pedido en local"])assert.ok(html.includes(`>${label}</button>`),label);
- assert.doesNotMatch(html,/Pedir cuenta|Compartir ubicación/);
+ for(const label of ["Delivery","Reserva","Pedido en local"])assert.ok(html.includes(`>${label}</strong>`),label);
+ assert.match(html,/acércate a caja para pagar/);
+ assert.doesNotMatch(html,/Pedir cuenta|Compartir ubicación|aria-label="Acciones del chat"/);
+});
+
+test("Carta y Mi pedido aparecen en delivery o pedido en local, no en reserva",()=>{
+ const base={context:{organizationName:"Restaurante de prueba",locationName:"Local principal",name:"Delivery",serviceType:"delivery"},mode:"delivery"};
+ const reservationFlow=render({...base,orderSummary:{fulfillment:null},messages:[{id:"m1",role:"user",text:"Reservar",createdAt:1700000000,status:"sent"}]});
+ assert.doesNotMatch(reservationFlow,/>Carta<\/button>|>Mi pedido<\/button>|aria-label="Acciones del chat"/);
+ const withPreview=render({...base,orderSummary:{fulfillment:null},reservationPreview:{confirmationRef:"ref-1",autoConfirm:false,details:{}}});
+ assert.match(withPreview,/>Mi reserva<\/button>/);
+ assert.doesNotMatch(withPreview,/>Carta<\/button>|>Mi pedido<\/button>/);
+ for(const fulfillment of ["delivery","pickup"]){
+  const html=render({...base,orderSummary:{fulfillment}});
+  assert.match(html,/>Carta<\/button>/,fulfillment);
+  assert.match(html,/>Mi pedido<\/button>/,fulfillment);
+ }
+ for(const mode of ["table","counter"]){
+  const html=render({mode});
+  assert.match(html,/>Carta<\/button>/,mode);
+  assert.match(html,/>Mi pedido<\/button>/,mode);
+ }
+});
+
+test("Mi pedido no prepara confirmación automáticamente al abrirse; solo ofrece Confirmar cuando está listo",()=>{
+ const item={productId:"p1",name:"Arroz con leche",quantity:1,unitPrice:"12.00",lineTotal:"12.00",note:"miel",modifiers:[],selections:[]};
+ const ready=render({mode:"delivery",orderSummary:{subtotal:"12.00",deliveryFee:"5.00",total:"17.00",currencySymbol:"S/",fulfillment:"delivery"},cart:{items:[item],total:"12.00"},confirmationRef:"conf-1"});
+ assert.match(ready,/>Confirmar pedido<\/button>/);
+ assert.doesNotMatch(ready,/Completa los datos solicitados/);
 });

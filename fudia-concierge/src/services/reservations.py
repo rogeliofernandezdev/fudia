@@ -11,11 +11,19 @@ from uuid import uuid4
 
 from src.domain.models import ConversationSession, ReservationDraft
 from src.services.contact_name import full_customer_name
-from src.services.contact_phone import normalize_contact_phone
+from src.services.contact_phone import contact_phone_prompt, normalize_contact_phone
 from src.services.ports import FudiaBackend, FudiaError
 from src.services.tooling import EffectJournal
 
 RESERVATION_REVIEW_REPLY = "Revisa los datos de tu reserva y toca **Confirmar reserva** para guardarla."
+_RESTART_RESERVATION_RE = re.compile(
+    r"^(?:cambiar|nueva|otra|hacer(?:\s+una)?|quiero(?:\s+(?:hacer\s+)?una)?|quiero)?\s*"
+    r"(?:reservar(?:\s+una\s+mesa)?|reserva|reservacion)$"
+)
+_RESTART_RESERVATION_PREFIX_RE = re.compile(
+    r"^(?:cambiar|nueva|otra|hacer(?:\s+una)?|quiero(?:\s+(?:hacer\s+)?una)?|quiero)?\s*"
+    r"(?:reservar|reserva|reservacion)\b"
+)
 
 _MONTHS: dict[str, int] = {
     "enero": 1,
@@ -117,12 +125,12 @@ _RE_GUESTS_DECIMAL = re.compile(
     r"(?<!\d)\d+[.,]\d+\s*(?:personas?|comensales?|invitados?|adultos?|pax)\b"
 )
 _RE_GUESTS_UNIT = re.compile(
-    rf"(?<!\d)(?<!\.)({_NUM_TOKEN})(?!\.\d)\s*(?:personas?|comensales?|invitados?|adultos?|asientos?|pax)\b"
+    rf"(?<!\d)(?<!\.)({_NUM_TOKEN})(?!\.\d)\s*(?:personas?|comensales?|invitados?|adultos?|asientos?|sillas?|pax)\b"
 )
 _RE_GUESTS_PREFIX = re.compile(
     rf"\b(?:mesa\s+para|para|somos|seremos)\s+({_NUM_TOKEN})(?!\.\d)"
     rf"(?!\s*(?:de\s+(?:{_MONTH_ALT})|:|am\b|pm\b|a\.|p\.|horas?|hrs?\.?|h\b))"
-    r"(?:\s*(?:personas?|comensales?|invitados?))?\b"
+    r"(?:\s*(?:personas?|comensales?|invitados?|asientos?|sillas?))?\b"
 )
 
 
@@ -399,17 +407,75 @@ def reservation_receipt(receipt: dict[str, Any]) -> str:
     )
 
 
+_WEEKDAY_NAMES = (
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
+    "domingo",
+)
+_MONTH_NAMES = (
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+)
+
+
 def _format_people(count: int) -> str:
     return "1 persona" if count == 1 else f"{count} personas"
 
 
-def _clear_slot(draft: ReservationDraft) -> None:
-    draft.date = ""
-    draft.time = ""
-    draft.guests = 0
+def _format_seats(count: int) -> str:
+    return "1 asiento" if count == 1 else f"{count} asientos"
+
+
+def _format_date_es(iso_date: str, reference: date | None = None) -> str:
+    try:
+        parsed = date.fromisoformat(iso_date)
+    except ValueError:
+        return iso_date
+    label = f"{_WEEKDAY_NAMES[parsed.weekday()]} {parsed.day} de {_MONTH_NAMES[parsed.month - 1]}"
+    if reference is not None and parsed.year != reference.year:
+        return f"{label} de {parsed.year}"
+    return label
+
+
+def _format_time_es(hhmm: str) -> str:
+    try:
+        hour_s, minute_s = hhmm.split(":", 1)
+        hour, minute = int(hour_s), int(minute_s)
+    except ValueError:
+        return hhmm
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return hhmm
+    period = "am" if hour < 12 else "pm"
+    hour12 = 12 if hour % 12 == 0 else hour % 12
+    return f"{hour12}:{minute:02d} {period}"
+
+
+def _retry_slot(draft: ReservationDraft) -> None:
     draft.availability = {}
     draft.request_id = ""
     draft.step = "date"
+
+
+def _is_retrying_slot(draft: ReservationDraft) -> bool:
+    return (
+        draft.step == "date"
+        and bool(draft.date and draft.time and draft.guests)
+        and not draft.availability
+    )
 
 
 class WebReservations:
@@ -436,7 +502,13 @@ class WebReservations:
             reply = "Descarté los datos de la solicitud. Tus pedidos se conservan."
             await journal.local_effect("reservation", {"reply": reply})
             return reply
-        restart = value == "cambiar reserva"
+        restart_command = bool(_RESTART_RESERVATION_RE.fullmatch(value))
+        restart_with_slot = (
+            draft is not None
+            and draft.step != "notes"
+            and bool(_RESTART_RESERVATION_PREFIX_RE.match(value))
+        )
+        restart = draft is not None and (restart_command or restart_with_slot)
         if draft is None or restart:
             if not restart and not re.search(r"\b(reservar|reservas?|reservacion(?:es)?)\b", value):
                 return None
@@ -446,7 +518,9 @@ class WebReservations:
                 return exc.message
             draft = ReservationDraft(options=options)
             session.reservation = draft
-            if not restart:
+            if session.mode == "delivery" and not session.cart and not session.last_order_id:
+                session.delivery.fulfillment = None
+            if value != "cambiar reserva":
                 today = date.fromisoformat(options["currentDate"])
                 parsed = parse_reservation_slot(text, today, allow_bare_guests=False)
                 if parsed.has_any_valid or parsed.date_in_past or parsed.guests_out_of_range:
@@ -454,29 +528,31 @@ class WebReservations:
                         session, session.qr_token, draft, parsed, today, journal
                     )
             reply = (
-                f"Puedes solicitar una reserva en {options['locationName']}. "
-                "Primero comprobaremos la disponibilidad.\n\n"
-                "¿Para qué fecha, hora y cuántas personas deseas reservar? "
-                "(Por ejemplo: hoy a las 8:00 pm para 2 personas; "
-                f"hoy en el local es {options['currentDate']}). "
-                "Puedes escribir Cancelar reserva para salir."
+                "¡Claro! Indícame la nueva fecha, hora y cantidad de personas para tu reserva "
+                "(por ejemplo: hoy a las 8:00 pm para 2 personas)."
+                if value == "cambiar reserva"
+                else "¡Claro! Indícame la fecha, hora y cantidad de personas para tu reserva "
+                "(por ejemplo: hoy a las 8:00 pm para 2 personas)."
             )
         elif draft.step in {"date", "time", "guests"}:
             today = date.fromisoformat(draft.options["currentDate"])
-            parsed = parse_reservation_slot(text, today, allow_bare_guests=(draft.step == "guests"))
-            return await self._advance_slot(session, session.qr_token, draft, parsed, today, journal)
+            retrying = _is_retrying_slot(draft)
+            parsed = parse_reservation_slot(
+                text, today, allow_bare_guests=(draft.step == "guests" or retrying)
+            )
+            return await self._advance_slot(
+                session, session.qr_token, draft, parsed, today, journal, retrying=retrying
+            )
         elif draft.step == "name":
             if not full_customer_name(text.strip()):
                 return "Escribe los nombres y apellidos de quien reserva (hasta 160 caracteres)."
             draft.customer_name, draft.step = text.strip(), "phone"
             reply = self._phone_or_notes(session, draft)
         elif draft.step == "phone":
-            phone = normalize_contact_phone(text, session.country_code)
+            country = self._country_code(session, draft)
+            phone = normalize_contact_phone(text, country)
             if not phone:
-                return (
-                    "Escribe un celular válido; en Perú puedes usar 9 dígitos. "
-                    "Para otro país, incluye + y su código."
-                )
+                return contact_phone_prompt(country, invalid=True)
             draft.customer_phone, draft.step = phone, "notes"
             reply = "¿Deseas agregar alguna indicación para el local? Escribe tus notas o Sin notas."
         elif draft.step == "notes":
@@ -521,10 +597,14 @@ class WebReservations:
                     draft.request_id = uuid4().hex
                     reply = exc.message + "\n\n" + RESERVATION_REVIEW_REPLY
                 elif exc.code in {"reservation_unavailable", "reservation_conflict"}:
-                    _clear_slot(draft)
+                    seats_label = _format_seats(draft.guests)
+                    slot_date = _format_date_es(draft.date)
+                    slot_time = _format_time_es(draft.time)
+                    _retry_slot(draft)
                     reply = (
-                        "Ese horario ya no está disponible. No se registró la reserva. "
-                        "¿Qué otra fecha y hora deseas? (Por ejemplo: mañana a las 8:00 pm para 4 personas)."
+                        f"Ya no tenemos disponible una mesa con {seats_label} para el "
+                        f"{slot_date} a las {slot_time}. No se registró la reserva. "
+                        "¿Deseas probar con otra fecha, hora o cantidad de personas?"
                     )
                 else:
                     session.reservation = None
@@ -545,7 +625,12 @@ class WebReservations:
         parsed: ParsedReservationSlot,
         today: date,
         journal: EffectJournal,
+        *,
+        retrying: bool = False,
     ) -> str:
+        if retrying and parsed.date and not parsed.time and parsed.guests is None:
+            draft.time = ""
+            draft.guests = 0
         if parsed.date:
             draft.date = parsed.date
         if parsed.time:
@@ -557,8 +642,9 @@ class WebReservations:
             draft.date = ""
             draft.step = "date"
             reply = (
-                f"La fecha {parsed.date_in_past} ya pasó (hoy en el local es {today.isoformat()}). "
-                "Escribe una fecha válida desde hoy (por ejemplo: hoy, mañana o AAAA-MM-DD)."
+                f"La fecha {_format_date_es(parsed.date_in_past, today)} ya pasó "
+                f"(hoy es {_format_date_es(today.isoformat(), today)}). "
+                "Escribe una fecha válida desde hoy (por ejemplo: hoy, mañana o 15 de diciembre)."
             )
             await journal.local_effect("reservation", {"reply": reply})
             return reply
@@ -578,6 +664,11 @@ class WebReservations:
             return reply
 
         if not parsed.has_any_valid:
+            if retrying:
+                return (
+                    "Indícame otra fecha, hora o cantidad de personas "
+                    "(por ejemplo: 2 personas, 9:00 pm o mañana a las 8:00 pm)."
+                )
             if draft.step == "date":
                 return (
                     "Escribe una fecha válida desde hoy "
@@ -589,29 +680,44 @@ class WebReservations:
 
         if not draft.date:
             draft.step = "date"
-            parts = []
-            if draft.time:
-                parts.append(f"a las {draft.time}")
-            if draft.guests:
-                parts.append(f"para {_format_people(draft.guests)}")
-            prefix = f"Anoté {' '.join(parts)}. " if parts else ""
-            reply = (
-                f"{prefix}¿Para qué fecha deseas la reserva? "
-                "(Por ejemplo: hoy, mañana o 15 de diciembre)."
-            )
+            if draft.time and draft.guests:
+                reply = (
+                    f"Anoté a las {_format_time_es(draft.time)} para {_format_people(draft.guests)}. "
+                    "¿Para qué fecha deseas la reserva? (Por ejemplo: hoy, mañana o 15 de diciembre)."
+                )
+            elif draft.time:
+                reply = (
+                    f"Anoté a las {_format_time_es(draft.time)}. "
+                    "Indícame la fecha y la cantidad de personas (por ejemplo: mañana para 2 personas)."
+                )
+            else:
+                reply = (
+                    f"Anoté para {_format_people(draft.guests)}. "
+                    "Indícame la fecha y la hora (por ejemplo: hoy a las 8:00 pm)."
+                )
             await journal.local_effect("reservation", {"reply": reply})
             return reply
 
         if not draft.time:
             draft.step = "time"
-            extra = f" para {_format_people(draft.guests)}" if draft.guests else ""
-            reply = f"¿A qué hora el {draft.date}{extra}? (Por ejemplo: 8:00 pm o 19:30)."
+            date_label = _format_date_es(draft.date, today)
+            if draft.guests:
+                reply = (
+                    f"¿A qué hora el {date_label} para {_format_people(draft.guests)}? "
+                    "(Por ejemplo: 8:00 pm o 19:30)."
+                )
+            else:
+                reply = (
+                    f"Perfecto, para el {date_label}. Indícame la hora y la cantidad de personas "
+                    "(por ejemplo: 8:00 pm para 2 personas)."
+                )
             await journal.local_effect("reservation", {"reply": reply})
             return reply
 
         if not draft.guests:
             draft.step = "guests"
-            reply = f"¿Para cuántas personas el {draft.date} a las {draft.time}?"
+            date_label = _format_date_es(draft.date, today)
+            reply = f"¿Para cuántas personas el {date_label} a las {_format_time_es(draft.time)}?"
             await journal.local_effect("reservation", {"reply": reply})
             return reply
 
@@ -637,7 +743,8 @@ class WebReservations:
                     draft.time = ""
                     draft.step = "time"
                     reply = (
-                        f"La hora {bad_time} ya pasó para hoy ({draft.date}). "
+                        f"La hora {_format_time_es(bad_time)} ya pasó para hoy "
+                        f"({_format_date_es(draft.date, today)}). "
                         "¿A qué otra hora o fecha deseas reservar? "
                         "(Por ejemplo: 8:00 pm o mañana a las 7:30 pm)."
                     )
@@ -655,10 +762,13 @@ class WebReservations:
             return exc.message + " Inténtalo nuevamente."
 
         if not availability["available"]:
-            _clear_slot(draft)
+            seats_label = _format_seats(draft.guests)
+            slot_date = _format_date_es(draft.date, today)
+            slot_time = _format_time_es(draft.time)
+            _retry_slot(draft)
             reply = (
-                "No hay una mesa disponible para esa fecha, hora y cantidad de personas. "
-                "¿Qué otra fecha y hora deseas? (Por ejemplo: mañana a las 8:00 pm para 4 personas)."
+                f"No tenemos disponible una mesa con {seats_label} para el {slot_date} "
+                f"a las {slot_time}. ¿Deseas probar con otra fecha, hora o cantidad de personas?"
             )
             await journal.local_effect("reservation", {"reply": reply})
             return reply
@@ -674,8 +784,8 @@ class WebReservations:
         if full_customer_name(session.delivery.customer_name):
             draft.customer_name, draft.step = session.delivery.customer_name, "phone"
         slot_summary = (
-            f"Hay disponibilidad para el {draft.date} a las {draft.time} "
-            f"({_format_people(draft.guests)}). "
+            f"Hay disponibilidad para el {_format_date_es(draft.date, today)} "
+            f"a las {_format_time_es(draft.time)} ({_format_people(draft.guests)}). "
         )
         if draft.step == "phone":
             reply = slot_summary + self._phone_or_notes(session, draft)
@@ -685,8 +795,12 @@ class WebReservations:
         return reply
 
     @staticmethod
-    def _phone_or_notes(session: ConversationSession, draft: ReservationDraft) -> str:
+    def _country_code(session: ConversationSession, draft: ReservationDraft) -> str:
+        return session.country_code or str(draft.options.get("country") or "")
+
+    @classmethod
+    def _phone_or_notes(cls, session: ConversationSession, draft: ReservationDraft) -> str:
         if session.contact_phone:
             draft.customer_phone, draft.step = session.contact_phone, "notes"
             return "¿Deseas agregar alguna indicación para el local? Escribe tus notas o Sin notas."
-        return "¿Cuál es tu celular de contacto? En Perú puedes escribir los 9 dígitos."
+        return contact_phone_prompt(cls._country_code(session, draft))

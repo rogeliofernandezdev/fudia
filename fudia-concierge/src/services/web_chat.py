@@ -31,6 +31,10 @@ def action_reply(
                 result.get("message") or "¿Cuál es tu número de contacto?"
             ),
             "delivery_details_required": missing_delivery_reply(result.get("missing", [])),
+            "delivery_unavailable": (
+                "Este local no tiene delivery disponible por ahora. "
+                "Puedes elegir **Pedido en local** o **Reserva**."
+            ),
             "insufficient_stock": "La cantidad disponible cambió. Revisa la carta antes de agregarlo.",
             "product_unavailable": "Ese plato ya no está disponible. Puedes elegir otro de la carta.",
             "stale_confirmation": "El pedido cambió. Revisa nuevamente el resumen antes de confirmar.",
@@ -68,10 +72,14 @@ def action_reply(
     if name == "set_fulfillment":
         if result.get("delivery", {}).get("fulfillment") == "pickup":
             return (
-                "Tu pedido será en local. El personal lo revisará para confirmarlo "
-                "y te acercas a caja para pagar. Toca **Carta** para elegir tus platos."
+                "¡Perfecto, será un pedido en local! Aquí estoy para tomar tu orden: "
+                "puedes escribirme lo que deseas pedir o tocar **Carta** para ver los platos. "
+                "Recuerda que al confirmar te acercas a caja para pagar."
             )
-        return "Tu pedido será por delivery. Toca **Carta** para elegir tus platos."
+        return (
+            "¡Perfecto, lo enviaremos por delivery! Aquí estoy para tomar tu orden: "
+            "puedes escribirme lo que deseas pedir o tocar **Carta** para ver los platos."
+        )
     cart = result.get("cart", {})
     if name in {"prepare_confirmation", "view_cart"}:
         if web:

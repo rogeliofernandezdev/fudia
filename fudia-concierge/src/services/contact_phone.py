@@ -32,9 +32,9 @@ def normalize_contact_phone(text: str, country: str) -> str:
 def contact_phone_prompt(country: str, *, invalid: bool = False) -> str:
     if country == "PE":
         return (
-            "Escribe un número de celular válido de 9 dígitos. "
+            "Escribe un número de contacto válido. "
             "Si es de otro país, incluye + y su código de país."
             if invalid
-            else "¿Cuál es tu número de celular de contacto? Puedes escribir los 9 dígitos."
+            else "¿Cuál es tu número de contacto?"
         )
     return "Escríbeme tu número de contacto con + y su código de país."

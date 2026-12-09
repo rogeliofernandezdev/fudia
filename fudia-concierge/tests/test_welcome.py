@@ -253,8 +253,7 @@ def test_web_welcome_keeps_the_service_note_and_the_counter_name_question() -> N
 
     assert welcome_message(delivery, carta(item("Causa")), customer_name="Ana", web=True) == (
         "Bienvenido a La Panchita.\n"
-        "Hola, Ana. Elige delivery, reserva o pedido en local.\n\n"
-        "En los pedidos en local, te acercas a caja para pagar."
+        "Hola, Ana. ¿Cómo deseas que te atendamos hoy?"
     )
     assert welcome_message(counter, carta(item("Causa")), web=True) == (
         "Bienvenido a La Panchita.\n"

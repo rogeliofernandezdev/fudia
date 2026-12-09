@@ -141,12 +141,12 @@ def recovery_reply(
     if effect is None:
         return (
             "No pudimos confirmar el resultado de tu última solicitud. "
-            "Revisa tu pedido o pide ayuda al personal de tu mesa."
+            "Revisa tu pedido o pide ayuda al personal del local."
         )
     if effect.status == "failed":
         return (
             "No pudimos completar tu solicitud. Revisa tu pedido e "
-            "inténtalo nuevamente, o pide ayuda al personal de tu mesa."
+            "inténtalo nuevamente, o pide ayuda al personal del local."
         )
     if effect.kind == "create_reservation":
         return reservation_receipt(effect.result)

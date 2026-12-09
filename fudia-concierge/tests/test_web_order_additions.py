@@ -123,7 +123,7 @@ async def test_rescan_waits_then_confirms_into_the_same_order_with_one_delivery_
     service = ConciergeService(store, backend, EagerAgent())
     await service.process_inbound(message("start:again", "FUDIA:" + "a" * 32))
     added = await service.process_inbound(message("add-more", "Agrega Tallarín saltado"))
-    assert added.reply == "Actualicé tu pedido. ¿Deseas agregar algo más?"
+    assert added.reply == "Agregué 1 × Tallarín saltado a tu pedido. ¿Deseas agregar algo más?"
     session = await store.get("browser-session", "web-route")
     assert session and session.last_order_id == backend.id and not session.awaiting_confirmation
     assert backend.created == 1 and len(backend.delivery_orders) == 1

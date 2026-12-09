@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from config.settings import Settings
 from src.api.web_chat import router
-from src.domain.models import InboundMessage, ProcessingRecord
+from src.domain.models import ConversationSession, InboundMessage, ProcessingRecord
 from src.domain.web_chat import WebAction
 from src.domain.whatsapp import ChannelRoute
 from src.infrastructure.queue import MemoryInboundQueue
@@ -294,6 +294,15 @@ def test_private_web_api_caps_are_bound_to_visitor_qr_and_original_route() -> No
         state = client.post("/internal/web-chat/state", json=bound, headers=headers)
         assert state.status_code == 200 and state.json()["failed"] and not state.json()["pending"]
         assert capability not in state.text
+        # A subsequent message clears the stale failure banner once it is queued/sent.
+        client.portal.call(
+            app.state.conversation_store.save,
+            ConversationSession(phone=capability, sender_phone_id="web-route"),
+        )
+        follow_up = {**bound, "requestId": secrets.token_hex(16), "text": "Hola"}
+        assert client.post("/internal/web-chat/messages", json=follow_up, headers=headers).status_code == 200
+        recovered = client.post("/internal/web-chat/state", json=bound, headers=headers)
+        assert recovered.status_code == 200 and not recovered.json()["failed"]
         invalid = {
             **outgoing,
             "requestId": secrets.token_hex(16),
@@ -477,3 +486,30 @@ def test_historical_gateway_accepts_only_authenticated_partner_actions() -> None
         result = client.post("/internal/whatsapp/gateway/events", json=event, headers=headers)
         assert result.status_code == 200 and result.json()["accepted"] == 1
         assert app.state.inbound_queue.pending[0].message.partner_action is not None
+
+
+@pytest.mark.asyncio
+async def test_typed_delivery_and_pickup_choices_work_without_model() -> None:
+    from tests.test_delivery import DeliveryFudia
+
+    class LocalDeliveryFudia(DeliveryFudia):
+        async def resolve_table(self, token: str):
+            return (await super().resolve_table(token)).model_copy(
+                update={"countryCode": "PE", "serviceType": "delivery"}
+            )
+
+    store, backend = MemoryConversationStore(), LocalDeliveryFudia()
+    service = ConciergeService(store, backend, NoModel())
+    await service.process_inbound(message("start", "FUDIA:" + QR))
+
+    chosen_delivery = await service.process_inbound(message("m1", "Delivery"))
+    assert "delivery" in chosen_delivery.reply and "**Carta**" in chosen_delivery.reply
+    assert "tomar tu orden" in chosen_delivery.reply
+    session = await store.get("browser-session", "web-route")
+    assert session and session.delivery.fulfillment == "delivery"
+
+    chosen_pickup = await service.process_inbound(message("m2", "Pedido en local"))
+    assert "pedido en local" in chosen_pickup.reply and "**Carta**" in chosen_pickup.reply
+    assert "tomar tu orden" in chosen_pickup.reply
+    session = await store.get("browser-session", "web-route")
+    assert session and session.delivery.fulfillment == "pickup"

@@ -72,6 +72,7 @@ from src.services.ports import (
 )
 from src.services.processing import TurnJournal, recovery_reply
 from src.services.reservations import WebReservations
+from src.services.reservations import normalized as normalize_phrase
 from src.services.restaurants import RestaurantDirectory, option_number, selection_text
 from src.services.service_tools import bill_summary
 from src.services.start_codes import (
@@ -94,6 +95,37 @@ ARITHMETIC_ONLY_PATTERN = re.compile(
     r"[0-9\s.,/()+\-*x×÷=]+\??\s*$"
 )
 MATH_TOPIC_PATTERN = re.compile(r"(?i)\b(fracciones?|ecuaciones?|ra[ií]z cuadrada|derivadas?|integrales?)\b")
+_WEB_DELIVERY_CHOICES = frozenset({
+    "delivery",
+    "quiero delivery",
+    "pedir delivery",
+    "por delivery",
+    "envio",
+    "a domicilio",
+})
+_WEB_PICKUP_CHOICES = frozenset({
+    "pedido en local",
+    "pedir en local",
+    "en local",
+    "estoy en el local",
+    "para recoger",
+    "recojo",
+    "recojo en local",
+    "recojo en el local",
+    "recoger",
+    "pickup",
+})
+
+
+def _web_fulfillment_choice(text: str) -> str | None:
+    choice = normalize_phrase(text)
+    if choice in _WEB_DELIVERY_CHOICES:
+        return "delivery"
+    if choice in _WEB_PICKUP_CHOICES:
+        return "pickup"
+    return None
+
+
 OFF_SCOPE_REPLY = (
     "Puedo ayudarte únicamente con el pedido en este restaurante: consultar la "
     "carta, agregar o retirar productos, confirmar pedidos, delivery o recojo, "
@@ -285,8 +317,8 @@ def agent_message(session: ConversationSession, user_message: str) -> str:
             "Tiene Carta y Mi pedido; para delivery puede usar Compartir ubicación. "
             "No indiques menús de la aplicación WhatsApp. "
             "En mesa y mostrador no se exige teléfono; para recojo o delivery solicita "
-            "un celular de contacto si la herramienta lo requiere. En Perú acepta los 9 dígitos "
-            "sin exigir +51; un número extranjero puede incluir su código de país. "
+            "un número de contacto si la herramienta lo requiere, sin mencionar país, "
+            "cantidad de dígitos ni exigir +51. "
             f"Contacto: {'registrado, no volver a pedirlo' if session.contact_phone else 'pendiente'}.]\n"
             + state
         )
@@ -392,6 +424,8 @@ class ConciergeService:
             action_attempted = False
             web_reply: str | None = None
             cart_changed = False
+            added_items: list[str] = []
+            removed_items: list[str] = []
 
             async def execute(
                 name: str,
@@ -411,6 +445,12 @@ class ConciergeService:
                     and checkout_requested(user_message)
                 ):
                     name = "prepare_confirmation"
+                removing_name = ""
+                if name == "remove_item":
+                    pid = str(args.get("productId", "")).strip()
+                    removing_name = next(
+                        (line.name for line in session.cart if line.product_id == pid), ""
+                    )
                 result = await registry.execute_for(
                     intent,
                     name,
@@ -424,6 +464,17 @@ class ConciergeService:
                     action_attempted = True
                 if result.get("ok") and (name.startswith("add_") or name == "remove_item"):
                     cart_changed = True
+                    if name.startswith("add_"):
+                        pid = str(args.get("productId", "")).strip()
+                        dish = next(
+                            (line.name for line in reversed(session.cart) if line.product_id == pid),
+                            "",
+                        )
+                        qty = args.get("quantity", 1)
+                        qty_num = qty if isinstance(qty, (int, float)) else 1
+                        added_items.append(f"{qty_num:g} × {dish}" if dish else "")
+                    elif name == "remove_item":
+                        removed_items.append(removing_name)
                 if session.provider == "FUDIA_WEB" and name in {"prepare_confirmation", "confirm_order"}:
                     if result.get("code") != "continue_ordering":
                         web_reply = web_action_reply(name, result, session.currency_symbol)
@@ -438,6 +489,16 @@ class ConciergeService:
             )
             if session.provider == "FUDIA_WEB":
                 if cart_changed and not checkout_requested(user_message):
+                    if added_items and not removed_items:
+                        labels = [label for label in added_items if label]
+                        if labels:
+                            return f"Agregué {', '.join(labels)} a tu pedido. ¿Deseas agregar algo más?"
+                        return "Lo agregué a tu pedido. ¿Deseas agregar algo más?"
+                    if removed_items and not added_items:
+                        labels = [label for label in removed_items if label]
+                        if labels:
+                            return f"Quité {', '.join(labels)} de tu pedido. ¿Deseas agregar algo más?"
+                        return "Lo quité de tu pedido. ¿Deseas agregar algo más?"
                     return "Actualicé tu pedido. ¿Deseas agregar algo más?"
                 if web_reply is not None:
                     return web_reply
@@ -1352,6 +1413,19 @@ class ConciergeService:
         reservation_reply = await WebReservations(self.fudia).handle(session, text, journal)
         if reservation_reply is not None:
             return (f"{notice}\n\n{reservation_reply}" if notice else reservation_reply), "transcript"
+
+        if (
+            session.provider == "FUDIA_WEB"
+            and session.mode == "delivery"
+            and not session.awaiting_contact_phone
+            and not session.awaiting_customer_name
+        ):
+            fulfillment_choice = _web_fulfillment_choice(text)
+            if fulfillment_choice is not None:
+                tools = ToolRegistry(TurnScopedFudia(self.fudia), session, message.text, journal)
+                result = await tools.execute_any("set_fulfillment", {"type": fulfillment_choice})
+                reply = web_action_reply("set_fulfillment", result, session.currency_symbol)
+                return (f"{notice}\n\n{reply}" if notice else reply), "transcript"
 
         if session.consent_prompt_pending:
             # The promotional question is answered once, without the model;
