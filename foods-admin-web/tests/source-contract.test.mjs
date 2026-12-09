@@ -855,9 +855,9 @@ test("los nombres del menú evitan redundancias",()=>{
   const access=read("src/modules/identity/presentation/users-roles-manager.tsx");
   assert.ok(navigation.includes('name:"Recetas",icon:"cookingPot"'),"El menú usa Recetas dentro de Carta y producción");
   assert.equal(navigation.includes('name:"Recetas y producción"'),false,"El menú no repite el nombre del grupo");
-  assert.ok(navigation.includes('name:"Usuarios y roles",icon:"shieldLock"'),"El menú nombra las dos entidades administradas; el escudo no repite el icono de Clientes");
+  assert.ok(navigation.includes('name:"Personal y roles",icon:"shieldLock"'),"El menú nombra el equipo y sus roles; el escudo no repite el icono de Clientes");
   assert.ok(recipes.includes('title="Recetas"'),"La página de Recetas usa el mismo nombre");
-  assert.ok(access.includes('title="Usuarios y roles"'),"La página de accesos usa Usuarios y roles");
+  assert.ok(access.includes('title="Personal y roles"'),"La página de accesos usa Personal y roles");
 });
 
 

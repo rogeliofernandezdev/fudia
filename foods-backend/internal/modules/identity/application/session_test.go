@@ -178,7 +178,7 @@ func TestForbiddenNamesTheMissingPermission(t *testing.T) {
 	var failure *apperror.Error
 	err := s.Authorize(ctx, scope, "inventory.read")
 	if !errors.As(err, &failure) || failure.Code != "forbidden" ||
-		failure.Message != "Tu rol no incluye el permiso «Ver inventario». Pide a un administrador que lo agregue en Usuarios y roles." {
+		failure.Message != "Tu rol no incluye el permiso «Ver inventario». Pide a un administrador que lo agregue en Personal y roles." {
 		t.Fatalf("unexpected forbidden error: %#v", err)
 	}
 	err = s.Authorize(context.Background(), scope, "unknown.permission")

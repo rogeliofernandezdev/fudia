@@ -78,14 +78,23 @@ Inspiración aprobada solo para estas dos pantallas, con los tokens de Dinely:
 | Móvil | Barra inferior blanca con «Ver comanda» negro en píldora y contador naranja; la hoja conserva el radio de hoja |
 | Mesas | Casetón `cloud-50` con plato naranja (degradado) en ocupadas y casetón blanco con plato punteado gris en libres. Tiempo de atención en píldora blanca con reloj en la esquina, en horas totales y minutos también desde las 24 horas, igual que el dashboard (p. ej. `33 h 51 min`); desde un día pasa a advertencia. «Abrir mesa» con disco naranja |
 
-## Asistencias (2026-12-09)
+## Asistencias y Personal unificado (2026-12-09)
 
-Una entrada «Asistencias» (`/staff`) y cuatro pestañas, en orden: Colaboradores,
-Horarios, Marcaciones, Reportes. Sin submenús, pestañas anidadas ni tab Pagos.
-Extiende Dinely con `PageHeader`, `TabsBar`, filtros, tablas y tarjetas móviles,
-modales y controles existentes. El calendario semanal muestra tramos y feriados;
-en móvil se presenta por día sin desbordar el viewport. Reportes usa el local
-activo y no añade otro selector de locales.
+El alta y edición de personas se centraliza en **Configuración › Personal y roles**
+(`/settings/users`, pestañas Personal y Roles): cada integrante se registra una sola
+vez con un interruptor opcional «Permitir acceso a FudIA» (consume cupo `maxUsers`
+del plan) y, cuando el módulo `personal` está activo, el bloque «Condiciones
+laborales» para control de asistencias y remuneraciones. Las personas sin acceso a
+FudIA muestran la etiqueta gris `Tag` «Sin acceso a FudIA» y no consumen cupo de
+usuarios.
+
+La entrada **Negocio › Asistencias** (`/staff`) es estrictamente operativa y
+presenta tres pestañas, en orden: Marcaciones, Horarios y Reportes (con enlace
+directo «Gestionar personal» hacia Personal y roles). Sin submenús, pestañas
+anidadas ni tab Pagos. Extiende Dinely con `PageHeader`, `TabsBar`, filtros, tablas
+y tarjetas móviles, modales y controles existentes. El calendario semanal muestra
+tramos y feriados; en móvil se presenta por día sin desbordar el viewport. Reportes
+usa el local activo y no añade otro selector de locales.
 
 `modules/attendance/domain/status.ts` centraliza los estados nuevos y reutiliza
 la apariencia única de `Status`: puntual, validado, aprobado y pagado en verde;
@@ -476,11 +485,11 @@ Dashboard `dashboard` (`IconDashboard`), Pedidos `shoppingBagCheck`, Carta y
 productos `menuBook` (`IconNotebook`), Reservas `calendarEvent`, Clientes `users`,
 Ofertas y descuentos `speakerphone`, Inventario `package`, Caja y turnos `cash`,
 Informes `trendingUp`; Delivery `truck` y Mi restaurante `store` ya coincidían.
-Para no repetir glifos, Usuarios y roles usa `shieldLock` y Kárdex `ledger` pasa a
+Para no repetir glifos, Personal y roles usa `shieldLock` y Kárdex `ledger` pasa a
 `IconListDetails`. Las secciones sin equivalente en Dinely (Cobros, Salón, Cocina,
 Mesas y zonas, Recetas, etc.) conservan su icono.
 Cocina usa `chefHat`, Mesas y zonas `grid`, Delivery `truck` (sus pestañas: Pedidos `orders`, Proveedores `motorbike`, Tarifas `route`, Entregas fallidas `alert`),
-Personal y asistencias `userCheck`, Locales `mapPin`, Mi restaurante `store`,
+Asistencias `userCheck`, Locales `mapPin`, Mi restaurante `store`,
 Países y WhatsApp `whatsapp`, Impuestos de plataforma
 `tax` (recibo con porcentaje, `IconReceiptTax`) y Concierge `chatbot`.
 Los glifos nuevos pertenecen al mismo set Tabler; se mantienen tamaño, trazo y

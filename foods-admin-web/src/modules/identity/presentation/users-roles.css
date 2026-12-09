@@ -53,6 +53,16 @@
 .assignment-remove{margin-top:var(--size-22)}
 .assignment-role-summary{margin:0;color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-regular);line-height:var(--line-height-snug)}
 
+.staff-employment-cell{display:grid;gap:var(--space-0-5)}
+.staff-employment-cell b{color:var(--ink-800);font-weight:var(--weight-semibold)}
+.staff-employment-cell small{color:var(--ink-500);font-size:var(--font-size-label)}
+.staff-switch-row{min-height:var(--size-44)}
+.staff-active-toggle{align-self:end}
+.staff-terms-history{display:grid;gap:var(--space-2);padding-top:var(--space-3);border-top:var(--stroke-1) solid var(--line)}
+.staff-terms-history h4{margin:0;color:var(--ink-600);font-size:var(--font-size-label);font-weight:var(--weight-semibold)}
+.staff-terms-history ul{display:grid;gap:var(--space-1-5);margin:0;padding:0;list-style:none}
+.staff-terms-history li{display:flex;flex-wrap:wrap;gap:var(--space-1-5) var(--space-3);color:var(--ink-500);font-size:var(--font-size-label);font-variant-numeric:tabular-nums}
+
 @media (hover:hover) and (pointer:fine){
   .access-password-toggle:hover:not(:disabled){background:var(--cloud-100);color:var(--ink-800)}
   .access-password-clear:hover:not(:disabled){background:var(--primary-50)}

@@ -171,6 +171,8 @@ var isolationRoutes = map[string]string{
 	"PATCH /v1/admin/roles/{id}/status":                                              "role",
 	"PATCH /v1/admin/users/{id}":                                                     "user",
 	"PATCH /v1/admin/users/{id}/status":                                              "user",
+	"PATCH /v1/admin/staff/{id}":                                                     "user",
+	"PATCH /v1/admin/staff/{id}/status":                                              "user",
 	"PATCH /v1/admin/tables/{id}":                                                    "table",
 	"DELETE /v1/admin/tables/{id}":                                                   "table",
 	"POST /v1/admin/tables/{id}/qr":                                                  "table",

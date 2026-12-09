@@ -58,7 +58,7 @@ páginas no agregan márgenes laterales propios.
 
 Aplica a Ventas, Cobros, Pedidos, Carta y productos, Mesas, Menús y
 combos, Recetas, Inventario, Kárdex, Compras, Clientes, Gastos, Reservas,
-Locales, Usuarios y roles, Medios de pago y Empresas.
+Locales, Personal y roles, Medios de pago y Empresas.
 
 ### Listado operativo de Disponibilidad
 

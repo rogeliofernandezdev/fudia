@@ -211,7 +211,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 				WithReports(reportpg.New(reportDB)).WithReportConcurrency(int(reportDB.Config().MaxConns))),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
-		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing)),
+		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing).WithStaffDirectory(attendance).WithAuthorizer(identityService)),
 		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)).WithSessionRateLimiter(ratelimit.NewAggregating(database.NewRateLimits(db))).WithClientAddress(clientAddressFromEnv()),
 		Mailing:                mailinghttp.New(mailing),
 		Customers:              customerhttp.New(customers),

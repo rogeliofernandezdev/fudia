@@ -17,6 +17,10 @@ type IdentityAdministrationHandler interface {
 	CreateUser(http.ResponseWriter, *http.Request)
 	UpdateUser(http.ResponseWriter, *http.Request)
 	UpdateUserStatus(http.ResponseWriter, *http.Request)
+	ListStaff(http.ResponseWriter, *http.Request)
+	CreateStaff(http.ResponseWriter, *http.Request)
+	UpdateStaff(http.ResponseWriter, *http.Request)
+	UpdateStaffStatus(http.ResponseWriter, *http.Request)
 	GetMyProfile(http.ResponseWriter, *http.Request)
 	UpdateMyProfile(http.ResponseWriter, *http.Request)
 	ListOrganizations(http.ResponseWriter, *http.Request)
@@ -53,6 +57,18 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) updateUserStatus(w http.ResponseWriter, r *http.Request) {
 	a.handlers.IdentityAdministration.UpdateUserStatus(w, r)
+}
+func (a *API) listStaff(w http.ResponseWriter, r *http.Request) {
+	a.handlers.IdentityAdministration.ListStaff(w, r)
+}
+func (a *API) createStaff(w http.ResponseWriter, r *http.Request) {
+	a.handlers.IdentityAdministration.CreateStaff(w, r)
+}
+func (a *API) updateStaff(w http.ResponseWriter, r *http.Request) {
+	a.handlers.IdentityAdministration.UpdateStaff(w, r)
+}
+func (a *API) updateStaffStatus(w http.ResponseWriter, r *http.Request) {
+	a.handlers.IdentityAdministration.UpdateStaffStatus(w, r)
 }
 func (a *API) getMyProfile(w http.ResponseWriter, r *http.Request) {
 	a.handlers.IdentityAdministration.GetMyProfile(w, r)

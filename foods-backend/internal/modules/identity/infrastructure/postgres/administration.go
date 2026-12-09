@@ -169,9 +169,9 @@ func (r *AdministrationRepository) LockUser(ctx context.Context, org, id string)
 	var v application.UserState
 	err := r.db(ctx).QueryRow(ctx, `
 		SELECT platform_admin,active FROM users
-		WHERE id=$1 AND organization_id=$2
+		WHERE id=$1::uuid AND organization_id=$2
 		FOR UPDATE
-	`, id, org).Scan(&v.PlatformAdmin, &v.Active)
+	`, database.UUIDArg(id), org).Scan(&v.PlatformAdmin, &v.Active)
 	return v, administrationError(err)
 }
 func (r *AdministrationRepository) AssignmentValid(ctx context.Context, org string, v domain.UserAssignment) (bool, error) {

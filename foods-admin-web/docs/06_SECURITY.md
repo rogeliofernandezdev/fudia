@@ -150,7 +150,7 @@ son contextos aislados: comparten una sola cookie mientras permanezcan abiertas.
 ## Alcance administrativo por local (2026-11-29)
 
 `useAccessScope` (`GET /v1/admin/access-scope`) dice qué locales administra el
-usuario y qué roles puede asignar en cada uno. En Usuarios y roles el formulario
+usuario y qué roles puede asignar en cada uno. En Personal y roles el formulario
 solo ofrece locales con «administrar usuarios» y, por fila, los roles asignables
 en el local elegido (nunca Administrador de empresa ni roles con permisos que
 el usuario no tiene). Editar y desactivar se ocultan en usuarios con

@@ -62,7 +62,7 @@ var ModuleCatalog = []ModuleDef{
 	{Key: "crm", Name: "CRM y fidelización", Description: "Segmentación, campañas y fidelización", Icon: "users", Category: "Negocio"},
 	{Key: "puntos", Name: "Plaza puntos", Description: "Sistema de puntos acumulables", Icon: "users", Category: "Negocio"},
 	{Key: "ofertas", Name: "Ofertas y descuentos", Description: "Promociones, cupones y descuentos por horario", Icon: "sales", Category: "Negocio"},
-	{Key: "personal", Name: "Asistencias", Description: "Colaboradores, horarios, marcaciones y remuneraciones estimadas", Icon: "users", Category: "Negocio"},
+	{Key: "personal", Name: "Asistencias", Description: "Horarios, marcaciones y remuneraciones estimadas", Icon: "users", Category: "Negocio"},
 	{Key: "locales", Name: "Locales", Description: "Gestión de sedes y configuración por local", Icon: "store", Category: "Negocio"},
 
 	// Inteligencia
@@ -71,7 +71,7 @@ var ModuleCatalog = []ModuleDef{
 
 	// Configuración
 	{Key: "fiscal", Name: "Impuestos", Description: "Impuesto por país, IGV reducido y precios con impuesto", Icon: "receipt", Category: "Configuración"},
-	{Key: "usuarios", Name: "Usuarios y roles", Description: "Equipo, roles y accesos", Icon: "users", Category: "Configuración"},
+	{Key: "usuarios", Name: "Personal y roles", Description: "Equipo, roles y accesos", Icon: "users", Category: "Configuración"},
 	{Key: "facturacion", Name: "Facturación", Description: "Series y comprobantes electrónicos", Icon: "receipt", Category: "Configuración"},
 	{Key: "integraciones", Name: "Integraciones", Description: "WhatsApp, pagos e impresión", Icon: "settings", Category: "Configuración"},
 	{Key: "whatsapp_bot", Name: "Fudia Concierge", Description: "Pedidos conversacionales iniciados desde el QR por WhatsApp", Icon: "settings", Category: "Configuración"},

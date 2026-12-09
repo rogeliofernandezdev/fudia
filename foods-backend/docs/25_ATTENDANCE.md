@@ -11,8 +11,13 @@ piloto; los roles requieren acciones explícitas.
 `attendance` es dueño del colaborador (único por identificación y empresa, con
 usuario opcional), condiciones históricas, políticas por vigencia, programación,
 evidencia de asistencia, revisión y obligaciones validadas. Reutiliza `users`,
-locales, perfiles fiscales, sesión y permisos existentes. El cargo laboral no es
-un rol. Una persona puede cubrir otros locales sin cambiar su local principal.
+locales, perfiles fiscales, sesión y permisos existentes. El alta y edición de
+personas se unifica en **Personal y roles** (`/v1/admin/staff`) mediante el
+puerto `attendance/contracts.Directory`, compartiendo una sola transacción
+PostgreSQL con `identity` para crear/vincular usuario y ficha laboral de forma
+atómica sin duplicar formularios. El cargo laboral se sugiere desde el rol
+asignado pero sigue sin conceder permisos de seguridad. Una persona puede cubrir
+otros locales sin cambiar su local principal.
 
 `billing` mantiene el desembolso: usa los repositorios existentes de gastos,
 movimientos de caja y medios de pago. Obtiene las obligaciones por
@@ -139,5 +144,6 @@ duplicados, permisos propios/ajenos, GPS rechazado sin escritura, corrección e
 historial, obligación mensual, revisión posterior, abonos con dos medios,
 concurrencia, cobertura, jornal inmediato con aprobación, campana, calendario
 anual, feriado no programado y justificación no remunerada.
-La prueba web `tests-e2e/attendance.spec.ts` comprueba alta, navegación de cuatro
-tabs, formularios, pendientes de Caja y peticiones, en escritorio y 390 px.
+La prueba web `tests-e2e/attendance.spec.ts` comprueba alta unificada en Personal y
+roles, navegación de tres pestañas operativas en Asistencias (Marcaciones, Horarios,
+Reportes), formularios, pendientes de Caja y peticiones, en escritorio y 390 px.

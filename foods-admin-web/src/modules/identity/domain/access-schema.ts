@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {zodResolver} from "@/shared/forms/zod-resolver";
-import type {RoleDraft,UserDraft} from "./types";
+import type {RoleDraft,StaffDraft,UserDraft} from "./types";
 
 export const userSchema=z.object({
   id:z.string().optional(),
@@ -22,6 +22,84 @@ export const userSchema=z.object({
   });
 });
 export const userResolver=zodResolver<UserDraft>(userSchema.passthrough());
+
+export const staffSchema=z.object({
+  id:z.string().optional(),
+  userId:z.string().optional(),
+  employeeId:z.string().optional(),
+  hasAccess:z.boolean(),
+  hasEmployment:z.boolean(),
+  fullName:z.string().trim().min(1,"Ingresa el nombre completo.").max(180,"El nombre no puede superar 180 caracteres."),
+  email:z.string(),
+  password:z.string(),
+  assignments:z.array(z.object({
+    roleId:z.string(),
+    locationId:z.string(),
+  })),
+  employment:z.object({
+    document:z.string(),
+    contact:z.string(),
+    jobTitle:z.string(),
+    locationId:z.string(),
+    active:z.boolean(),
+    mode:z.string(),
+    rate:z.string(),
+    effectiveFrom:z.string(),
+    weekdayRates:z.record(z.string(),z.string()),
+  }),
+}).superRefine((value,ctx)=>{
+  if(!value.hasAccess&&!value.hasEmployment){
+    ctx.addIssue({code:"custom",path:["hasAccess"],message:"Activa el acceso a FudIA o las condiciones laborales."});
+  }
+  if(value.hasAccess){
+    const email=value.email.trim();
+    if(!email){
+      ctx.addIssue({code:"custom",path:["email"],message:"Ingresa el correo electrónico."});
+    }else if(!z.string().email().safeParse(email).success){
+      ctx.addIssue({code:"custom",path:["email"],message:"Ingresa un correo válido."});
+    }
+    if(!value.userId&&value.password.length<8){
+      ctx.addIssue({code:"custom",path:["password"],message:"La contraseña temporal debe tener al menos 8 caracteres."});
+    }
+    if(value.userId&&value.password&&value.password.length<8){
+      ctx.addIssue({code:"custom",path:["password"],message:"La nueva contraseña debe tener al menos 8 caracteres."});
+    }
+    if(!value.assignments.length){
+      ctx.addIssue({code:"custom",path:["assignments","root"],message:"Agrega al menos un acceso."});
+    }
+    const seen=new Set<string>();
+    value.assignments.forEach((item,index)=>{
+      if(!item.roleId)ctx.addIssue({code:"custom",path:["assignments",index,"roleId"],message:"Selecciona un rol."});
+      if(!item.locationId)ctx.addIssue({code:"custom",path:["assignments",index,"locationId"],message:"Selecciona un local."});
+      const key=item.roleId+"@"+item.locationId;
+      if(item.roleId&&item.locationId&&seen.has(key))ctx.addIssue({code:"custom",path:["assignments",index,"roleId"],message:"Este rol ya está asignado en ese local."});
+      seen.add(key);
+    });
+  }
+  if(value.hasEmployment){
+    const emp=value.employment;
+    const doc=emp.document.trim();
+    if(doc.length<3||doc.length>32)ctx.addIssue({code:"custom",path:["employment","document"],message:"Ingresa una identificación válida (3 a 32 caracteres)."});
+    if(emp.contact.trim().length>180)ctx.addIssue({code:"custom",path:["employment","contact"],message:"El contacto no puede superar 180 caracteres."});
+    if(!emp.jobTitle.trim()||emp.jobTitle.trim().length>100)ctx.addIssue({code:"custom",path:["employment","jobTitle"],message:"Ingresa el cargo laboral."});
+    if(!emp.locationId)ctx.addIssue({code:"custom",path:["employment","locationId"],message:"Selecciona el local principal."});
+    if(!emp.effectiveFrom)ctx.addIssue({code:"custom",path:["employment","effectiveFrom"],message:"Selecciona la fecha de vigencia."});
+    if(!emp.mode)ctx.addIssue({code:"custom",path:["employment","mode"],message:"Selecciona la modalidad."});
+    const rate=Number(emp.rate);
+    if(!emp.rate.trim()||!Number.isFinite(rate)||rate<=0||rate>1000000){
+      ctx.addIssue({code:"custom",path:["employment","rate"],message:"Ingresa un importe o tarifa mayor a 0."});
+    }
+    for(const [day,raw] of Object.entries(emp.weekdayRates??{})){
+      if(raw&&raw.trim()){
+        const val=Number(raw);
+        if(!Number.isFinite(val)||val<0||val>1000000){
+          ctx.addIssue({code:"custom",path:["employment","weekdayRates",day],message:"Ingresa una tarifa válida."});
+        }
+      }
+    }
+  }
+});
+export const staffResolver=zodResolver<StaffDraft>(staffSchema.passthrough());
 
 export const roleSchema=z.object({
   name:z.string().trim().min(1,"Ingresa el nombre del rol.").max(100,"El nombre no puede superar 100 caracteres."),

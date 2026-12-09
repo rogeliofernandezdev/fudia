@@ -142,7 +142,7 @@ usuario del panel los necesita para mostrar montos. Antes exigía
 
 Un 403 por permiso conserva el código `forbidden` y nombra la acción que falta con
 la etiqueta del editor de roles: «Tu rol no incluye el permiso «Ver inventario».
-Pide a un administrador que lo agregue en Usuarios y roles.» (`forbidden` en
+Pide a un administrador que lo agregue en Personal y roles.» (`forbidden` en
 `identity/application/session.go`, `PermissionLabel` en el catálogo). Una acción que
 no está en el catálogo conserva el texto general. El mensaje no revela datos: solo
 la etiqueta pública de la acción que el usuario intentó usar.
@@ -196,7 +196,7 @@ público («… en ese local»), sin revelar si existe. El rol reservado Adminis
 de empresa lo tiene en todos sus locales (activos o no, para poder
 reactivarlos) y Plataforma conserva su acceso; su comportamiento no cambia.
 
-Usuarios y roles aplican la regla de no escalamiento en
+Personal y roles aplica la regla de no escalamiento en
 `identity/application/access_scope.go` y `identity/domain/access_scope.go`.
 Para quien no es Administrador de empresa ni Plataforma:
 

@@ -7,31 +7,12 @@ import {useMoney,useSettings,useSession} from "@/providers";
 import {EmptyState,ErrorState,Skeleton} from "@/design-system";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {reservationLocalParts,reservationWallTime} from "@/modules/operations/reservations/domain/reservation-time";
-import {effectivePolicy,termsAt,minuteLabel,type Employee,type Journey,type Mark,type Policy,type Workspace,type ScheduleDraft} from "../domain/types";
+import {effectivePolicy,termsAt,minuteLabel,type Journey,type Mark,type Policy,type Workspace,type ScheduleDraft} from "../domain/types";
 import {attendanceStates} from "../domain/status";
-import {getHolidays,importHolidays,reviewJourney,saveEmployee,savePolicy,saveSchedule} from "../infrastructure/api";
+import {getHolidays,importHolidays,reviewJourney,savePolicy,saveSchedule} from "../infrastructure/api";
 
 export type Task=(work:()=>Promise<unknown>)=>void;
 function Footer({busy,label="Guardar"}:{busy:boolean;label?:string}){return <ModalFooter><ModalCancel/><Button type="submit" loading={busy} disabled={busy}>{busy?"Guardando…":label}</Button></ModalFooter>}
-export function EmployeeEditor({employee,data,today,busy,close,run}:{employee?:Employee;data:Workspace;today:string;busy:boolean;close:()=>void;run:Task}){
- const[key]=useState(newOperationKey);const settings=useSettings();const current=employee?termsAt(employee,today)??employee.terms.at(-1):undefined;
- const{register,handleSubmit,control,getValues,setValue,formState:{isDirty}}=useForm({defaultValues:{document:employee?.document??"",name:employee?.name??"",contact:employee?.contact??"",userId:employee?.userId??"",jobTitle:current?.jobTitle??"",locationId:current?.locationId??data.location.id,active:current?.active??true,mode:current?.mode??data.catalogs.modes[0]?.value??"",rate:current?String(current.rate/100):"",effectiveFrom:today,weekdayRates:Object.fromEntries(data.catalogs.weekdays.map(d=>[d.value,current?.weekdayRates[d.value]!=null?String(current.weekdayRates[d.value]/100):""]))}});
- const mode=useWatch({control,name:"mode"});
- return <Modal title={employee?"Actualizar colaborador":"Nuevo colaborador"} size="lg" onClose={close} dirty={isDirty} busy={busy}><ModalForm onSubmit={handleSubmit(v=>run(()=>saveEmployee({id:employee?.id??"",document:v.document,name:v.name,contact:v.contact,userId:v.userId,terms:[{jobTitle:v.jobTitle,locationId:v.locationId,active:v.active,mode:v.mode,rate:Math.round(Number(v.rate)*100),effectiveFrom:v.effectiveFrom,weekdayRates:Object.fromEntries(Object.entries(v.weekdayRates).filter(([,r])=>r!=="").map(([d,r])=>[d,Math.round(Number(r)*100)]))}]},key)))}><ModalBody>
-  <FormSection title="Datos del colaborador" icon="users" appearance="vivid">
-   <FormField label="Identificación"><Input autoFocus required maxLength={32} {...register("document")}/></FormField><FormField label="Nombres y apellidos"><Input required maxLength={160} {...register("name")}/></FormField>
-   <FormField label="Contacto" optional><Input maxLength={180} {...register("contact")}/></FormField><FormField label="Usuario para marcar" optional help="Vincular una cuenta conserva un solo colaborador."><Select {...register("userId")} onChange={e=>{setValue("userId",e.target.value,{shouldDirty:true});if(!getValues("name"))setValue("name",data.users.find(u=>u.value===e.target.value)?.label??"")}}><option value="">Sin cuenta de usuario</option>{data.users.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select></FormField>
-   <FormField label="Cargo laboral" help="El cargo no concede permisos de seguridad."><Input required maxLength={100} {...register("jobTitle")}/></FormField><FormField label="Local principal"><Select {...register("locationId")}>{data.locations.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select></FormField>
-  </FormSection>
-  <FormSection title="Condiciones y vigencia" icon="calendar" appearance="vivid">
-   <FormField label="Vigente desde" help={employee?"Se agrega una versión posterior; las condiciones anteriores se conservan.":undefined}><Input required type="date" min={employee?today:undefined} {...register("effectiveFrom")}/></FormField>
-   <FormField label="Modalidad"><Select {...register("mode")}>{data.catalogs.modes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</Select></FormField>
-   <FormField label="Importe o tarifa"><MoneyInput required symbol={settings.currencySymbol} {...register("rate")}/></FormField><label className="switch-row"><input type="checkbox" {...register("active")}/><span/><b>Colaborador activo<small>Inactivar conserva jornadas y pagos anteriores.</small></b></label>
-   {mode==="daily"&&data.catalogs.weekdays.map(o=><FormField key={o.value} label={`Tarifa ${o.label.toLowerCase()}`} optional help="Vacío usa la tarifa diaria general."><MoneyInput symbol={settings.currencySymbol} {...register(`weekdayRates.${o.value}`)}/></FormField>)}
-  </FormSection>
-  {employee&&<section><h3 className="modal-section-title">Condiciones anteriores</h3>{employee.terms.map(t=><p key={t.effectiveFrom}>{t.effectiveFrom} · {t.jobTitle} · {data.catalogs.modes.find(o=>o.value===t.mode)?.label} · {settings.currencySymbol} {(t.rate/100).toFixed(2)} · {t.active?"Activo":"Inactivo"}</p>)}</section>}
- </ModalBody><Footer busy={busy}/></ModalForm></Modal>
-}
 export function ScheduleEditor({data,today,kind,initial,busy,close,run}:{data:Workspace;today:string;kind:string;initial?:Journey;busy:boolean;close:()=>void;run:Task}){
  const[key]=useState(newOperationKey);const settings=useSettings();const{register,control,handleSubmit,formState:{isDirty}}=useForm({defaultValues:{employeeId:initial?.employeeId??"",from:today,to:today,activity:initial?.activity??"",amount:initial?String(initial.agreedAmount/100):"",slots:[{weekday:new Date(today+"T12:00:00Z").getUTCDay(),start:"",end:""}]}});const slots=useFieldArray({control,name:"slots"});const from=useWatch({control,name:"from"});
  return <Modal title={initial?"Cambiar horario desde una fecha":kind==="eventual"?"Programar jornal":"Horario semanal"} size="lg" onClose={close} dirty={isDirty} busy={busy}><ModalForm onSubmit={handleSubmit(v=>{const draft:ScheduleDraft={...v,id:initial?.scheduleId,locationId:data.location.id,kind,to:kind==="eventual"?v.from:v.to,amount:Math.round(Number(v.amount)*100),slots:v.slots.map(s=>({...s,weekday:kind==="eventual"?new Date(v.from+"T12:00:00Z").getUTCDay():Number(s.weekday)}))};run(()=>saveSchedule(draft,key))})}><ModalBody><FormSection title="Programación del local" icon="calendar" appearance="vivid">

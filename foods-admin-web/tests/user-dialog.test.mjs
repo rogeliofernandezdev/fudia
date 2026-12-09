@@ -6,35 +6,39 @@ import postcss from "postcss";
 const root=new URL("../",import.meta.url);
 const read=file=>readFileSync(new URL(file,root),"utf8");
 
-test("Usuarios y Nuevo/Editar usuario siguen el estándar vivid homologado sin tarjetas anidadas",()=>{
+test("Personal y Nuevo/Editar integrante siguen el estándar vivid homologado sin tarjetas anidadas",()=>{
   const source=read("src/modules/identity/presentation/users-roles-manager.tsx");
-  const dialog=source.slice(source.indexOf("function UserDialog"),source.indexOf("function RoleDialog("));
+  const dialog=source.slice(source.indexOf("function StaffDialog"),source.indexOf("function RoleDialog("));
   const css=read("src/modules/identity/presentation/users-roles.css");
 
-  // Tabla: búsqueda con debounce, recuperación al limpiar, cupo del plan y chips neutros de rol · local.
+  // Tabla: búsqueda con debounce, recuperación al limpiar, cupo del plan, chips neutros y etiqueta gris para sin acceso.
   assert.match(source,/useDebouncedValue\(q\)/);
-  assert.match(source,/placeholder="Buscar por nombre o correo…"/);
+  assert.match(source,/Buscar por nombre, correo, documento o cargo…/);
   assert.match(source,/Limpiar búsqueda/);
   assert.match(source,/className="assignment-chip"/);
   assert.match(source,/className="assignment-role"/);
   assert.match(source,/className="assignment-location"/);
+  assert.match(source,/<Tag>Sin acceso a FudIA<\/Tag>/);
 
   // Modal: ModalForm + ModalBody + ModalFooter, confirmación de descarte, inert y estado real al editar.
-  assert.match(dialog,/<ModalHeader title=\{initial\.id\?"Editar usuario":"Nuevo usuario"\} titleId="user-dialog-title" onClose=\{requestClose\} busy=\{busy\}/);
+  assert.match(dialog,/<ModalHeader title=\{editing\?"Editar integrante":"Nuevo integrante"\} titleId="user-dialog-title" onClose=\{requestClose\} busy=\{busy\}/);
   assert.match(dialog,/<ModalForm onSubmit=\{submit\} noValidate inert=\{busy\}>/);
   assert.match(dialog,/<ModalBody className="access-modal-body">/);
   assert.match(dialog,/title="¿Descartar los cambios\?"/);
   assert.match(dialog,/<Button action="cancel" onClick=\{requestClose\} disabled=\{busy\}>Cancelar<\/Button>/);
   assert.match(dialog,/status=\{editing&&typeof active==="boolean"\?<Status active=\{active\}>/);
 
-  // Secciones vivid diferenciadas (primary + brand), como Medios de pago y Perfil fiscal.
-  assert.match(dialog,/<FormSection icon="user" tone="primary" appearance="vivid" title="Datos de acceso" bare>/);
+  // Secciones vivid diferenciadas (primary + brand + success para condiciones laborales).
+  assert.match(dialog,/<FormSection icon="user" tone="primary" appearance="vivid" title=\{attendanceEnabled\?"Datos del integrante":"Datos de acceso"\} bare>/);
   assert.match(dialog,/<IconTile name="key" tone="brand" appearance="vivid" size="sm"\/>/);
   assert.match(dialog,/<Button kind="secondary" icon="plus"[^>]*>Agregar acceso<\/Button>/);
+  assert.match(dialog,/<FormSection icon="calendar" tone="teal" appearance="vivid" title="Condiciones laborales" bare>/);
+  assert.match(dialog,/Permitir acceso a FudIA/);
+  assert.match(dialog,/Incluir en Asistencias y planilla/);
 
   // Campos: sin autoFocus en táctil, icono de usuario en Nombre completo, contraseña plegable al editar y descripción viva del rol.
   assert.doesNotMatch(dialog,/\bautoFocus\b/);
-  assert.match(dialog,/<FormField className=\{editing\?"":"span-2"\} label="Nombre completo"[\s\S]*?<Input icon="user"/);
+  assert.match(dialog,/<FormField className=\{!attendanceEnabled&&existingUser\?"":"span-2"\} label="Nombre completo"[\s\S]*?<Input icon="user"/);
   assert.match(dialog,/<FormDisclosure className="access-password-disclosure" title="Cambiar contraseña"/);
   assert.match(dialog,/aria-label=\{showPassword\?"Ocultar contraseña":"Mostrar contraseña"\}/);
   assert.match(dialog,/className="assignment-role-summary"/);
@@ -52,4 +56,18 @@ test("Usuarios y Nuevo/Editar usuario siguen el estándar vivid homologado sin t
   assert.equal(decl(find(".assignment-item"),"border"),undefined);
   assert.equal(decl(find(".assignment-row"),"align-items"),"start");
   assert.doesNotMatch(css,/100vw|access-add-row/);
+});
+
+test("Asistencias mantiene únicamente pestañas operativas y enlaza a Personal y roles",()=>{
+  const attendance=read("src/modules/attendance/presentation/attendance-page.tsx");
+  const editors=read("src/modules/attendance/presentation/editors.tsx");
+
+  assert.match(attendance,/type Tab="marks"\|"schedules"\|"reports"/);
+  assert.match(attendance,/value:"marks",label:"Marcaciones"/);
+  assert.match(attendance,/value:"schedules",label:"Horarios"/);
+  assert.match(attendance,/value:"reports",label:"Reportes"/);
+  assert.doesNotMatch(attendance,/label:"Colaboradores"|EmployeeEditor|EmployeeList|Nuevo colaborador/);
+  assert.doesNotMatch(editors,/export function EmployeeEditor/);
+  assert.match(attendance,/Gestionar personal/);
+  assert.match(attendance,/pageRoutes\.usersSettings/);
 });

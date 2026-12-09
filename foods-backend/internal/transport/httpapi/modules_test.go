@@ -11,7 +11,7 @@ func TestModuleCatalogMatchesAdminNavigation(t *testing.T) {
 		"productos": {name:"Carta y productos",icon:"utensils",descriptionContains:"disponibilidad"},
 		"recetas": {name:"Recetas",icon:"cookingPot"},
 		"kardex": {name:"Kardex",icon:"ledger"},
-		"usuarios": {name:"Usuarios y roles",icon:"users"},
+		"usuarios": {name:"Personal y roles",icon:"users"},
 		// Gastos es la pestaña de Caja desde el 2026-11-22.
 		"costos": {name:"Gastos",icon:"receipt",descriptionContains:"egresos de caja"},
 	}

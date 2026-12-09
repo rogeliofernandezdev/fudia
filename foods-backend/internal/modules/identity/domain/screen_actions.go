@@ -41,7 +41,7 @@ var ScreenActions = map[string][]ScreenAction{
 	"mi_restaurante": {{"organizations.read", "Ver los datos del restaurante"}, {"organizations.manage", "Editar los datos del restaurante"}},
 	"fiscal":         {{"organizations.read", "Ver perfiles fiscales y tasas"}, {"organizations.manage", "Crear y editar perfiles fiscales y tasas"}},
 	"medios_pago":    {{"organizations.read", "Ver medios de pago"}, {"organizations.manage", "Crear y editar medios de pago"}},
-	"usuarios":       {{"users.read", "Ver usuarios y roles"}, {"organizations.read", "Ver locales para asignarlos"}, {"users.manage", "Crear y editar usuarios y roles"}, {"subscription.read", "Consultar el límite de usuarios del plan"}},
+	"usuarios":       {{"users.read", "Ver personal y roles"}, {"organizations.read", "Ver locales para asignarlos"}, {"users.manage", "Crear y editar personal y roles"}, {"subscription.read", "Consultar el límite de usuarios del plan"}},
 	"facturacion":    {{"organizations.read", "Ver la configuración de facturación"}, {"organizations.manage", "Configurar series y credenciales SUNAT"}},
 }
 

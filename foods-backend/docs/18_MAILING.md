@@ -11,7 +11,7 @@ plantilla y su switch, a la espera del flujo completo de restablecimiento
 
 | Tipo | Etiqueta | Qué envía hoy |
 | --- | --- | --- |
-| `signup` | Registro de usuario | Bienvenida al crear un usuario desde Usuarios y roles |
+| `signup` | Registro de usuario | Bienvenida al crear un integrante con acceso desde Personal y roles |
 | `password_recovery` | Recuperación de contraseña | Reservado: sin flujo de reset todavía |
 | `ops_alert` | Alertas operativas | Condiciones críticas al personal configurado |
 
@@ -72,7 +72,7 @@ Prueba local con buzón desechable:
 ```
 docker run -d --name mailhog -p 1025:1025 -p 8025:8025 mailhog/mailhog
 # .env: MAILING_ENABLED=true, MAILING_TRANSPORT=smtp, MAILING_SMTP_HOST=localhost, MAILING_SMTP_PORT=1025
-# Crear un usuario en Usuarios y roles; ver el correo en http://localhost:8025
+# Crear un integrante con acceso en Personal y roles; ver el correo en http://localhost:8025
 ```
 
 ## Alertas operativas
@@ -137,7 +137,7 @@ la misma transacción. Los comprobantes fiscales no se reencolan aquí: usan
 
 ## Extremos y límites conocidos
 
-- La bienvenida se engancha en `identity.SaveUser` (Usuarios y roles); el alta
+- La bienvenida se engancha en `identity.SaveUser` / `SaveStaff` (Personal y roles); el alta
   atómica de empresa de Plataforma crea su administrador por otra vía y no
   envía bienvenida todavía.
 - El correo es texto plano UTF-8; sin HTML ni adjuntos.

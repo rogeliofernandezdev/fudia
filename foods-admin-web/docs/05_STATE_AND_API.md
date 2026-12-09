@@ -227,12 +227,15 @@ bloquean el alta; el refresco periódico (cada 60 s) ya no deshabilita los boton
 instante (`isInvalidated` de la consulta). El error ofrece reintento. Crear, editar y desactivar invalidan el uso.
 El backend conserva la validación transaccional definitiva del límite.
 
-Usuarios reutiliza `useSubscriptionCapacity`, igual que Locales: máximo y uso
-activo proceden de la suscripción, no de la tabla filtrada. El cupo bloquea
-«Nuevo usuario» y reactivar inactivos; editar, desactivar y crear roles permanecen
-independientes. Alta, edición y cambios de estado refrescan el cupo. La confirmación
-compartida admite `confirmDisabled` separado de `pending`: si cambia la capacidad
-mientras está abierta, deshabilita Activar y explica el motivo sin impedir Cancelar.
+Personal y roles reutiliza `useSubscriptionCapacity`, igual que Locales: máximo y uso
+activo proceden de la suscripción, no de la tabla filtrada. Sin el módulo `personal`,
+el cupo bloquea «Nuevo integrante» y reactivar accesos inactivos; con `personal`
+activo, «Nuevo integrante» sigue habilitado para registrar colaboradores sin acceso a
+FudIA (sin consumir `maxUsers`) y el cupo bloquea únicamente activar el acceso a FudIA.
+Editar, desactivar y crear roles permanecen independientes. Alta, edición y cambios de
+estado refrescan el cupo. La confirmación compartida admite `confirmDisabled` separado
+de `pending`: si cambia la capacidad mientras está abierta, deshabilita Activar y
+explica el motivo sin impedir Cancelar.
 
 Las búsquedas de listados no disparan una petición por pulsación. Deben reutilizar
 `useDebouncedValue` con una ventana aproximada de 300 ms y mantener el texto

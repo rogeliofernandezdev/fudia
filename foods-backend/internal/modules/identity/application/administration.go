@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	attendance "github.com/foods-platform/foods-backend/internal/modules/attendance/contracts"
 	audit "github.com/foods-platform/foods-backend/internal/modules/audit/application"
 	"github.com/foods-platform/foods-backend/internal/modules/identity/domain"
 	mailing "github.com/foods-platform/foods-backend/internal/modules/mailing/contracts"
@@ -76,6 +77,8 @@ type Administration struct {
 	organizations OrganizationAccess
 	audit         audit.Repository
 	collector     CashCollector
+	staff         attendance.Directory
+	authorizer    StaffAuthorizer
 	// mailer envía la bienvenida de registro; es de mejor esfuerzo y nunca
 	// bloquea la operación que la origina.
 	mailer mailing.Sender
@@ -85,12 +88,24 @@ type CashCollector interface {
 	CanCollect(context.Context, requestscope.Scope) (bool, error)
 }
 
+type StaffAuthorizer interface {
+	Authorize(context.Context, requestscope.Scope, string) error
+}
+
 func (a *Administration) WithCashCollection(collector CashCollector) *Administration {
 	a.collector = collector
 	return a
 }
 func (a *Administration) WithMailing(mailer mailing.Sender) *Administration {
 	a.mailer = mailer
+	return a
+}
+func (a *Administration) WithStaffDirectory(staff attendance.Directory) *Administration {
+	a.staff = staff
+	return a
+}
+func (a *Administration) WithAuthorizer(authorizer StaffAuthorizer) *Administration {
+	a.authorizer = authorizer
 	return a
 }
 
@@ -232,39 +247,41 @@ func (a *Administration) Users(ctx context.Context, s requestscope.Scope, f User
 	}
 	return out, nil
 }
-func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id string, in domain.UserInput) (string, error) {
+func validateUserInput(id string, in *domain.UserInput) error {
 	in.FullName = strings.TrimSpace(in.FullName)
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	if in.FullName == "" || len(in.FullName) > 180 || !strings.Contains(in.Email, "@") || len(in.Email) > 180 || (id == "" && len(in.Password) < 8) || len(in.Assignments) == 0 {
-		return "", failure(apperror.Invalid, "invalid_user", "Completa nombre, correo, rol, local y una contraseña de al menos 8 caracteres.")
+		return failure(apperror.Invalid, "invalid_user", "Completa nombre, correo, rol, local y una contraseña de al menos 8 caracteres.")
 	}
 	if in.Password != "" && len(in.Password) < 8 {
-		return "", failure(apperror.Invalid, "invalid_password", "La contraseña debe tener al menos 8 caracteres.")
+		return failure(apperror.Invalid, "invalid_password", "La contraseña debe tener al menos 8 caracteres.")
 	}
 	seen := map[string]bool{}
 	for _, v := range in.Assignments {
 		k := strings.TrimSpace(v.RoleID) + ":" + strings.TrimSpace(v.LocationID)
 		if strings.TrimSpace(v.RoleID) == "" || strings.TrimSpace(v.LocationID) == "" || seen[k] {
-			return "", failure(apperror.Invalid, "invalid_assignment", "Cada acceso necesita un rol y local válidos, sin duplicados.")
+			return failure(apperror.Invalid, "invalid_assignment", "Cada acceso necesita un rol y local válidos, sin duplicados.")
 		}
 		seen[k] = true
 	}
-	tx, err := a.work.Begin(ctx, unitofwork.Options{})
-	if err != nil {
-		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos guardar el usuario.")
+	return nil
+}
+
+func (a *Administration) saveUserInTx(txCtx context.Context, s requestscope.Scope, id string, in domain.UserInput) (string, error) {
+	if err := validateUserInput(id, &in); err != nil {
+		return "", err
 	}
-	defer tx.Rollback(ctx)
 	if id == "" {
-		if err = a.organizations.EnsureCapacity(tx.Context(), s.OrganizationID, "users"); err != nil {
+		if err := a.organizations.EnsureCapacity(txCtx, s.OrganizationID, "users"); err != nil {
 			return "", err
 		}
 	}
-	actor, err := a.repo.PlatformAdmin(tx.Context(), s.UserID)
+	actor, err := a.repo.PlatformAdmin(txCtx, s.UserID)
 	if err != nil {
 		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos validar al administrador actual.")
 	}
 	if id != "" {
-		target, e := a.repo.LockUser(tx.Context(), s.OrganizationID, id)
+		target, e := a.repo.LockUser(txCtx, s.OrganizationID, id)
 		if errors.Is(e, ErrNotFound) {
 			return "", failure(apperror.NotFound, "user_not_found", "El usuario no existe.")
 		}
@@ -276,7 +293,7 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 		}
 	}
 	for _, v := range in.Assignments {
-		ok, e := a.repo.AssignmentValid(tx.Context(), s.OrganizationID, v)
+		ok, e := a.repo.AssignmentValid(txCtx, s.OrganizationID, v)
 		if e != nil {
 			return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos validar los accesos seleccionados.")
 		}
@@ -284,7 +301,7 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 			return "", failure(apperror.Invalid, "invalid_assignment", "Uno de los roles o locales seleccionados ya no está disponible.")
 		}
 	}
-	if err = a.checkUserScope(tx.Context(), s, id, in.Assignments); err != nil {
+	if err = a.checkUserScope(txCtx, s, id, in.Assignments); err != nil {
 		return "", err
 	}
 	hash := ""
@@ -294,18 +311,18 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 			return "", failure(apperror.Internal, "user_unavailable", "No pudimos preparar la contraseña.")
 		}
 	}
-	saved, err := a.repo.SaveUser(tx.Context(), s.OrganizationID, id, in, hash)
+	saved, err := a.repo.SaveUser(txCtx, s.OrganizationID, id, in, hash)
 	if err != nil {
 		return "", failure(apperror.Conflict, "user_conflict", "El correo ya está registrado.")
 	}
-	if err = a.repo.ReplaceAssignments(tx.Context(), saved, in.Assignments); err != nil {
+	if err = a.repo.ReplaceAssignments(txCtx, saved, in.Assignments); err != nil {
 		return "", failure(apperror.Invalid, "invalid_assignment", "No pudimos aplicar uno de los accesos seleccionados.")
 	}
-	if err = a.continuity(tx.Context(), s.OrganizationID, "user_unavailable", "El cambio dejaría a la empresa sin un usuario con permisos para administrar accesos."); err != nil {
+	if err = a.continuity(txCtx, s.OrganizationID, "user_unavailable", "El cambio dejaría a la empresa sin un usuario con permisos para administrar accesos."); err != nil {
 		return "", err
 	}
 	if id != "" && in.Password != "" && saved != s.UserID {
-		if err = a.repo.RevokeUserSessions(tx.Context(), saved, nil); err != nil {
+		if err = a.repo.RevokeUserSessions(txCtx, saved, nil); err != nil {
 			return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos cerrar las sesiones anteriores del usuario.")
 		}
 	}
@@ -315,13 +332,29 @@ func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id 
 	}
 	// Audit and welcome email commit with the user: neither is lost after a
 	// commit nor left behind by a rollback.
-	if err = a.audit.Record(tx.Context(), s, action, "user", saved); err != nil {
+	if err = a.audit.Record(txCtx, s, action, "user", saved); err != nil {
 		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos registrar la auditoría del usuario.")
 	}
 	if id == "" {
-		if err = a.notifySignup(tx.Context(), s, in); err != nil {
+		if err = a.notifySignup(txCtx, s, in); err != nil {
 			return "", err
 		}
+	}
+	return saved, nil
+}
+
+func (a *Administration) SaveUser(ctx context.Context, s requestscope.Scope, id string, in domain.UserInput) (string, error) {
+	if err := validateUserInput(id, &in); err != nil {
+		return "", err
+	}
+	tx, err := a.work.Begin(ctx, unitofwork.Options{})
+	if err != nil {
+		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos guardar el usuario.")
+	}
+	defer tx.Rollback(ctx)
+	saved, err := a.saveUserInTx(tx.Context(), s, id, in)
+	if err != nil {
+		return "", err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos guardar el usuario.")
@@ -356,6 +389,36 @@ func (a *Administration) notifySignup(txCtx context.Context, s requestscope.Scop
 	}
 	return nil
 }
+func (a *Administration) setUserActiveInTx(txCtx context.Context, s requestscope.Scope, id string, active bool, target UserState) error {
+	actor, err := a.repo.PlatformAdmin(txCtx, s.UserID)
+	if err != nil {
+		return failure(apperror.Unavailable, "user_unavailable", "No pudimos validar al administrador actual.")
+	}
+	if target.PlatformAdmin && !actor {
+		return failure(apperror.Forbidden, "protected_platform_admin", "Una cuenta de plataforma no puede modificarse desde la administración de una empresa.")
+	}
+	if err = a.checkUserScope(txCtx, s, id, nil); err != nil {
+		return err
+	}
+	if active && !target.Active && !target.PlatformAdmin {
+		if err = a.organizations.EnsureCapacity(txCtx, s.OrganizationID, "users"); err != nil {
+			return err
+		}
+	}
+	if err = a.repo.SetUserActive(txCtx, s.OrganizationID, id, active); err != nil {
+		return failure(apperror.Unavailable, "user_unavailable", "No pudimos actualizar el usuario.")
+	}
+	if !active {
+		if err = a.continuity(txCtx, s.OrganizationID, "user_unavailable", "No puedes desactivar al último usuario que administra accesos."); err != nil {
+			return err
+		}
+		if err = a.repo.RevokeUserSessions(txCtx, id, nil); err != nil {
+			return failure(apperror.Unavailable, "user_unavailable", "No pudimos cerrar las sesiones del usuario.")
+		}
+	}
+	return nil
+}
+
 func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope, id string, active bool) error {
 	if id == s.UserID {
 		return failure(apperror.Conflict, "self_deactivation", "No puedes desactivar tu propia cuenta.")
@@ -365,10 +428,6 @@ func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope
 		return failure(apperror.Unavailable, "user_unavailable", "No pudimos actualizar el usuario.")
 	}
 	defer tx.Rollback(ctx)
-	actor, err := a.repo.PlatformAdmin(tx.Context(), s.UserID)
-	if err != nil {
-		return failure(apperror.Unavailable, "user_unavailable", "No pudimos validar al administrador actual.")
-	}
 	target, err := a.repo.LockUser(tx.Context(), s.OrganizationID, id)
 	if errors.Is(err, ErrNotFound) {
 		return failure(apperror.NotFound, "user_not_found", "El usuario no existe.")
@@ -376,27 +435,8 @@ func (a *Administration) SetUserActive(ctx context.Context, s requestscope.Scope
 	if err != nil {
 		return failure(apperror.Unavailable, "user_unavailable", "No pudimos validar el usuario.")
 	}
-	if target.PlatformAdmin && !actor {
-		return failure(apperror.Forbidden, "protected_platform_admin", "Una cuenta de plataforma no puede modificarse desde la administración de una empresa.")
-	}
-	if err = a.checkUserScope(tx.Context(), s, id, nil); err != nil {
+	if err = a.setUserActiveInTx(tx.Context(), s, id, active, target); err != nil {
 		return err
-	}
-	if active && !target.Active && !target.PlatformAdmin {
-		if err = a.organizations.EnsureCapacity(tx.Context(), s.OrganizationID, "users"); err != nil {
-			return err
-		}
-	}
-	if err = a.repo.SetUserActive(tx.Context(), s.OrganizationID, id, active); err != nil {
-		return failure(apperror.Unavailable, "user_unavailable", "No pudimos actualizar el usuario.")
-	}
-	if !active {
-		if err = a.continuity(tx.Context(), s.OrganizationID, "user_unavailable", "No puedes desactivar al último usuario que administra accesos."); err != nil {
-			return err
-		}
-		if err = a.repo.RevokeUserSessions(tx.Context(), id, nil); err != nil {
-			return failure(apperror.Unavailable, "user_unavailable", "No pudimos cerrar las sesiones del usuario.")
-		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return failure(apperror.Unavailable, "user_unavailable", "No pudimos actualizar el usuario.")

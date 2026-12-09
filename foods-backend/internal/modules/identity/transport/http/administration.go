@@ -56,6 +56,44 @@ func (h *Administration) ListUsers(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Users(r.Context(), adminScope(r), application.UserFilter{Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Page: page, Size: size})
 	adminResponse(w, 200, out, err)
 }
+func (h *Administration) ListStaff(w http.ResponseWriter, r *http.Request) {
+	page, size := shared.PageParams(r)
+	out, err := h.service.Staff(r.Context(), adminScope(r), application.UserFilter{Query: r.URL.Query().Get("q"), Status: r.URL.Query().Get("status"), Page: page, Size: size})
+	adminResponse(w, 200, out, err)
+}
+func (h *Administration) CreateStaff(w http.ResponseWriter, r *http.Request) {
+	var in domain.StaffInput
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_staff", "Revisa los datos enviados.")
+		return
+	}
+	out, err := h.service.SaveStaff(r.Context(), adminScope(r), "", in)
+	adminResponse(w, 201, out, err)
+}
+func (h *Administration) UpdateStaff(w http.ResponseWriter, r *http.Request) {
+	var in domain.StaffInput
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_staff", "Revisa los datos enviados.")
+		return
+	}
+	out, err := h.service.SaveStaff(r.Context(), adminScope(r), r.PathValue("id"), in)
+	adminResponse(w, 200, out, err)
+}
+func (h *Administration) UpdateStaffStatus(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("id") == adminScope(r).UserID {
+		shared.Fail(w, 409, "self_deactivation", "No puedes desactivar tu propia cuenta.")
+		return
+	}
+	var in struct {
+		Active bool `json:"active"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_status", "Estado inválido.")
+		return
+	}
+	err := h.service.SetStaffActive(r.Context(), adminScope(r), r.PathValue("id"), in.Active)
+	adminResponse(w, 204, nil, err)
+}
 func (h *Administration) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Profile(r.Context(), adminScope(r))
 	adminResponse(w, 200, out, err)

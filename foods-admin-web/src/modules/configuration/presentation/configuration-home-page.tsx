@@ -11,7 +11,7 @@ const sections:Array<{title:string;description:string;href:string;permission?:st
   {title:"Mi restaurante",description:"Razón social, nombre comercial e identidad general",href:pageRoutes.organizationSettings,permission:"organizations.manage"},
   {title:"Impuestos",description:"Impuesto por país e IGV reducido",href:pageRoutes.taxSettings,permission:"organizations.read"},
   {title:"Medios de pago",description:"Catálogo único para ventas, caja y gastos",href:pageRoutes.paymentMethods,permission:"organizations.read"},
-  {title:"Usuarios y roles",description:"Equipo, roles y accesos por local",href:pageRoutes.usersSettings,permission:"users.read"},
+  {title:"Personal y roles",description:"Equipo, roles, accesos y condiciones laborales",href:pageRoutes.usersSettings,permission:"users.read"},
   {title:"Módulos",description:"Control de módulos contratado por empresa",href:pageRoutes.modulesSettings,platformAdminOnly:true},
   {title:"Empresas y planes",description:"Plan contratado y situación de pago de cada empresa cliente",href:pageRoutes.companiesSettings,platformAdminOnly:true},
 ];

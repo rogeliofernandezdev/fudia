@@ -175,7 +175,7 @@ func (s *Service) AuthorizeLocation(ctx context.Context, scope requestscope.Scop
 	}
 	if !allowed {
 		if label := domain.PermissionLabel(permission); label != "" {
-			return apperror.New(apperror.Forbidden, "forbidden", "Tu rol no incluye el permiso «"+label+"» en ese local. Pide a un administrador de la empresa que te lo asigne en Usuarios y roles.")
+			return apperror.New(apperror.Forbidden, "forbidden", "Tu rol no incluye el permiso «"+label+"» en ese local. Pide a un administrador de la empresa que te lo asigne en Personal y roles.")
 		}
 		return apperror.New(apperror.Forbidden, "forbidden", "No tienes permisos para realizar esta acción en ese local.")
 	}
@@ -186,7 +186,7 @@ func (s *Service) AuthorizeLocation(ctx context.Context, scope requestscope.Scop
 // para que el usuario sepa qué pedir y a quién. El código sigue siendo «forbidden».
 func forbidden(permission string) error {
 	if label := domain.PermissionLabel(permission); label != "" {
-		return apperror.New(apperror.Forbidden, "forbidden", "Tu rol no incluye el permiso «"+label+"». Pide a un administrador que lo agregue en Usuarios y roles.")
+		return apperror.New(apperror.Forbidden, "forbidden", "Tu rol no incluye el permiso «"+label+"». Pide a un administrador que lo agregue en Personal y roles.")
 	}
 	return apperror.New(apperror.Forbidden, "forbidden", "No tienes permisos para realizar esta acción.")
 }
