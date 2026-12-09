@@ -105,7 +105,7 @@ test("los gastos viven en la pestaña «Gastos» de Caja, solo con el módulo co
  const cash=readFileSync(new URL("../src/modules/operations/cash/presentation/cash-page.tsx",import.meta.url),"utf8");
  assert.match(cash,/const showExpenses=Boolean\(user\?\.platformAdmin\)\|\|\(Boolean\(modules\?\.costos\)&&can\("expenses\.read"\)\)/);
  assert.match(cash,/\.\.\.\(showExpenses\?\[\{value:"expenses"/);
- assert.match(cash,/tab==="expenses"\?<ExpensesPanel renderTabsBar=\{tabsBar\}\/>/);
+ assert.match(cash,/tab==="expenses"\?\(can\("expenses\.read"\)\?<ExpensesPanel renderTabsBar=\{tabsBar\}\/>/);
  const routes=readFileSync(new URL("../src/shared/routing/page-routes.ts",import.meta.url),"utf8");
  assert.match(routes,/\{legacy:"\/expenses",canonical:"\/cash\?tab=expenses"\}/);
 });
