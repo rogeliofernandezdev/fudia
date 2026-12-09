@@ -244,4 +244,23 @@ func TestReservationBlocksActiveOrderForTwoHoursAndReleasesWhenClosed(t *testing
 	if avail, code := check(base.Add(15 * time.Minute)); !avail || code != 201 {
 		t.Fatalf("released table must be available: available=%t code=%d", avail, code)
 	}
+	// An active order still open past 2 hours (e.g. 8h ago) still blocks near-term
+	// bookings until released, while allowing future slots > 2h ahead.
+	var staleOrderID string
+	if err := pool.QueryRow(ctx, `INSERT INTO orders(organization_id,location_id,table_id,channel,status,created_at) VALUES($1,$2,$3,'salon','confirmado',now()-interval '8 hours') RETURNING id`, s.OrganizationID, s.LocationID, tableID).Scan(&staleOrderID); err != nil {
+		t.Fatal(err)
+	}
+	nowBase := time.Now().UTC().Truncate(time.Minute)
+	if avail, code := check(nowBase.Add(5 * time.Minute)); avail || code != 409 {
+		t.Fatalf("overtime open order must block near-term booking: available=%t code=%d", avail, code)
+	}
+	if avail, code := check(nowBase.Add(3 * time.Hour)); !avail || code != 201 {
+		t.Fatalf("overtime open order must allow booking >2h ahead: available=%t code=%d", avail, code)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE orders SET status='entregado',completed_at=now(),bill_closed_at=now() WHERE id=$1`, staleOrderID); err != nil {
+		t.Fatal(err)
+	}
+	if avail, code := check(nowBase.Add(5 * time.Minute)); !avail || code != 201 {
+		t.Fatalf("closing overtime order must release table immediately: available=%t code=%d", avail, code)
+	}
 }
