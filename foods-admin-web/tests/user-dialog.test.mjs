@@ -32,7 +32,7 @@ test("Personal y Nuevo/Editar integrante siguen el estándar vivid homologado si
   assert.match(dialog,/<FormSection icon="user" tone="primary" appearance="vivid" title=\{attendanceEnabled\?"Datos del integrante":"Datos de acceso"\} bare>/);
   assert.match(dialog,/<IconTile name="key" tone="brand" appearance="vivid" size="sm"\/>/);
   assert.match(dialog,/<Button kind="secondary" icon="plus"[^>]*>Agregar acceso<\/Button>/);
-  assert.match(dialog,/<FormSection icon="calendar" tone="teal" appearance="vivid" title="Condiciones laborales" bare>/);
+  assert.match(dialog,/<FormSection icon="calendar" tone="digital" appearance="vivid" title="Condiciones laborales" bare>/);
   assert.match(dialog,/Permitir acceso a FudIA/);
   assert.match(dialog,/Incluir en Asistencias y planilla/);
 

@@ -431,6 +431,7 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
   const employmentMode=useWatch({control,name:"employment.mode"});
   const[showPassword,setShowPassword]=useState(false);
   const[showPasswordSection,setShowPasswordSection]=useState(false);
+  const[showTermsHistory,setShowTermsHistory]=useState(false);
   const[confirmDiscard,setConfirmDiscard]=useState(false);
   const[jobTitleManual,setJobTitleManual]=useState(Boolean(existingEmployee));
   const[locationManual,setLocationManual]=useState(Boolean(existingEmployee));
@@ -570,7 +571,6 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
           {attendanceEnabled&&(canManageUsers||existingUser)&&<section className="form-section is-vivid access-assignments-section">
             <div className="access-section-head">
               <h3 className="form-section-title"><IconTile name="key" tone="brand" appearance="vivid" size="sm"/>Acceso a FudIA</h3>
-              {hasAccess&&canManageUsers&&<Button kind="secondary" icon="plus" disabled={busy||!locations.length||!nextAvailablePair} title={!nextAvailablePair&&locations.length?"Todos los accesos disponibles ya están asignados":undefined} onClick={addAssignment}>Agregar acceso</Button>}
             </div>
             {showAccessToggle&&<label className="switch-row staff-switch-row">
               <input type="checkbox" checked={hasAccess} disabled={busy||(!hasAccess&&accessBlocked)} onChange={e=>toggleAccess(e.target.checked)}/>
@@ -598,35 +598,41 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
                   </div>}
                 </div>
               </FormDisclosure>}
-              {!locations.length&&<InlineNotice tone="warning">No administras locales activos para asignar accesos.</InlineNotice>}
-              {errors.assignments?.root?.message&&<InlineNotice tone="danger">{errors.assignments.root.message}</InlineNotice>}
-              <div className="assignment-list">
-                {assignments.fields.map((field,i)=>{
-                  const locationId=rows?.[i]?.locationId??field.locationId;
-                  const roleId=rows?.[i]?.roleId??field.roleId;
-                  const availableRoles=rolesFor(locationId);
-                  const selectedRole=availableRoles.find(r=>r.id===roleId);
-                  const roleField=register(`assignments.${i}.roleId`,{onChange:event=>handleRoleChange(i,event.target.value)});
-                  const locationField=register(`assignments.${i}.locationId`,{onChange:event=>handleLocationChange(i,event.target.value)});
-                  return <div className="assignment-item" key={field.id}>
-                    <div className={`assignment-row${removable?" is-removable":""}`}>
-                      <FormField label="Rol" error={errors.assignments?.[i]?.roleId?.message}>
-                        <Select {...roleField}>
-                          <option value="">Seleccionar</option>
-                          {availableRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
-                        </Select>
-                      </FormField>
-                      <FormField label="Local" error={errors.assignments?.[i]?.locationId?.message}>
-                        <Select {...locationField}>
-                          <option value="">Seleccionar</option>
-                          {locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
-                        </Select>
-                      </FormField>
-                      {removable&&<RowActionButton className="assignment-remove" action="remove" label="Quitar acceso" onClick={()=>assignments.remove(i)}/>}
-                    </div>
-                    {selectedRole?.description&&<p className="assignment-role-summary">{selectedRole.description}</p>}
-                  </div>;
-                })}
+              <div className="staff-subgroup">
+                <div className="staff-subgroup-head">
+                  <h4 className="staff-subgroup-title">Roles por local</h4>
+                  <Button kind="secondary" icon="plus" disabled={busy||!locations.length||!nextAvailablePair} title={!nextAvailablePair&&locations.length?"Todos los accesos disponibles ya están asignados":undefined} onClick={addAssignment}>Agregar acceso</Button>
+                </div>
+                {!locations.length&&<InlineNotice tone="warning">No administras locales activos para asignar accesos.</InlineNotice>}
+                {errors.assignments?.root?.message&&<InlineNotice tone="danger">{errors.assignments.root.message}</InlineNotice>}
+                <div className="assignment-list">
+                  {assignments.fields.map((field,i)=>{
+                    const locationId=rows?.[i]?.locationId??field.locationId;
+                    const roleId=rows?.[i]?.roleId??field.roleId;
+                    const availableRoles=rolesFor(locationId);
+                    const selectedRole=availableRoles.find(r=>r.id===roleId);
+                    const roleField=register(`assignments.${i}.roleId`,{onChange:event=>handleRoleChange(i,event.target.value)});
+                    const locationField=register(`assignments.${i}.locationId`,{onChange:event=>handleLocationChange(i,event.target.value)});
+                    return <div className="assignment-item" key={field.id}>
+                      <div className={`assignment-row${removable?" is-removable":""}`}>
+                        <FormField label="Rol" error={errors.assignments?.[i]?.roleId?.message}>
+                          <Select {...roleField}>
+                            <option value="">Seleccionar</option>
+                            {availableRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}
+                          </Select>
+                        </FormField>
+                        <FormField label="Local" error={errors.assignments?.[i]?.locationId?.message}>
+                          <Select {...locationField}>
+                            <option value="">Seleccionar</option>
+                            {locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
+                          </Select>
+                        </FormField>
+                        {removable&&<RowActionButton className="assignment-remove" action="remove" label="Quitar acceso" onClick={()=>assignments.remove(i)}/>}
+                      </div>
+                      {selectedRole?.description&&<p className="assignment-role-summary">{selectedRole.description}</p>}
+                    </div>;
+                  })}
+                </div>
               </div>
             </>}
           </section>}
@@ -667,7 +673,7 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
             </div>
           </section>}
 
-          {showEmploymentSection&&<FormSection icon="calendar" tone="teal" appearance="vivid" title="Condiciones laborales" bare>
+          {showEmploymentSection&&<FormSection icon="calendar" tone="digital" appearance="vivid" title="Condiciones laborales" bare>
             {showEmploymentToggle&&<label className="switch-row staff-switch-row">
               <input type="checkbox" checked={hasEmployment} disabled={busy} onChange={e=>toggleEmployment(e.target.checked)}/>
               <span/>
@@ -677,13 +683,13 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
             {hasEmployment&&canManageAttendance&&<>
               <div className="form-grid access-form-grid">
                 <FormField label="Identificación" error={errors.employment?.document?.message}>
-                  <Input maxLength={32} placeholder="Ej. 45891234" {...register("employment.document")}/>
+                  <Input icon="badge" maxLength={32} placeholder="Ej. 45891234" {...register("employment.document")}/>
                 </FormField>
                 <FormField label="Contacto" optional error={errors.employment?.contact?.message}>
-                  <Input maxLength={180} placeholder="Celular o correo alterno" {...register("employment.contact")}/>
+                  <Input icon="phone" maxLength={180} placeholder="Celular o correo alterno" {...register("employment.contact")}/>
                 </FormField>
                 <FormField label="Cargo laboral" help="No concede permisos de seguridad." error={errors.employment?.jobTitle?.message}>
-                  <Input maxLength={100} placeholder="Ej. Mozo, Cocinero" {...register("employment.jobTitle",{onChange:()=>setJobTitleManual(true)})}/>
+                  <Input icon="userCheck" maxLength={100} placeholder="Ej. Mozo, Cocinero" {...register("employment.jobTitle",{onChange:()=>setJobTitleManual(true)})}/>
                 </FormField>
                 <FormField label="Local principal" error={errors.employment?.locationId?.message}>
                   <Select {...register("employment.locationId",{onChange:()=>setLocationManual(true)})}>
@@ -691,33 +697,40 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
                     {allLocations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}
                   </Select>
                 </FormField>
-                <FormField label="Vigente desde" help={existingEmployee?"Se conserva el historial anterior.":undefined} error={errors.employment?.effectiveFrom?.message}>
-                  <Input type="date" min={existingEmployee?today:undefined} {...register("employment.effectiveFrom")}/>
-                </FormField>
-                <FormField label="Modalidad" error={errors.employment?.mode?.message}>
-                  <Select {...register("employment.mode")}>
-                    <option value="">Seleccionar</option>
-                    {modes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
-                  </Select>
-                </FormField>
-                <FormField label="Importe o tarifa" error={errors.employment?.rate?.message}>
-                  <MoneyInput symbol={settings.currencySymbol} {...register("employment.rate")}/>
-                </FormField>
-                <label className="switch-row staff-switch-row staff-active-toggle">
-                  <input type="checkbox" {...register("employment.active")}/>
-                  <span/>
-                  <b>Colaborador activo<small>Inactivar conserva jornadas y pagos anteriores.</small></b>
-                </label>
-                {employmentMode==="daily"&&weekdays.map(o=><FormField key={o.value} label={`Tarifa ${o.label.toLowerCase()}`} optional help="Vacío usa la tarifa diaria general." error={errors.employment?.weekdayRates?.[o.value]?.message}>
-                  <MoneyInput symbol={settings.currencySymbol} {...register(`employment.weekdayRates.${o.value}`)}/>
-                </FormField>)}
               </div>
-              {initial.previousTerms&&initial.previousTerms.length>0&&<div className="staff-terms-history">
-                <h4>Condiciones anteriores</h4>
-                <ul>
-                  {initial.previousTerms.map(t=><li key={t.effectiveFrom}><span>{t.effectiveFrom}</span><span>{t.jobTitle}</span><span>{modes.find(o=>o.value===t.mode)?.label??t.mode} · {settings.currencySymbol} {(t.rate/100).toFixed(2)}</span><span>{t.active?"Activo":"Inactivo"}</span></li>)}
+
+              <div className="staff-subgroup">
+                <h4 className="staff-subgroup-title">Remuneración y vigencia</h4>
+                <div className="form-grid access-form-grid">
+                  <FormField label="Modalidad" error={errors.employment?.mode?.message}>
+                    <Select {...register("employment.mode")}>
+                      <option value="">Seleccionar</option>
+                      {modes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+                    </Select>
+                  </FormField>
+                  <FormField label="Importe o tarifa" error={errors.employment?.rate?.message}>
+                    <MoneyInput symbol={settings.currencySymbol} {...register("employment.rate")}/>
+                  </FormField>
+                  <FormField className="span-2" label="Vigente desde" help={existingEmployee?"Al cambiar modalidad o tarifa se conserva el historial anterior.":undefined} error={errors.employment?.effectiveFrom?.message}>
+                    <Input type="date" min={existingEmployee?today:undefined} {...register("employment.effectiveFrom")}/>
+                  </FormField>
+                  {employmentMode==="daily"&&weekdays.map(o=><FormField key={o.value} label={`Tarifa ${o.label.toLowerCase()}`} optional help="Vacío usa la tarifa diaria general." error={errors.employment?.weekdayRates?.[o.value]?.message}>
+                    <MoneyInput symbol={settings.currencySymbol} {...register(`employment.weekdayRates.${o.value}`)}/>
+                  </FormField>)}
+                </div>
+              </div>
+
+              {existingEmployee&&<label className="switch-row staff-switch-row">
+                <input type="checkbox" {...register("employment.active")}/>
+                <span/>
+                <b>Colaborador activo en Asistencias<small>Inactivar conserva jornadas y pagos anteriores sin permitir nuevos turnos.</small></b>
+              </label>}
+
+              {initial.previousTerms&&initial.previousTerms.length>0&&<FormDisclosure className="staff-terms-disclosure" title="Condiciones anteriores" summary={<span className="access-summary-pill">{initial.previousTerms.length} {initial.previousTerms.length===1?"versión":"versiones"}</span>} open={showTermsHistory} onToggle={()=>setShowTermsHistory(open=>!open)}>
+                <ul className="staff-terms-list">
+                  {initial.previousTerms.map(t=><li key={t.effectiveFrom}><span><b>{t.jobTitle}</b> · desde {t.effectiveFrom}</span><span>{modes.find(o=>o.value===t.mode)?.label??t.mode} · {settings.currencySymbol} {(t.rate/100).toFixed(2)} · {t.active?"Activo":"Inactivo"}</span></li>)}
                 </ul>
-              </div>}
+              </FormDisclosure>}
             </>}
           </FormSection>}
 
