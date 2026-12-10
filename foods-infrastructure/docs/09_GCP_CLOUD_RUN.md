@@ -1,5 +1,10 @@
 # Backend y Admin Web en GCP Cloud Run
 
+Cambio autorizado para `gcp-dev`, 2026-12-10: PostgreSQL y Redis pasan a una VM
+privada con Direct VPC y CA verificada. La preparación/corte están documentados
+en [14_DATA_VM.md](14_DATA_VM.md); el modo socket siguiente se conserva para los
+entornos que continúen en Cloud SQL.
+
 ## Alcance y estado
 
 Preparación de despliegue, no evidencia de un despliegue real. Los workflows

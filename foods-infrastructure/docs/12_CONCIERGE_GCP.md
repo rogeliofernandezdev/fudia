@@ -1,5 +1,10 @@
 # Fudia Concierge en GCP: preparación y despliegue
 
+Cambio de alojamiento de Redis autorizado el 2026-12-10: misma versión 7.2,
+sesiones/cola conservadas y TLS/CA verificados en una VM privada. Cambian solo
+las referencias Redis/CA según [14_DATA_VM.md](14_DATA_VM.md); el worker continuo
+permanece hasta implementar por separado Cloud Tasks.
+
 Implementación de repositorio del 2026-10-20. **No se ha ejecutado el deploy**,
 leído secretos reales, modificado IAM ni probado proveedores desde esta tarea.
 No cambia AWS, la base restaurada ni la autenticación de usuarios de FudIA.

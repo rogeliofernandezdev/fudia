@@ -6,6 +6,11 @@ import {candidateRevision, promotionArgs, releaseLabels} from "./release-state.m
 
 const resourceName = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const secretEntry = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9_-]+):([1-9][0-9]*)$/;
+export const DATABASE_CA_PATH = "/var/run/secrets/postgres/ca.pem";
+
+export function databaseCertificateReferences(config) {
+  return config.databaseCA ? [`${DATABASE_CA_PATH}=${config.databaseCA}`] : [];
+}
 
 function required(env, name, pattern) {
   const value = env[name] ?? "";
@@ -65,8 +70,13 @@ export function configuration(target, env) {
     concurrency: integer(env, target === "backend" ? "GCP_BACKEND_CONCURRENCY" : "GCP_FRONTEND_CONCURRENCY", 40, 1, 80),
   };
   if (target === "backend") {
-    if (env.GCP_DATABASE_READY !== "true") throw new Error("Confirma primero Cloud SQL restaurado, datos verificados y backup; no se ejecutará ninguna migración.");
-    if (env.GCP_CLOUD_SQL_INSTANCE) {
+    if (env.GCP_DATABASE_READY !== "true") throw new Error("Confirma primero PostgreSQL restaurado, datos verificados y backup; no se ejecutará ninguna migración.");
+    if (env.GCP_DATABASE_NETWORK || env.GCP_DATABASE_SUBNET) {
+      if (env.GCP_CLOUD_SQL_INSTANCE || env.GCP_VPC_CONNECTOR) throw new Error("Direct VPC requiere retirar GCP_CLOUD_SQL_INSTANCE y GCP_VPC_CONNECTOR.");
+      config.databaseNetwork = required(env, "GCP_DATABASE_NETWORK", resourceName);
+      config.databaseSubnet = required(env, "GCP_DATABASE_SUBNET", resourceName);
+      config.databaseCA = secretReferences(`DATABASE_CA=${required(env, "GCP_DATABASE_CA_SECRET")}`, ["DATABASE_CA"]).get("DATABASE_CA");
+    } else if (env.GCP_CLOUD_SQL_INSTANCE) {
       if (env.GCP_VPC_CONNECTOR) throw new Error("Usa GCP_CLOUD_SQL_INSTANCE sin GCP_VPC_CONNECTOR para conectar sin VPC.");
       config.cloudSQLInstance = required(env, "GCP_CLOUD_SQL_INSTANCE",
         new RegExp(`^${project}:${region}:[a-z][a-z0-9-]{0,96}[a-z0-9]$`));
@@ -114,6 +124,11 @@ function command(binary, args, capture = false, tolerateMissing = false) {
 }
 
 export function databaseArgs(config, job = false) {
+  if (config.databaseNetwork) {
+    return ["--network", config.databaseNetwork, "--subnet", config.databaseSubnet,
+      "--vpc-egress", "private-ranges-only", "--clear-cloudsql-instances",
+      ...(!job ? ["--clear-vpc-connector"] : [])];
+  }
   if (config.cloudSQLInstance) {
     const args = ["--set-cloudsql-instances", config.cloudSQLInstance];
     // jobs deploy does not support --clear-vpc-connector; clear it via jobs update.
@@ -126,7 +141,7 @@ export function databaseArgs(config, job = false) {
 export function migrationArgs(config, digest) {
   return ["run", "jobs", "deploy", config.job, "--image", digest, "--command", "/app/foods-migrate",
     "--service-account", config.migrationIdentity, ...databaseArgs(config, true),
-    "--set-secrets", `DATABASE_URL=${config.migrationSecret}`,
+    "--set-secrets", [`DATABASE_URL=${config.migrationSecret}`, ...databaseCertificateReferences(config)].join(","),
     "--set-env-vars", "DATABASE_MAX_CONNS=2", "--tasks", "1", "--parallelism", "1",
     "--max-retries", "0", "--task-timeout", "120s", "--cpu", "1", "--memory", "512Mi"];
 }
@@ -150,7 +165,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
     "--update-labels", releaseLabels(config.sha, config.target),
     "--startup-probe", `httpGet.path=${config.target === "backend" ? "/health" : "/login"},httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24`];
   if (exists) args.push("--no-traffic");
-  const references = [...config.secrets].map(([key, ref]) => `${key}=${ref}`).join(",");
+  const references = [...[...config.secrets].map(([key, ref]) => `${key}=${ref}`), ...databaseCertificateReferences(config)].join(",");
   args.push(references ? "--set-secrets" : "--clear-secrets");
   if (references) args.push(references);
   if (config.target === "backend") {
@@ -194,6 +209,7 @@ export {smoke};
 export function verifySecretReferences(config, cloud) {
   const references = [...config.secrets.values()];
   if (config.migrationSecret) references.push(config.migrationSecret);
+  if (config.databaseCA) references.push(config.databaseCA);
   for (const reference of references) {
     const [name, version] = reference.split(":");
     const metadata = cloud(["secrets", "versions", "describe", version, "--secret", name, "--format=json"], true, true);

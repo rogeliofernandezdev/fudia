@@ -3,6 +3,10 @@
 Infraestructura como código. Antes de implementar, leer AGENTS.md y todos los
 documentos de docs/.
 
+Decisión de desarrollo del 2026-12-10: PostgreSQL y Redis compartirán una VM
+`e2-small` de 2 GiB, con datos conservados y TLS privado. Runbook y estado de la
+migración: [PostgreSQL y Redis en VM](docs/14_DATA_VM.md).
+
 ## Despliegue GCP sin retirar AWS
 
 Workflow `foods-gcp` por push a `feature/change-layout`: processor → API → frontend/Concierge
@@ -12,12 +16,13 @@ se evalúan desde la base propia de cada componente. Pruebas → deploy en cada
 etapa; un fallo no hace olvidar los componentes bloqueados.
 Reutiliza los cuatro workflows
 GCP, que conservan ejecución manual. OIDC/WIF, Artifact
-Registry, Job de migración, Cloud SQL por socket administrado (sin VPC en el MVP), fotos persistentes y secretos
+Registry, Job de migración, PostgreSQL privado en VM para `gcp-dev`, fotos persistentes y secretos
 de runtime en Secret Manager. Preparación y checklist:
 [GCP Cloud Run](docs/09_GCP_CLOUD_RUN.md).
 
-Configuración concreta del MVP sin VPC, nueva versión de DATABASE_URL y orden
-processor → API → frontend: [checklist gcp-dev](docs/11_GCP_DEV_CHECKLIST.md).
+Configuración histórica del MVP y orden processor → API → frontend:
+[checklist gcp-dev](docs/11_GCP_DEV_CHECKLIST.md). La configuración vigente de
+base de datos, Redis y Direct VPC está en [datos en VM](docs/14_DATA_VM.md).
 
 Fotografías: [carga directa y procesador](docs/10_PRODUCT_IMAGES.md), proyecto
 `../fudia-image-processor` y workflow `foods-image-processor-gcp.yml` independiente.

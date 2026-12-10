@@ -1,7 +1,7 @@
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
-import {buildImage,configuration,databaseArgs,runMigrations,secretReferences} from "./deploy.mjs";
+import {buildImage,configuration,databaseArgs,databaseCertificateReferences,runMigrations,secretReferences} from "./deploy.mjs";
 import {candidateRevision,promotionArgs,releaseLabels} from "./release-state.mjs";
 
 function required(env,name,pattern){const value=env[name]??"";if(!pattern.test(value))throw new Error(`Configura ${name}.`);return value}
@@ -36,7 +36,7 @@ export function processorArgs(config,digest,exists=false){return ["run","deploy"
  "--tag","candidate","--update-labels",releaseLabels(config.sha,"processor"),...(exists?["--no-traffic"]:[]),
  "--execution-environment","gen2","--port","8080","--cpu","1","--memory","1Gi","--concurrency","1","--max-instances","3","--min-instances","0","--timeout","150s",
  "--ingress","all","--invoker-iam-check","--no-allow-unauthenticated",...databaseArgs(config),
- "--set-secrets",`DATABASE_URL=${config.databaseSecret}`,"--set-env-vars",`DATABASE_MAX_CONNS=2,PRODUCT_IMAGES_BUCKET=${config.bucket}`,
+ "--set-secrets",[`DATABASE_URL=${config.databaseSecret}`,...databaseCertificateReferences(config)].join(","),"--set-env-vars",`DATABASE_MAX_CONNS=2,PRODUCT_IMAGES_BUCKET=${config.bucket}`,
  "--startup-probe","httpGet.path=/health,httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24"]}
 export async function deployProcessor(config,env,command=run){
  const cloud=(args,capture=false,missing=false)=>command("gcloud",[...args,"--project",config.project,"--region",config.region,"--quiet"],capture,missing);

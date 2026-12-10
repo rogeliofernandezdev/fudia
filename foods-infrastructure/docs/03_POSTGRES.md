@@ -1,5 +1,10 @@
 # PostgreSQL
 
+Actualización de `gcp-dev` autorizada el 2026-12-10: migrar PostgreSQL y Redis a
+una VM de 2 GiB, con TLS verificado, backups y restauración ensayada. La guía
+[14_DATA_VM.md](14_DATA_VM.md) prevalece para ese entorno; lo siguiente describe
+Cloud SQL y los entornos que lo conservan.
+
 Servicio administrado con cifrado, backups, restauración probada, pool y métricas.
 Credenciales solo mediante gestor de secretos. En el MVP GCP se permite el endpoint
 público de Cloud SQL: Cloud Run conecta por socket del Auth Proxy administrado,

@@ -1,5 +1,10 @@
 # gcp-dev: checklist para ejecutar los pipelines
 
+Para el cambio a PostgreSQL/Redis en VM autorizado el 2026-12-10, aplicar
+[14_DATA_VM.md](14_DATA_VM.md), incluidos nuevos secretos, Direct VPC y retiro
+de `GCP_CLOUD_SQL_INSTANCE`. Este documento conserva la configuración anterior
+para referencia y recuperación; no volver a ella sin reconciliar escrituras.
+
 Configuración acordada con el operador el 2026-10-13. No es evidencia de un
 despliegue ni de una auditoría remota de IAM. AWS no cambia. Actualización:
 `foods-gcp` coordina el deploy por push a `feature/change-layout`, solo en

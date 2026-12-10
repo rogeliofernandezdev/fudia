@@ -26,6 +26,9 @@ foods-admin-web/public/pdfjs/
 # Temporary credentials created by google-github-actions/auth (OIDC).
 gha-creds-*.json
 
+# Python compilation artifacts, including VM maintenance helpers.
+**/__pycache__/
+
 # Salidas de compilación de Android (Gradle) y APK/AAB generados: se compilan, no se versionan.
 fudia-pay/.gradle/
 fudia-pay/build/

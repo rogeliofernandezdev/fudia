@@ -21,6 +21,40 @@ const env = {
 
 const socketEnv = {...env, GCP_VPC_CONNECTOR: "", GCP_CLOUD_SQL_INSTANCE: "foods-example:southamerica-west1:foods-postgres"};
 
+const directEnv = {...env, GCP_VPC_CONNECTOR: "", GCP_DATABASE_NETWORK: "foods-dev",
+  GCP_DATABASE_SUBNET: "foods-run-dev", GCP_DATABASE_CA_SECRET: "postgres-ca:1"};
+
+test("VM mode reaches only private ranges, removes the old SQL socket and mounts a versioned CA", () => {
+  const config = configuration("backend", directEnv);
+  for (const args of [serviceArgs(config, "digest", true), migrationArgs(config, "digest")]) {
+    assert.equal(args[args.indexOf("--network") + 1], directEnv.GCP_DATABASE_NETWORK);
+    assert.equal(args[args.indexOf("--subnet") + 1], directEnv.GCP_DATABASE_SUBNET);
+    assert.equal(args[args.indexOf("--vpc-egress") + 1], "private-ranges-only");
+    assert.ok(args.includes("--clear-cloudsql-instances"));
+    assert.ok(!args.includes("--set-cloudsql-instances"));
+    assert.ok(!args.includes("--vpc-connector"));
+    assert.match(args[args.indexOf("--set-secrets") + 1], /\/var\/run\/secrets\/postgres\/ca.pem=postgres-ca:1/);
+  }
+  assert.ok(!migrationArgs(config, "digest").includes("--clear-vpc-connector"));
+  for (const input of [
+    {...directEnv, GCP_CLOUD_SQL_INSTANCE: socketEnv.GCP_CLOUD_SQL_INSTANCE},
+    {...directEnv, GCP_VPC_CONNECTOR: env.GCP_VPC_CONNECTOR},
+    {...directEnv, GCP_DATABASE_NETWORK: ""}, {...directEnv, GCP_DATABASE_SUBNET: ""},
+    {...directEnv, GCP_DATABASE_CA_SECRET: "postgres-ca:latest"},
+    {...directEnv, GCP_DATABASE_CA_SECRET: ""},
+  ]) assert.throws(() => configuration("backend", input));
+});
+
+test("VM CA metadata is verified before deployment without reading secret payloads", () => {
+  const calls = [];
+  verifySecretReferences(configuration("backend", directEnv), args => {
+    calls.push(args);
+    return JSON.stringify({state: "ENABLED"});
+  });
+  assert.ok(calls.some(args => args.includes("postgres-ca")));
+  assert.ok(calls.every(args => args.slice(0, 3).join(" ") === "secrets versions describe"));
+});
+
 test("Cloud SQL socket mode requires no VPC and rejects ambiguous or foreign instances", () => {
   assert.equal(configuration("backend", socketEnv).cloudSQLInstance, socketEnv.GCP_CLOUD_SQL_INSTANCE);
   for (const instance of ["foods-postgres", "other-project:southamerica-west1:db", "foods-example:us-central1:db", "foods-example:southamerica-west1:db,evil", "foods-example:southamerica-west1:db;echo"]) {

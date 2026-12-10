@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?Resolve and build the PostgreSQL image first}
+    container_name: fudia-postgres
+    user: "999:999"
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1100m
+    pids_limit: 256
+    shm_size: 128m
+    environment:
+      PGDATA: /var/lib/postgresql/18/docker
+      POSTGRES_PASSWORD_FILE: /run/fudia-data/postgres-password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
+    volumes:
+      - /srv/fudia-data/postgres:/var/lib/postgresql
+      - /run/fudia-data:/run/fudia-data:ro
+      - /opt/fudia-data:/opt/fudia-data:ro
+    tmpfs:
+      - /tmp:uid=999,gid=999,mode=1777
+      - /var/run/postgresql:uid=999,gid=999,mode=3775
+    command: [postgres, -c, config_file=/run/fudia-data/postgresql.conf]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d postgres]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+  redis:
+    image: ${REDIS_IMAGE:?Resolve the official Redis image first}
+    container_name: fudia-redis
+    user: "999:999"
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    pids_limit: 128
+    volumes:
+      - /srv/fudia-data/redis:/data
+      - /run/fudia-data:/run/fudia-data:ro
+    tmpfs: [/tmp]
+    command: [redis-server, /run/fudia-data/redis.conf]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}

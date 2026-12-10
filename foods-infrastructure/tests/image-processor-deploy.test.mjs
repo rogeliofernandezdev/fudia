@@ -4,6 +4,13 @@ import {readFileSync} from "node:fs";
 import {processorConfiguration,processorArgs,deployProcessor} from "../gcp/image-processor-deploy.mjs";
 const env={GCP_DATABASE_READY:"true",GCP_PROJECT_ID:"foods-example",GCP_REGION:"southamerica-west1",GCP_ARTIFACT_REPOSITORY:"foods",GCP_WORKLOAD_IDENTITY_PROVIDER:"projects/123/locations/global/workloadIdentityPools/github/providers/github",GCP_DEPLOY_SERVICE_ACCOUNT:"deploy@foods-example.iam.gserviceaccount.com",GCP_BACKEND_SERVICE:"foods-api",GCP_BACKEND_SERVICE_ACCOUNT:"foods-api@foods-example.iam.gserviceaccount.com",GCP_MIGRATION_SERVICE_ACCOUNT:"foods-migrate@foods-example.iam.gserviceaccount.com",GCP_MIGRATION_JOB:"foods-migrate",GCP_MIGRATION_DATABASE_SECRET:"migration-db:1",GCP_BACKEND_SECRETS:"DATABASE_URL=runtime-db:1",GCP_VPC_CONNECTOR:"foods-connector",GCP_UPLOADS_BUCKET:"foods-images",GCP_IMAGE_PROCESSOR_SERVICE:"fudia-image-processor",GCP_IMAGE_PROCESSOR_SERVICE_ACCOUNT:"image-processor@foods-example.iam.gserviceaccount.com",GCP_EVENTARC_SERVICE_ACCOUNT:"image-events@foods-example.iam.gserviceaccount.com",GCP_IMAGE_PROCESSOR_DATABASE_SECRET:"processor-db:1",GCP_IMAGE_TRIGGER:"product-images",GITHUB_SHA:"a".repeat(40),GITHUB_RUN_ID:"1",GITHUB_RUN_ATTEMPT:"1"};
 const processorState=()=>JSON.stringify({status:{latestReadyRevisionName:"processor-002",traffic:[{tag:"candidate",revisionName:"processor-002"}]}});
+test("processor reaches the VM over Direct VPC with its own DB secret and the verified CA",()=>{
+ const config=processorConfiguration({...env,GCP_VPC_CONNECTOR:"",GCP_DATABASE_NETWORK:"foods-dev",GCP_DATABASE_SUBNET:"foods-run-dev",GCP_DATABASE_CA_SECRET:"postgres-ca:1"});
+ const args=processorArgs(config,"digest");
+ assert.ok(args.includes("--clear-cloudsql-instances"));
+ assert.equal(args[args.indexOf("--network")+1],"foods-dev");
+ assert.equal(args[args.indexOf("--set-secrets")+1],"DATABASE_URL=processor-db:1,/var/run/secrets/postgres/ca.pem=postgres-ca:1");
+});
 test("processor is private, isolated, bounded and uses its own runtime identity",()=>{
  const config=processorConfiguration(env),args=processorArgs(config,"image@sha256:digest");
  for(const flag of ["--invoker-iam-check","--no-allow-unauthenticated",env.GCP_IMAGE_PROCESSOR_SERVICE_ACCOUNT,"DATABASE_MAX_CONNS=2,PRODUCT_IMAGES_BUCKET=foods-images"])assert.ok(args.includes(flag));
