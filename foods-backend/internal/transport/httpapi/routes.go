@@ -367,6 +367,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/admin/service-destinations", a.auth(a.requirePermission("menu.read", http.HandlerFunc(a.listServiceDestinations))))
 	m.Handle("POST /v1/admin/orders/{id}/items", a.auth(a.requirePermission("orders.manage", http.HandlerFunc(a.appendOrderItems))))
 	m.Handle("POST /v1/admin/orders/{id}/bill/close", a.auth(a.requirePermission("orders.manage", http.HandlerFunc(a.closeOrderBill))))
+	m.Handle("PATCH /v1/admin/orders/{id}/table", a.auth(a.requirePermission("orders.manage", http.HandlerFunc(a.transferOrderTable))))
 	m.Handle("PATCH /v1/admin/orders/{id}/service-items/{itemId}/deliver", a.auth(a.requirePermission("orders.manage", http.HandlerFunc(a.deliverOrderServiceItem))))
 	m.Handle("POST /v1/admin/orders", a.auth(a.requirePermission("orders.manage", http.HandlerFunc(a.createOrder))))
 	m.Handle("POST /v1/admin/delivery-quote", a.auth(a.requirePermission("orders.manage", http.HandlerFunc(a.quoteAdminDelivery))))

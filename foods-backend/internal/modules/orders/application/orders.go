@@ -163,6 +163,10 @@ type OrderRepository interface {
 	KitchenRoundCounts(ctx context.Context, s scope, orderID string) (int, int, int, error)
 	SyncHistoricalKitchenStatus(ctx context.Context, s scope, orderID string, next string) (int64, error)
 	LockServiceOrder(context.Context, scope, string) (domain.Order, error)
+	OrderTableID(ctx context.Context, s scope, id string) (string, error)
+	LockTransferTables(ctx context.Context, s scope, fromTableID, toTableID string) (fromName, toName, toServiceType string, err error)
+	TableOccupiedByOther(ctx context.Context, s scope, tableID, excludeOrderID string) (bool, error)
+	TransferOrderTable(ctx context.Context, s scope, orderID, fromTableID, toTableID, fromName, toName string) error
 	CreateKitchenRound(context.Context, scope, string, string, string) (string, int, error)
 	AssignOrphanItems(context.Context, scope, string, string) (int64, error)
 	UndeliveredItems(context.Context, scope, string) (bool, error)

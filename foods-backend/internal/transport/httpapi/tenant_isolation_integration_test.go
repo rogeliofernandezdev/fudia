@@ -160,6 +160,7 @@ var isolationRoutes = map[string]string{
 	"POST /v1/admin/reservations/{id}/deposit/refund":                                "reservation",
 	"POST /v1/admin/orders/{id}/items":                                               "order",
 	"POST /v1/admin/orders/{id}/bill/close":                                          "order",
+	"PATCH /v1/admin/orders/{id}/table":                                              "order",
 	"PATCH /v1/admin/orders/{id}/service-items/{itemId}/deliver":                     "order",
 	"GET /v1/admin/orders/{id}":                                                      "order",
 	"PATCH /v1/admin/kitchen/tickets/{id}/status":                                    "order",

@@ -13,6 +13,9 @@ func (a *API) listServiceDestinations(w http.ResponseWriter, r *http.Request) {
 func (a *API) closeOrderBill(w http.ResponseWriter, r *http.Request) {
 	a.handlers.Orders.CloseOrderBill(w, r)
 }
+func (a *API) transferOrderTable(w http.ResponseWriter, r *http.Request) {
+	a.handlers.Orders.TransferOrderTable(w, r)
+}
 func (a *API) deliverOrderServiceItem(w http.ResponseWriter, r *http.Request) {
 	a.handlers.Orders.DeliverOrderServiceItem(w, r)
 }

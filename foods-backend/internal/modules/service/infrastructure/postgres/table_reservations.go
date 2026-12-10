@@ -47,3 +47,57 @@ func (r *Reservations) CompleteTable(ctx context.Context, s scope, orderID strin
 	}
 	return id, err
 }
+
+// TransferTable runs under the deterministic dual-table lock held by Orders.
+// It rejects transfers onto a table currently held by a reservation and moves
+// any seated reservation linked to the order onto the destination table.
+func (r *Reservations) TransferTable(ctx context.Context, s scope, fromTableID, toTableID, orderID string) (string, string, error) {
+	var blockingCustomer string
+	err := r.db(ctx).QueryRow(ctx, `SELECT customer_name FROM reservations
+ WHERE organization_id=$1 AND location_id=$2 AND table_id=$3
+ AND (status='seated' OR (status IN ('pending','confirmed') AND starts_at<=now()
+   AND starts_at+make_interval(mins=>duration_minutes)>now()
+   AND starts_at+make_interval(mins=>tolerance_minutes)>now()))
+ ORDER BY CASE WHEN status='seated' THEN 0 ELSE 1 END,starts_at,id LIMIT 1 FOR UPDATE`, s.OrganizationID, s.LocationID, toTableID).Scan(&blockingCustomer)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", "", err
+	}
+	if blockingCustomer != "" {
+		return "", blockingCustomer, nil
+	}
+
+	var seatedID string
+	err = r.db(ctx).QueryRow(ctx, `SELECT id::text FROM reservations
+ WHERE organization_id=$1 AND location_id=$2 AND table_id=$3 AND status='seated'
+ AND (order_id=$4::uuid OR order_id IS NULL)
+ ORDER BY CASE WHEN order_id=$4::uuid THEN 0 ELSE 1 END,starts_at,id LIMIT 1 FOR UPDATE`, s.OrganizationID, s.LocationID, fromTableID, orderID).Scan(&seatedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+
+	var overlapCustomer string
+	err = r.db(ctx).QueryRow(ctx, `SELECT other.customer_name FROM reservations r
+ JOIN reservations other ON other.organization_id=r.organization_id AND other.location_id=r.location_id
+  AND other.table_id=$3 AND other.id<>r.id AND other.status IN ('pending','confirmed','seated')
+  AND other.starts_at<r.starts_at+make_interval(mins=>r.duration_minutes)
+  AND other.starts_at+make_interval(mins=>other.duration_minutes)>r.starts_at
+ WHERE r.id=$1 AND r.organization_id=$2 AND r.location_id=$4
+ ORDER BY other.starts_at,other.id LIMIT 1`, seatedID, s.OrganizationID, toTableID, s.LocationID).Scan(&overlapCustomer)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", "", err
+	}
+	if overlapCustomer != "" {
+		return "", overlapCustomer, nil
+	}
+
+	_, err = r.db(ctx).Exec(ctx, `UPDATE reservations
+ SET table_id=$3,order_id=COALESCE(order_id,$4::uuid),updated_at=now()
+ WHERE id=$1 AND organization_id=$2 AND location_id=$5`, seatedID, s.OrganizationID, toTableID, orderID, s.LocationID)
+	if err != nil {
+		return "", "", err
+	}
+	return seatedID, "", nil
+}

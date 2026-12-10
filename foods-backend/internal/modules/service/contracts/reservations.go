@@ -11,4 +11,5 @@ import (
 type TableReservations interface {
 	ClaimTable(context.Context, requestscope.Scope, string, string) error
 	CompleteTable(context.Context, requestscope.Scope, string) error
+	TransferTable(context.Context, requestscope.Scope, string, string, string) error
 }

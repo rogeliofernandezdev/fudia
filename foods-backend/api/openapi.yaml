@@ -3121,6 +3121,16 @@ paths:
       description: "orders.manage y mozo asignado. Exige estado Entregado y todos los productos de todas las rondas entregados; pendientes devuelven 409 products_not_delivered. Marca Por cobrar sin liberar mesa. Desde el cierre no admite más consumo ni reapertura."
       security: [{ sessionCookie: [] }]
       responses: { "200": { description: Cuenta actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: Cuenta no encontrada }, "409": { description: Cuenta o producto no disponible para esta acción } }
+  /v1/admin/orders/{id}/table:
+    parameters: [{ $ref: "#/components/parameters/EntityId" }]
+    patch:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      operationId: transferOrderTable
+      summary: Cambiar una cuenta abierta hacia otra mesa libre
+      description: "orders.manage y mozo asignado. Mueve una cuenta abierta en mesa (Salón o QR en mesa) antes de cerrar la cuenta (billClosedAt nulo) hacia otra mesa tradicional activa, libre y sin reserva vigente. Mueve también una reserva en estado seated asociada al pedido y actualiza cocina y avisos."
+      security: [{ sessionCookie: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [tableId], properties: { tableId: { type: string, format: uuid } } } } } }
+      responses: { "200": { description: Cuenta trasladada a la nueva mesa, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { description: Mesa inválida o igual a la actual }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: Pedido o mesa destino no encontrada }, "409": { description: Cuenta cerrada, mesa ocupada, reservada o mostrador } }
   /v1/admin/orders/{id}/service-items/{itemId}/deliver:
     parameters:
       - { $ref: "#/components/parameters/EntityId" }

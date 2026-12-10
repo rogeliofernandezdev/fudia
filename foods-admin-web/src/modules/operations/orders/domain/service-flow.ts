@@ -29,6 +29,13 @@ function allProductsDelivered(order:Pick<TableAccount,"status"|"serviceItems">){
 export function canCloseAccount(order:TableAccount){
  return tableAccount(order)&&!order.completedAt&&!order.billClosedAt&&allProductsDelivered(order);
 }
+/**
+ * Cambio de mesa: permitido mientras la cuenta en mesa siga abierta antes de
+ * cerrar la cuenta (`billClosedAt`). Al cerrar la cuenta solo resta cobrar.
+ */
+export function canTransferOrderTable(order:Pick<TableAccount,"channel"|"tableId"|"tableName"|"status"|"completedAt"|"billClosedAt">){
+ return tableAccount(order)&&Boolean(order.tableId)&&!order.completedAt&&!order.billClosedAt&&order.status!=="cancelado";
+}
 export function canChargeAccount(order:Pick<TableAccount,"channel"|"status"|"billClosedAt"|"completedAt"|"serviceItems"|"tableId"|"tableName">&{origin?:string}){
  // Venta por mostrador: preparación y pago son independientes; se cobra mientras no esté cancelada ni finalizada.
  if(order.origin==="counter")return !order.completedAt&&order.status!=="cancelado";

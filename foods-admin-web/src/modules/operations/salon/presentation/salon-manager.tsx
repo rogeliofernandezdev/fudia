@@ -23,8 +23,9 @@ import {useSession} from "@/providers/session-context";
 import {useMoney} from "@/providers";
 
 import {canManageOrderService} from "../../orders/domain/order-actions";
-import {addOrderConsumption} from "../../orders/infrastructure/service-api";
+import {addOrderConsumption,transferOrderTable} from "../../orders/infrastructure/service-api";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "../../orders/presentation/order-detail-dialog";
+import {TransferTableDialog} from "../../orders/presentation/transfer-table-dialog";
 import {useOrderDeepLink} from "../../orders/presentation/use-order-deep-link";
 import {isEditableOrder,statusMeta} from "../../orders/presentation/order-meta";
 
@@ -82,6 +83,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const[draft,setDraft]=useState<Draft|null>(null);
   const[editingOrderId,setEditingOrderId]=useState<string|null>(null);
   const[cancelTarget,setCancelTarget]=useState<Order|null>(null);
+  const[transferTarget,setTransferTarget]=useState<Order|null>(null);
+  const[transferKey,setTransferKey]=useState("");
   const[zone,setZone]=useState("");
   const[additionKey,setAdditionKey]=useState<string|null>(null);
   // Clave del intento de alta de comanda: nace al abrir la mesa y sobrevive a los reintentos del mismo intento.
@@ -163,6 +166,20 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     onSuccess:(_,o)=>{intents.settle(`status:${o.id}:cancelado`);setCancelTarget(null);invalidate();setDetailId(null);notify({tone:"success",title:"Pedido cancelado",message:"La mesa quedó libre."})},
     onError:e=>notify({tone:"danger",title:"No se pudo cancelar el pedido",message:e.message}),
   });
+  const transfer=useMutation({
+    mutationFn:({orderId,tableId,key}:{orderId:string;tableId:string;key:string})=>transferOrderTable(orderId,tableId,key),
+    onSuccess:moved=>{
+      setTransferTarget(null);
+      setTransferKey("");
+      qc.setQueryData(["order",moved.id],moved);
+      void invalidate();
+      notify({tone:"success",title:"Mesa cambiada",message:`La cuenta ahora está en ${moved.tableName||"la nueva mesa"}.`});
+    },
+    onError:e=>{
+      void qc.invalidateQueries({queryKey:["salon-floor"]});
+      notify({tone:"danger",title:"No se pudo cambiar de mesa",message:e.message});
+    },
+  });
 
   // El API agrupa por zona; sin encabezados de zona eso parece desordenado. Orden natural por número de mesa (01, 02… 10).
   const tables=[...floor.data?.items??[]].sort((a,b)=>tableOrder.compare(a.name,b.name));
@@ -187,6 +204,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     setDraft(draftFromOrder(o));
     setDetailId(null);
   };
+  const openTransfer=(o:Order)=>{setTransferKey(newOperationKey());setTransferTarget(o)};
 
   const zoneTabs=[{value:"",label:"Todas"},...zones.map(z=>({value:z,label:z}))];
   const loading=detail.isLoading;
@@ -327,12 +345,23 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                 close={closeDetail}
                 advance={st=>advance.mutate({id:detailId,status:st})}
                 edit={editOrder}
+                transfer={openTransfer}
                 add={addProducts}
                 cancel={o=>setCancelTarget(o)}
               />
             )}
           </Dialog>
         </div>
+      )}
+
+      {transferTarget&&(
+        <TransferTableDialog
+          order={transferTarget}
+          tables={tables}
+          busy={transfer.isPending}
+          onClose={()=>{if(!transfer.isPending){setTransferTarget(null);setTransferKey("")}}}
+          onConfirm={tableId=>transfer.mutate({orderId:transferTarget.id,tableId,key:transferKey||newOperationKey()})}
+        />
       )}
 
       <ConfirmDialog

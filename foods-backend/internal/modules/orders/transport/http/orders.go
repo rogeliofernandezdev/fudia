@@ -43,6 +43,15 @@ func (h *Handler) CloseOrderBill(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.CloseBill(r.Context(), scopeFor(r), r.PathValue("id"))
 	respond(w, 200, out, err)
 }
+func (h *Handler) TransferOrderTable(w http.ResponseWriter, r *http.Request) {
+	var in application.TransferTableInput
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_table", "Selecciona la mesa destino.")
+		return
+	}
+	out, err := h.service.TransferTable(r.Context(), scopeFor(r), r.PathValue("id"), in)
+	respond(w, 200, out, err)
+}
 func (h *Handler) DeliverOrderServiceItem(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.DeliverItem(r.Context(), scopeFor(r), r.PathValue("id"), r.PathValue("itemId"))
 	respond(w, 200, out, err)

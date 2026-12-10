@@ -8,7 +8,7 @@ import {useMoney,useSession} from "@/providers";
 import {OrderDispatchBlock} from "@/modules/delivery";
 import {pageRoutes} from "@/shared/routing/page-routes";
 import {awaitingDispatchPayment,canCancelOrder,canManageOrderService,nextOrderAction} from "../domain/order-actions";
-import {canChargeAccount,canCollectOrder} from "../domain/service-flow";
+import {canChargeAccount,canCollectOrder,canTransferOrderTable} from "../domain/service-flow";
 import {deliveryPoint} from "../domain/delivery-point";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import type {Order,OrderItem,OrderItemSelection} from "../domain/types";
@@ -49,9 +49,10 @@ type ContentProps<T extends Order>={
   add:(order:T)=>void;
   cancel:(order:T)=>void;
   edit?:(order:T)=>void;
+  transfer?:(order:T)=>void;
 };
 
-export function OrderDetailContent<T extends Order>({variant,order,error,retrying=false,canManage:hasPermission,busy,close,retry,advance,add,cancel,edit}:ContentProps<T>){
+export function OrderDetailContent<T extends Order>({variant,order,error,retrying=false,canManage:hasPermission,busy,close,retry,advance,add,cancel,edit,transfer}:ContentProps<T>){
   const{location,user,can,cashCollection}=useSession();
   const money=useMoney();
   const[tab,setTab]=useState<"products"|"tracking">("products");
@@ -69,6 +70,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
   const breakdown=hasDelivery||(pending&&hasPayments);
   const canCharge=Boolean(order&&canCollectOrder(order,user,can("cash.manage"),cashCollection)&&canChargeAccount(order)&&remaining>0.00001);
   const canCancel=Boolean(order&&canCancelOrder(order));
+  const canTransfer=Boolean(transfer&&order&&canTransferOrderTable(order));
   const editable=Boolean(edit&&order&&isEditableOrder(order)&&(!(order.serviceItems?.length)||order.status==="nuevo"));
   const actionIcon=action?.status==="entregado"?"availability":action?.status==="confirmado"?"chefHat":action?.icon;
   const items=order?.items??[];
@@ -157,9 +159,10 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
         {(order.status==="nuevo"||order.status==="confirmado")&&hasPayments&&<p className="order-detail-notice" role="note"><Icon name="info" size={18}/><span>Devuelve los pagos en POS antes de cancelar.</span></p>}
         <div className="order-detail-buttons modal-action-layout" role="group" aria-label={table?"Acciones de la mesa":"Acciones del pedido"}>
           <OrderAccountActions order={order} onAdd={()=>add(order)} busy={busy}/>
-          {canManage&&(editable||canCancel||(action&&canCharge))&&<div className="order-detail-secondary-actions modal-action-subgroup">
+          {canManage&&(editable||canTransfer||canCancel||(action&&canCharge))&&<div className="order-detail-secondary-actions modal-action-subgroup">
             {action&&canCharge&&<Button icon={actionIcon} kind="secondary" className="order-detail-outline" disabled={busy} aria-busy={busy} onClick={()=>advance(action.status)}>{action.label}</Button>}
             {editable&&edit&&<Button icon="edit" kind="secondary" className="order-detail-outline" disabled={busy} onClick={()=>edit(order)}>Editar comanda</Button>}
+            {canTransfer&&transfer&&<Button icon="transfer" kind="secondary" className="order-detail-outline" disabled={busy} onClick={()=>transfer(order)}>Cambiar mesa</Button>}
             {canCancel&&<Button action="cancel-record" className="order-detail-cancel" aria-label="Cancelar pedido" disabled={busy} onClick={()=>cancel(order)}>Cancelar</Button>}
           </div>}
           {canCharge?<Link href={`${pageRoutes.pos}?orderId=${order.id}`} className="button primary order-detail-pay modal-action-main" aria-disabled={busy} aria-busy={busy} tabIndex={busy?-1:undefined} onClick={event=>{if(busy)event.preventDefault();}}><Icon name="payment" size={18}/><span>Cobrar saldo</span></Link>

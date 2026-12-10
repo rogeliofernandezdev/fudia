@@ -20,8 +20,9 @@ import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {useSession} from "@/providers/session-context";
 import {ComandaView} from "./comanda-view";
 import type {Draft} from "../../salon/domain/types";
-import {addOrderConsumption} from "../infrastructure/service-api";
+import {addOrderConsumption,transferOrderTable} from "../infrastructure/service-api";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "./order-detail-dialog";
+import {TransferTableDialog} from "./transfer-table-dialog";
 import {useCreateDeepLink,useOrderDeepLink} from "./use-order-deep-link";
 import {channelIcons,channelTone,orderStatus,originLabel,registeredAt,serviceChannel} from "./order-meta";
 import {OrderChannel} from "./order-channel";
@@ -32,7 +33,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const router=useRouter();const pathname=usePathname();const params=useSearchParams();const attention=params.get("attention")==="true";
  const qc=useQueryClient();const{notify}=useFeedback();const settings=useSettings();const money=useMoney();const{can,location}=useSession();const canManage=can("orders.manage");
  const[q,setQ]=useState("");const debouncedQ=useDebouncedValue(q);const[channel,setChannel]=useState("");const[status,setStatus]=useState("");const[page,setPage]=useState(1);const[size,setSize]=useState(10);
- const[detailId,setDetailId]=useState<string|null>(null);const[cancelTarget,setCancelTarget]=useState<Order|null>(null);
+ const[detailId,setDetailId]=useState<string|null>(null);const[cancelTarget,setCancelTarget]=useState<Order|null>(null);const[transferTarget,setTransferTarget]=useState<Order|null>(null);const[transferKey,setTransferKey]=useState("");
  useOrderDeepLink(initialOrderId,setDetailId,attention?"?attention=true":"");
  const[creating,setCreating]=useState(false);
  // Clave del intento de alta: nace al abrir el formulario y sobrevive a los reintentos del mismo intento.
@@ -41,12 +42,14 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const list=useQuery({queryKey:["orders",debouncedQ,channel,status,page,size,attention],queryFn:context=>listOrders({q:debouncedQ,channel,status,page,pageSize:size,attention},context?.signal),placeholderData:keepPreviousData,meta:{live:["orders","kitchen","payments","delivery","catalog"],poll:10_000,liveThrottle:attention?5_000:undefined}});
  useCreateDeepLink(initialCreate,canManage&&Boolean(list.data?.channelOptions.length),()=>{setCreateKey(newOperationKey());setCreating(true)},attention?"?attention=true":"");
  const detail=useQuery({queryKey:["order",detailId],queryFn:()=>getOrder(detailId!),enabled:Boolean(detailId),meta:{live:["orders","kitchen","payments","delivery"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000}});
- const invalidate=()=>Promise.all(["orders","order","salon-floor","pos-orders","pos-order","dashboard","kitchen-tickets","order-catalog","order-combo","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]})));
+ const invalidate=()=>Promise.all(["orders","order","salon-floor","reservations","pos-orders","pos-order","dashboard","kitchen-tickets","order-catalog","order-combo","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]})));
  const create=useMutation({mutationFn:({draft,key}:{draft:ManualOrderDraft;key:string})=>createManualOrder(draft,key),onSuccess:order=>{setCreating(false);setCreateKey("");setChannel(order.channel);setStatus("");setQ("");setPage(1);invalidate();notify({tone:"success",title:"Pedido registrado",message:"El pedido fue enviado a Cocina. Puedes seguir su avance en Pedidos y registrar el cobro en Cobros."})},onError:error=>{void qc.invalidateQueries({queryKey:["order-catalog"]});void qc.invalidateQueries({queryKey:["order-combo"]});notify({tone:"danger",title:"No se pudo registrar el pedido",message:error.message})}});
  const intents=useIntentKeys();
  const advance=useMutation({mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendOrder(v.id,intents.keyFor(`send:${v.id}`)):updateOrderStatus(v.id,v.status,intents.keyFor(`status:${v.id}:${v.status}`)),onSuccess:(order,v)=>{intents.settle(v.status==="confirmado"?`send:${v.id}`:`status:${v.id}:${v.status}`);const refresh=invalidate();if(order.channel!=="salon"||order.status!=="entregado")notify({tone:"success",title:"Pedido actualizado",message:"El estado del pedido fue actualizado."});return refresh},onError:e=>notify({tone:"danger",title:"No se pudo actualizar el pedido",message:e.message})});
  const cancel=useMutation({mutationFn:(o:Order)=>updateOrderStatus(o.id,"cancelado",intents.keyFor(`status:${o.id}:cancelado`)),onSuccess:(_,o)=>{intents.settle(`status:${o.id}:cancelado`);setCancelTarget(null);invalidate();notify({tone:"success",title:"Pedido cancelado",message:"El pedido quedó marcado como cancelado."})},onError:e=>notify({tone:"danger",title:"No se pudo cancelar el pedido",message:e.message})});
  const append=useMutation({mutationFn:(draft:Draft)=>addOrderConsumption(adding!.order.id,draft,adding!.requestKey),onSuccess:order=>{setAdding(null);setDetailId(order.id);invalidate()},onError:error=>notify({tone:"danger",title:"No se pudieron agregar los productos",message:error.message})});
+ const transfer=useMutation({mutationFn:({orderId,tableId,key}:{orderId:string;tableId:string;key:string})=>transferOrderTable(orderId,tableId,key),onSuccess:moved=>{setTransferTarget(null);setTransferKey("");qc.setQueryData(["order",moved.id],moved);void invalidate();notify({tone:"success",title:"Mesa cambiada",message:`La cuenta ahora está en ${moved.tableName||"la nueva mesa"}.`})},onError:error=>{void qc.invalidateQueries({queryKey:["salon-floor"]});notify({tone:"danger",title:"No se pudo cambiar de mesa",message:error.message})}});
+ const openTransfer=(order:Order)=>{setTransferKey(newOperationKey());setTransferTarget(order)};
  const addProducts=(order:Order)=>{setAdding({order,requestKey:crypto.randomUUID(),draft:{channel:"salon",tableId:order.tableId,customerName:order.customerName,customerPhone:"",address:"",reference:"",notes:"",deliveryFee:"0",lines:[]}});setDetailId(null)};
  const items=list.data?.items??[];const counts=list.data?.channelCounts??{};const channelOptions=list.data?.channelOptions??[];
  const channelLabel=(v:string)=>channelOptions.find(o=>o.value===v)?.label??v;
@@ -102,8 +105,9 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  {detailId&&<div className="modal-backdrop modal-overlay-in">
   <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
    {loading?<OrderDetailSkeleton variant="order" close={closeDetail} preview={list.data?.items.find(item=>item.id===detailId)}/>
-   :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} cancel={o=>setCancelTarget(o)}/>}
+   :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} transfer={openTransfer} cancel={o=>setCancelTarget(o)}/>}
   </Dialog>
  </div>}
+ {transferTarget&&<TransferTableDialog order={transferTarget} busy={transfer.isPending} onClose={()=>{if(!transfer.isPending){setTransferTarget(null);setTransferKey("")}}} onConfirm={tableId=>transfer.mutate({orderId:transferTarget.id,tableId,key:transferKey||newOperationKey()})}/>}
  <ConfirmDialog open={Boolean(cancelTarget)} title="Cancelar pedido" description={`${cancelTarget?.tableName||cancelTarget?.customerName||"El pedido seleccionado"} quedará cancelado y no podrá reactivarse.`} tone="danger" confirmLabel="Cancelar pedido" pending={cancel.isPending} onCancel={()=>setCancelTarget(null)} onConfirm={()=>cancelTarget&&cancel.mutate(cancelTarget)}/></div>;
 }
