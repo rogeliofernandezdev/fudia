@@ -175,3 +175,10 @@ tras verificar que todos sus objetos fueron almacenados fuera de la VM.
   siguieron respondiendo correctamente después del retiro.
   Las referencias antiguas de `config.json` documentan el origen de la copia;
   no deben reutilizarse para despliegues ni volver a ejecutar su importación.
+- Despliegue completo de GitHub Actions aprobado con commit `eb8ce747`:
+  [ejecución verificada](https://github.com/rogeliofernandezdev/fudia/actions/runs/48574086225).
+  Processor, API, frontend y Concierge completaron sus pruebas y publicación.
+  Las revisiones activas de API/processor usan `database-url-vm-fudia-dev`;
+  HTTP y worker usan `redis-url-vm-fudia-dev`, en `fudia-run-dev`. API respondió
+  `version=eb8ce747` y Concierge confirmó sus tres comprobaciones listas tras
+  el despliegue. Los próximos pushes no requieren reajustar estas variables.
