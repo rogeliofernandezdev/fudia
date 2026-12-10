@@ -18,7 +18,7 @@ on:
         default: gcp-dev
         options: [gcp-dev, gcp-staging, gcp-production]
       database_ready:
-        description: Confirmo Cloud SQL restaurado, datos verificados y backup previo
+        description: Confirmo PostgreSQL restaurado, datos verificados y backup previo
         type: boolean
         required: true
         default: false

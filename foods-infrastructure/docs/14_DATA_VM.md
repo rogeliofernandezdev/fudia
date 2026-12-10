@@ -87,6 +87,8 @@ El desplegador valida los tres modos excluyentes: socket Cloud SQL, conector
 histórico o Direct VPC. En Direct VPC retira el socket y monta la CA en API,
 migrador y processor. Al cambiar desde un conector antiguo en un Job, retirarlo
 antes de activar Direct VPC; el origen de esta migración no tiene conector.
+`gcloud run jobs deploy` retira el socket con `--set-cloudsql-instances=`;
+`--clear-cloudsql-instances` se usa solo en servicios.
 
 ## Copia y corte
 
@@ -167,7 +169,9 @@ tras verificar que todos sus objetos fueron almacenados fuera de la VM.
   temporales retirados e IP pública eliminada. Backup completo
   `20261210T144322Z` subido y restaurado desde GCS sin IP pública, con hashes,
   `pg_verifybackup` y arranque de 153 tablas aprobados; temporizador habilitado.
-- Retiro de Cloud SQL y Memorystore de origen autorizado por el usuario e
-  iniciado el 2026-12-10 después de validar el destino y las copias externas.
+- Cloud SQL `postgres-fudia-dev` y Memorystore `fudia-redis-dev` eliminados con
+  autorización del usuario el 2026-12-10, después de validar el destino y las
+  copias externas. Ambas operaciones finalizaron sin error. API y Concierge
+  siguieron respondiendo correctamente después del retiro.
   Las referencias antiguas de `config.json` documentan el origen de la copia;
   no deben reutilizarse para despliegues ni volver a ejecutar su importación.

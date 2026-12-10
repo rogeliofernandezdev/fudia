@@ -26,16 +26,19 @@ const directEnv = {...env, GCP_VPC_CONNECTOR: "", GCP_DATABASE_NETWORK: "foods-d
 
 test("VM mode reaches only private ranges, removes the old SQL socket and mounts a versioned CA", () => {
   const config = configuration("backend", directEnv);
-  for (const args of [serviceArgs(config, "digest", true), migrationArgs(config, "digest")]) {
+  const service = serviceArgs(config, "digest", true), job = migrationArgs(config, "digest");
+  for (const args of [service, job]) {
     assert.equal(args[args.indexOf("--network") + 1], directEnv.GCP_DATABASE_NETWORK);
     assert.equal(args[args.indexOf("--subnet") + 1], directEnv.GCP_DATABASE_SUBNET);
     assert.equal(args[args.indexOf("--vpc-egress") + 1], "private-ranges-only");
-    assert.ok(args.includes("--clear-cloudsql-instances"));
     assert.ok(!args.includes("--set-cloudsql-instances"));
     assert.ok(!args.includes("--vpc-connector"));
     assert.match(args[args.indexOf("--set-secrets") + 1], /\/var\/run\/secrets\/postgres\/ca.pem=postgres-ca:1/);
   }
-  assert.ok(!migrationArgs(config, "digest").includes("--clear-vpc-connector"));
+  assert.ok(service.includes("--clear-cloudsql-instances"));
+  assert.ok(job.includes("--set-cloudsql-instances="));
+  assert.ok(!job.includes("--clear-cloudsql-instances"));
+  assert.ok(!job.includes("--clear-vpc-connector"));
   for (const input of [
     {...directEnv, GCP_CLOUD_SQL_INSTANCE: socketEnv.GCP_CLOUD_SQL_INSTANCE},
     {...directEnv, GCP_VPC_CONNECTOR: env.GCP_VPC_CONNECTOR},

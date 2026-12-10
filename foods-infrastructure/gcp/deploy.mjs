@@ -126,8 +126,8 @@ function command(binary, args, capture = false, tolerateMissing = false) {
 export function databaseArgs(config, job = false) {
   if (config.databaseNetwork) {
     return ["--network", config.databaseNetwork, "--subnet", config.databaseSubnet,
-      "--vpc-egress", "private-ranges-only", "--clear-cloudsql-instances",
-      ...(!job ? ["--clear-vpc-connector"] : [])];
+      "--vpc-egress", "private-ranges-only",
+      ...(job ? ["--set-cloudsql-instances="] : ["--clear-cloudsql-instances", "--clear-vpc-connector"])];
   }
   if (config.cloudSQLInstance) {
     const args = ["--set-cloudsql-instances", config.cloudSQLInstance];
