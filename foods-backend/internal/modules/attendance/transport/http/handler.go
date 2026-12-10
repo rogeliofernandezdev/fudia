@@ -36,7 +36,27 @@ func decode(w http.ResponseWriter, r *http.Request, out any) bool {
 }
 func (h *Handler) Workspace(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	out, err := h.service.Workspace(r.Context(), scope(r), application.Filter{From: q.Get("from"), To: q.Get("to")})
+	out, err := h.service.Workspace(r.Context(), scope(r), application.Filter{
+		From:       q.Get("from"),
+		To:         q.Get("to"),
+		View:       q.Get("view"),
+		EmployeeID: q.Get("employeeId"),
+	})
+	response(w, 200, out, err)
+}
+func (h *Handler) Schedules(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	page, size := shared.PageParams(r)
+	if q.Get("pageSize") == "" {
+		size = 10
+	}
+	out, err := h.service.Schedules(r.Context(), scope(r), application.ScheduleFilter{
+		Query: q.Get("q"),
+		Page:  page,
+		Size:  size,
+		From:  q.Get("from"),
+		To:    q.Get("to"),
+	})
 	response(w, 200, out, err)
 }
 func (h *Handler) Employee(w http.ResponseWriter, r *http.Request) {

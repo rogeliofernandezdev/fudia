@@ -45,9 +45,15 @@ type Snapshot struct {
 	Users      []domain.Option        `json:"users"`
 	Locations  []domain.Option        `json:"locations"`
 }
-type Filter struct{ From, To string }
+type Filter struct {
+	From, To   string
+	View       string
+	EmployeeID string
+}
 type Repository interface {
 	Snapshot(context.Context, Scope, Filter, bool) (Snapshot, error)
+	ScheduleBase(context.Context, Scope, Filter, bool) (ScheduleBase, error)
+	JourneysForEmployees(context.Context, Scope, Filter, []string) ([]domain.Journey, error)
 	SaveEmployee(context.Context, Scope, string, domain.Employee) (string, error)
 	SavePolicy(context.Context, Scope, domain.PolicyVersion) error
 	SaveSchedule(context.Context, Scope, domain.Schedule, []domain.Journey) error
@@ -132,6 +138,12 @@ func (a *Service) Workspace(ctx context.Context, s Scope, f Filter) (Workspace, 
 	if err := CheckRange(f); err != nil {
 		return out, err
 	}
+	switch f.View {
+	case "", "full", "marks", "calendar":
+	default:
+		return out, invalid("Vista de asistencias no reconocida.")
+	}
+	includeSummary := f.View == "" || f.View == "full"
 	all := a.permitted(ctx, s, "attendance.read")
 	p := "attendance.self"
 	if all {
@@ -160,7 +172,7 @@ func (a *Service) Workspace(ctx context.Context, s Scope, f Filter) (Workspace, 
 			out.Rows = append(out.Rows, Row{j, domain.Calculate(j, snap.ObservedAt)})
 		}
 	}
-	if all {
+	if all && includeSummary {
 		for _, e := range snap.Employees {
 			participates := false
 			for _, j := range snap.Journeys {
@@ -199,7 +211,7 @@ func (a *Service) Workspace(ctx context.Context, s Scope, f Filter) (Workspace, 
 			}
 		}
 	}
-	if all && a.finances != nil {
+	if all && includeSummary && a.finances != nil {
 		out.Balances, err = a.finances.AttendanceBalances(ctx, s)
 		if err != nil {
 			return out, err
@@ -276,7 +288,7 @@ func (a *Service) Employee(ctx context.Context, s Scope, id string, in domain.Em
 		if err = a.repo.LockEmployee(ctx, s, id); err != nil {
 			return "", err
 		}
-		snap, err := a.repo.Snapshot(ctx, s, Filter{t.EffectiveFrom, t.EffectiveFrom}, true)
+		snap, err := a.repo.Snapshot(ctx, s, Filter{From: t.EffectiveFrom, To: t.EffectiveFrom}, true)
 		if err != nil {
 			return "", err
 		}
@@ -358,7 +370,7 @@ func (a *Service) Schedule(ctx context.Context, s Scope, in ScheduleInput, key s
 	if err = a.repo.LockEmployee(ctx, s, in.EmployeeID); err != nil {
 		return err
 	}
-	snap, err := a.repo.Snapshot(ctx, s, Filter{in.From, in.To}, true)
+	snap, err := a.repo.Snapshot(ctx, s, Filter{From: in.From, To: in.To}, true)
 	if err != nil {
 		return err
 	}
@@ -590,7 +602,7 @@ func (a *Service) Settle(ctx context.Context, s Scope, in SettlementInput) error
 	if err := a.guard(ctx, s, "attendance.validate"); err != nil {
 		return err
 	}
-	if err := CheckRange(Filter{in.From, in.To}); err != nil {
+	if err := CheckRange(Filter{From: in.From, To: in.To}); err != nil {
 		return err
 	}
 	tx, err := idempotency.Begin[bool](ctx, a.work, s, "attendance.settle", in)
@@ -605,7 +617,7 @@ func (a *Service) Settle(ctx context.Context, s Scope, in SettlementInput) error
 	if err = a.repo.LockEmployee(ctx, s, in.EmployeeID); err != nil {
 		return err
 	}
-	snap, err := a.repo.Snapshot(ctx, s, Filter{in.From, in.To}, true)
+	snap, err := a.repo.Snapshot(ctx, s, Filter{From: in.From, To: in.To}, true)
 	if err != nil {
 		return err
 	}

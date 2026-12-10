@@ -707,7 +707,7 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
             </div>
           </section>}
 
-          {showEmploymentSection&&<FormSection icon="calendar" tone="digital" appearance="vivid" title="Condiciones laborales" bare>
+          {showEmploymentSection&&<FormSection icon="calendar" tone="primary" appearance="vivid" title="Condiciones laborales" bare>
             {showEmploymentToggle&&<label className="switch-row staff-switch-row">
               <input type="checkbox" checked={hasEmployment} disabled={busy} onChange={e=>toggleEmployment(e.target.checked)}/>
               <span/>

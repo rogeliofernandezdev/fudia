@@ -32,7 +32,7 @@ test("Personal y Nuevo/Editar integrante siguen el estándar vivid homologado si
   assert.match(dialog,/<FormSection icon="user" tone="primary" appearance="vivid" title=\{attendanceEnabled\?"Datos del integrante":"Datos de acceso"\} bare>/);
   assert.match(dialog,/<IconTile name="key" tone="brand" appearance="vivid" size="sm"\/>/);
   assert.match(dialog,/<Button kind="secondary" icon="plus"[^>]*>Agregar acceso<\/Button>/);
-  assert.match(dialog,/<FormSection icon="calendar" tone="digital" appearance="vivid" title="Condiciones laborales" bare>/);
+  assert.match(dialog,/<FormSection icon="calendar" tone="primary" appearance="vivid" title="Condiciones laborales" bare>/);
   assert.match(dialog,/Permitir acceso a FudIA/);
   assert.match(dialog,/Incluir en Asistencias y planilla/);
   assert.match(dialog,/label="Tipo de documento"/);
@@ -70,6 +70,32 @@ test("Asistencias mantiene únicamente pestañas operativas y enlaza a Personal 
   assert.match(attendance,/value:"reports",label:"Reportes"/);
   assert.doesNotMatch(attendance,/label:"Colaboradores"|EmployeeEditor|EmployeeList|Nuevo colaborador/);
   assert.doesNotMatch(editors,/export function EmployeeEditor/);
-  assert.match(attendance,/Gestionar personal/);
+  assert.doesNotMatch(attendance,/Gestionar personal/);
+  assert.match(attendance,/Ir a Personal y roles/);
   assert.match(attendance,/pageRoutes\.usersSettings/);
+
+  // Políticas simplificadas: solo los 6 parámetros prácticos del local, sin herencia confusa de empresa.
+  const policy=editors.slice(editors.indexOf("export function PolicyEditor"),editors.indexOf("const markLabels"));
+  assert.match(policy,/Radio GPS \(m\)/);
+  assert.match(policy,/Tolerancia \(min\)/);
+  assert.match(policy,/Descanso fijo \(min\)/);
+  assert.match(policy,/Adicional por hora extra/);
+  assert.match(policy,/Adicional por hora en feriado/);
+  assert.match(policy,/Ausencias no remuneradas/);
+  assert.doesNotMatch(policy,/Heredar de empresa|Precisión máxima GPS|Regla mensual|Operación en feriados|Pago de personal desde Caja/);
+
+  // Feriados visuales por filas Fecha + Nombre, sin exigir URL HTTPS ni textarea con punto y coma.
+  const holidays=editors.slice(editors.indexOf("export function HolidayEditor"));
+  assert.match(holidays,/label="Fecha"/);
+  assert.match(holidays,/label="Nombre del feriado"/);
+  assert.doesNotMatch(holidays,/Fuente oficial|AAAA-MM-DD;/);
+
+  // Horario semanal con selector de días (Lun–Vie, Lun–Sáb, Todos) y refrigerio opcional.
+  const schedule=editors.slice(editors.indexOf("export function ScheduleEditor"),editors.indexOf("export function PolicyEditor"));
+  assert.match(schedule,/Lun – Vie/);
+  assert.match(schedule,/Horario de refrigerio/);
+  assert.match(schedule,/Inicio de refrigerio/);
+  assert.match(schedule,/Fin de refrigerio/);
+  assert.match(attendance,/function SchedulesTable/);
+  assert.match(editors,/export function EmployeeScheduleDetail/);
 });

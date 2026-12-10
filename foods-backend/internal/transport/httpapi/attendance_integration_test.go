@@ -343,3 +343,105 @@ func TestAttendanceActualFlowsAndCashPersonnelPayments(t *testing.T) {
 		t.Fatal("cross tenant data leaked")
 	}
 }
+
+func TestAttendanceSchedulesPaginationAndScopedViews(t *testing.T) {
+	api, s, role := seedIdentityAdministrator(t)
+	ctx := context.Background()
+	pool := api.db
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE roles SET system_key='administrator',permissions=$2,menu_access=$3 WHERE id=$1`, role, identity.CompanyAdministratorPermissions, identity.CompanyAdministratorMenuAccess)
+	exec(`INSERT INTO organization_modules(organization_id,module_key,active) VALUES($1,'personal',true) ON CONFLICT(organization_id,module_key) DO UPDATE SET active=true`, s.OrganizationID)
+	exec(`UPDATE locations SET timezone='America/Lima',latitude=-12,longitude=-77 WHERE id=$1`, s.LocationID)
+	admin := companySession(t, api, s)
+	expect := func(rec *httptest.ResponseRecorder, status int) {
+		t.Helper()
+		if rec.Code != status {
+			t.Fatalf("status %d expected %d: %s", rec.Code, status, rec.Body.String())
+		}
+	}
+	zone, _ := time.LoadLocation("America/Lima")
+	now := time.Now().In(zone)
+	today := now.Format("2006-01-02")
+	tomorrow := now.AddDate(0, 0, 1).Format("2006-01-02")
+	weekEnd := now.AddDate(0, 0, 14).Format("2006-01-02")
+	first := now.Format("2006-01-") + "01"
+
+	createEmp := func(doc, name, title string) string {
+		t.Helper()
+		emp := d.Employee{
+			Document: doc,
+			Name:     name,
+			Terms:    []d.Terms{{EffectiveFrom: first, JobTitle: title, LocationID: s.LocationID, Active: true, Mode: "monthly", Rate: 150000, WeekdayRates: map[int]int64{}}},
+		}
+		rec := admin("POST", "/v1/admin/attendance/employees", emp)
+		expect(rec, 200)
+		var created struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &created)
+		return created.ID
+	}
+
+	anaID := createEmp("DNI 10000001", "Ana Quispe", "Cocina")
+	_ = createEmp("DNI 10000002", "Bruno Paredes", "Salón")
+	weekday := int(now.AddDate(0, 0, 1).Weekday())
+	sched := app.ScheduleInput{
+		Schedule: d.Schedule{
+			EmployeeID: anaID,
+			LocationID: s.LocationID,
+			From:       tomorrow,
+			To:         tomorrow,
+			Slots:      []d.Slot{{Weekday: weekday, Start: "09:00", End: "13:00"}, {Weekday: weekday, Start: "14:00", End: "18:00"}},
+		},
+		Kind: "ordinary",
+	}
+	expect(admin("POST", "/v1/admin/attendance/schedules", sched), 204)
+
+	pageRec := admin("GET", "/v1/admin/attendance/schedules?page=1&pageSize=1&from="+today+"&to="+weekEnd, nil)
+	expect(pageRec, 200)
+	var page1 app.SchedulePage
+	if err := json.Unmarshal(pageRec.Body.Bytes(), &page1); err != nil {
+		t.Fatal(err)
+	}
+	if page1.Total != 2 || len(page1.Items) != 1 || !page1.HasEmployees || page1.Page != 1 || page1.PageSize != 1 || len(page1.ActiveEmployees) != 2 {
+		t.Fatalf("unexpected page1 %+v", page1)
+	}
+	if page1.Items[0].Employee.ID != anaID || page1.Items[0].Pattern != "09:00–13:00 · 14:00–18:00" || page1.Items[0].PlannedMinutes != 480 || page1.Items[0].ShiftsCount != 1 {
+		t.Fatalf("unexpected schedule summary %+v", page1.Items[0])
+	}
+
+	searchRec := admin("GET", "/v1/admin/attendance/schedules?q=Bruno&page=1&pageSize=10&from="+today+"&to="+weekEnd, nil)
+	expect(searchRec, 200)
+	var searched app.SchedulePage
+	if err := json.Unmarshal(searchRec.Body.Bytes(), &searched); err != nil {
+		t.Fatal(err)
+	}
+	if searched.Total != 1 || len(searched.Items) != 1 || searched.Items[0].Employee.Name != "Bruno Paredes" || searched.Items[0].ShiftsCount != 0 {
+		t.Fatalf("unexpected search page %+v", searched)
+	}
+
+	calRec := admin("GET", "/v1/admin/attendance?from="+today+"&to="+weekEnd+"&view=calendar&employeeId="+anaID, nil)
+	expect(calRec, 200)
+	var calView app.Workspace
+	if err := json.Unmarshal(calRec.Body.Bytes(), &calView); err != nil {
+		t.Fatal(err)
+	}
+	if len(calView.Employees) != 1 || calView.Employees[0].ID != anaID || len(calView.Rows) != 1 || len(calView.Summaries) != 0 || len(calView.Balances) != 0 {
+		t.Fatalf("calendar view should scope employee and skip summaries/balances: %+v", calView)
+	}
+
+	marksRec := admin("GET", "/v1/admin/attendance?from="+today+"&to="+tomorrow+"&view=marks", nil)
+	expect(marksRec, 200)
+	var marksView app.Workspace
+	if err := json.Unmarshal(marksRec.Body.Bytes(), &marksView); err != nil {
+		t.Fatal(err)
+	}
+	if len(marksView.Summaries) != 0 || len(marksView.Balances) != 0 || len(marksView.Users) != 0 || len(marksView.Locations) != 0 {
+		t.Fatalf("marks view should omit summaries/balances/directory: %+v", marksView)
+	}
+}

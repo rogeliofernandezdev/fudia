@@ -8,6 +8,8 @@ paths:
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date}}
         - {name: to, in: query, required: true, schema: {type: string, format: date}}
+        - {name: view, in: query, required: false, schema: {enum: [full, marks, calendar]}}
+        - {name: employeeId, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200': {description: Instantánea, content: {application/json: {schema: {$ref: '#/schemas/Workspace'}}}}
         '400': {$ref: '#/responses/invalid'}
@@ -37,6 +39,20 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/schemas/PolicyVersion'}}}}
       responses: {'204': {description: Versión registrada}, '409': {$ref: '#/responses/conflict'}}
   schedules:
+    get:
+      operationId: listAttendanceSchedules
+      security: [{sessionCookie: []}]
+      description: Horarios resumidos por colaborador con paginación y búsqueda en backend. Consulta únicamente las jornadas de los colaboradores de la página actual sin calcular remuneraciones ni saldos de caja.
+      parameters:
+        - {name: q, in: query, required: false, schema: {type: string}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 1}}
+        - {name: pageSize, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Página de horarios por colaborador, content: {application/json: {schema: {$ref: '#/schemas/SchedulePage'}}}}
+        '400': {$ref: '#/responses/invalid'}
+        '403': {$ref: '#/responses/forbidden'}
     post:
       operationId: scheduleAttendanceWork
       security: [{sessionCookie: []}]
@@ -312,3 +328,30 @@ schemas:
       catalogs: {type: object, additionalProperties: {type: array, items: {$ref: '#/schemas/Option'}}}
       summaries: {type: array, items: {type: object, properties: {employeeId: {type: string}, name: {type: string}, estimate: {$ref: '#/schemas/Estimate'}}}}
       balances: {type: array, items: {$ref: '#/schemas/Balance'}}
+  ScheduleEmployeeItem:
+    type: object
+    required: [employee, jobTitle, days, pattern, plannedMinutes, shiftsCount, eventualCount, firstWeek, startsFrom]
+    properties:
+      employee: {$ref: '#/schemas/Employee'}
+      jobTitle: {type: string}
+      days: {type: array, items: {type: integer, minimum: 0, maximum: 6}}
+      pattern: {type: string}
+      plannedMinutes: {type: integer}
+      shiftsCount: {type: integer}
+      eventualCount: {type: integer}
+      firstWeek: {type: string, format: date}
+      startsFrom: {type: string}
+  SchedulePage:
+    type: object
+    required: [observedAt, location, items, total, page, pageSize, hasEmployees, activeEmployees, policies, catalogs]
+    properties:
+      observedAt: {type: string, format: date-time}
+      location: {type: object, properties: {id: {type: string}, name: {type: string}, timezone: {type: string}, country: {type: string}}}
+      items: {type: array, items: {$ref: '#/schemas/ScheduleEmployeeItem'}}
+      total: {type: integer}
+      page: {type: integer}
+      pageSize: {type: integer}
+      hasEmployees: {type: boolean}
+      activeEmployees: {type: array, items: {$ref: '#/schemas/Option'}}
+      policies: {type: array, items: {$ref: '#/schemas/PolicyVersion'}}
+      catalogs: {type: object, additionalProperties: {type: array, items: {$ref: '#/schemas/Option'}}}

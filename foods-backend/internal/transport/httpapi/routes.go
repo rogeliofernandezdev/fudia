@@ -9,6 +9,7 @@ func (a *API) Routes() *http.ServeMux {
 		m.Handle("POST /v1/admin/attendance/employees", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Employee))))
 		m.Handle("PATCH /v1/admin/attendance/employees/{id}", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Employee))))
 		m.Handle("POST /v1/admin/attendance/policies", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Policy))))
+		m.Handle("GET /v1/admin/attendance/schedules", a.auth(http.HandlerFunc(h.Schedules)))
 		m.Handle("POST /v1/admin/attendance/schedules", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Schedule))))
 		m.Handle("POST /v1/admin/attendance/journeys/{id}/marks", a.auth(a.requirePermission("attendance.self", http.HandlerFunc(h.Mark))))
 		m.Handle("POST /v1/admin/attendance/journeys/{id}/review", a.auth(http.HandlerFunc(h.Review)))

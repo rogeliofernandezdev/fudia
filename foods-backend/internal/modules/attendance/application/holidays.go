@@ -34,12 +34,22 @@ func (a *Service) Holidays(ctx context.Context, s Scope, in HolidayImport) error
 	if err := a.guard(ctx, s, "attendance.manage"); err != nil {
 		return err
 	}
-	source, e := url.Parse(in.Source)
-	if e != nil || source.Scheme != "https" || source.Host == "" || len(in.Source) > 500 || in.Year < 2000 || in.Year > 2200 || len(in.Items) < 1 || len(in.Items) > 100 {
-		return invalid("Indica año, fuente oficial HTTPS y las fechas del calendario.")
+	in.Source = strings.TrimSpace(in.Source)
+	if in.Source == "" {
+		in.Source = "Registro del local"
+	} else if strings.HasPrefix(in.Source, "http://") || strings.HasPrefix(in.Source, "https://") {
+		source, e := url.Parse(in.Source)
+		if e != nil || source.Scheme != "https" || source.Host == "" {
+			return invalid("Si incluyes un enlace de referencia, debe usar HTTPS válido.")
+		}
 	}
-	for _, h := range in.Items {
-		if !validDate(h.Date) || !strings.HasPrefix(h.Date, fmt.Sprintf("%04d-", in.Year)) || len(strings.TrimSpace(h.Name)) < 3 || len(h.Name) > 180 {
+	if len(in.Source) > 500 || in.Year < 2000 || in.Year > 2200 || len(in.Items) < 1 || len(in.Items) > 100 {
+		return invalid("Indica un año válido y al menos un feriado.")
+	}
+	for i := range in.Items {
+		in.Items[i].Name = strings.TrimSpace(in.Items[i].Name)
+		h := in.Items[i]
+		if !validDate(h.Date) || !strings.HasPrefix(h.Date, fmt.Sprintf("%04d-", in.Year)) || len(h.Name) < 2 || len(h.Name) > 180 {
 			return invalid("Revisa las fechas y nombres de los feriados del año.")
 		}
 	}

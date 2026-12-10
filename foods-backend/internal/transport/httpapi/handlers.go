@@ -9,6 +9,7 @@ import (
 type Handlers struct {
 	Attendance interface {
 		Workspace(http.ResponseWriter, *http.Request)
+		Schedules(http.ResponseWriter, *http.Request)
 		Employee(http.ResponseWriter, *http.Request)
 		Policy(http.ResponseWriter, *http.Request)
 		Schedule(http.ResponseWriter, *http.Request)

@@ -34,14 +34,18 @@ func storage(err error) error {
 }
 func (r *Repository) Snapshot(ctx context.Context, s application.Scope, f application.Filter, all bool) (application.Snapshot, error) {
 	out := application.Snapshot{Employees: []domain.Employee{}, Journeys: []domain.Journey{}, Policies: []domain.PolicyVersion{}, Holidays: []application.Holiday{}, Users: []domain.Option{}, Locations: []domain.Option{}}
+	includeDirectory := f.View == "" || f.View == "full"
+	empArg := database.UUIDArg(f.EmployeeID)
 	b := &pgx.Batch{}
 	b.Queue(`SELECT clock_timestamp(),l.id::text,l.name,l.timezone,p.country_code,l.latitude::float8,l.longitude::float8 FROM locations l JOIN organization_fiscal_profiles p ON p.id=l.fiscal_profile_id AND p.organization_id=l.organization_id WHERE l.organization_id=$1 AND l.id=$2 AND l.active`, s.OrganizationID, s.LocationID)
-	b.Queue(`SELECT id::text,data FROM attendance_employees WHERE organization_id=$1 AND ($2 OR user_id=$3::uuid) ORDER BY data->>'name',id`, s.OrganizationID, all, s.UserID)
-	b.Queue(`SELECT j.id::text,j.location_id::text,l.name,j.employee_id::text,COALESCE(e.user_id::text,''),e.data->>'name',j.work_date::text,j.cancelled,j.data FROM attendance_journeys j JOIN attendance_employees e ON e.id=j.employee_id AND e.organization_id=j.organization_id JOIN locations l ON l.id=j.location_id AND l.organization_id=j.organization_id WHERE j.organization_id=$1 AND j.work_date BETWEEN $2::date AND $3::date AND ($4 OR (e.user_id=$5::uuid AND j.location_id=$6::uuid)) ORDER BY j.starts_at,j.id`, s.OrganizationID, f.From, f.To, all, s.UserID, s.LocationID)
+	b.Queue(`SELECT id::text,data FROM attendance_employees WHERE organization_id=$1 AND ($2 OR user_id=$3::uuid) AND ($4::uuid IS NULL OR id=$4::uuid) ORDER BY data->>'name',id`, s.OrganizationID, all, s.UserID, empArg)
+	b.Queue(`SELECT j.id::text,j.location_id::text,l.name,j.employee_id::text,COALESCE(e.user_id::text,''),e.data->>'name',j.work_date::text,j.cancelled,j.data FROM attendance_journeys j JOIN attendance_employees e ON e.id=j.employee_id AND e.organization_id=j.organization_id JOIN locations l ON l.id=j.location_id AND l.organization_id=j.organization_id WHERE j.organization_id=$1 AND j.work_date BETWEEN $2::date AND $3::date AND ($4 OR (e.user_id=$5::uuid AND j.location_id=$6::uuid)) AND ($7::uuid IS NULL OR j.employee_id=$7::uuid) ORDER BY j.starts_at,j.id`, s.OrganizationID, f.From, f.To, all, s.UserID, s.LocationID, empArg)
 	b.Queue(`SELECT COALESCE(location_id::text,''),effective_from::text,data FROM attendance_policies WHERE organization_id=$1 ORDER BY effective_from`, s.OrganizationID)
 	b.Queue(`SELECT holiday_date::text,name,source FROM attendance_holidays WHERE organization_id=$2 AND country_code=(SELECT p.country_code FROM locations l JOIN organization_fiscal_profiles p ON p.id=l.fiscal_profile_id WHERE l.id=$1::uuid AND l.organization_id=$2) AND holiday_date BETWEEN $3::date AND $4::date ORDER BY holiday_date`, s.LocationID, s.OrganizationID, f.From, f.To)
-	b.Queue(`SELECT id::text,full_name FROM users WHERE organization_id=$1 AND active AND NOT platform_admin AND $2 ORDER BY full_name`, s.OrganizationID, all)
-	b.Queue(`SELECT id::text,name FROM locations WHERE organization_id=$1 AND active AND $2 ORDER BY name`, s.OrganizationID, all)
+	if includeDirectory {
+		b.Queue(`SELECT id::text,full_name FROM users WHERE organization_id=$1 AND active AND NOT platform_admin AND $2 ORDER BY full_name`, s.OrganizationID, all)
+		b.Queue(`SELECT id::text,name FROM locations WHERE organization_id=$1 AND active AND $2 ORDER BY name`, s.OrganizationID, all)
+	}
 	br := r.db(ctx).SendBatch(ctx, b)
 	defer br.Close()
 	if err := br.QueryRow().Scan(&out.ObservedAt, &out.Location.ID, &out.Location.Name, &out.Location.Timezone, &out.Location.Country, &out.Location.Latitude, &out.Location.Longitude); err != nil {
@@ -140,23 +144,25 @@ func (r *Repository) Snapshot(ctx context.Context, s application.Scope, f applic
 	if err != nil {
 		return out, storage(err)
 	}
-	for _, target := range []*[]domain.Option{&out.Users, &out.Locations} {
-		rows, err = br.Query()
-		if err != nil {
-			return out, storage(err)
-		}
-		for rows.Next() {
-			var o domain.Option
-			if err = rows.Scan(&o.Value, &o.Label); err != nil {
-				rows.Close()
+	if includeDirectory {
+		for _, target := range []*[]domain.Option{&out.Users, &out.Locations} {
+			rows, err = br.Query()
+			if err != nil {
 				return out, storage(err)
 			}
-			*target = append(*target, o)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return out, storage(err)
+			for rows.Next() {
+				var o domain.Option
+				if err = rows.Scan(&o.Value, &o.Label); err != nil {
+					rows.Close()
+					return out, storage(err)
+				}
+				*target = append(*target, o)
+			}
+			err = rows.Err()
+			rows.Close()
+			if err != nil {
+				return out, storage(err)
+			}
 		}
 	}
 	if err = br.Close(); err != nil {

@@ -1,7 +1,17 @@
 import {apiFetch} from "@/shared/api/client";
 import {idempotencyHeader} from "@/shared/api/idempotency";
-import type {Employee,PolicyVersion,ScheduleDraft,Workspace,Mark,Balance} from "../domain/types";
-export function getAttendance(from:string,to:string){return apiFetch<Workspace>("attendance?"+new URLSearchParams({from,to}))}
+import type {Employee,PolicyVersion,ScheduleDraft,SchedulePage,Workspace,Mark,Balance} from "../domain/types";
+export function getAttendance(from:string,to:string,options?:{view?:"full"|"marks"|"calendar";employeeId?:string}){
+  const params=new URLSearchParams({from,to});
+  if(options?.view)params.set("view",options.view);
+  if(options?.employeeId)params.set("employeeId",options.employeeId);
+  return apiFetch<Workspace>("attendance?"+params);
+}
+export function getAttendanceSchedules(params:{q?:string;page:number;pageSize:number;from:string;to:string}){
+  const search=new URLSearchParams({page:String(params.page),pageSize:String(params.pageSize),from:params.from,to:params.to});
+  if(params.q?.trim())search.set("q",params.q.trim());
+  return apiFetch<SchedulePage>("attendance/schedules?"+search);
+}
 function write<T=void>(path:string,body:unknown,key:string,method="POST"){return apiFetch<T>(path,{method,headers:idempotencyHeader(key),body:JSON.stringify(body)})}
 export function saveEmployee(employee:Employee,key:string){return write("attendance/employees"+(employee.id?"/"+employee.id:""),employee,key,employee.id?"PATCH":"POST")}
 export function savePolicy(policy:PolicyVersion,key:string){return write("attendance/policies",policy,key)}

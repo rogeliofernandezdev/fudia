@@ -92,8 +92,9 @@ La entrada **Negocio › Asistencias** (`/staff`) es estrictamente operativa y
 presenta tres pestañas, en orden: Marcaciones, Horarios y Reportes (con enlace
 directo «Gestionar personal» hacia Personal y roles). Sin submenús, pestañas
 anidadas ni tab Pagos. Extiende Dinely con `PageHeader`, `TabsBar`, filtros, tablas
-y tarjetas móviles, modales y controles existentes. El calendario semanal muestra
-tramos y feriados; en móvil se presenta por día sin desbordar el viewport. Reportes
+y tarjetas móviles, modales y controles existentes. Horarios muestra una tabla
+compacta por colaborador (días, horario y horas semanales) y abre el calendario
+individual en un modal de detalle (sin desbordar el viewport en móvil). Reportes
 usa el local activo y no añade otro selector de locales.
 
 `modules/attendance/domain/status.ts` centraliza los estados nuevos y reutiliza
