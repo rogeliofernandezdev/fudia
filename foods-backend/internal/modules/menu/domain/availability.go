@@ -100,11 +100,15 @@ type AvailabilitySnapshot struct {
 	RecipeCapacity                  *RecipeCapacity
 	BatchMode                       bool
 	BatchRemaining                  int
+	DailyOrderSold                  int
 }
 
 func ResolveAvailability(raw AvailabilitySnapshot, day string) AvailabilityItem {
 	item := raw.Item
 	item.BusinessDate = day
+	if raw.BatchMode || item.QuantityControl != "portions" {
+		item.SoldQuantity = raw.DailyOrderSold
+	}
 	if raw.ManualStatus == "low" {
 		raw.ManualStatus = "available"
 	}

@@ -22,34 +22,70 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 		return nil, 0, err
 	}
 	rows, err := r.db(ctx).Query(ctx, `
-		SELECT p.id,p.name,COALESCE(p.description,''),COALESCE(p.allergens,'{}'),p.price::text,p.category_id,c.name,p.image_url,p.quantity_control,
+		WITH page_products AS MATERIALIZED (
+			SELECT p.id,p.name,COALESCE(p.description,'') AS description,COALESCE(p.allergens,'{}') AS allergens,
+			       p.price::text AS price,p.category_id,c.name AS category_name,p.image_url,p.quantity_control,
+			       COALESCE(p.service_destination,'kitchen') AS service_destination,
+			       p.available_from,p.available_until,p.available_days,p.available_until_time,
+			       l.timezone,c.sort_order
+			FROM products p
+			JOIN locations l ON l.id=$2 AND l.organization_id=p.organization_id AND l.active
+			LEFT JOIN menu_categories c ON c.id=p.category_id AND c.organization_id=p.organization_id
+			WHERE p.organization_id=$1 AND p.active AND p.name ILIKE $4
+			  AND ($5='' OR p.category_id::text=$5)
+			  AND (NOT $6 OR NOT EXISTS (SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=p.organization_id))
+			  AND ($9::uuid[] IS NULL OR p.id=ANY($9::uuid[]))
+			ORDER BY c.sort_order NULLS LAST,c.name,p.name
+			LIMIT $7 OFFSET $8
+		), daily_sold AS (
+			SELECT product_id, COALESCE(round(sum(qty))::int, 0) AS qty
+			FROM (
+				SELECT oi.product_id, oi.qty
+				FROM order_items oi
+				JOIN orders o ON o.id=oi.order_id AND o.organization_id=oi.organization_id
+				JOIN page_products pp ON pp.id=oi.product_id
+				WHERE oi.organization_id=$1
+				  AND o.location_id=$2
+				  AND o.status<>'cancelado'
+				  AND o.created_at >= ($3::date::timestamp AT TIME ZONE pp.timezone)
+				  AND o.created_at < (($3::date + 1)::timestamp AT TIME ZONE pp.timezone)
+				UNION ALL
+				SELECT sel.option_product_id AS product_id, oi.qty
+				FROM order_item_combo_selections sel
+				JOIN order_items oi ON oi.id=sel.order_item_id AND oi.organization_id=sel.organization_id
+				JOIN orders o ON o.id=oi.order_id AND o.organization_id=oi.organization_id
+				JOIN page_products pp ON pp.id=sel.option_product_id
+				WHERE sel.organization_id=$1
+				  AND o.location_id=$2
+				  AND o.status<>'cancelado'
+				  AND o.created_at >= ($3::date::timestamp AT TIME ZONE pp.timezone)
+				  AND o.created_at < (($3::date + 1)::timestamp AT TIME ZONE pp.timezone)
+			) sold_lines
+			GROUP BY product_id
+		)
+		SELECT p.id,p.name,p.description,p.allergens,p.price,p.category_id,p.category_name,p.image_url,p.quantity_control,
 		       pa.portion_quantity,COALESCE(pa.sold_quantity,0),COALESCE(pa.manual_status,'available'),COALESCE(pa.note,''),
 		       (p.available_from IS NULL OR now() >= p.available_from)
 		       AND (p.available_until IS NULL OR now() <= p.available_until)
-		       AND (p.available_days IS NULL OR extract(dow FROM now() AT TIME ZONE l.timezone)::integer = ANY(p.available_days))
-		       AND (p.available_until_time IS NULL OR (now() AT TIME ZONE l.timezone)::time <= p.available_until_time),
-		       EXISTS (SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=p.organization_id),
+		       AND (p.available_days IS NULL OR extract(dow FROM now() AT TIME ZONE p.timezone)::integer = ANY(p.available_days))
+		       AND (p.available_until_time IS NULL OR (now() AT TIME ZONE p.timezone)::time <= p.available_until_time),
+		       EXISTS (SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=$1),
 		       COALESCE(sb.quantity,0)::float8,ii.unit,COALESCE(ii.minimum_stock,0)::float8,
-		       EXISTS (SELECT 1 FROM product_modifier_groups pmg WHERE pmg.product_id=p.id AND pmg.organization_id=p.organization_id),
-		       COALESCE(p.service_destination,'kitchen'),
-		       EXISTS (SELECT 1 FROM product_recipes pr WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'),
-		       COALESCE((SELECT sum(kb.remaining_portions) FROM kitchen_batches kb WHERE kb.organization_id=p.organization_id AND kb.location_id=$2 AND kb.product_id=p.id AND kb.status='open'),0)::int
-		FROM products p
-		JOIN locations l ON l.id=$2 AND l.organization_id=p.organization_id AND l.active
-		LEFT JOIN menu_categories c ON c.id=p.category_id AND c.organization_id=p.organization_id
+		       EXISTS (SELECT 1 FROM product_modifier_groups pmg WHERE pmg.product_id=p.id AND pmg.organization_id=$1),
+		       p.service_destination,
+		       EXISTS (SELECT 1 FROM product_recipes pr WHERE pr.organization_id=$1 AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'),
+		       COALESCE((SELECT sum(kb.remaining_portions) FROM kitchen_batches kb WHERE kb.organization_id=$1 AND kb.location_id=$2 AND kb.product_id=p.id AND kb.status='open'),0)::int,
+		       COALESCE(ds.qty,0)::int
+		FROM page_products p
 		LEFT JOIN product_availability pa
-		  ON pa.organization_id=p.organization_id AND pa.location_id=$2
+		  ON pa.organization_id=$1 AND pa.location_id=$2
 		 AND pa.product_id=p.id AND pa.business_date=$3
 		LEFT JOIN inventory_items ii
-		  ON ii.organization_id=p.organization_id AND ii.product_id=p.id AND ii.active
+		  ON ii.organization_id=$1 AND ii.product_id=p.id AND ii.active
 		LEFT JOIN stock_balances sb
-		  ON sb.organization_id=p.organization_id AND sb.location_id=$2 AND sb.inventory_item_id=ii.id
-		WHERE p.organization_id=$1 AND p.active AND p.name ILIKE $4
-		  AND ($5='' OR p.category_id::text=$5)
-		  AND (NOT $6 OR NOT EXISTS (SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=p.organization_id))
-		  AND ($9::uuid[] IS NULL OR p.id=ANY($9::uuid[]))
-		ORDER BY c.sort_order NULLS LAST,c.name,p.name
-		LIMIT $7 OFFSET $8`, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), search, categoryID, excludeCombos, size, (page-1)*size, f.ProductIDs)
+		  ON sb.organization_id=$1 AND sb.location_id=$2 AND sb.inventory_item_id=ii.id
+		LEFT JOIN daily_sold ds ON ds.product_id=p.id
+		ORDER BY p.sort_order NULLS LAST,p.category_name,p.name`, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), search, categoryID, excludeCombos, size, (page-1)*size, f.ProductIDs)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -58,7 +94,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 	for rows.Next() {
 		var raw domain.AvailabilitySnapshot
 		item := &raw.Item
-		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &item.ServiceDestination, &raw.BatchMode, &raw.BatchRemaining); err != nil {
+		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &item.ServiceDestination, &raw.BatchMode, &raw.BatchRemaining, &raw.DailyOrderSold); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, raw)
