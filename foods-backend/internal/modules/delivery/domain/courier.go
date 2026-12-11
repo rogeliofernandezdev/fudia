@@ -172,9 +172,12 @@ type CourierResult struct {
 
 // CourierView es lo que ve el motorizado al abrir su enlace.
 type CourierView struct {
-	PartnerName string     `json:"partnerName"`
-	CourierName string     `json:"courierName"`
-	Order       PanelOrder `json:"order"`
+	OrganizationID string     `json:"-"`
+	LocationID     string     `json:"-"`
+	DispatchID     string     `json:"-"`
+	PartnerName    string     `json:"partnerName"`
+	CourierName    string     `json:"courierName"`
+	Order          PanelOrder `json:"order"`
 }
 
 // FailedDelivery es una entrega fallida registrada, con sus montos.

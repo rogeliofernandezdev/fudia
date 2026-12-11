@@ -1,0 +1,85 @@
+/** Complete, authorized read models received from Firestore. Memory only: no
+ * business data or credentials survive logout in IndexedDB/localStorage. */
+import type {Query,QueryClient} from "@tanstack/react-query";
+export type LiveResponse={uid:string;id:string;version:string;source:string;payload:unknown;status:number;topics:string[];receivedAt:number;needsRead?:boolean};
+const sources=new Map<string,LiveResponse>();
+const owners=new Map<string,Set<Query>>();
+const receipts=new WeakMap<object,number>();
+let queryClient:QueryClient|undefined;
+let readingQuery:Query|undefined;
+export function bindLiveQueries(client:QueryClient){
+  queryClient=client;
+  // Query dispatches fetch synchronously before invoking its queryFn. Capture
+  // ownership at the beginning of the API read, before its first await.
+  client.getQueryCache().subscribe(event=>{
+    if(event.type==="updated"&&event.action.type==="fetch")readingQuery=event.query;
+    if(event.type==="removed"){
+      if(readingQuery===event.query)readingQuery=undefined;
+      for(const [source,queries] of owners){queries.delete(event.query);if(!queries.size&&source!=="/api/admin/context"){owners.delete(source);sources.delete(source)}}
+      changed();
+    }
+  });
+}
+function track(source:string){
+  if(!sources.has(source)&&source.startsWith("/api/admin/")&&!shouldProjectRead(source))return;
+  const queries=owners.get(source)??new Set<Query>();
+  if(readingQuery?.state.fetchStatus==="fetching")queries.add(readingQuery);
+  owners.set(source,queries);
+}
+function stamp(payload:unknown,receivedAt:number){if(payload&&typeof payload==="object")receipts.set(payload,receivedAt)}
+/** Reading the same live payload again must not restart its server clock. */
+export function liveReceivedAt(payload:unknown,fallback:number){return payload&&typeof payload==="object"?receipts.get(payload)??fallback:fallback}
+const listeners=new Set<()=>void>();
+const connectedUIDs=new Set<string>();
+export const onLiveSources=(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener)}};
+const changed=()=>listeners.forEach(listener=>listener());
+export function setLiveResponseConnection(uid:string,value:boolean){if(value)connectedUIDs.add(uid);else connectedUIDs.delete(uid)}
+export function clearLiveResponses(){sources.clear();owners.clear();connectedUIDs.clear();readingQuery=undefined;changed()}
+export function clearLiveScope(prefix:string){for(const source of sources.keys())if(source.startsWith(prefix)){sources.delete(source);owners.delete(source)}changed()}
+export function invalidateLiveResponses(prefix:string,maxAge=15000){let changed=false;const now=Date.now();for(const source of sources.values())if(source.source.startsWith(prefix)&&now-source.receivedAt>=maxAge&&!source.needsRead){source.needsRead=true;changed=true}return changed}
+const active=(source:string)=>!queryClient||source==="/api/admin/context"||[...(owners.get(source)??[])].some(query=>query.isActive());
+export function liveSources(uid?:string){return [...sources.values()].filter(source=>(!uid||source.uid===uid)&&active(source.source))}
+const localSource=(source:string)=>source.startsWith("/v1/")?source.replace("/v1/","/api/"):source;
+export function seedLiveResponse(uid:string,data:{id:string;source:string;version:string;payload:unknown;status:number}){
+  rememberLiveResponse(localSource(data.source),new Headers({"X-Fudia-Live-UID":uid,"X-Fudia-Live-Source":data.id,"X-Fudia-Live-Version":data.version}),data.payload,data.status);
+}
+export function rememberLiveResponse(source:string,headers:Headers,payload:unknown,status=200){
+  const uid=headers.get("X-Fudia-Live-UID"),id=headers.get("X-Fudia-Live-Source"),version=headers.get("X-Fudia-Live-Version");
+  if(!uid||!id||!version||!/^\d+$/.test(version))return;
+  const previous=sources.get(source);
+  if(previous?.uid===uid&&BigInt(previous.version)>BigInt(version)){
+    previous.needsRead=false;
+    const value=structuredClone(previous.payload);stamp(value,previous.receivedAt);
+    return {payload:value,status:previous.status};
+  }
+  const receivedAt=Date.now();stamp(payload,receivedAt);
+  sources.set(source,{uid,id,version,source,payload,status,topics:[],receivedAt});changed();
+}
+export function readLiveResponse(source:string){
+  track(source);
+  const cached=sources.get(source);
+  if(!cached||cached.needsRead||!connectedUIDs.has(cached.uid))return;
+  const payload=structuredClone(cached.payload);stamp(payload,cached.receivedAt);
+  return {payload,status:cached.status};
+}
+export function shouldProjectRead(source:string){return source==="/api/admin/context"||Boolean(readingQuery?.state.fetchStatus==="fetching"&&readingQuery.meta?.live)}
+export function applyLiveResponse(uid:string,id:string,data:Record<string,unknown>):string[]{
+  const source=typeof data.source==="string"?localSource(data.source):"";
+  const existing=sources.get(source);
+  if(!existing||existing.uid!==uid||existing.id!==id)return [];
+  const version=String(data.version??"0");
+  if(!/^\d+$/.test(version)||(existing&&BigInt(version)<=BigInt(existing.version)))return [];
+  let payload:unknown;try{payload=JSON.parse(String(data.payload??"null"))}catch{return []}
+  const topics=Array.isArray(data.topics)?data.topics.filter((topic):topic is string=>typeof topic==="string"):[];
+  const receivedAt=Date.now();stamp(payload,receivedAt);
+  sources.set(source,{...existing,uid,id,source,version,payload,status:Number(data.status)||200,topics,receivedAt});
+  return topics;
+}
+export async function decodeLiveResponse(data:Record<string,unknown>){
+  if(data.encoding!=="gzip-base64")return data;
+  const bytes=Uint8Array.from(atob(String(data.payload)),value=>value.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const payload=await new Response(stream).text();
+  if(payload.length>8*1024*1024)throw new Error("live_payload_too_large");
+  return {...data,payload,encoding:"json"};
+}

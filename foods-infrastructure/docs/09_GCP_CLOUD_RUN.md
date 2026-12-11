@@ -503,3 +503,11 @@ fallidas para habilitar un despliegue; el pipeline se mantiene bloqueado.
 - [Workload Identity con pipelines y condiciones](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
 - [Etiquetas de revisiones](https://docs.cloud.google.com/run/docs/configuring/services/labels) y
   [tráfico/tags](https://docs.cloud.google.com/sdk/gcloud/reference/run/services/update-traffic).
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](15_EVENT_RUNTIME.md).

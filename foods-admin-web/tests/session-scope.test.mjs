@@ -4,12 +4,13 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import vm from "node:vm";
 import ts from "typescript";
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 
 const require=createRequire(import.meta.url);
 const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 function compile(file,imports={},globals={}){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??require(name),Set,Date,Math,...globals});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name.endsWith("live-responses")?{...liveResponseStub,bindLiveQueries:()=>{}}:imports[name]??require(name),Set,Date,Math,...globals});
   return exports;
 }
 

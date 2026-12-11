@@ -7,6 +7,7 @@ import {NumberInputBehavior} from "@/design-system/number-input-behavior";
 import {PayCollectionProvider} from "@/modules/payment-devices";
 import {liveRefetchInterval} from "@/shared/live/live-state";
 import {isPermissionError} from "@/shared/api/client";
+import {bindLiveQueries,clearLiveResponses} from "@/shared/live/live-responses";
 
 /** Un 403 refresca el contexto de sesión como máximo una vez en este lapso. */
 const PERMISSION_REFRESH_MS=15_000;
@@ -29,12 +30,14 @@ function createClient(){
     // Reintentar un 403 no lo resuelve: solo retrasa el mensaje.
     defaultOptions:{queries:{staleTime:20_000,retry:(failures,error)=>!isPermissionError(error)&&failures<1,refetchInterval:liveRefetchInterval}},
   });
+  bindLiveQueries(client);
   return client;
 }
 
 export function Providers({children}:{children:React.ReactNode}){
   const[client]=useState(createClient);
   useEffect(()=>listenForSessionChange(event=>{
+    clearLiveResponses();
     client.clear();
     if(event==="context-changed"){
       // Otra pestaña cambió de local: se recarga aquí con el contexto nuevo.

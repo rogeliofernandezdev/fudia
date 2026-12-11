@@ -3,7 +3,7 @@ import {useEffect} from "react";
 import {useQueryClient,type Query,type QueryClient} from "@tanstack/react-query";
 import {useSession} from "@/providers/session-context";
 import {liveThrottleWait,matchesLiveTopics,needsLiveResync,setLiveConnected} from "./live-state";
-import {openEventStream} from "./event-stream";
+import {openEventStream} from "./live-channel";
 
 const EVENTS_URL="/api/admin/events";
 
@@ -79,7 +79,7 @@ export function LiveUpdates(){
       events:{change:data=>{
         try{
           const topics=(JSON.parse(data) as {topics?:string[]}).topics??[];
-          if(topics.length)refreshLive(client,deferred,new Set(topics));
+          if(topics.length)refreshLive(client,deferred,topics.includes("*")?undefined:new Set(topics));
         }catch{/* Un evento ilegible se ignora: la consulta de respaldo lo cubre. */}
       }},
       onConnected:connected=>{setLiveConnected(connected);refreshLive(client,deferred,undefined,connected)},

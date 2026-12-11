@@ -1,0 +1,179 @@
+import {deleteApp,initializeApp,type FirebaseOptions} from "firebase/app";
+import {getAuth,initializeAuth,inMemoryPersistence,signInWithCustomToken,signOut} from "firebase/auth";
+import {doc,getFirestore,initializeFirestore,memoryLocalCache,onSnapshot,terminate,type Unsubscribe} from "firebase/firestore";
+import type {EventStreamOptions} from "./event-stream";
+import {applyLiveResponse,decodeLiveResponse,invalidateLiveResponses,liveSources,onLiveSources,seedLiveResponse,setLiveResponseConnection} from "./live-responses";
+
+type Bootstrap={uid:string;token:string;config:FirebaseOptions;renewAfterMs:number;sources?:Parameters<typeof seedLiveResponse>[1][]};
+type Packet={kind:"sources";tab:string;uid:string;ids:string[]}|{kind:"ready";uid:string;connected:boolean}|{kind:"data";uid:string;id:string;data:Record<string,unknown>}|{kind:"request"};
+type Sink={events:EventStreamOptions["events"];onConnected:EventStreamOptions["onConnected"]};
+const brokers=new Map<string,{sinks:Set<Sink>;close:()=>void;connected:boolean}>();
+
+/** A Web Lock owns the only remote client. Followers receive complete payloads
+ * through BroadcastChannel. Firebase uses memory cache, so logout has no
+ * persistent business-data cache to erase. Closing/freezing a leader releases
+ * its lock; another tab takes over and resumes from document versions. */
+export function openFirestoreChannel(url:string,options:EventStreamOptions):()=>void{
+  url=url.replace(/\/menu-events$/,"/events");
+  let broker=brokers.get(url);
+  if(!broker){
+    const sinks=new Set<Sink>();
+    broker={sinks,close:()=>{},connected:false};
+    const current=broker;
+    broker.close=startBroker(url,sinks,value=>{current.connected=value});brokers.set(url,broker);
+  }
+  broker.sinks.add(options);
+  if(broker.connected)queueMicrotask(()=>options.onConnected(true));
+  const current=broker;
+  return()=>{current.sinks.delete(options);if(!current.sinks.size){current.close();brokers.delete(url)}};
+}
+
+function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
+  const prefix=url.slice(0,url.lastIndexOf("/events"));
+  const tab=crypto.randomUUID();
+  const channel=typeof BroadcastChannel!=="undefined"?new BroadcastChannel(`fudia-live:${url}`):undefined;
+  const controller=new AbortController();
+  const owners=new Map<string,{ids:string[];seen:number}>();
+  const latest=new Map<string,Record<string,unknown>>();
+  let uid="",leader=false,stopped=false,connected=false,acquiring=false;
+  let release:(()=>void)|undefined;
+  let reset:(()=>void)|undefined;
+  let refresh:(()=>void)|undefined;
+  let retry:ReturnType<typeof setTimeout>|undefined;
+  let flush:ReturnType<typeof setTimeout>|undefined;
+  const topics=new Set<string>();
+  const queueTopics=(incoming:string[])=>{
+    incoming.forEach(topic=>topics.add(topic));
+    if(topics.size&&!flush)flush=setTimeout(()=>{flush=undefined;const value=JSON.stringify({topics:[...topics]});topics.clear();sinks.forEach(sink=>sink.events.change?.(value))},200);
+  };
+  let seeded=false;
+  const mark=(value:boolean,broadcast=true)=>{
+    if(connected===value)return;
+    connected=value;status(value);setLiveResponseConnection(uid,value);sinks.forEach(sink=>sink.onConnected(value));
+    if(broadcast){channel?.postMessage({kind:"ready",uid,connected:value} satisfies Packet);if(value){for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
+    if(value&&seeded){seeded=false;queueTopics(["delivery"])}
+  };
+  const receiveData=(owner:string,id:string,data:Record<string,unknown>)=>{
+    if(owner!==uid)return;
+    queueTopics(applyLiveResponse(owner,id,data));
+  };
+  const announce=()=>{
+    const expected=liveSources().filter(source=>source.source.startsWith(prefix)).map(source=>source.uid);
+    if(leader&&uid&&expected.length&&!expected.includes(uid)){mark(false);schedule();return}
+    if(!uid){if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);return}
+    const sources=liveSources(uid);const ids=sources.map(source=>source.id);
+    if(leader){owners.set(tab,{ids,seen:Date.now()});refresh?.()}
+    else channel?.postMessage({kind:"sources",tab,uid,ids} satisfies Packet);
+  };
+  if(channel)channel.onmessage=event=>{
+    const packet=event.data as Packet;
+    if(packet.kind==="request"){if(leader&&uid){channel?.postMessage({kind:"ready",uid,connected} satisfies Packet);if(connected)for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}if(uid)announce();return}
+    if(packet.kind==="ready"){
+      if(leader)return;
+      const changed=uid!==packet.uid||connected!==packet.connected;
+      if(uid!==packet.uid)setLiveResponseConnection(uid,false);
+      uid=packet.uid;mark(packet.connected,false);if(changed)announce();return;
+    }
+    if(packet.kind==="sources"&&leader&&packet.uid===uid){
+      const previous=owners.get(packet.tab)?.ids??[];
+      owners.set(packet.tab,{ids:packet.ids,seen:Date.now()});refresh?.();
+      for(const id of packet.ids)if(!previous.includes(id)){const data=latest.get(id);if(data)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}
+      return;
+    }
+    if(packet.kind==="data")receiveData(packet.uid,packet.id,packet.data);
+  };
+  async function own(){
+    leader=true;
+    let active=true,released=false;
+    const lifetime=new AbortController();
+    const ownership=new Promise<void>(resolve=>{release=()=>{released=true;lifetime.abort();resolve()}});
+    let app:ReturnType<typeof initializeApp>|undefined;
+    let renewal:ReturnType<typeof setTimeout>|undefined;
+    let renewalSoon:(()=>void)|undefined;
+    let renewed=new Set<string>();
+    let renewing=false;
+    const subscriptions=new Map<string,Unsubscribe>();
+    const served=new Set<string>();
+    const close=()=>{
+      active=false;lifetime.abort();
+      refresh=undefined;subscriptions.forEach(stop=>stop());subscriptions.clear();
+      if(renewal)clearTimeout(renewal);
+      if(app){const instance=app;app=undefined;void signOut(getAuth(instance)).catch(()=>{}).finally(()=>{void terminate(getFirestore(instance)).catch(()=>{}).finally(()=>deleteApp(instance))})}
+    };
+    reset=close;
+    try{
+      const bootstrap=async()=>{
+        const local=liveSources(uid||undefined).filter(source=>source.source.startsWith(prefix));
+        const ids=[...new Set([...owners.values()].flatMap(owner=>owner.ids).concat(local.map(source=>source.id)))];
+        if(ids.length>100)throw new Error("live_sources_limit");
+        const response=await fetch(url,{headers:{Accept:"application/json","X-Fudia-Live-Sources":ids.join(",")},cache:"no-store",signal:AbortSignal.any([controller.signal,lifetime.signal,AbortSignal.timeout(25_000)])});
+        if(!response.ok)throw new Error(`live_${response.status}`);
+        const result=await response.json() as Bootstrap;renewed=new Set(ids);result.sources?.forEach(source=>renewed.add(source.id));return result;
+      };
+      const initial=await bootstrap();
+      if(stopped||released)return;
+      uid=initial.uid;
+      const seed=(next:Bootstrap)=>{
+        next.sources?.forEach(source=>{seedLiveResponse(uid,source);latest.set(source.id,{...source,payload:JSON.stringify(source.payload),topics:["delivery"],encoding:"json"})});
+        if(next.sources?.length){seeded=true;if(connected){seeded=false;queueTopics(["delivery"]);for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
+      };
+      seed(initial);
+      app=initializeApp(initial.config,`fudia-live-${uid}-${tab}`);
+      const auth=initializeAuth(app,{persistence:inMemoryPersistence});
+      const db=initializeFirestore(app,{localCache:memoryLocalCache()});
+      await Promise.race([signInWithCustomToken(auth,initial.token),ownership]);
+      if(stopped||released)return;
+      const desired=()=>new Set([...owners.values()].filter(owner=>Date.now()-owner.seen<65_000).flatMap(owner=>owner.ids));
+      refresh=()=>{
+        const ids=desired();
+        if(ids.size>100){mark(false);schedule();return}
+        if([...ids].some(id=>!renewed.has(id)))renewalSoon?.();
+        for(const [id,stop] of subscriptions)if(!ids.has(id)){stop();subscriptions.delete(id);latest.delete(id);served.delete(id)}
+        for(const id of ids){
+          if(subscriptions.has(id)||!/^[-a-z0-9]{36,80}$/.test(id))continue;
+          const stop=onSnapshot(doc(db,"liveUsers",uid,"queries",id),{includeMetadataChanges:true},async snapshot=>{
+            if(snapshot.exists()){
+              try{const data=await decodeLiveResponse(snapshot.data());if(stopped||!active)return;latest.set(id,data);receiveData(uid,id,data);channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}catch{if(active){mark(false);schedule()}return}
+            }
+            if(!snapshot.metadata.fromCache){served.add(id);mark(true)}else if(served.has(id))mark(false);
+          },()=>{mark(false);schedule()});
+          subscriptions.set(id,stop);
+        }
+        if(!ids.size)mark(true);
+      };
+      const renew=async()=>{
+        if(renewing)return;renewing=true;
+        try{const next=await bootstrap();if(!active)return;if(next.uid!==uid)throw new Error("live_scope_changed");seed(next);await signInWithCustomToken(auth,next.token);if(active)renewal=setTimeout(()=>void renew(),next.renewAfterMs)}catch{if(active){mark(false);schedule()}}finally{renewing=false;if(active&&[...desired()].some(id=>!renewed.has(id)))renewalSoon?.()}
+      };
+      renewalSoon=()=>{if(renewing)return;if(renewal)clearTimeout(renewal);renewal=setTimeout(()=>void renew(),100)};
+      renewal=setTimeout(()=>void renew(),initial.renewAfterMs);
+      channel?.postMessage({kind:"request"} satisfies Packet);announce();
+      if(!stopped)await ownership;
+    }catch{if(!released&&!stopped){mark(false);schedule()}}
+    finally{close();leader=false;release=undefined;reset=undefined}
+  }
+  function schedule(){
+    if(stopped||retry)return;
+    release?.();
+    retry=setTimeout(()=>{retry=undefined;acquire()},5_000+Math.random()*2500);
+  }
+  function acquire(){
+    if(stopped||acquiring)return;
+    acquiring=true;
+    if(navigator.locks&&channel)void navigator.locks.request(`fudia-live:${url}`,{signal:controller.signal},async()=>{if(!stopped)await own()}).catch(()=>{}).finally(()=>{acquiring=false});
+    else void own().finally(()=>{acquiring=false});
+  }
+  const unsubscribe=onLiveSources(announce);
+  let lastPulse=Date.now(),frozenAt=0;
+  const resume=()=>{if(!document.hidden){if(invalidateLiveResponses(prefix,frozenAt&&Date.now()-frozenAt>15000?0:15000))queueTopics(["*"]);frozenAt=0;announce();if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);if(!acquiring)acquire()}};
+  const pulse=setInterval(()=>{const now=Date.now();if(now-lastPulse>90000)resume();lastPulse=now;announce()},20_000);
+  const freeze=()=>{frozenAt=Date.now();release?.()};
+  document.addEventListener("visibilitychange",resume);document.addEventListener("resume",resume);document.addEventListener("freeze",freeze);
+  acquire();announce();
+  return()=>{
+    stopped=true;controller.abort();release?.();reset?.();unsubscribe();clearInterval(pulse);
+    if(retry)clearTimeout(retry);if(flush)clearTimeout(flush);
+    channel?.close();document.removeEventListener("visibilitychange",resume);document.removeEventListener("resume",resume);document.removeEventListener("freeze",freeze);
+    setLiveResponseConnection(uid,false);
+  };
+}

@@ -53,6 +53,7 @@ import (
 	subscriptionapp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/application"
 	subscriptionpg "github.com/foods-platform/foods-backend/internal/modules/subscriptions/infrastructure/postgres"
 	subscriptionhttp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/transport/http"
+	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/ratelimit"
@@ -125,6 +126,18 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	menu.WithRecipeUnits(inventoryapp.NewRecipeUnits(inventoryRepo))
 	stock.WithProductNames(menu)
 	identityService := identityapp.New(identitypg.New(db), credentials.Credentials{})
+	if live.Projector != nil {
+		live.Projector.Authorize = func(ctx context.Context, hash []byte, expected requestscope.Scope) (context.Context, error) {
+			current, access, err := identityService.AuthenticateHash(ctx, hash)
+			if err != nil {
+				return nil, err
+			}
+			if current.UserID != expected.UserID || current.OrganizationID != expected.OrganizationID || current.LocationID != expected.LocationID {
+				return nil, apperror.New(apperror.Unauthenticated, "live_scope_changed", "El contexto de la sesión cambió.")
+			}
+			return identityapp.WithAccess(requestscope.With(ctx, current), current, access), nil
+		}
+	}
 	notices := noticeapp.New(noticepg.New(db), identityService)
 	orders := orderapp.New(orderpg.New(db), work, audit, stock).WithNotices(notices)
 	orders.WithReservations(serviceapp.NewTableReservations(servicepg.NewReservations(db), audit))

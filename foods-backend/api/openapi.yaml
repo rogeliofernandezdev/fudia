@@ -2,6 +2,14 @@ openapi: 3.1.0
 info: { title: Foods API, version: 0.15.0, description: API operativa y administrativa multiempresa. }
 servers: [{ url: http://localhost:8080 }]
 paths:
+  /internal/live/publish:
+    $ref: './live.yaml#/paths/publish'
+  /internal/live/reconcile:
+    $ref: './live.yaml#/paths/reconcile'
+  /internal/live/housekeeping:
+    $ref: './live.yaml#/paths/housekeeping'
+  /internal/live/reservation-tick:
+    $ref: './live.yaml#/paths/reservationTick'
   /v1/admin/attendance:
     $ref: './attendance.yaml#/paths/workspace'
   /v1/admin/attendance/employees:
@@ -563,7 +571,7 @@ paths:
       summary: Avisos en vivo del reparto autorizado por el enlace del motorizado
       description: "SSE sin datos ni identificadores. ready inicia el canal; change indica que debe releerse el reparto; ping mantiene la conexión; expired cierra un enlace revocado o terminado sin reintentar. Solo avisa cambios de ese reparto. La ubicación enviada por el propio motorizado no genera una relectura. El sondeo queda como respaldo."
       responses:
-        "200": { description: Flujo de avisos, content: { text/event-stream: { schema: { type: string } } } }
+        "200": { description: Credencial Firestore con el reparto completo o flujo SSE según configuración, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } }, text/event-stream: { schema: { type: string } } } }
         "404": { description: delivery_courier_not_found }
         "503": { description: live_unavailable }
   /v1/public/delivery-courier/{token}/actions:
@@ -2850,8 +2858,15 @@ paths:
   /v1/admin/events:
     get:
       operationId: streamLiveChanges
-      summary: Canal en vivo (Server-Sent Events) con los temas que cambian en el local activo
+      summary: Credencial temporal del canal en vivo del local activo
       description: >-
+        En GCP con LIVE_TRANSPORT=firestore, Accept application/json devuelve una
+        credencial Firebase temporal. X-Fudia-Live-Sources renueva los identificadores
+        de las fuentes activas, separados por coma (máximo 100). Cada GET administrativo
+        autorizado con X-Fudia-Live=1 devuelve X-Fudia-Live-UID, X-Fudia-Live-Source y
+        X-Fudia-Live-Version cuando admite sincronización. Firestore entrega el DTO
+        completo por fuente según api/live.yaml; no se relee la API por aviso.
+        El transporte SSE siguiente se conserva para entornos con LIVE_TRANSPORT=sse.
         Flujo text/event-stream que queda abierto. Al conectar envía `retry: 5000` y el evento `ready`;
         luego, cada vez que se confirma una escritura del local, el evento `change` con
         `{"topics":[...]}` (orders, kitchen, payments, cash, notices, pay, availability, catalog,
@@ -2862,7 +2877,7 @@ paths:
         el cliente sigue con su consulta periódica.
       security: [{ sessionCookie: [] }]
       responses:
-        "200": { description: Flujo de eventos del local, content: { text/event-stream: { schema: { type: string } } } }
+        "200": { description: Credencial Firestore o flujo SSE según configuración, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } }, text/event-stream: { schema: { type: string } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { description: Actualizaciones en vivo no disponibles; usar la consulta periódica, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -3621,7 +3636,7 @@ paths:
         "409": { description: Conflicto de payload o existencias insuficientes }
         "403": { $ref: "#/components/responses/Forbidden" }
 components:
-  securitySchemes: { operationsKey: { type: apiKey, in: header, name: X-Fudia-Operations-Key, description: "Credencial operativa privada de al menos 32 caracteres." }, sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
+  securitySchemes: { googleTaskOIDC: { type: http, scheme: bearer, bearerFormat: JWT, description: "Token OIDC de Google: firma, expiración, audiencia del servicio y cuenta de invocación exacta verificadas en backend. No acepta sesiones ni tokens Firebase." }, operationsKey: { type: apiKey, in: header, name: X-Fudia-Operations-Key, description: "Credencial operativa privada de al menos 32 caracteres." }, sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
   parameters:
     OrderAttention:
       in: query

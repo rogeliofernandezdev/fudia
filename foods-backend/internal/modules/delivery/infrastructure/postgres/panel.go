@@ -142,7 +142,7 @@ func (r *Repository) CourierView(ctx context.Context, courierToken string) (doma
 		WHERE d.courier_token=$1 AND d.status IN ('accepted','picked_up') AND f.status='accepted'
 		  AND f.round=d.round AND f.partner_id=d.accepted_partner_id AND o.status NOT IN ('cancelado','entregado')`,
 		courierToken, domain.FailedDeliveryMinWait.Seconds())
-	batch.Queue("SELECT p.name,COALESCE(d.courier_name,'') FROM delivery_dispatches d JOIN delivery_partners p ON p.id=d.accepted_partner_id WHERE d.courier_token=$1", courierToken)
+	batch.Queue("SELECT p.name,COALESCE(d.courier_name,''),d.organization_id::text,d.location_id::text,d.id::text FROM delivery_dispatches d JOIN delivery_partners p ON p.id=d.accepted_partner_id WHERE d.courier_token=$1", courierToken)
 	results := r.db(ctx).SendBatch(ctx, batch)
 	defer results.Close()
 	rows, err := results.Query()
@@ -156,7 +156,7 @@ func (r *Repository) CourierView(ctx context.Context, courierToken string) (doma
 	if len(orders) == 0 {
 		return out, application.ErrNotFound
 	}
-	if err = results.QueryRow().Scan(&out.PartnerName, &out.CourierName); err != nil {
+	if err = results.QueryRow().Scan(&out.PartnerName, &out.CourierName, &out.OrganizationID, &out.LocationID, &out.DispatchID); err != nil {
 		return out, err
 	}
 	out.Order = orders[0]

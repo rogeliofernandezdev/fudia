@@ -48,6 +48,17 @@ export function secretReferences(value, allowedKeys) {
   return result;
 }
 
+export function liveConfiguration(env, project, identity) {
+  const transport=env.GCP_LIVE_TRANSPORT||"sse";
+  if(!["sse","firestore"].includes(transport))throw new Error("GCP_LIVE_TRANSPORT inválido.");
+  if(transport!=="firestore")return null;
+  if(env.GCP_CONCIERGE_QUEUE_TRANSPORT!=="cloud_tasks")throw new Error("Firestore requiere Cloud Tasks activo.");
+  const name=required(env,"GCP_LIVE_TASKS_QUEUE",resourceName);
+  if(name===env.GCP_CONCIERGE_TASKS_QUEUE)throw new Error("El canal en vivo requiere una cola independiente.");
+  return {project,identity,queue:`projects/${project}/locations/${env.GCP_REGION}/queues/${name}`,key:required(env,"GCP_FIREBASE_WEB_API_KEY",/^AIza[A-Za-z0-9_-]{35}$/),
+    target:httpsURL(required(env,"GCP_BACKEND_LIVE_TASKS_TARGET"),"Destino de publicaciones")};
+}
+
 export function configuration(target, env) {
   if (!["backend", "frontend"].includes(target)) throw new Error("Destino inválido: backend o frontend.");
   const project = required(env, "GCP_PROJECT_ID", /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/);
@@ -70,6 +81,7 @@ export function configuration(target, env) {
     concurrency: integer(env, target === "backend" ? "GCP_BACKEND_CONCURRENCY" : "GCP_FRONTEND_CONCURRENCY", 40, 1, 80),
   };
   if (target === "backend") {
+    config.live=liveConfiguration(env,project,config.identity);
     if (env.GCP_DATABASE_READY !== "true") throw new Error("Confirma primero PostgreSQL restaurado, datos verificados y backup; no se ejecutará ninguna migración.");
     if (env.GCP_DATABASE_NETWORK || env.GCP_DATABASE_SUBNET) {
       if (env.GCP_CLOUD_SQL_INSTANCE || env.GCP_VPC_CONNECTOR) throw new Error("Direct VPC requiere retirar GCP_CLOUD_SQL_INSTANCE y GCP_VPC_CONNECTOR.");
@@ -93,7 +105,16 @@ export function configuration(target, env) {
     config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), ["DATABASE_URL", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
     if (!config.secrets.has("DATABASE_URL")) throw new Error("GCP_BACKEND_SECRETS debe referenciar DATABASE_URL.");
     config.migrationSecret = secretReferences(`DATABASE_URL=${required(env, "GCP_MIGRATION_DATABASE_SECRET")}`, ["DATABASE_URL"]).get("DATABASE_URL");
+    if (env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks") {
+      config.conciergeTasks = {
+        queue: `projects/${project}/locations/${region}/queues/${required(env, "GCP_CONCIERGE_TASKS_QUEUE", resourceName)}`,
+        target: httpsURL(required(env, "GCP_CONCIERGE_TASKS_TARGET"), "Destino Cloud Tasks"),
+        identity: required(env, "GCP_CONCIERGE_TASKS_IDENTITY", accountPattern),
+      };
+    }
   } else {
+    config.liveTransport=env.GCP_LIVE_TRANSPORT||"sse";
+    if(!["sse","firestore"].includes(config.liveTransport))throw new Error("GCP_LIVE_TRANSPORT inválido.");
     if (config.service === backendService) throw new Error("Backend y frontend deben usar servicios distintos.");
     config.apiURL = env.FOODS_API_URL ? httpsURL(env.FOODS_API_URL, "FOODS_API_URL") : "";
     config.conciergeURL = env.FUDIA_CONCIERGE_URL ? httpsURL(env.FUDIA_CONCIERGE_URL, "FUDIA_CONCIERGE_URL") : "";
@@ -161,7 +182,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
   const args = ["run", "deploy", config.service, "--image", digest, "--service-account", config.identity,
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",
     "--min-instances", "0", "--max-instances", config.maxInstances, "--concurrency", config.concurrency,
-    "--timeout", "1200s", "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
+    "--timeout", config.live||config.liveTransport==="firestore"?"300s":"1200s", "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
     "--update-labels", releaseLabels(config.sha, config.target),
     "--startup-probe", `httpGet.path=${config.target === "backend" ? "/health" : "/login"},httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24`];
   if (exists) args.push("--no-traffic");
@@ -171,7 +192,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
   if (config.target === "backend") {
     if (!/^\d+$/.test(uid) || !/^\d+$/.test(gid) || uid === "0") throw new Error("La imagen backend debe usar un usuario no-root.");
     args.push(...databaseArgs(config),
-      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}`,
+      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}`,
       "--remove-volume-mount", "/app/uploads/products", "--remove-volume", "product-images");
   } else {
     args.push("--set-env-vars", `FOODS_API_URL=${httpsURL(config.apiURL, "FOODS_API_URL")}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}`);
@@ -224,6 +245,7 @@ export function buildImage(config, run = command) {
   const args = ["build", "--platform", "linux/amd64", "-t", config.image];
   if (config.target === "backend") args.push("--build-arg", `VERSION=${config.sha.slice(0, 8)}`);
   else {
+    args.push("--build-arg", `NEXT_PUBLIC_LIVE_TRANSPORT=${config.liveTransport||"sse"}`);
     args.push("--build-arg", `NEXT_PUBLIC_MAP_PROVIDER=${config.mapProvider}`);
     if (config.mapProvider === "google") args.push("--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${config.googleMapsKey}`, "--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=${config.googleMapsMapId}`);
     else args.push("--build-arg", `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${config.mapToken}`);

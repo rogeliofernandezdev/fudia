@@ -7,7 +7,9 @@ export const dynamic="force-dynamic";
 
 export async function GET(request:NextRequest){
   const api=process.env.FOODS_API_URL??"http://localhost:8080";
-  const headers=new Headers({Accept:"text/event-stream"});
+  const json=request.headers.get("Accept")?.includes("application/json");
+  const headers=new Headers({Accept:json?"application/json":"text/event-stream"});
+  const sources=request.headers.get("X-Fudia-Live-Sources");if(sources)headers.set("X-Fudia-Live-Sources",sources);
   const cookie=request.headers.get("cookie");if(cookie)headers.set("cookie",cookie);
   try{
     // Cerrar la pestaña o cambiar de local aborta también la conexión con el API.
@@ -16,8 +18,8 @@ export async function GET(request:NextRequest){
       return new NextResponse(response.body,{status:response.status,headers:{"Content-Type":response.headers.get("content-type")??"application/json"}});
     }
     return new NextResponse(response.body,{status:200,headers:{
-      "Content-Type":"text/event-stream",
-      "Cache-Control":"no-cache, no-transform",
+      "Content-Type":json?"application/json":"text/event-stream",
+      "Cache-Control":json?"no-store":"no-cache, no-transform",
       "X-Accel-Buffering":"no",
     }});
   }catch{

@@ -1,0 +1,67 @@
+package livestate
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/base64"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestLargeFullPayloadFitsOneDocumentWithoutLosingContent(t *testing.T){
+ original,err:=json.Marshal(map[string]string{"message":strings.Repeat("Pedido listo para recoger · ",50000)});if err!=nil{t.Fatal(err)}
+ encoded,encoding,err:=encodePayload(original);if err!=nil{t.Fatal(err)}
+ if encoding!="gzip-base64"||len(encoded)>768*1024{t.Fatal("large response was not compressed")}
+ compressed,err:=base64.StdEncoding.DecodeString(encoded);if err!=nil{t.Fatal(err)}
+ reader,err:=gzip.NewReader(bytes.NewReader(compressed));if err!=nil{t.Fatal(err)};defer reader.Close()
+ recovered,err:=io.ReadAll(reader);if err!=nil||!bytes.Equal(recovered,original){t.Fatal("full response changed")}
+}
+
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+func TestFirebasePublicationRejectsOldVersionsAndRetriesCASConflict(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		version int64
+		status  int
+		commit  bool
+		failure bool
+	}{
+		{"old delivery", 99, 200, false, false}, {"same delivery", 100, 200, false, false}, {"new complete payload", 101, 200, true, false}, {"concurrent newer write", 101, 409, true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			commits := 0
+			firebase := &Firebase{Project: "demo-fudia-live"}
+			firebase.HTTP = &http.Client{Transport: transportFunc(func(request *http.Request) (*http.Response, error) {
+				var input map[string]any
+				if err := json.NewDecoder(request.Body).Decode(&input); err != nil {
+					t.Fatal(err)
+				}
+				if strings.HasSuffix(request.URL.Path, ":batchGet") {
+					name := input["documents"].([]any)[0]
+					body, _ := json.Marshal([]any{map[string]any{"found": map[string]any{"name": name, "fields": map[string]any{"version": map[string]string{"integerValue": "100"}}, "updateTime": "2030-01-01T00:00:00Z"}}})
+					return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+				}
+				commits++
+				write := input["writes"].([]any)[0].(map[string]any)
+				if write["currentDocument"].(map[string]any)["updateTime"] != "2030-01-01T00:00:00Z" {
+					t.Fatal("missing CAS")
+				}
+				fields := write["update"].(map[string]any)["fields"].(map[string]any)
+				if fields["payload"].(map[string]any)["stringValue"] != `{"items":[{"message":"Pedido listo"}]}` {
+					t.Fatal("full content missing")
+				}
+				return &http.Response{StatusCode: test.status, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+			})}
+			err := firebase.Publish(context.Background(), []Model{{UID: "uid", ID: "source", Source: "/v1/admin/notices", Version: test.version, Status: 200, Topics: []string{"notices"}, Payload: json.RawMessage(`{"items":[{"message":"Pedido listo"}]}`)}})
+			if (err != nil) != test.failure || (commits > 0) != test.commit {
+				t.Fatalf("commits=%d err=%v", commits, err)
+			}
+		})
+	}
+}

@@ -191,6 +191,10 @@ func (h *Handler) ResetOperatorPassword(w http.ResponseWriter, r *http.Request) 
 func (h *Handler) Courier(w http.ResponseWriter, r *http.Request) {
 	out, err := h.dispatcher.CourierView(r.Context(), r.PathValue("token"))
 	w.Header().Set("Cache-Control", "no-store")
+	if err == nil && h.live.PublicRead != nil && r.Header.Get("X-Fudia-Live") == "1" {
+		h.live.PublicRead(w, r, requestscope.Scope{OrganizationID: out.OrganizationID, LocationID: out.LocationID}, "courier."+out.DispatchID, out)
+		return
+	}
 	respond(w, http.StatusOK, out, err)
 }
 
@@ -215,7 +219,7 @@ func (h *Handler) CourierEvents(w http.ResponseWriter, r *http.Request) {
 		// A transient database failure is not a permanent revocation. The following
 		// HTTP read reports it explicitly, and the fallback can recover.
 		return err != nil || current == authorized
-	})
+	}, topic)
 }
 
 func (h *Handler) CourierAction(w http.ResponseWriter, r *http.Request) {

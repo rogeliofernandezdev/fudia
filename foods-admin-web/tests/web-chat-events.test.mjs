@@ -85,7 +85,7 @@ function hook(){
   vm.runInNewContext(transpile("src/shared/live/event-stream.ts"),{exports:stream,...globals});
   vm.runInNewContext(transpile("src/modules/concierge-web/presentation/use-chat-events.ts"),{
     exports,...globals,
-    require:name=>name==="react"?{useState:value=>[value,next=>states.push(next)],useEffect:effect=>{cleanup=effect()}}:name==="@tanstack/react-query"?{useQueryClient:()=>client}:name==="@/shared/live/event-stream"?stream:require(name),
+    require:name=>name==="react"?{useState:value=>[value,next=>states.push(next)],useEffect:effect=>{cleanup=effect()}}:name==="@tanstack/react-query"?{useQueryClient:()=>client}:name==="@/shared/live/live-channel"?stream:require(name),
   });
   return {exports,sources,invalidations,timers,states,cleanup:()=>cleanup?.()};
 }

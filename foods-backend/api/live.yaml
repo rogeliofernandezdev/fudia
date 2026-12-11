@@ -1,0 +1,113 @@
+paths:
+  publish:
+    post:
+      summary: Publica DTO completos por tareas HTTP con OIDC de Google
+      security: [{ googleTaskOIDC: [] }]
+      description: Firma, expiración, audiencia y cuenta de servicio exactas se verifican en servidor. El cuerpo solo transporta metadatos; PostgreSQL resuelve las fuentes y revalida los permisos de cada usuario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signals]
+              properties:
+                cursor: { type: string }
+                signals:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [payload]
+                    properties:
+                      id: { type: string }
+                      channel: { type: string }
+                      scope: { type: string }
+                      revision: { type: integer, format: int64 }
+                      payload: { type: object, description: Empresa/local/tema o identificador opaco de la fuente inicial }
+      responses:
+        '204': { description: Publicación completada o continuación durable creada }
+        '400': { description: Tarea inválida }
+        '401': { description: Identidad de tarea no válida }
+        '503': { description: La tarea debe reintentarse }
+  reconcile:
+    post:
+      summary: Reconciliación periódica por Scheduler con la misma identidad OIDC
+      security: [{ googleTaskOIDC: [] }]
+      description: Encola señales y vencimientos pendientes; ejecuta mantenimiento acotado e idempotente. Nunca admite credenciales del navegador.
+      responses:
+        '204': { description: Mantenimiento completado }
+        '401': { description: Identidad de tarea no válida }
+        '503': { description: Reintentar }
+  housekeeping:
+    post:
+      summary: Limpieza horaria por Scheduler autenticado con OIDC
+      security: [{ googleTaskOIDC: [] }]
+      responses:
+        '204': { description: Limpieza completada }
+        '401': { description: Identidad de tarea no válida }
+        '503': { description: Reintentar }
+  reservationTick:
+    post:
+      summary: Inicio, preaviso o vencimiento de una reserva por tarea programada
+      security: [{ googleTaskOIDC: [] }]
+      description: Se compara la revisión contra PostgreSQL. Una tarea antigua, cancelada o repetida es inofensiva; las reglas de reservas siguen en el servicio existente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id,revision]
+              properties:
+                id: { type: string, format: uuid }
+                revision: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '204': { description: Procesado o ya no vigente }
+        '400': { description: Tarea inválida }
+        '401': { description: Identidad de tarea no válida }
+        '503': { description: Reintentar }
+components:
+  schemas:
+    Bootstrap:
+      type: object
+      required: [transport,uid,token,config,renewAfterMs]
+      properties:
+        transport: { type: string, const: firestore }
+        uid: { type: string, description: Identidad opaca de sesión, empresa y local }
+        token: { type: string, description: Token Firebase temporal; solo en memoria }
+        config:
+          type: object
+          required: [apiKey,projectId,authDomain]
+          properties:
+            apiKey: { type: string, description: Identificador público restringido a APIs Firebase }
+            projectId: { type: string }
+            authDomain: { type: string }
+        renewAfterMs: { type: integer, minimum: 60000 }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [id,source,version,payload,status]
+            properties:
+              id: { type: string }
+              source: { type: string }
+              version: { type: string, pattern: '^[0-9]+$' }
+              payload: { description: DTO completo del endpoint autorizado }
+              status: { type: integer }
+    Document:
+      description: >-
+        Documento efímero liveUsers/{uid}/queries/{id}, de solo lectura para su
+        propietario. payload contiene el JSON completo del DTO del endpoint source.
+        El navegador aplica versiones crecientes sin consultar la API por aviso.
+        Las escrituras de negocio siguen en la API, con su autorización definitiva.
+      type: object
+      required: [source,version,payload,status,topics,expiresAt]
+      properties:
+        source: { type: string }
+        version: { type: string, pattern: '^[0-9]+$', description: Cadena decimal para conservar la precisión en JavaScript }
+        payload: { type: string, contentMediaType: application/json }
+        encoding: { type: string, enum: [json,gzip-base64], description: Se descomprime en memoria antes de aplicar el DTO completo }
+        status: { type: integer }
+        topics: { type: array, items: { type: string } }
+        expiresAt: { type: string, format: date-time }

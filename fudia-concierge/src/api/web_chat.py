@@ -30,6 +30,7 @@ from src.domain.models import (
     TableContext,
 )
 from src.domain.web_chat import WebAction, WebOrderSummary
+from src.infrastructure.web_live import replaying
 from src.services.delivery_tools import delivery_summary
 from src.services.ports import FudiaError
 from src.services.reservations import reservation_preview
@@ -42,7 +43,11 @@ class WebChatRoute(APIRoute):
 
         async def handle(request: Request) -> Response:
             try:
-                return await original(request)
+                response = await original(request)
+                live = getattr(request.app.state, "web_live", None)
+                if live is not None and not replaying.get():
+                    await live.capture(request, response)
+                return response
             except FudiaError as exc:
                 raise HTTPException(exc.status_code, exc.message) from exc
             except (httpx.HTTPError, redis.exceptions.RedisError, RuntimeError) as exc:
@@ -114,7 +119,10 @@ def order_summary(session: ConversationSession | None, service_type: str) -> Web
     symbol = session.currency_symbol if session else ""
     if mode != "delivery":
         return WebOrderSummary(
-            subtotal=subtotal, deliveryFee="0.00", total=subtotal, currencySymbol=symbol,
+            subtotal=subtotal,
+            deliveryFee="0.00",
+            total=subtotal,
+            currencySymbol=symbol,
             fulfillment="counter" if mode == "counter" else "table",
         )
     delivery = session.delivery if session else None
@@ -136,7 +144,9 @@ def order_summary(session: ConversationSession | None, service_type: str) -> Web
 async def body(request: Request) -> WebRequest:
     data = await private_body(request)
     try:
-        return WebRequest.model_validate(data)
+        parsed = WebRequest.model_validate(data)
+        request.state.web_live_request = parsed
+        return parsed
     except ValidationError as exc:
         raise HTTPException(400, "La solicitud de chat no es válida.") from exc
 
@@ -157,11 +167,13 @@ async def polled_table(request: Request, qr: str) -> TableContext:
     now = time.monotonic()
     known = cache.get(qr)
     if known is not None and known[0] > now:
+        request.state.web_live_table = known[1]
         return known[1]
     table: TableContext = await request.app.state.fudia.resolve_table(qr)
     if len(cache) >= POLLED_TABLES_LIMIT:
         cache.clear()
     cache[qr] = (now + POLLED_TABLE_SECONDS, table)
+    request.state.web_live_table = table
     return table
 
 
@@ -184,6 +196,7 @@ async def context(request: Request, data: WebRequest, *, writing: bool = False) 
         ):
             raise HTTPException(409, "El canal de este local cambió. Vuelve a escanear el QR.")
         table = await request.app.state.fudia.resolve_table(data.qr)
+        request.state.web_live_table = table
         if not table.conciergeEnabled:
             raise HTTPException(404, "El chat del local no está habilitado.")
     return bound
@@ -301,7 +314,9 @@ async def chat_state(request: Request) -> dict[str, Any]:
         # inferirla del historial ni guardar la capacidad en la sesión efímera.
         try:
             order = await request.app.state.fudia.get_order_status(
-                data.qr, session.last_order_id, session.conversation_id,
+                data.qr,
+                session.last_order_id,
+                session.conversation_id,
             )
             can_request_bill = order.canRequestBill
         except FudiaError:
@@ -337,9 +352,21 @@ EVENTS_MAX_SECONDS = 600.0
 
 
 @router.post("/events", openapi_extra=WEB_REQUEST_DOC)
-async def chat_events(request: Request) -> StreamingResponse:
+async def chat_events(request: Request) -> Response:
     data = await body(request)
-    await context(request, data)
+    live = getattr(request.app.state, "web_live", None)
+    await context(request, data, writing=live is not None)
+    if live is not None:
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(
+            await live.bootstrap(
+                data,
+                request.state.web_live_table,
+                request.headers.get("X-Fudia-Live-Sources", "").split(",")[:100],
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
     providers = manager(request)
     hub = providers.web_events
     channel = providers.web.events_channel(data.capability)
@@ -408,10 +435,15 @@ async def chat_tracking(request: Request) -> WebOrderTracking:
     if session is None or not trackable(session):
         return WebOrderTracking(available=False)
     order = await request.app.state.fudia.get_order_status(
-        data.qr, session.last_order_id, session.conversation_id,
+        data.qr,
+        session.last_order_id,
+        session.conversation_id,
     )
     return WebOrderTracking(
-        available=True, code=order.code, status=order.status, channel=order.channel,
+        available=True,
+        code=order.code,
+        status=order.status,
+        channel=order.channel,
         delivery=order.delivery,
     )
 
@@ -420,11 +452,19 @@ def registered_items(session: ConversationSession | None) -> list[dict[str, Any]
     previous = session.confirmed_delivery if session else None
     if previous is None:
         return []
-    return [{
-        "productId": item.productId, "name": item.name, "quantity": float(item.qty),
-        "unitPrice": str(item.unitPrice), "lineTotal": f"{item.qty * item.unitPrice:.2f}",
-        "note": item.note, "modifiers": [], "selections": [{"name":name} for name in item.options],
-    } for item in previous.items]
+    return [
+        {
+            "productId": item.productId,
+            "name": item.name,
+            "quantity": float(item.qty),
+            "unitPrice": str(item.unitPrice),
+            "lineTotal": f"{item.qty * item.unitPrice:.2f}",
+            "note": item.note,
+            "modifiers": [],
+            "selections": [{"name": name} for name in item.options],
+        }
+        for item in previous.items
+    ]
 
 
 @router.post("/menu", openapi_extra=WEB_REQUEST_DOC)

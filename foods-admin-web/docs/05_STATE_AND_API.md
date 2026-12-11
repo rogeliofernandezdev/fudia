@@ -1088,3 +1088,11 @@ el resto. No se reconstruyen asignaciones para pagos antiguos por monto.
 
 Un cambio remoto del saldo reinicia el formulario de cobro para revisar el nuevo
 importe y evitar conservar una cantidad anterior con campos ocultos.
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).

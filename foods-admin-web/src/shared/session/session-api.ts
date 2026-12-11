@@ -1,3 +1,5 @@
+import {clearLiveResponses,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
+
 export type SessionContextResponse={
   user:{id:string;name:string;platformAdmin:boolean};
   organization:{id:string;name:string};
@@ -11,12 +13,16 @@ export type SessionContextResponse={
 };
 
 export async function loadSessionContext():Promise<SessionContextResponse>{
-  const response=await fetch("/api/admin/context");
+  const cached=readLiveResponse("/api/admin/context");
+  if(cached){if(cached.status!==200)throw new Error(`context_${cached.status}`);return cached.payload as SessionContextResponse}
+  const response=await fetch("/api/admin/context",{headers:process.env.NEXT_PUBLIC_LIVE_TRANSPORT==="firestore"?{"X-Fudia-Live":"1"}:undefined});
   if(!response.ok)throw new Error(`context_${response.status}`);
-  return response.json();
+  const data=await response.json(),newer=rememberLiveResponse("/api/admin/context",response.headers,data);
+  if(newer){if(newer.status!==200)throw new Error(`context_${newer.status}`);return newer.payload as SessionContextResponse}return data;
 }
 
 export async function deleteSession(){
+  clearLiveResponses();
   // El BFF limita la revocación remota; aquí solo se evita esperar sin fin si la red cae.
   const response=await fetch("/api/session",{method:"DELETE",signal:AbortSignal.timeout(5000)});
   if(!response.ok&&response.status!==204)throw new Error(`session_${response.status}`);

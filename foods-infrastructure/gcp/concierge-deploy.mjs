@@ -2,7 +2,7 @@ import {spawnSync} from "node:child_process";
 import {appendFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {httpsURL, secretReferences} from "./deploy.mjs";
+import {httpsURL, secretReferences,liveConfiguration} from "./deploy.mjs";
 import {candidateRevision, promotionArgs} from "./release-state.mjs";
 
 const resource = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
@@ -45,8 +45,20 @@ export function conciergeConfiguration(env) {
   const backend = required(env, "GCP_BACKEND_SERVICE", resource);
   const http = required(env, "GCP_CONCIERGE_HTTP_SERVICE", resource);
   const worker = required(env, "GCP_CONCIERGE_WORKER_POOL", resource);
+  const transport = env.GCP_CONCIERGE_QUEUE_TRANSPORT || "redis";
+  if (!["redis", "cloud_tasks"].includes(transport)) throw new Error("Transporte de cola inválido.");
+  const tasks = transport === "cloud_tasks" ? {
+    service: required(env, "GCP_CONCIERGE_TASKS_SERVICE", resource),
+    queue: required(env, "GCP_CONCIERGE_TASKS_QUEUE", resource),
+    identity: required(env, "GCP_CONCIERGE_TASKS_IDENTITY", account),
+    target: httpsURL(required(env, "GCP_CONCIERGE_TASKS_TARGET"), "Destino Cloud Tasks"),
+    scheduler: required(env, "GCP_CONCIERGE_SCHEDULER_JOB", resource),
+  } : null;
+  if (tasks && [httpIdentity, workerIdentity, backendIdentity, deployIdentity].includes(tasks.identity)) {
+    throw new Error("Cloud Tasks requiere una identidad de invocación propia.");
+  }
   const job = required(env, "GCP_CONCIERGE_PREFLIGHT_JOB", resource);
-  const names = [backend, http, worker, job, env.GCP_FRONTEND_SERVICE, env.GCP_IMAGE_PROCESSOR_SERVICE].filter(Boolean);
+  const names = [backend, http, worker, job, tasks?.service, env.GCP_FRONTEND_SERVICE, env.GCP_IMAGE_PROCESSOR_SERVICE].filter(Boolean);
   if (new Set(names).size !== names.length) throw new Error("Concierge no puede reutilizar nombres de otros componentes.");
   const secrets = secretReferences(required(env, "GCP_CONCIERGE_SECRETS"), [...secretKeys,"WHATSAPP_META_ACCOUNTS","WHATSAPP_GATEWAY_KEY","WHATSAPP_GATEWAY_INGRESS_KEY"]);
   const gatewayURL = env.WHATSAPP_GATEWAY_URL ? httpsURL(env.WHATSAPP_GATEWAY_URL, "Gateway WhatsApp") : "";
@@ -65,7 +77,7 @@ export function conciergeConfiguration(env) {
   if (`${worker}-${suffix}`.length > 63) throw new Error("Nombre de worker/revisión demasiado largo.");
   return {
     project, region, http, worker, job, httpIdentity, workerIdentity, backend, backendIdentity,
-    secrets, ca, sha, suffix, gatewayURL,
+    secrets, ca, sha, suffix, gatewayURL, tasks,live:liveConfiguration(env,project,httpIdentity),
     frontend: optional(env, "GCP_FRONTEND_SERVICE", resource),
     webChatURL: env.WEB_CHAT_URL ? httpsURL(env.WEB_CHAT_URL, "WEB_CHAT_URL") : "",
     whatsappCountry: optional(env,"WHATSAPP_COUNTRY_CODE",/^[A-Z]{2}$/) || "PE",
@@ -110,7 +122,11 @@ export function runtimeArgs(c, apiURL, worker = false, caAsEnv = worker) {
   return ["--network", c.network, "--subnet", c.subnet, "--vpc-egress", "private-ranges-only",
     "--set-secrets", refs.join(","), "--set-env-vars", [
       "ENV=production", "LOG_LEVEL=INFO", `FUDIA_API_URL=${httpsURL(apiURL, "URL backend")}`,
-      `WORKER_ENABLED=${worker}`, `REDIS_CA_CERTFILE=${caAsEnv ? "" : CA_PATH}`,
+      `WORKER_ENABLED=${c.tasks ? false : worker}`, `REDIS_CA_CERTFILE=${caAsEnv ? "" : CA_PATH}`,
+      ...(c.tasks ? ["QUEUE_TRANSPORT=cloud_tasks",
+        `CLOUD_TASKS_QUEUE=projects/${c.project}/locations/${c.region}/queues/${c.tasks.queue}`,
+        `CLOUD_TASKS_TARGET=${c.tasks.target}`, `CLOUD_TASKS_IDENTITY=${c.tasks.identity}`] : []),
+      ...(c.live?["LIVE_TRANSPORT=firestore",`LIVE_TASKS_QUEUE=${c.live.queue}`,`FIREBASE_PROJECT_ID=${c.live.project}`,`FIREBASE_SERVICE_ACCOUNT=${c.live.identity}`,`FIREBASE_WEB_API_KEY=${c.live.key}`]:[]),
       "LLM_PROVIDER=vertex", `GOOGLE_CLOUD_PROJECT=${c.project}`, `GOOGLE_CLOUD_LOCATION=${c.location}`,
       `GEMINI_MODEL_LITE=${c.lite}`, `GEMINI_MODEL_FLASH=${c.flash}`,
       `WHATSAPP_PHONE_ID=${c.phone}`, `WHATSAPP_GRAPH_VERSION=${c.graph}`,
@@ -129,7 +145,7 @@ export function httpArgs(c, digest, apiURL, exists) {
   // ceiling instead of cutting the connection and forcing a resync every 30 s.
   return ["run", "deploy", c.http, "--image", digest, "--service-account", c.httpIdentity,
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",
-    "--min-instances", "0", "--max-instances", c.maxHTTP, "--concurrency", "40", "--timeout", "1200s",
+    "--min-instances", "0", "--max-instances", c.maxHTTP, "--concurrency", "40", "--timeout", c.live?"300s":"1200s",
     "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
     "--update-labels", `fudia-commit=${c.sha},fudia-component=concierge`,
     "--startup-probe", "httpGet.path=/ready,httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24",
@@ -147,7 +163,7 @@ export async function smokeConcierge(url) {
 }
 
 export async function deployConcierge(c, env, run = command, smoke = smokeConcierge) {
-  if (env.GCP_CONCIERGE_DEPLOY_APPROVED !== "true") throw new Error("Falta confirmar explícitamente el despliegue y el costo del worker continuo.");
+  if (env.GCP_CONCIERGE_DEPLOY_APPROVED !== "true") throw new Error("Falta confirmar explícitamente el despliegue de Concierge.");
   const cloud = (args, capture = false, missing = false) => run("gcloud", [...args, "--project", c.project, "--region", c.region, "--quiet"], capture, missing);
   const describe = (kind, name, missing = false) => {
     const value = cloud(["run", kind, "describe", name, "--format=json"], true, missing);
@@ -176,6 +192,7 @@ export async function deployConcierge(c, env, run = command, smoke = smokeConcie
   }
   const previousHTTP = describe("services", c.http, true);
   const previousWorker = describe("worker-pools", c.worker, true);
+  const previousTasks=c.tasks?describe("services",c.tasks.service,true):null;
   run("gcloud", ["auth", "configure-docker", c.registry, "--quiet"]);
   if (env.GCP_IMAGE_BUILT !== "true") buildConcierge(c, run);
   run("docker", ["push", c.image]);
@@ -194,15 +211,36 @@ export async function deployConcierge(c, env, run = command, smoke = smokeConcie
   const candidate = candidateRevision(current);
   await smoke(httpsURL(candidate.url, "Candidata Concierge"));
 
-  cloud(["run", "worker-pools", "deploy", c.worker, "--image", digest, "--service-account", c.workerIdentity,
+  if (c.tasks) {
+    for(const queue of [c.tasks.queue,c.live?.queue.split("/").at(-1)].filter(Boolean))run("gcloud",["tasks","queues","pause",queue,"--location",c.region,"--project",c.project,"--quiet"]);
+    // Same recoverable processor, now scoped to an HTTP request and min zero.
+    // Exact Google OIDC signature/audience/account is checked by the app.
+    cloud(["run", "deploy", c.tasks.service, "--image", digest, "--service-account", c.workerIdentity,
+      "--port", "8080", "--cpu", "1", "--memory", "1Gi", "--min-instances", "0",
+      "--max-instances", "2", "--concurrency", c.concurrency, "--timeout", "600s",
+      "--cpu-throttling", "--no-invoker-iam-check", "--ingress", "all",
+      "--tag", "candidate", "--update-labels", `fudia-commit=${c.sha},fudia-component=concierge`,
+      ...(previousTasks?["--no-traffic"]:[]),
+      ...runtimeArgs(c, apiURL, false, true)]);
+    const taskService = describe("services", c.tasks.service);
+    const taskCandidate = candidateRevision(taskService);
+    await smoke(httpsURL(taskCandidate.url, "Candidata procesador HTTP"));
+    // The old consumer must stop before any tasks run the same inbox. Keep
+    // the pool and its image for rollback; no pool/resource deletion here.
+    if (previousWorker) cloud(["run", "worker-pools", "update", c.worker, "--instances", "0"]);
+    cloud(promotionArgs(c.tasks.service, taskCandidate.revisionName));
+  } else {
+    cloud(["run", "worker-pools", "deploy", c.worker, "--image", digest, "--service-account", c.workerIdentity,
     "--revision-suffix", c.suffix, "--instances", c.instances,
     "--update-labels", `fudia-commit=${c.sha},fudia-component=concierge`,
     ...(previousWorker ? ["--no-promote"] : []),
     "--command", "python", "--args=-m,src.worker", "--cpu", "1", "--memory", "1Gi", ...runtimeArgs(c, apiURL, true)]);
   cloud(["run", "worker-pools", "update-instance-split", c.worker, "--to-revisions", `${c.worker}-${c.suffix}=100`]);
+  }
   cloud(promotionArgs(c.http, candidate.revisionName));
+  if(c.tasks)for(const queue of [c.tasks.queue,c.live?.queue.split("/").at(-1)].filter(Boolean))run("gcloud",["tasks","queues","resume",queue,"--location",c.region,"--project",c.project,"--quiet"]);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY,
-    `\n### Concierge GCP\nHTTP: ${current.status.url}\nWebhook Meta: ${current.status.url}/webhook\nWorker: ${c.worker} (${c.instances} instancia/s continuas)\nImagen: ${digest}\nPreflight de dependencias: correcto. Pendiente prueba QR → pedido → KDS y estados Meta.\n`);
+    `\n### Concierge GCP\nHTTP: ${current.status.url}\nWebhook Meta: ${current.status.url}/webhook\nWorker: ${c.tasks ? `${c.tasks.service} (HTTP bajo demanda)` : `${c.worker} (${c.instances} instancia/s continuas)`}\nImagen: ${digest}\nPreflight de dependencias: correcto. Pendiente prueba QR → pedido → KDS y estados Meta.\n`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

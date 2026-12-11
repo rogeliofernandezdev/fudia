@@ -4,22 +4,26 @@ import asyncio
 import contextlib
 import logging
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
 
 from config.settings import Settings, settings
 from src.api.health import router as health_router
 from src.api.start import router as start_router
+from src.api.tasks import router as tasks_router
 from src.api.web_chat import router as web_chat_router
 from src.api.webhook import router as webhook_router
 from src.api.whatsapp_providers import router as provider_router
 from src.infrastructure.ai_factory import build_ai
+from src.infrastructure.cloud_tasks import CloudTaskPublisher, CloudTasksInboundQueue, TaskIdentityVerifier
 from src.infrastructure.concurrency import RedisConversationLock
 from src.infrastructure.fudia_client import FudiaClient
 from src.infrastructure.queue import RedisInboundQueue
 from src.infrastructure.rate_limit import RedisRateLimiter
 from src.infrastructure.start_codes import RedisTableStartCodes
 from src.infrastructure.state_store import RedisConversationStore
+from src.infrastructure.web_live import WebLive
 from src.infrastructure.whatsapp_providers import WhatsAppProviders
 from src.services.concierge_service import ConciergeService
 from src.services.customer_notices import NoticeRelay
@@ -81,7 +85,11 @@ def create_app(
         cfg.web_chat_session_limit,
         cfg.web_chat_session_window_seconds,
     )
-    inbound_queue = RedisInboundQueue(
+    queue_type = CloudTasksInboundQueue if cfg.queue_transport == "cloud_tasks" else RedisInboundQueue
+    task_options: dict[str, Any] = {"publisher": CloudTaskPublisher(
+        cfg.cloud_tasks_queue, cfg.cloud_tasks_target, cfg.cloud_tasks_identity, cfg.live_tasks_queue,
+    )} if cfg.queue_transport == "cloud_tasks" else {}
+    inbound_queue = queue_type(
         redis_url,
         stream=cfg.queue_stream,
         group=cfg.queue_group,
@@ -96,6 +104,7 @@ def create_app(
         dead_letter_retention_seconds=(
             cfg.queue_dead_letter_retention_seconds
         ),
+        **task_options,
     )
     whatsapp = WhatsAppProviders(cfg, fudia)
 
@@ -159,12 +168,20 @@ def create_app(
     app.state.conversation_store = store
     app.state.queue_worker = worker
     app.state.queue_worker_task = None
+    app.state.task_identity_verifier = TaskIdentityVerifier(
+        cfg.cloud_tasks_target, cfg.cloud_tasks_identity,
+    ) if cfg.queue_transport == "cloud_tasks" else None
+    app.state.web_live = None
+    if cfg.live_transport == "firestore" and isinstance(inbound_queue, CloudTasksInboundQueue):
+        app.state.web_live = WebLive(app, cfg, inbound_queue.publisher)
+        whatsapp.web.live_changed = app.state.web_live.changed
 
     app.include_router(health_router)
     app.include_router(start_router)
     app.include_router(webhook_router)
     app.include_router(provider_router)
     app.include_router(web_chat_router)
+    app.include_router(tasks_router)
 
     @app.on_event("startup")
     async def startup() -> None:
@@ -195,6 +212,8 @@ def create_app(
                 ):
                     await task
         await inbound_queue.close()
+        if app.state.task_identity_verifier is not None:
+            await app.state.task_identity_verifier.close()
         await conversation_lock.close()
         await rate_limiter.close()
         await web_session_limiter.close()

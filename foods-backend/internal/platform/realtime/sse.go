@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/livestate"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
@@ -31,11 +32,15 @@ func IsStreamPath(path string) bool {
 // no corten la conexión y el navegador detecte una conexión muerta, y la cierra tras MaxDuration o al apagar la API (Done);
 // EventSource reconecta solo.
 type Events struct {
-	Hub         *Hub
-	Done        <-chan struct{}
-	Coalesce    time.Duration
-	Heartbeat   time.Duration
-	MaxDuration time.Duration
+	Bootstrap       func(http.ResponseWriter, *http.Request, requestscope.Scope)
+	PublicBootstrap func(http.ResponseWriter, *http.Request, requestscope.Scope, []string)
+	PublicRead      func(http.ResponseWriter, *http.Request, requestscope.Scope, string, any)
+	Projector       *livestate.Projector
+	Hub             *Hub
+	Done            <-chan struct{}
+	Coalesce        time.Duration
+	Heartbeat       time.Duration
+	MaxDuration     time.Duration
 }
 
 func (e Events) Serve(w http.ResponseWriter, r *http.Request) {
@@ -47,13 +52,25 @@ func (e Events) Serve(w http.ResponseWriter, r *http.Request) {
 		httpapi.Fail(w, 403, "location_required", "Selecciona un local para continuar.")
 		return
 	}
+	if e.Bootstrap != nil {
+		e.Bootstrap(w, r, s)
+		return
+	}
+	if strings.Contains(r.Header.Get("Accept"), "application/json") {
+		httpapi.WriteJSON(w, 200, map[string]string{"transport": "sse"})
+		return
+	}
 	e.ServeScoped(w, r, s, func(topic string) bool { return !strings.HasPrefix(topic, "courier.") }, nil)
 }
 
 // ServeScoped streams only topics authorized by the caller. check runs before
 // publishing each coalesced change, allowing a revoked capability to terminate
 // with no data or identifiers from another assignment.
-func (e Events) ServeScoped(w http.ResponseWriter, r *http.Request, s requestscope.Scope, accepts func(string) bool, check func() bool) {
+func (e Events) ServeScoped(w http.ResponseWriter, r *http.Request, s requestscope.Scope, accepts func(string) bool, check func() bool, authorizedTopics ...string) {
+	if e.PublicBootstrap != nil && len(authorizedTopics) > 0 {
+		e.PublicBootstrap(w, r, s, authorizedTopics)
+		return
+	}
 	if e.Hub == nil || !e.Hub.Ready() {
 		// Sin escucha a PostgreSQL no hay avisos: el navegador sigue con su polling.
 		httpapi.Fail(w, 503, "live_unavailable", "Las actualizaciones en vivo no están disponibles.")

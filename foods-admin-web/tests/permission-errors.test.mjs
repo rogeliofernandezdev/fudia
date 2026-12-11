@@ -1,3 +1,4 @@
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -9,7 +10,7 @@ const require=createRequire(import.meta.url),root=new URL("../",import.meta.url)
 const read=file=>readFileSync(new URL(file,root),"utf8");
 function compile(file,resolve){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:resolve});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:name=>name.endsWith("live-responses")?liveResponseStub:resolve(name)});
   return exports;
 }
 

@@ -97,7 +97,13 @@ func (s *Service) Authenticate(ctx context.Context, token string) (requestscope.
 		return requestscope.Scope{}, domain.Access{}, apperror.New(apperror.Unauthenticated, "unauthenticated", "Inicia sesión para continuar.")
 	}
 	hash := sha256.Sum256([]byte(token))
-	scope, access, err := s.repository.SessionAccess(ctx, hash[:])
+	return s.AuthenticateHash(ctx, hash[:])
+}
+
+// AuthenticateHash revalidates a server-stored live subscription. It accepts
+// only the SHA-256 session reference; no reusable bearer token is persisted.
+func (s *Service) AuthenticateHash(ctx context.Context, hash []byte) (requestscope.Scope, domain.Access, error) {
+	scope, access, err := s.repository.SessionAccess(ctx, hash)
 	if errors.Is(err, ErrNotFound) {
 		return scope, access, apperror.New(apperror.Unauthenticated, "session_expired", "Tu sesión venció. Ingresa nuevamente.")
 	}

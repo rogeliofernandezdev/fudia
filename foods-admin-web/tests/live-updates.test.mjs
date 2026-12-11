@@ -61,7 +61,7 @@ test("en vivo: abre el canal del local, invalida por tema y reintenta sin canal"
     "@tanstack/react-query":{useQueryClient:()=>client},
     "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})},
     "./live-state":live,
-    "./event-stream":stream,
+    "./live-channel":stream,
   },globals);
   assert.equal(LiveUpdates(),null);
   assert.equal(sources.length,1);assert.equal(sources[0].url,"/api/admin/events");
@@ -95,7 +95,7 @@ test("en vivo: layout, BFF y QueryClient conectan el canal sin plazo de 40 s",()
   assert.ok(route.includes("signal:request.signal"),"cerrar la pestaña corta también la conexión con el API");
   assert.ok(!route.includes("AbortSignal.timeout"),"el flujo no se corta por tiempo");
   assert.ok(route.includes('headers.set("cookie",cookie)'));
-  assert.ok(route.includes('"Content-Type":"text/event-stream"'));
+  assert.ok(route.includes('"Content-Type":json?"application/json":"text/event-stream"'));
   for(const [file,topics] of [
     ["src/modules/operations/pos/presentation/pos-page.tsx",'["orders","payments"]'],
     ["src/modules/operations/cash/presentation/cash-page.tsx",'["cash","payments"]'],
@@ -167,7 +167,7 @@ test("en vivo: peticiones mínimas — al conectar no relee lo recién cargado y
     react:{useEffect:effect=>{effect()}},
     "@tanstack/react-query":{useQueryClient:()=>client},
     "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})},
-    "./live-state":live,"./event-stream":stream,
+    "./live-state":live,"./live-channel":stream,
   },globals);
   LiveUpdates();
   sources[0].emit("ready","{}");
@@ -202,7 +202,7 @@ test("en vivo: con la pestaña oculta los avisos solo marcan (salvo las alertas 
     react:{useEffect:effect=>{cleanup=effect()}},
     "@tanstack/react-query":{useQueryClient:()=>client},
     "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"loc"}})},
-    "./live-state":live,"./event-stream":stream,
+    "./live-state":live,"./live-channel":stream,
   },globals);
   LiveUpdates();
   sources[0].emit("ready","{}");

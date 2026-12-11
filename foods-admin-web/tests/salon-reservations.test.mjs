@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import vm from "node:vm";
 import ts from "typescript";
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 const require=createRequire(import.meta.url);
 const source=readFileSync(new URL("../src/modules/operations/salon/presentation/salon-manager.tsx",import.meta.url),"utf8");
 const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
@@ -19,6 +20,7 @@ function render(tables){
  const exports={},changes=[];
  vm.runInNewContext(code,{exports,Date,Intl,require:name=>{
   if(name.endsWith(".css"))return{};
+  if(name==="@/shared/live/live-responses")return liveResponseStub;
   if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="react")return{useState:initial=>[typeof initial==="function"?initial():initial,value=>changes.push(value)],useEffect:()=>{},useCallback:fn=>fn};
   if(name==="react/jsx-runtime")return require(name);

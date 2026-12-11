@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admitted(uid) {
+      let grant = get(/databases/$(database)/documents/liveAccess/$(uid));
+      return request.auth != null && request.auth.uid == uid
+        && grant.data.active == true && grant.data.expiresAt > request.time
+        && grant.data.organization == request.auth.token.organization
+        && grant.data.location == request.auth.token.location
+        && grant.data.user == request.auth.token.user;
+    }
+    match /liveUsers/{uid}/queries/{source} {
+      allow get: if request.auth != null && request.auth.uid == uid
+        && admitted(uid) && resource.data.expiresAt > request.time;
+      allow list, create, update, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

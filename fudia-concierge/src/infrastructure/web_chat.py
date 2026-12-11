@@ -13,6 +13,7 @@ import json
 import logging
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import redis.asyncio as redis
@@ -39,6 +40,7 @@ class WebChatStore:
     def __init__(self, url: str, ttl: int) -> None:
         self.client = redis.from_url(url, decode_responses=True)
         self.ttl = ttl
+        self.live_changed: Callable[[str], Awaitable[None]] | None = None
 
     def key(self, ref: str) -> str:
         return "fudia:web:" + hashlib.sha256(ref.encode()).hexdigest()
@@ -100,6 +102,8 @@ class WebChatStore:
         )
         if int(result) < 0:
             raise RuntimeError("La sesión del chat venció.")
+        if int(result) > 0 and self.live_changed is not None:
+            await self.live_changed(ref)
 
     def events_channel(self, ref: str) -> str:
         return self.key(ref) + EVENTS_SUFFIX
@@ -107,6 +111,8 @@ class WebChatStore:
     async def publish(self, ref: str) -> None:
         """Avisa a los navegadores del chat que su estado cambió (sin datos)."""
         await self.client.publish(self.events_channel(ref), "1")
+        if self.live_changed is not None:
+            await self.live_changed(ref)
 
     async def messages(self, ref: str) -> list[dict[str, Any]]:
         return [dict(json.loads(raw)) for raw in await self.client.lrange(self.key(ref) + ":messages", 0, -1)]

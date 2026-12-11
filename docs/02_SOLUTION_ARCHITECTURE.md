@@ -130,3 +130,11 @@ de reintentos están definidos en
 [la arquitectura del procesador](../fudia-image-processor/docs/01_ARCHITECTURE.md).
 La configuración concreta está en
 [el runbook de imágenes](../foods-infrastructure/docs/10_PRODUCT_IMAGES.md).
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](../foods-infrastructure/docs/15_EVENT_RUNTIME.md).

@@ -1,5 +1,6 @@
 "use client";
 import {serverClockTime,type ServerClock} from "@/shared/time/server-clock";
+import {liveReceivedAt} from "@/shared/live/live-responses";
 import {Dialog} from "@/design-system/dialog";
 import "./reservations.css";
 import {useState} from "react";
@@ -53,7 +54,7 @@ export function ReservationsPage(){
   const[detailTarget,setDetailTarget]=useState<Reservation|null>(null);
   const money=useMoney();
   const list=useQuery({queryKey:["reservations",organization?.id,location?.id,"calendar",search,status,calendarRange.from,calendarRange.to],queryFn:()=>listReservationCalendar({q:search,status,from:calendarRange.from,to:calendarRange.to}),enabled:Boolean(organization&&location&&can("reservations.read")),staleTime:10000,meta:{live:["reservations"],poll:30000,liveThrottle:1000}});
-  const clock:ServerClock={observedAt:list.data?.observedAt,receivedAt:list.dataUpdatedAt};
+  const clock:ServerClock={observedAt:list.data?.observedAt,receivedAt:liveReceivedAt(list.data,list.dataUpdatedAt)};
   const tables=useQuery({queryKey:["reservation-tables",organization?.id,location?.id],queryFn:()=>listTables({q:"",status:"active",page:1,pageSize:100}),enabled:Boolean(seatTarget),staleTime:30000});
   const save=useMutation({mutationFn:({draft,key}:{draft:ReservationDraft;key:string})=>saveReservation(draft,key,timeZone),onSuccess:()=>{setDraft(null);void qc.invalidateQueries({queryKey:["reservations"]});notify({tone:"success",title:"Reserva guardada",message:"La reserva quedó disponible para el equipo del local."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
   const refreshCash=()=>{for(const key of ["reservations","salon-floor","cash-shift","cash-registers","pos-order","sales","dashboard"])void qc.invalidateQueries({queryKey:[key]})};

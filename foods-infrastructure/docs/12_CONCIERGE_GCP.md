@@ -272,3 +272,11 @@ Fuentes: [worker pools](https://docs.cloud.google.com/run/docs/deploy-worker-poo
 [CLI worker deploy](https://docs.cloud.google.com/sdk/gcloud/reference/run/worker-pools/deploy),
 [Direct VPC](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc),
 [Secret Manager](https://docs.cloud.google.com/run/docs/configuring/services/secrets).
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](15_EVENT_RUNTIME.md).

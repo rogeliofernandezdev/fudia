@@ -82,3 +82,11 @@ repartidor y cierre de su canal/consultas al invalidar el enlace. Guarda red y
 capturas en `.cache/query-load-browser`. No sustituye una prueba de carga ni
 mide la latencia del entorno desplegado. No se desplegó ni se modificó la base
 del negocio; `pg_stat_statements` permanece como decisión del operador.
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).

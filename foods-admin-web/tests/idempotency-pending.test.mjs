@@ -1,3 +1,4 @@
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -6,7 +7,7 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const require=createRequire(import.meta.url),root=new URL("../src/",import.meta.url);
-function compile(file,context={},resolve=require){const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(file,root),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:resolve,...context});return exports;}
+function compile(file,context={},resolve=require){const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(file,root),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,process:{env:{}},require:name=>name.endsWith("live-responses")?liveResponseStub:resolve(name),...context});return exports;}
 function fakeSessionStorage(){
  const map=new Map();
  return{

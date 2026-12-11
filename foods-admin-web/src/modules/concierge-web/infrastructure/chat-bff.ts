@@ -59,6 +59,7 @@ export async function proxyChat(request:NextRequest, qr:string, operation:string
     });
     const data=await upstream.json();
     const response=NextResponse.json(upstream.ok ? (operation==="session"?{ready:true}:data) : {message:typeof data.detail==="string"?data.detail:"No pudimos completar la solicitud."},{status:upstream.status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
+    for(const name of ["X-Fudia-Live-UID","X-Fudia-Live-Source","X-Fudia-Live-Version"]){const value=upstream.headers.get(name);if(value)response.headers.set(name,value)}
     const options={httpOnly:true,secure:origin.protocol==="https:",sameSite:"lax" as const};
     if (operation==="session" && upstream.ok && typeof data.capability==="string") {
       response.cookies.set(visitorName,sign(visitor,key),{...options,path:"/api/public/chat",maxAge:180*24*3600});
@@ -89,12 +90,14 @@ export async function proxyChatEvents(request:NextRequest, qr:string, channel:"c
   const capability=verify(request.cookies.get(cookieName(qr))?.value,key);
   if (!visitor || !capability) return NextResponse.json({message:"Tu sesión venció. Vuelve a abrir el chat."},{status:410});
   try {
+    const json=request.headers.get("Accept")?.includes("application/json");
+    const accept=json?"application/json":"text/event-stream";
     // Sin plazo: el flujo queda abierto. Cerrar la pestaña o cambiar de QR
     // aborta también la conexión con Concierge.
-    const upstream=channel==="menu"?await fetch(new URL(`/v1/public/tables/${qr}/menu-events`,process.env.FOODS_API_URL??"http://localhost:8080"),{
-      headers:{Accept:"text/event-stream"},cache:"no-store",redirect:"error",signal:request.signal,
+    const upstream=channel==="menu"&&!json?await fetch(new URL(`/v1/public/tables/${qr}/menu-events`,process.env.FOODS_API_URL??"http://localhost:8080"),{
+      headers:{Accept:accept},cache:"no-store",redirect:"error",signal:request.signal,
     }):await fetch(new URL("/internal/web-chat/events",process.env.FUDIA_CONCIERGE_URL??"http://localhost:8010"),{
-      method:"POST", headers:{"Content-Type":"application/json","Accept":"text/event-stream","X-Fudia-Concierge-Key":key},
+      method:"POST", headers:{"Content-Type":"application/json","Accept":accept,"X-Fudia-Concierge-Key":key,"X-Fudia-Live-Sources":request.headers.get("X-Fudia-Live-Sources")??""},
       body:JSON.stringify({qr,visitor,capability}), cache:"no-store",redirect:"error",signal:request.signal,
     });
     if (!upstream.ok || !upstream.body) {
@@ -102,7 +105,7 @@ export async function proxyChatEvents(request:NextRequest, qr:string, channel:"c
       return NextResponse.json({message:typeof data.detail==="string"?data.detail:"El chat en vivo no está disponible."},{status:upstream.status===200?503:upstream.status,headers:{"Cache-Control":"no-store"}});
     }
     return new NextResponse(upstream.body,{status:200,headers:{
-      "Content-Type":"text/event-stream","Cache-Control":"no-cache, no-transform","X-Accel-Buffering":"no","Referrer-Policy":"no-referrer",
+      "Content-Type":json?"application/json":"text/event-stream","Cache-Control":json?"no-store":"no-cache, no-transform","X-Accel-Buffering":"no","Referrer-Policy":"no-referrer",
     }});
   } catch {
     return NextResponse.json({message:"El chat en vivo no está disponible."},{status:503});

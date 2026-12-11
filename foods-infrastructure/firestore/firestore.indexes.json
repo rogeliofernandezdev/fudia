@@ -1,0 +1,10 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup":"queries","fieldPath":"payload","indexes":[]},
+    {"collectionGroup":"queries","fieldPath":"source","indexes":[]},
+    {"collectionGroup":"queries","fieldPath":"topics","indexes":[]},
+    {"collectionGroup":"queries","fieldPath":"expiresAt","ttl":true,"indexes":[]},
+    {"collectionGroup":"liveAccess","fieldPath":"expiresAt","ttl":true,"indexes":[]}
+  ]
+}

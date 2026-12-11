@@ -1,0 +1,12 @@
+{
+  "GCP_CONCIERGE_QUEUE_TRANSPORT": "cloud_tasks",
+  "GCP_CONCIERGE_TASKS_SERVICE": "fudia-concierge-tasks-dev",
+  "GCP_CONCIERGE_TASKS_QUEUE": "fudia-events-dev",
+  "GCP_CONCIERGE_TASKS_IDENTITY": "fudia-tasks-dev@project-fb804674-13ae-4b1f-b63.iam.gserviceaccount.com",
+  "GCP_CONCIERGE_TASKS_TARGET": "https://fudia-concierge-tasks-dev-64178523363.us-central1.run.app",
+  "GCP_CONCIERGE_SCHEDULER_JOB": "fudia-concierge-reconcile-dev",
+  "GCP_BACKEND_LIVE_TASKS_TARGET": "https://fudia-api-dev-64178523363.us-central1.run.app",
+  "GCP_LIVE_TRANSPORT": "firestore",
+  "GCP_LIVE_TASKS_QUEUE": "fudia-live-dev",
+  "GCP_FIREBASE_WEB_API_KEY": "CONFIGURE_RESTRICTED_FIREBASE_WEB_KEY"
+}

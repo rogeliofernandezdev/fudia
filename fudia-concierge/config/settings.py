@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     # Split HTTP ingress and queue processing into independently scalable roles.
     # True preserves the existing single-container development deployment.
     worker_enabled: bool = True
+    queue_transport: Literal["redis", "cloud_tasks"] = "redis"
+    cloud_tasks_queue: str = ""
+    cloud_tasks_target: str = ""
+    cloud_tasks_identity: str = ""
+    live_transport: Literal["sse", "firestore"] = "sse"
+    live_tasks_queue: str = ""
+    firebase_project_id: str = ""
+    firebase_service_account: str = ""
+    firebase_web_api_key: str = ""
     queue_max_attempts: int = 5
     queue_visibility_timeout_ms: int = 30_000
     queue_worker_concurrency: int = Field(
@@ -186,6 +195,38 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_recovery_windows(self) -> "Settings":
+        if self.live_transport == "firestore" and (
+            self.queue_transport != "cloud_tasks" or not self.firebase_project_id
+            or not self.firebase_service_account or not self.firebase_web_api_key
+        ):
+            raise ValueError(
+                "Firestore requires Cloud Tasks and the Firebase project, signer and web config."
+            )
+        if self.live_transport == "firestore":
+            import re
+
+            if not re.fullmatch(
+                r"projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+", self.live_tasks_queue,
+            ) or self.live_tasks_queue == self.cloud_tasks_queue:
+                raise ValueError("Firestore requires a separate LIVE_TASKS_QUEUE.")
+        if self.queue_transport == "cloud_tasks":
+            import re
+
+            if self.worker_enabled:
+                raise ValueError("Cloud Tasks requires WORKER_ENABLED=false.")
+            if not re.fullmatch(
+                r"projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+", self.cloud_tasks_queue,
+            ):
+                raise ValueError("CLOUD_TASKS_QUEUE must be a full regional queue resource name.")
+            target = urlsplit(self.cloud_tasks_target)
+            if target.scheme != "https" or not target.hostname or target.path not in ("", "/") or (
+                target.username or target.password or target.query or target.fragment
+            ):
+                raise ValueError("CLOUD_TASKS_TARGET must be an HTTPS origin.")
+            if not re.fullmatch(
+                r"[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com", self.cloud_tasks_identity,
+            ):
+                raise ValueError("CLOUD_TASKS_IDENTITY must be a service account.")
         if self.queue_order_ttl_seconds <= self.session_ttl_seconds:
             raise ValueError(
                 "QUEUE_ORDER_TTL_SECONDS must exceed SESSION_TTL_SECONDS: the "

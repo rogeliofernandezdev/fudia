@@ -65,7 +65,10 @@ export function detectionConfiguration(env) {
   const services = {processor: env.GCP_IMAGE_PROCESSOR_SERVICE, backend: env.GCP_BACKEND_SERVICE,
     frontend: env.GCP_FRONTEND_SERVICE, concierge: env.GCP_CONCIERGE_HTTP_SERVICE};
   if (new Set([...Object.values(services), env.GCP_CONCIERGE_WORKER_POOL]).size !== 5) throw new Error("Servicios y worker pool deben tener nombres distintos.");
-  return {project: env.GCP_PROJECT_ID, region: env.GCP_REGION, head: env.HEAD_SHA, services, workerPool: env.GCP_CONCIERGE_WORKER_POOL};
+  const taskService = env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks" ? env.GCP_CONCIERGE_TASKS_SERVICE : "";
+  if (taskService && !/^[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(taskService)) throw new Error("Procesador HTTP inválido.");
+  if (env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks" && !taskService) throw new Error("Configura GCP_CONCIERGE_TASKS_SERVICE.");
+  return {project: env.GCP_PROJECT_ID, region: env.GCP_REGION, head: env.HEAD_SHA, services, workerPool: env.GCP_CONCIERGE_WORKER_POOL, taskService};
 }
 
 function cloudJSON(args, run, allowMissing = false) {
@@ -130,7 +133,18 @@ export function pendingComponents(env, run = spawnSync) {
     if (ancestry.error || ancestry.status !== 0) {
       throw new Error(`El commit desplegado de ${component} no es un ancestro disponible de HEAD; revisa el historial o una ejecución antigua antes de desplegar.`);
     }
-    if (component === "concierge") {
+    if (component === "concierge" && config.taskService) {
+      const taskService = cloudJSON(["run", "services", "describe", config.taskService, ...scope], run, true);
+      const taskRevision = taskService === null ? null : activeRelease(taskService);
+      const task = taskRevision ? cloudJSON(["run", "revisions", "describe", taskRevision, ...scope], run) : null;
+      if (!task || task.metadata?.name !== taskRevision || task.metadata?.labels?.[COMMIT_LABEL] !== sha ||
+          task.metadata?.labels?.[COMPONENT_LABEL] !== "concierge" ||
+          !task.status?.conditions?.some(c => c.type === "Ready" && c.status === "True")) {
+        selected.concierge = true;
+        details.push({component, service: name, revision, reason: "http-task-processor-not-completed"});
+        continue;
+      }
+    } else if (component === "concierge") {
       const pool = cloudJSON(["run", "worker-pools", "describe", config.workerPool, ...scope], run, true);
       const workerRevision = pool === null ? null : activeWorkerRelease(pool);
       if (!workerRevision) {

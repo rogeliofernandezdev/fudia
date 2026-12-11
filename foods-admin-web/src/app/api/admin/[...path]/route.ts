@@ -8,6 +8,7 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
  request.nextUrl.searchParams.forEach((value,key)=>target.searchParams.append(key,value));
  const headers=new Headers({Accept:"application/json"});
  const cookie=request.headers.get("cookie");if(cookie)headers.set("cookie",cookie);
+ if(request.method==="GET"&&request.headers.get("X-Fudia-Live")==="1")headers.set("X-Fudia-Live","1");
  // Clave de intento de escritura: el API la valida y la usa para recuperar el
  // resultado confirmado de un reintento; sin reenviarla, la garantía se pierde.
  const idempotencyKey=request.headers.get("Idempotency-Key");if(idempotencyKey)headers.set("Idempotency-Key",idempotencyKey);
@@ -24,6 +25,7 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
   const next=new NextResponse(response.body,{status:response.status,headers:{"Content-Type":response.headers.get("content-type")??"application/json"}});
   const disposition=response.headers.get("content-disposition");if(disposition)next.headers.set("Content-Disposition",disposition);
   const requestId=response.headers.get("X-Request-ID");if(requestId)next.headers.set("X-Request-ID",requestId);
+  for(const name of ["X-Fudia-Live-UID","X-Fudia-Live-Source","X-Fudia-Live-Version"]){const value=response.headers.get(name);if(value)next.headers.set(name,value)}
   if(response.status===401)next.headers.set("set-cookie","foods_session=; Path=/; HttpOnly; Max-Age=0");
   return next;
  }catch(error){

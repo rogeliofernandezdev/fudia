@@ -258,3 +258,11 @@ ubicación del repartidor solo llega mientras el reparto sigue en curso y tiene
 menos de 15 minutos; si no hay, el chat lo dice («El repartidor aún no comparte
 su ubicación») sin inventar una posición. Sin cambios de migración en
 Concierge; desplegar backend (000125) antes que Concierge y frontend.
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](../foods-infrastructure/docs/15_EVENT_RUNTIME.md).

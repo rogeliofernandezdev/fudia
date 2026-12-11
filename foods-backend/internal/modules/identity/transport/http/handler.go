@@ -5,6 +5,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/identity/application"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
+	"github.com/foods-platform/foods-backend/internal/platform/livestate"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"net/http"
@@ -84,6 +85,16 @@ func (h *Handler) cookie(w http.ResponseWriter, token string, maxAge int) {
 }
 func (h *Handler) Auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if livestate.IsReplay(r.Context()) {
+			// The projector's composition callback already authenticated the
+			// session and installed its current scoped permission snapshot.
+			if _, ok := requestscope.From(r.Context()); !ok {
+				shared.Fail(w, 401, "unauthenticated", "Inicia sesión para continuar.")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		token := ""
 		if c, err := r.Cookie("foods_session"); err == nil {
 			token = c.Value
@@ -96,6 +107,7 @@ func (h *Handler) Auth(next http.Handler) http.Handler {
 			shared.WriteError(w, err)
 			return
 		}
+		livestate.Admit(r.Context(), s, token)
 		limit := 600
 		surface := "read"
 		if r.Method != "GET" && r.Method != "HEAD" {

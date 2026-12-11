@@ -11,6 +11,7 @@ import {ReservationPreNotice} from "./reservation-pre-notice";
 import {ReservationWait} from "./reservation-wait";
 import {serverClockTime} from "@/shared/time/server-clock";
 import {useFloorSchedule} from "./use-floor-schedule";
+import {liveReceivedAt} from "@/shared/live/live-responses";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
 import {ComandaView} from "../../orders/presentation/comanda-view";
@@ -105,8 +106,9 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments","salon","reservations"],poll:10000},
     refetchIntervalInBackground:false,
   });
-  useFloorSchedule(floor.data,floor.dataUpdatedAt,floor.refetch);
-  const serverClock={observedAt:floor.data?.observedAt,receivedAt:floor.dataUpdatedAt};
+  const receivedAt=liveReceivedAt(floor.data,floor.dataUpdatedAt);
+  useFloorSchedule(floor.data,receivedAt,floor.refetch);
+  const serverClock={observedAt:floor.data?.observedAt,receivedAt};
   // Hora de la reserva en la zona horaria del local, nunca la del navegador.
   const reservationTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   const detail=useQuery({

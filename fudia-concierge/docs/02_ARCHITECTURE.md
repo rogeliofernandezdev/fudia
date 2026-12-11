@@ -223,3 +223,11 @@ No afirmar disponibilidad productiva ni comunicación real de WhatsApp sin
 validar firmas y desafíos desde Meta, webhook HTTPS público, permisos del
 número oficial, templates aprobados cuando apliquen, ventanas de mensajería,
 rotación de tokens y prueba punta a punta con una empresa/mesa de prueba.
+
+## Transporte de eventos (2026-12-10)
+
+La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
+y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
+backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
+Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).

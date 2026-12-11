@@ -31,6 +31,7 @@
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
     "@types/qrcode": "^1.5.6",
+    "firebase": "12.19.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "mapbox-gl": "^3.30.0",

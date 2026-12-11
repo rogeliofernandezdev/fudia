@@ -2,7 +2,7 @@
 
 import {useEffect,useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
-import {openEventStream} from "./event-stream";
+import {openEventStream} from "./live-channel";
 import {LIVE_RESYNC_GRACE_MS,liveThrottleWait} from "./live-state";
 
 /** Signals for a public capability or QR. The HTTP query owns its authorization. */

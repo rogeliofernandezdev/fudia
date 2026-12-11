@@ -1,3 +1,4 @@
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -9,7 +10,7 @@ const require=createRequire(import.meta.url);
 const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 function compile(file,imports={},globals={}){
  const exports={};
- vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,Headers,URL,AbortSignal,TypeError,Error,console:{error(){}},...globals,require:name=>imports[name]??require(name)});
+ vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,process:{env:{}},Headers,URL,AbortSignal,TypeError,Error,console:{error(){}},...globals,require:name=>name.endsWith("live-responses")?liveResponseStub:imports[name]??require(name)});
  return exports;
 }
 const {ApiClientError}=compile("src/shared/api/client.ts",{"@/shared/session/expire-session":{expireBrowserSession(){}},"@/shared/api/idempotency":{beginPendingOperation:(slot,payload,key)=>key,endPendingOperation:()=>{},settlePendingOperation:()=>{}}});

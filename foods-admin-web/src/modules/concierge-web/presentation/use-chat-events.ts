@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {useQueryClient,type QueryClient} from "@tanstack/react-query";
-import {openEventStream} from "@/shared/live/event-stream";
+import {openEventStream} from "@/shared/live/live-channel";
 
 /** Consulta de respaldo con el canal conectado: el aviso llega en menos de un segundo. */
 export const CHAT_LIVE_POLL={pending:5_000,idle:30_000} as const;

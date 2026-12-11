@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -69,22 +70,67 @@ func main() {
 	// Canal en vivo: una conexión LISTEN por instancia reparte los avisos de
 	// PostgreSQL a las pantallas abiertas por SSE.
 	liveHub := realtime.NewHub()
-	go realtime.Listen(ctx, db, liveHub, logger)
-	api, maintenance, reservations, mailingMaintenance := newAPI(db, reportDB, images, realtime.Events{Hub: liveHub, Done: ctx.Done()}, configurePayPush(ctx, logger))
+	liveModels, err := configureLiveData(ctx, db)
+	if err != nil {
+		logger.Error("live_configuration_unavailable", observability.ErrorAttrs(err)...)
+		os.Exit(1)
+	}
+	liveEvents := realtime.Events{Hub: liveHub, Done: ctx.Done()}
+	if liveModels == nil {
+		go realtime.Listen(ctx, db, liveHub, logger)
+	} else {
+		liveEvents.Bootstrap = liveModels.bootstrap
+		liveEvents.PublicBootstrap = liveModels.publicBootstrap
+		liveEvents.PublicRead = liveModels.publicRead
+		liveEvents.Projector = liveModels.projector
+	}
+	api, maintenance, reservations, mailingMaintenance := newAPI(db, reportDB, images, liveEvents, configurePayPush(ctx, logger))
 	mux := api.Routes()
-	go sweepDeliveryDispatch(ctx, logger, maintenance)
-	go sweepReservations(ctx, logger, reservations)
-	go sweepPayPairing(ctx, logger, paydetectapp.NewMaintenance(paydetectpg.New(db)))
+	payMaintenance := paydetectapp.NewMaintenance(paydetectpg.New(db))
+	if liveModels == nil {
+		go sweepDeliveryDispatch(ctx, logger, maintenance)
+		go sweepReservations(ctx, logger, reservations)
+		go sweepPayPairing(ctx, logger, payMaintenance)
+		go purgeRateLimits(ctx, logger, database.NewRateLimits(db))
+		go sweepMailing(ctx, logger, mailingMaintenance.service)
+		go evaluateMailingAlerts(ctx, logger, mailingMaintenance.alerts)
+		go runRetention(ctx, logger, db)
+		go sweepFiscalDocuments(ctx, logger, maintenance.documents)
+	} else {
+		liveModels.reservations = reservations
+		fast, slow := scheduledMaintenance(db, maintenance, reservations, payMaintenance, mailingMaintenance)
+		liveModels.maintain = func(c context.Context) error {
+			first := fast(c)
+			fiscalCtx, cancel := context.WithTimeout(c, 25*time.Second)
+			defer cancel()
+			_, second := maintenance.documents.Sweep(fiscalCtx, 20)
+			return errors.Join(first, second)
+		}
+		liveModels.housekeep = slow
+	}
 	go watchPoolSaturation(ctx, logger, db)
-	go purgeRateLimits(ctx, logger, database.NewRateLimits(db))
-	go sweepMailing(ctx, logger, mailingMaintenance.service)
-	go evaluateMailingAlerts(ctx, logger, mailingMaintenance.alerts)
-	go runRetention(ctx, logger, db)
 	registerHealth(mux, ctx, db)
 	metrics := observability.NewHTTPMetrics()
 	registerOperations(mux, ctx, db, metrics, mailingAlertMetrics(mailingMaintenance.alerts))
-	go sweepFiscalDocuments(ctx, logger, maintenance.documents)
-	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, hardenRequests(db, mux)), metrics))
+	signals, err := configureAsyncSignals(ctx, db)
+	if err != nil {
+		logger.Error("async_signal_configuration_unavailable", observability.ErrorAttrs(err)...)
+		os.Exit(1)
+	}
+	var handler http.Handler = dispatchSignals(mux, signals, logger)
+	if liveModels != nil {
+		liveModels.projector.Handler = mux
+		if err := registerLiveTasks(mux, liveModels, signals); err != nil {
+			logger.Error("live_task_configuration_unavailable", observability.ErrorAttrs(err)...)
+			os.Exit(1)
+		}
+		handler = liveModels.registry.Capture(handler, func(c context.Context) {
+			if err := signals.Dispatch(c); err != nil {
+				logger.WarnContext(c, "live_initial_dispatch_failed", observability.ErrorAttrs(err)...)
+			}
+		})
+	}
+	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, hardenRequests(db, handler)), metrics))
 	logger.Info("api_started", "address", server.Addr, "version", version, "tracing", observability.Tracer() != nil)
 	stopped := make(chan struct{})
 	go func() {
@@ -232,6 +278,13 @@ func newServer(handler http.Handler) *http.Server {
 // El canal en vivo (realtime.Path) queda abierto: no lleva plazo.
 func requestDeadline(timeout time.Duration, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/internal/live/") {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(260 * time.Second))
+			ctx, cancel := context.WithTimeout(r.Context(), 240*time.Second)
+			defer cancel()
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
 		if realtime.IsStreamPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return

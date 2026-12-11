@@ -17,7 +17,7 @@ function fixture({age=1000,throttle=0,hidden=false}={}){
   const js=ts.transpileModule(read("src/shared/live/use-query-events.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(js,{exports,document,EventSource:function(){},Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},require:name=>({
     react:{useState:v=>[v,x=>states.push(x)],useEffect:fn=>{cleanup=fn()}},
-    "@tanstack/react-query":{useQueryClient:()=>client},"./event-stream":{openEventStream:(_url,o)=>{options=o;return ()=>states.push("closed")}},"./live-state":live,
+    "@tanstack/react-query":{useQueryClient:()=>client},"./live-channel":{openEventStream:(_url,o)=>{options=o;return ()=>states.push("closed")}},"./live-state":live,
   }[name])});
   exports.useQueryEvents("menu","qr","/events",true);
   return {calls,query,options,timers,document,states,advance:ms=>{now+=ms},resume:()=>visibility?.(),cleanup:()=>cleanup?.()};
