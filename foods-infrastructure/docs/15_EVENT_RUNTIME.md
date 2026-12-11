@@ -184,3 +184,18 @@ altavoz físico del usuario ni sustituye una recepción de pagos externa.
 La corrección del contador actualiza Query y el DTO en memoria conjuntamente;
 incluye reversión segura si llega otro aviso mientras falla una lectura.
 Prueba reproducible: `foods-admin-web/tests/notice-runtime-browser.test.mjs`.
+
+Corrección desplegada: commit `41e8e632`, revisión Cloud Run
+`fudia-web-dev-00397-cid`, 100 % del tráfico. El flujo
+[foods-gcp](https://github.com/rogeliofernandezdev/fudia/actions/runs/48734602651)
+aprobó lint, typecheck, pruebas, build y despliegue del frontend; los demás
+componentes quedaron sin cambios. La regresión local completa aprobó los 14
+casos y cero errores JavaScript; sus WAV y métricas quedaron en la caché local.
+
+Reprueba real posterior en Chrome con la sesión administrativa existente:
+un nuevo llamado de asistencia desde Mesa 14 respondió `200`; la campana pasó
+de dos a tres sin leer. Se abrió únicamente ese aviso y el contador quedó en
+dos en las doce muestras de accesibilidad posteriores, sin rebote observado.
+Se restauró «Mi restaurante», la pantalla que estaba abierta al iniciar esta
+reprueba. No se marcaron los dos avisos anteriores ni se crearon pedidos,
+reservas, pagos o mensajes de WhatsApp externos.
