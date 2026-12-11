@@ -20,8 +20,11 @@ type ReservationAvailability struct {
 
 func (a *Reservations) Availability(ctx context.Context, s scope, startsAt string, duration, guests int, excludeID string) (ReservationAvailability, error) {
 	start, err := time.Parse(time.RFC3339, startsAt)
-	if err != nil || start.Before(time.Now().Add(-5*time.Minute)) || duration < 15 || duration > 360 || guests < 1 || guests > 100 {
+	if err != nil || duration < 15 || duration > 360 || guests < 1 || guests > 100 {
 		return ReservationAvailability{}, serviceFailure(apperror.Invalid, "invalid_reservation_schedule", "Selecciona fecha, hora, duración de 15 a 360 minutos y de 1 a 100 personas.")
+	}
+	if !start.After(time.Now()) {
+		return ReservationAvailability{}, serviceFailure(apperror.Invalid, "invalid_reservation_schedule", "Elige una fecha y hora futuras para la reserva.")
 	}
 	items, err := a.repo.AvailableTables(ctx, s, start, duration, guests, excludeID)
 	if err != nil {

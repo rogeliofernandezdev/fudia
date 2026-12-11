@@ -1,0 +1,276 @@
+---
+import { planComparisonMatrix, planTiers } from "../data/plans";
+import Icon from "./ui/Icon.astro";
+---
+
+<section id="planes" data-section-target class="scroll-mt-[66px] bg-canvas py-6 sm:py-7">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
+      <div class="max-w-2xl">
+        <span class="fudia-pill">
+          <Icon name="sparkles" size={15} />
+          <span>FudIA OS · Planes transparentes</span>
+        </span>
+        <h2 class="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+          Crece a tu ritmo con 14 días de prueba gratis
+        </h2>
+        <p class="mt-1.5 text-base text-ink-muted">
+          Planes acumulativos de FudIA OS sin costos ocultos, listos para facturar en la moneda de tu país.
+        </p>
+      </div>
+
+      <!-- Billing cycle toggle -->
+      <div
+        class="inline-flex items-center gap-1 rounded-pill border border-border bg-canvas-alt p-1"
+        role="group"
+        aria-label="Frecuencia de facturación"
+        data-billing-toggle
+      >
+        <button
+          type="button"
+          data-cycle="monthly"
+          aria-pressed="true"
+          class="billing-btn is-active min-h-[40px] rounded-pill px-4 text-sm font-semibold"
+        >
+          Mensual
+        </button>
+        <button
+          type="button"
+          data-cycle="annual"
+          aria-pressed="false"
+          class="billing-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-pill px-4 text-sm font-semibold"
+        >
+          <span>Anual</span>
+          <span class="rounded-pill bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-700">
+            2 meses gratis
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+      {
+        planTiers.map((plan, idx) => (
+          <article
+            data-lift
+            style={`transition-delay: ${idx * 45}ms;`}
+            class:list={[
+              "fudia-card-interactive relative flex flex-col p-5 sm:p-6",
+              plan.highlighted
+                ? "border-primary-600 shadow-[0_14px_36px_-12px_rgba(255,91,31,0.28)]"
+                : "",
+            ]}
+          >
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="font-display text-xl font-extrabold text-ink">{plan.name}</h3>
+              {plan.badge && (
+                <span
+                  class="rounded-pill px-3 py-1 text-xs font-bold text-white"
+                  style="background: var(--primary-gradient);"
+                >
+                  {plan.badge}
+                </span>
+              )}
+            </div>
+
+            <p class="mt-2 text-sm text-ink-muted">{plan.tagline}</p>
+
+            <div class="mt-5 border-b border-border pb-5">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-sm font-semibold text-ink-muted">USD</span>
+                <span
+                  class="font-display text-4xl font-extrabold tracking-tight text-ink"
+                  data-price-monthly={String(plan.monthlyPriceUsd)}
+                  data-price-annual={String(plan.annualPriceUsd)}
+                >
+                  {plan.monthlyPriceUsd}
+                </span>
+                <span class="text-sm font-medium text-ink-muted" data-price-suffix>
+                  / mes
+                </span>
+              </div>
+              <p class="mt-2 text-xs font-medium text-ink-soft" data-price-note>
+                O USD {plan.annualPriceUsd.toLocaleString("es-419")} facturado al año · 14 días de prueba
+              </p>
+            </div>
+
+            <div class="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+              <div class="rounded-control border border-border bg-canvas-alt px-3 py-2">
+                <p class="text-ink-soft">Locales</p>
+                <p class="mt-0.5 font-display text-sm font-bold text-ink">
+                  Hasta {plan.maxLocations} {plan.maxLocations === 1 ? "local" : "locales"}
+                </p>
+              </div>
+              <div class="rounded-control border border-border bg-canvas-alt px-3 py-2">
+                <p class="text-ink-soft">Usuarios</p>
+                <p class="mt-0.5 font-display text-sm font-bold text-ink">Hasta {plan.maxUsers}</p>
+              </div>
+            </div>
+
+            <p class="mt-3 rounded-control border border-digital-100 bg-digital-50 px-3 py-2 text-xs font-semibold text-digital-700 dark-concierge-note">
+              FudIA Concierge: {plan.conciergeConversations}
+            </p>
+
+            <ul class="mt-5 flex-1 space-y-2.5 text-sm text-ink-body">
+              {plan.features.map((feat) => (
+                <li class="flex items-start gap-2.5">
+                  <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+                    <Icon name="check" size={13} strokeWidth={2.5} />
+                  </span>
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+
+            <a
+              href="#contacto"
+              data-select-plan={plan.id}
+              class:list={["mt-6 w-full justify-center", plan.highlighted ? "btn-primary" : "btn-secondary"]}
+            >
+              <span>Solicitar demo</span>
+              <Icon name="arrow-right" size={16} />
+            </a>
+          </article>
+        ))
+      }
+    </div>
+
+    <details class="faq-item fudia-card mt-5 p-4 sm:p-5" data-lift>
+      <summary class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4">
+        <div>
+          <span class="font-display text-lg font-extrabold text-ink">
+            Ver comparativa completa de módulos por plan
+          </span>
+          <p class="mt-0.5 text-xs text-ink-muted">
+            Detalle exacto de los módulos incluidos en Emprende, Impulso y Escala.
+          </p>
+        </div>
+        <span class="faq-chevron inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile border border-border bg-canvas-alt text-ink-muted transition-transform duration-200">
+          <Icon name="chevron-down" size={18} />
+        </span>
+      </summary>
+
+      <div class="mt-5 overflow-x-auto border-t border-border pt-4">
+        <table class="w-full min-w-[540px] border-collapse text-left text-sm">
+          <thead>
+            <tr class="border-b border-border bg-subtle text-xs font-bold tracking-wider text-ink-muted uppercase">
+              <th class="px-4 py-3.5">Módulo / Capacidad</th>
+              <th class="px-4 py-3.5 text-center">Emprende</th>
+              <th class="px-4 py-3.5 text-center text-primary-600">Impulso</th>
+              <th class="px-4 py-3.5 text-center">Escala</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            {
+              planComparisonMatrix.map((row) => (
+                <tr class="hover:bg-subtle/60">
+                  <td class="px-4 py-3 font-medium text-ink">{row.module}</td>
+                  <td class="px-4 py-3 text-center">
+                    {row.emprende ? (
+                      <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
+                        <Icon name="check" size={14} strokeWidth={2.5} />
+                      </span>
+                    ) : (
+                      <span class="text-ink-soft" aria-label="No incluido">—</span>
+                    )}
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    {row.impulso ? (
+                      <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
+                        <Icon name="check" size={14} strokeWidth={2.5} />
+                      </span>
+                    ) : (
+                      <span class="text-ink-soft" aria-label="No incluido">—</span>
+                    )}
+                  </td>
+                  <td class="px-4 py-3 text-center">
+                    {row.escala ? (
+                      <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
+                        <Icon name="check" size={14} strokeWidth={2.5} />
+                      </span>
+                    ) : (
+                      <span class="text-ink-soft" aria-label="No incluido">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <p class="mt-5 text-center text-xs text-ink-soft">
+      Precios de referencia en USD, facturables en la moneda local de tu país. Los límites pueden ajustarse al escalar tu operación.
+    </p>
+  </div>
+</section>
+
+<style>
+  .billing-btn {
+    color: var(--site-text-muted);
+    cursor: pointer;
+  }
+
+  .billing-btn.is-active {
+    background: var(--primary-gradient);
+    color: #ffffff;
+    box-shadow: var(--elevation-primary);
+  }
+
+  :global(:root[data-theme="dark"]) .dark-concierge-note {
+    background-color: rgba(139, 92, 246, 0.14);
+    border-color: rgba(139, 92, 246, 0.28);
+    color: #c4b5fd;
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    const toggle = document.querySelector("[data-billing-toggle]");
+    if (!toggle) return;
+
+    const buttons = toggle.querySelectorAll("[data-cycle]");
+    const priceEls = document.querySelectorAll("[data-price-monthly]");
+    const suffixEls = document.querySelectorAll("[data-price-suffix]");
+    const noteEls = document.querySelectorAll("[data-price-note]");
+
+    const setCycle = (cycle) => {
+      buttons.forEach((btn) => {
+        const active = btn.getAttribute("data-cycle") === cycle;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+
+      priceEls.forEach((el, index) => {
+        const monthly = Number(el.getAttribute("data-price-monthly") || "0");
+        const annual = Number(el.getAttribute("data-price-annual") || "0");
+        el.textContent =
+          cycle === "annual"
+            ? annual.toLocaleString("es-419")
+            : monthly.toLocaleString("es-419");
+        el.classList.remove("price-pop");
+        void el.offsetWidth;
+        el.classList.add("price-pop");
+
+        const suffix = suffixEls[index];
+        if (suffix) suffix.textContent = cycle === "annual" ? "/ año" : "/ mes";
+
+        const note = noteEls[index];
+        if (note) {
+          note.textContent =
+            cycle === "annual"
+              ? `Equivale a USD ${Math.round(annual / 12)} al mes · Ahorras 2 meses`
+              : `O USD ${annual.toLocaleString("es-419")} facturado al año · 14 días de prueba`;
+        }
+      });
+    };
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cycle = btn.getAttribute("data-cycle") || "monthly";
+        setCycle(cycle);
+      });
+    });
+  })();
+</script>

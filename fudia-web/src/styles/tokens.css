@@ -1,0 +1,232 @@
+/* Design tokens for fudia-web.
+ * Palette imported directly from foods-admin-web/src/styles/variables.css (Dinely visual system, 2026-12-04),
+ * extended with cohesive dark-mode surface tokens inspired by the Dinely brand site reference. */
+
+:root {
+  /* Neutrals (light mode - FudIA default) */
+  --surface: #ffffff;
+  --cloud-25: #f8fafc;
+  --cloud-50: #f5f6fa;
+  --cloud-100: #f1f5f9;
+  --cloud-150: #e9edf3;
+  --line: #e5e7eb;
+  --line-strong: #cbd5e1;
+
+  --ink-300: #94a3b8;
+  --ink-400: #64748b;
+  --ink-500: #586274;
+  --ink-600: #475569;
+  --ink-700: #4a5568;
+  --ink-800: #2d3748;
+  --ink-950: #1a202c;
+
+  /* Brand primary coral-orange (Dinely / FudIA) */
+  --primary-25: #fffbf8;
+  --primary-50: #fff5f0;
+  --primary-100: #ffece3;
+  --primary-150: #ffe6d6;
+  --primary-200: #ffd3bf;
+  --primary-300: #ffb08f;
+  --primary-400: #ff8a5c;
+  --primary-500: #ff7038;
+  --primary-600: #ff5b1f;
+  --primary-700: #e8480f;
+  --primary-800: #b8380b;
+  --primary-gradient-end: #f97316;
+  --primary-gradient: linear-gradient(135deg, var(--primary-600), var(--primary-gradient-end));
+  --primary-gradient-hover: linear-gradient(135deg, var(--primary-700), var(--primary-600));
+
+  /* Semantic & channel ramps */
+  --brand-50: #ecfdf5;
+  --brand-100: #d1fae5;
+  --brand-200: #a7f3d0;
+  --brand-400: #34d399;
+  --brand-600: #10b981;
+  --brand-700: #047857;
+  --brand-800: #065f46;
+
+  --digital-25: #faf5ff;
+  --digital-50: #f5f3ff;
+  --digital-100: #ede9fe;
+  --digital-200: #ddd6fe;
+  --digital-400: #a78bfa;
+  --digital-500: #8b5cf6;
+  --digital-700: #6d28d9;
+
+  --indigo-100: #eef2ff;
+  --indigo-600: #6366f1;
+  --indigo-700: #4f46e5;
+
+  --sky-100: #e0f2fe;
+  --sky-400: #38bdf8;
+  --sky-500: #0ea5e9;
+  --sky-800: #075985;
+
+  --teal-100: #e6f5f7;
+  --teal-500: #0e9aab;
+  --teal-700: #0b6b78;
+
+  --warning-50: #fffbeb;
+  --warning-100: #fef3c7;
+  --warning-200: #fde68a;
+  --warning-500: #f59e0b;
+  --warning-600: #b45309;
+
+  --danger-50: #fef2f2;
+  --danger-500: #ef4444;
+  --danger-600: #c81e1e;
+
+  --pink-50: #fdf2f8;
+  --pink-100: #fce7f3;
+  --pink-500: #ec4899;
+
+  --navigation-900: #1e293b;
+  --navigation-950: #0f172a;
+
+  /* Peru wallets & chat */
+  --wallet-yape: #742284;
+  --wallet-plin: #00b8c8;
+  --chat-header: #008069;
+
+  /* Dark palette base (used by dark showcase cards and dark theme) */
+  --dark-bg: #0d1017;
+  --dark-bg-alt: #121622;
+  --dark-surface: #151b28;
+  --dark-elevated: #1c2333;
+  --dark-line: rgba(255, 255, 255, 0.09);
+  --dark-line-strong: rgba(255, 255, 255, 0.16);
+
+  /* Dinely icon tiles */
+  --tile-orange: linear-gradient(135deg, var(--primary-50), var(--primary-150));
+  --tile-green: linear-gradient(135deg, var(--brand-50), var(--brand-100));
+  --tile-sky: linear-gradient(135deg, #eff6ff, #dbeafe);
+  --tile-violet: linear-gradient(135deg, var(--digital-25), var(--digital-100));
+  --tile-amber: linear-gradient(135deg, var(--warning-100), var(--warning-200));
+  --tile-pink: linear-gradient(135deg, var(--pink-50), var(--pink-100));
+
+  /* Semantic site surface tokens (Light default) */
+  --site-bg: var(--surface);
+  --site-bg-alt: var(--cloud-50);
+  --site-card: var(--surface);
+  --site-card-subtle: var(--cloud-25);
+  --site-border: var(--line);
+  --site-border-strong: var(--line-strong);
+  --site-text: var(--ink-950);
+  --site-text-body: var(--ink-700);
+  --site-text-muted: var(--ink-600);
+  --site-text-soft: var(--ink-400);
+  --site-header-bg: rgba(255, 255, 255, 0.88);
+  --site-control-bg: var(--cloud-100);
+  --site-control-hover: var(--cloud-150);
+  --site-pill-bg: var(--primary-50);
+  --site-pill-border: var(--primary-200);
+  --site-pill-text: var(--primary-700);
+
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+
+  /* Radii */
+  --radius-chip: 6px;
+  --radius-control: 10px;
+  --radius-tile: 12px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
+
+  /* Elevations */
+  --elevation-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --elevation-2: 0 2px 4px rgba(26, 32, 44, 0.04), 0 8px 20px -6px rgba(30, 41, 59, 0.1);
+  --elevation-3: 0 4px 10px rgba(26, 32, 44, 0.05), 0 16px 36px -10px rgba(30, 41, 59, 0.16);
+  --elevation-primary: 0 6px 18px rgba(255, 91, 31, 0.3);
+  --elevation-primary-hover: 0 10px 24px rgba(255, 91, 31, 0.38);
+
+  /* Motion */
+  --duration-press: 120ms;
+  --duration-fast: 160ms;
+  --duration-base: 220ms;
+  --easing-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  --site-bg: var(--dark-bg);
+  --site-bg-alt: var(--dark-bg-alt);
+  --site-card: var(--dark-surface);
+  --site-card-subtle: var(--dark-elevated);
+  --site-border: var(--dark-line);
+  --site-border-strong: var(--dark-line-strong);
+  --site-text: #f8fafc;
+  --site-text-body: #cbd5e1;
+  --site-text-muted: #94a3b8;
+  --site-text-soft: #94a3b8;
+  --site-header-bg: rgba(13, 16, 23, 0.86);
+  --site-control-bg: rgba(255, 255, 255, 0.06);
+  --site-control-hover: rgba(255, 255, 255, 0.11);
+  --site-pill-bg: rgba(255, 91, 31, 0.14);
+  --site-pill-border: rgba(255, 91, 31, 0.32);
+  --site-pill-text: #ff8a5c;
+
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --elevation-2: 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  --elevation-3: 0 16px 40px -12px rgba(0, 0, 0, 0.62);
+}
+
+@theme inline {
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+
+  --color-digital-50: var(--digital-50);
+  --color-digital-100: var(--digital-100);
+  --color-digital-500: var(--digital-500);
+  --color-digital-700: var(--digital-700);
+
+  --color-sky-100: var(--sky-100);
+  --color-sky-500: var(--sky-500);
+  --color-teal-100: var(--teal-100);
+  --color-teal-500: var(--teal-500);
+  --color-indigo-100: var(--indigo-100);
+  --color-indigo-600: var(--indigo-600);
+  --color-warning-50: var(--warning-50);
+  --color-warning-100: var(--warning-100);
+  --color-warning-500: var(--warning-500);
+  --color-warning-600: var(--warning-600);
+  --color-danger-50: var(--danger-50);
+  --color-danger-500: var(--danger-500);
+  --color-danger-600: var(--danger-600);
+
+  --color-yape: var(--wallet-yape);
+  --color-plin: var(--wallet-plin);
+
+  --color-surface: var(--site-card);
+  --color-canvas: var(--site-bg);
+  --color-canvas-alt: var(--site-bg-alt);
+  --color-subtle: var(--site-card-subtle);
+  --color-border: var(--site-border);
+  --color-border-strong: var(--site-border-strong);
+  --color-ink: var(--site-text);
+  --color-ink-body: var(--site-text-body);
+  --color-ink-muted: var(--site-text-muted);
+  --color-ink-soft: var(--site-text-soft);
+
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+
+  --radius-chip: var(--radius-chip);
+  --radius-control: var(--radius-control);
+  --radius-tile: var(--radius-tile);
+  --radius-card: var(--radius-card);
+  --radius-sheet: var(--radius-sheet);
+  --radius-pill: var(--radius-pill);
+}

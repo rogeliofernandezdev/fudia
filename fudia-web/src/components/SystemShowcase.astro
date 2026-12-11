@@ -1,0 +1,307 @@
+---
+import Icon from "./ui/Icon.astro";
+
+interface SystemScreen {
+  id: string;
+  tabLabel: string;
+  icon: string;
+  badge: string;
+  title: string;
+  description: string;
+  points: string[];
+  primaryImage: string;
+  primaryAlt: string;
+  secondaryImage?: string;
+  secondaryAlt?: string;
+  layout: "desktop" | "split-mobile";
+}
+
+const screens: SystemScreen[] = [
+  {
+    id: "dashboard",
+    tabLabel: "Dashboard",
+    icon: "chart-bar",
+    badge: "Control en vivo",
+    title: "Tu negocio en una sola vista: ventas, pedidos y accesos rápidos",
+    description:
+      "Arranca cada turno con el pulso exacto de tu local: ventas netas frente al mismo día de la semana anterior, ticket promedio, saldo por cobrar y los platos más vendidos del día.",
+    points: [
+      "Accesos rápidos a Pedidos, Salón, Cocina, Cobros, Caja y Reservas.",
+      "Platos destacados del día y comparativa automática por periodo (Hoy, 7 días, 30 días).",
+      "Selector de sede en la barra superior para controlar uno o varios locales.",
+    ],
+    primaryImage: "/screenshots/dashboard.png",
+    primaryAlt: "Captura actual del Dashboard de FudIA con accesos rápidos, destacados de hoy y KPIs de ventas en vivo",
+    layout: "desktop",
+  },
+  {
+    id: "salon",
+    tabLabel: "Salón y mesas",
+    icon: "armchair",
+    badge: "Operación en vivo",
+    title: "Control visual de cada mesa, zona y consumo abierto",
+    description:
+      "Mira de un vistazo cuántas mesas están libres u ocupadas, el mozo asignado, el tiempo de atención y el importe acumulado por salón o terraza.",
+    points: [
+      "Filtro inmediato por zonas (Salón principal, Terraza) y búsqueda rápida.",
+      "Identifica pedidos llegados por QR y estados claros: Confirmado, Preparando, Por entregar y Libre.",
+      "Abre una mesa o agrega una nueva ronda en segundos desde celular o tablet.",
+    ],
+    primaryImage: "/screenshots/salon-mesas.png",
+    primaryAlt: "Captura actual de la pantalla Salón de FudIA con mesas ocupadas, libres, tiempos y consumo abierto",
+    layout: "desktop",
+  },
+  {
+    id: "cocina",
+    tabLabel: "Cocina (KDS)",
+    icon: "chef-hat",
+    badge: "Cocina y Barra",
+    title: "Comandas ordenadas por estación y control de tiempos por plato",
+    description:
+      "Tu cocina trabaja con tres columnas claras: Por preparar, En preparación y Por entregar, filtrables por Salón, Recojo en local, Delivery o Concierge QR.",
+    points: [
+      "Separa automáticamente tickets de Cocina y Barra sin papeles extraviados.",
+      "Notas de preparación visibles (término, picante, sin cebolla) y progreso por plato.",
+      "Marca pedidos listos con un toque y avisa automáticamente al salón.",
+    ],
+    primaryImage: "/screenshots/cocina-kds.png",
+    primaryAlt: "Captura actual de la pantalla Cocina KDS de FudIA con columnas Por preparar, En preparación y Por entregar",
+    layout: "desktop",
+  },
+  {
+    id: "cobros",
+    tabLabel: "Cobros y Caja",
+    icon: "cash-register",
+    badge: "POS y pagos",
+    title: "Turno de caja activo, cuentas divididas y saldos claros",
+    description:
+      "Cobra mesas cerradas, recojo en mostrador y delivery manteniendo tu caja sincronizada con efectivo, tarjeta, billeteras digitales y comprobantes electrónicos.",
+    points: [
+      "Control de turno activo por caja y responsable de apertura.",
+      "Soporte para pagos parciales, cuentas divididas y medios de pago por país.",
+      "Emisión electrónica conectada al cobro sin frenar la atención en hora punta.",
+    ],
+    primaryImage: "/screenshots/cobro-pos.png",
+    primaryAlt: "Captura actual de la pantalla Cobros de FudIA con turno activo, saldos y pagos parciales",
+    layout: "desktop",
+  },
+  {
+    id: "concierge",
+    tabLabel: "Chatbot QR",
+    icon: "message-chatbot",
+    badge: "Chatbot web · QR",
+    title: "Tus comensales piden desde el chatbot web conectados a tu carta real",
+    description:
+      "Al escanear el QR de la mesa o del local se abre el chatbot FudIA Concierge con tu carta real, arma el carrito con totales del servidor y confirma el pedido directo a cocina.",
+    points: [
+      "Carta real con fotos, modificadores y precios siempre actualizados.",
+      "Tarjeta de resumen «Tu pedido» con confirmación explícita antes de preparar.",
+      "Cero comisiones por pedido y sincronizado directamente con tus mesas y KDS.",
+    ],
+    primaryImage: "/screenshots/concierge-pedido.png",
+    primaryAlt: "Captura real de FudIA Concierge mostrando la tarjeta Tu pedido y el botón Confirmar pedido",
+    secondaryImage: "/screenshots/concierge-confirmado.png",
+    secondaryAlt: "Captura real de la conversación confirmada en FudIA Concierge",
+    layout: "split-mobile",
+  },
+];
+---
+
+<section id="sistema" data-section-target class="scroll-mt-[66px] bg-canvas py-6 sm:py-7">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-end">
+      <div class="max-w-2xl">
+        <span class="fudia-pill">
+          <Icon name="devices" size={15} />
+          <span>Capturas reales de FudIA OS</span>
+        </span>
+        <h2 class="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+          Conoce FudIA OS por dentro antes de agendar tu demo
+        </h2>
+        <p class="mt-1.5 text-base text-ink-muted">
+          Pantallas reales del Dashboard, salón, cocina, cobros y chatbot QR de la versión vigente de FudIA OS.
+        </p>
+      </div>
+
+      <!-- Interactive Screen Tabs -->
+      <div
+        class="flex flex-wrap gap-2"
+        role="tablist"
+        aria-label="Capturas del sistema FudIA"
+        data-screen-tabs
+      >
+        {
+          screens.map((screen, idx) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${screen.id}`}
+              aria-controls={`panel-${screen.id}`}
+              aria-selected={idx === 0 ? "true" : "false"}
+              data-screen-tab={screen.id}
+              class:list={[
+                "screen-tab inline-flex min-h-[42px] items-center gap-2 rounded-pill border px-3.5 text-sm font-semibold",
+                idx === 0 ? "is-active" : "",
+              ]}
+            >
+              <Icon name={screen.icon} size={17} />
+              <span>{screen.tabLabel}</span>
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="mt-5" data-lift>
+      {
+        screens.map((screen, idx) => (
+          <div
+            role="tabpanel"
+            id={`panel-${screen.id}`}
+            aria-labelledby={`tab-${screen.id}`}
+            data-screen-panel={screen.id}
+            class:list={[
+              "fudia-card overflow-hidden p-5 sm:p-6 lg:p-7",
+              idx === 0 ? "" : "hidden",
+            ]}
+          >
+            <div class="grid grid-cols-1 items-center gap-7 lg:grid-cols-12">
+              <!-- Text explanation -->
+              <div class="lg:col-span-4">
+                <span class="fudia-pill">{screen.badge}</span>
+                <h3 class="mt-3.5 font-display text-2xl font-extrabold leading-tight text-ink">
+                  {screen.title}
+                </h3>
+                <p class="mt-2.5 text-sm leading-relaxed text-ink-muted">
+                  {screen.description}
+                </p>
+
+                <ul class="mt-5 space-y-2.5 text-sm text-ink-body">
+                  {screen.points.map((point) => (
+                    <li class="flex items-start gap-2.5">
+                      <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+                        <Icon name="check" size={13} strokeWidth={2.5} />
+                      </span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div class="mt-6 flex flex-wrap gap-2.5">
+                  <a href="#contacto" class="btn-primary text-sm">
+                    <span>Solicitar demo</span>
+                    <Icon name="arrow-right" size={16} />
+                  </a>
+                  <a href="#modulos" class="btn-secondary text-sm">
+                    <span>Ver módulos</span>
+                  </a>
+                </div>
+              </div>
+
+              <!-- Real FudIA Screenshot Stage -->
+              <div class="lg:col-span-8">
+                {screen.layout === "split-mobile" ? (
+                  <div class="mx-auto grid max-w-[540px] grid-cols-1 items-start gap-4 sm:grid-cols-2">
+                    <figure class="overflow-hidden rounded-[22px] border border-border-strong bg-canvas-alt p-2 shadow-lg">
+                      <img
+                        src={screen.primaryImage}
+                        alt={screen.primaryAlt}
+                        loading="lazy"
+                        class="w-full rounded-[16px] object-cover"
+                      />
+                    </figure>
+                    {screen.secondaryImage && (
+                      <figure class="overflow-hidden rounded-[22px] border border-border-strong bg-canvas-alt p-2 shadow-lg sm:mt-4">
+                        <img
+                          src={screen.secondaryImage}
+                          alt={screen.secondaryAlt || ""}
+                          loading="lazy"
+                          class="w-full rounded-[16px] object-cover"
+                        />
+                      </figure>
+                    )}
+                  </div>
+                ) : (
+                  <figure class="overflow-hidden rounded-card border border-border-strong bg-canvas-alt shadow-lg">
+                    <div class="flex items-center justify-between border-b border-border bg-subtle px-4 py-2">
+                      <div class="flex items-center gap-2">
+                        <span class="h-2.5 w-2.5 rounded-full bg-danger-500/80"></span>
+                        <span class="h-2.5 w-2.5 rounded-full bg-warning-500/80"></span>
+                        <span class="h-2.5 w-2.5 rounded-full bg-brand-600/80"></span>
+                        <span class="ml-2 font-display text-xs font-bold text-ink">
+                          fud<span class="text-primary-600">IA</span> · {screen.tabLabel}
+                        </span>
+                      </div>
+                      <span class="rounded-pill bg-brand-100 px-2.5 py-0.5 text-[11px] font-bold text-brand-700">
+                        Captura real
+                      </span>
+                    </div>
+                    <img
+                      src={screen.primaryImage}
+                      alt={screen.primaryAlt}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      class="block w-full bg-white object-contain"
+                    />
+                  </figure>
+                )}
+              </div>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .screen-tab {
+    border-color: var(--site-border-strong);
+    background-color: var(--site-card);
+    color: var(--site-text-muted);
+    cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .screen-tab:hover {
+      border-color: var(--primary-600);
+      color: var(--primary-600);
+    }
+  }
+
+  .screen-tab.is-active {
+    border-color: transparent;
+    background: var(--primary-gradient);
+    color: #ffffff;
+    box-shadow: var(--elevation-primary);
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    const tabGroup = document.querySelector("[data-screen-tabs]");
+    if (!tabGroup) return;
+
+    const tabs = tabGroup.querySelectorAll("[data-screen-tab]");
+    const panels = document.querySelectorAll("[data-screen-panel]");
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const targetId = tab.getAttribute("data-screen-tab");
+        tabs.forEach((t) => {
+          const active = t === tab;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", String(active));
+        });
+        panels.forEach((panel) => {
+          const isTarget = panel.getAttribute("data-screen-panel") === targetId;
+          panel.classList.toggle("hidden", !isTarget);
+          if (isTarget) {
+            panel.classList.remove("panel-enter");
+            void panel.offsetWidth;
+            panel.classList.add("panel-enter");
+          }
+        });
+      });
+    });
+  })();
+</script>

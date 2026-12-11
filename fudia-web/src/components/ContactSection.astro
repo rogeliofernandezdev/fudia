@@ -1,0 +1,260 @@
+---
+import { getWhatsAppDemoUrl, siteConfig } from "../data/brand";
+import Icon from "./ui/Icon.astro";
+---
+
+<section id="contacto" data-section-target class="scroll-mt-[66px] bg-canvas py-6 sm:py-7">
+  <div class="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+    <!-- Left info column -->
+    <div class="lg:col-span-5">
+      <span class="fudia-pill">
+        <Icon name="sparkles" size={15} />
+        <span>FudIA OS · 14 días de prueba gratis</span>
+      </span>
+      <h2 class="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.12]">
+        Agenda una demo de FudIA OS para tu restaurante
+      </h2>
+      <p class="mt-2.5 text-base leading-relaxed text-ink-muted">
+        Te mostramos FudIA OS funcionando en vivo con Dashboard, salón, cocina, caja, Chatbot QR y facturación electrónica adaptados a tu operación.
+      </p>
+
+      <div class="mt-6 space-y-3.5">
+        <div class="fudia-card flex items-start gap-3.5 p-4">
+          <span
+            class="inline-grid h-10 w-10 shrink-0 place-items-center rounded-tile text-white"
+            style="background: var(--primary-gradient);"
+          >
+            <Icon name="brand-whatsapp" size={20} />
+          </span>
+          <div>
+            <h3 class="font-display text-sm font-bold text-ink">Atención directa por WhatsApp</h3>
+            <p class="mt-0.5 text-xs text-ink-muted">
+              Respuesta rápida para resolver dudas de planes, moneda local o carga inicial de tu carta.
+            </p>
+            <a
+              href={getWhatsAppDemoUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-primary-600 hover:text-primary-700"
+            >
+              <span>Escribir ahora</span>
+              <Icon name="arrow-right" size={14} />
+            </a>
+          </div>
+        </div>
+
+        <div class="fudia-card flex items-start gap-3.5 p-4">
+          <span class="inline-grid h-10 w-10 shrink-0 place-items-center rounded-tile bg-brand-100 text-brand-700">
+            <Icon name="mail" size={20} />
+          </span>
+          <div>
+            <h3 class="font-display text-sm font-bold text-ink">Correo comercial</h3>
+            <p class="mt-0.5 text-xs text-ink-muted">
+              Ideal si administras varios locales o necesitas una propuesta formal para tu grupo gastronómico.
+            </p>
+            <a
+              href={`mailto:${siteConfig.contactEmail}`}
+              class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-primary-600 hover:text-primary-700"
+            >
+              <span>{siteConfig.contactEmail}</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right form column -->
+    <div class="lg:col-span-7">
+      <form
+        id="demo-request-form"
+        class="fudia-card p-6 sm:p-7"
+        novalidate
+        data-whatsapp-number={siteConfig.whatsappNumber}
+      >
+        <h3 class="font-display text-xl font-extrabold text-ink">Cuéntanos sobre tu negocio</h3>
+        <p class="mt-1 text-sm text-ink-muted">
+          Completa estos datos y dejaremos tu solicitud lista para coordinar tu demostración.
+        </p>
+
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label for="contact-name" class="text-xs font-semibold text-ink">
+              Nombre y apellido *
+            </label>
+            <input
+              id="contact-name"
+              name="name"
+              type="text"
+              required
+              autocomplete="name"
+              placeholder="Ej. Andrea Salazar"
+              class="min-h-[44px] rounded-control border border-border-strong bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-soft focus:border-primary-600 focus:outline-none"
+            />
+            <p class="hidden text-xs font-medium text-danger-600" data-error-for="name"></p>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="restaurant-name" class="text-xs font-semibold text-ink">
+              Nombre del restaurante *
+            </label>
+            <input
+              id="restaurant-name"
+              name="restaurant"
+              type="text"
+              required
+              placeholder="Ej. Brava Cocina Latina"
+              class="min-h-[44px] rounded-control border border-border-strong bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-soft focus:border-primary-600 focus:outline-none"
+            />
+            <p class="hidden text-xs font-medium text-danger-600" data-error-for="restaurant"></p>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="phone" class="text-xs font-semibold text-ink">
+              WhatsApp / Teléfono *
+            </label>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              required
+              autocomplete="tel"
+              placeholder="Ej. +57 300 123 4567"
+              class="min-h-[44px] rounded-control border border-border-strong bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-soft focus:border-primary-600 focus:outline-none"
+            />
+            <p class="hidden text-xs font-medium text-danger-600" data-error-for="phone"></p>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="plan-interest" class="text-xs font-semibold text-ink">
+              Plan de interés
+            </label>
+            <select
+              id="plan-interest"
+              name="plan"
+              class="min-h-[44px] rounded-control border border-border-strong bg-canvas px-3.5 text-sm text-ink focus:border-primary-600 focus:outline-none"
+            >
+              <option value="emprende">Emprende (1 local · USD 25/mes)</option>
+              <option value="impulso" selected>Impulso (hasta 3 locales · USD 45/mes)</option>
+              <option value="escala">Escala (hasta 10 locales · USD 79/mes)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-1.5">
+          <label for="notes" class="text-xs font-semibold text-ink">
+            País y qué necesitas mejorar primero (opcional)
+          </label>
+          <textarea
+            id="notes"
+            name="notes"
+            rows="3"
+            placeholder="Ej. México / Colombia / Perú — Comandas en salón, facturación electrónica, inventario o pedidos por QR."
+            class="rounded-control border border-border-strong bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft focus:border-primary-600 focus:outline-none"
+          ></textarea>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <button type="submit" class="btn-primary w-full sm:w-auto">
+            <span>Solicitar demo</span>
+            <Icon name="arrow-right" size={17} />
+          </button>
+          <p class="text-xs text-ink-soft">Sin tarjeta de crédito para iniciar la prueba.</p>
+        </div>
+
+        <div
+          id="demo-form-success"
+          class="mt-5 hidden rounded-tile border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800"
+          role="status"
+          aria-live="polite"
+        >
+          <p class="font-bold">¡Solicitud lista!</p>
+          <p class="mt-1 text-xs">
+            Envíala ahora mismo por WhatsApp comercial para coordinar el horario de tu demostración.
+          </p>
+          <a
+            id="demo-whatsapp-link"
+            href={getWhatsAppDemoUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-primary mt-3 text-xs"
+          >
+            <Icon name="brand-whatsapp" size={16} />
+            <span>Enviar por WhatsApp</span>
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const form = document.getElementById("demo-request-form");
+    if (!form) return;
+
+    const planSelect = document.getElementById("plan-interest");
+    document.querySelectorAll("[data-select-plan]").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const plan = trigger.getAttribute("data-select-plan");
+        if (plan && planSelect && ["emprende", "impulso", "escala"].includes(plan)) {
+          planSelect.value = plan;
+        }
+      });
+    });
+
+    const successBox = document.getElementById("demo-form-success");
+    const waLink = document.getElementById("demo-whatsapp-link");
+
+    const setFieldError = (field, message) => {
+      const err = form.querySelector(`[data-error-for="${field}"]`);
+      if (!err) return;
+      err.textContent = message;
+      err.classList.toggle("hidden", !message);
+    };
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const name = String(data.get("name") || "").trim();
+      const restaurant = String(data.get("restaurant") || "").trim();
+      const phone = String(data.get("phone") || "").trim();
+      const plan = String(data.get("plan") || "impulso");
+      const notes = String(data.get("notes") || "").trim();
+
+      let valid = true;
+      setFieldError("name", "");
+      setFieldError("restaurant", "");
+      setFieldError("phone", "");
+
+      if (name.length < 2) {
+        setFieldError("name", "Ingresa tu nombre para poder contactarte.");
+        valid = false;
+      }
+      if (restaurant.length < 2) {
+        setFieldError("restaurant", "Indica el nombre de tu restaurante.");
+        valid = false;
+      }
+      if (phone.replace(/\D/g, "").length < 7) {
+        setFieldError("phone", "Ingresa un número de teléfono válido.");
+        valid = false;
+      }
+
+      if (!valid) return;
+
+      const waNumber = form.getAttribute("data-whatsapp-number") || "51999999999";
+      const message = [
+        `Hola FudIA, soy ${name} del restaurante ${restaurant}.`,
+        `Me interesa una demo del plan ${plan.toUpperCase()} (14 días de prueba).`,
+        `Mi contacto: ${phone}.`,
+        notes ? `Prioridad: ${notes}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      if (waLink) {
+        waLink.setAttribute("href", `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`);
+      }
+      successBox?.classList.remove("hidden");
+    });
+  })();
+</script>

@@ -10,6 +10,7 @@ celular, tablet y PC.
 | `foods-backend` | API, dominio, persistencia, integraciones y procesos asíncronos |
 | `fudia-image-processor` | Procesamiento asíncrono e independiente de imágenes subidas directamente a Storage |
 | `foods-admin-web` | Aplicación web única para POS, mesas, pedidos, cocina, caja, administración, catálogo, inventario, compras, reportes y configuración |
+| `fudia-web` | Sitio web principal de marca de FudIA (Astro + Tailwind CSS v4) con la identidad visual Dinely |
 | `fudia-pay` | Aplicación Android nativa (Kotlin) que detecta las notificaciones de pagos de Yape y Plin y las reporta a Fudia para revisión y confirmación en Caja |
 | `fudia-concierge` | Asistente conversacional multicanal; inicia con pedidos por WhatsApp desde QR |
 | `fudia-whatsapp-gateway` | Transporte whatsmeow independiente, sesiones SQL y conexión continua; sin IA ni pedidos |

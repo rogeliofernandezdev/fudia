@@ -10,8 +10,12 @@ teniendo un solo ganador. La política administrativa de capacidad se prueba apa
 alta para intervalos anteriores, contenidos, envolventes y contiguos (08:00–09:00,
 rechazo de 08:30 y permiso a las 09:00), sin sumar tolerancia. Cubre excluir la propia
 reserva, capacidad, empresa ajena, estados terminales, más de 100 mesas, clientes
-aún sentados fuera de su duración y cuentas abiertas con productos ya entregados.
+aún sentados fuera de su duración (permiten nuevas reservas sin cerrar su cuenta)
+y cuentas abiertas de atención sin reserva con productos ya entregados.
 Ejecutar con PostgreSQL temporal y todas las migraciones.
+`reservation_future_schedule_integration_test.go` verifica que disponibilidad y
+creación rechacen ayer, hace un minuto y hace un segundo, y acepten un horario
+futuro sin guardar ninguna de las solicitudes pasadas.
 `TestConciergeSharesManualReservationDurationConflicts` prueba el mismo ejemplo
 entre canales: una reserva manual de 08:00–09:00 bloquea la disponibilidad y la
 confirmación del chatbot a las 08:30, y permite ambas a las 09:00.

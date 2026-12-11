@@ -93,6 +93,34 @@ func TestConciergeSharesManualReservationDurationConflicts(t *testing.T) {
 	}
 }
 
+func TestConciergeAllowsBookingAfterSeatedReservationEndsWithOpenAccount(t *testing.T) {
+	f := newOnlineReservationFixture(t)
+	ctx := context.Background()
+	if _, err := f.api.db.Exec(ctx, `WITH active_order AS (
+ INSERT INTO orders(organization_id,location_id,table_id,channel,status)
+ SELECT $1,$2,id,'salon','entregado' FROM tables WHERE qr_token=$3 RETURNING id,table_id)
+ INSERT INTO reservations(organization_id,location_id,table_id,order_id,customer_name,starts_at,guests,duration_minutes,status)
+ SELECT $1,$2,table_id,id,'Reserva anterior',now()-interval '65 minutes',2,60,'seated' FROM active_order`, f.s.OrganizationID, f.s.LocationID, f.token); err != nil {
+		t.Fatal(err)
+	}
+	in := f.input("expired-seated-open-account", false)
+	start := time.Now().UTC().Add(10 * time.Minute)
+	in.Date, in.Time = start.Format("2006-01-02"), start.Format("15:04")
+	if !f.available(in) {
+		t.Fatal("expired reservation with an open account must allow another booking")
+	}
+	if w := f.call("reservations", in); w.Code != 200 {
+		t.Fatalf("booking after reserved duration: %d %s", w.Code, w.Body.String())
+	}
+	var status string
+	var completed bool
+	if err := f.api.db.QueryRow(ctx, `SELECT r.status,o.completed_at IS NOT NULL FROM reservations r
+ JOIN orders o ON o.id=r.order_id AND o.organization_id=r.organization_id
+ WHERE r.organization_id=$1 AND r.location_id=$2`, f.s.OrganizationID, f.s.LocationID).Scan(&status, &completed); err != nil || status != "seated" || completed {
+		t.Fatalf("booking must preserve the previous attention and account: status=%s completed=%t err=%v", status, completed, err)
+	}
+}
+
 func TestConciergeReservationAutomaticAndManualPolicies(t *testing.T) {
 	f := newOnlineReservationFixture(t)
 	ctx := context.Background()

@@ -101,6 +101,9 @@ func TestReservationAvailabilityMatchesWritesForWholeInterval(t *testing.T) {
 		if available, _ := availability(s, start.Add(30*time.Minute), 60, 2, ""); available != want {
 			t.Fatalf("status=%s available=%t", status, available)
 		}
+		if available, _ := availability(s, start.Add(time.Hour), 60, 2, ""); !available {
+			t.Fatalf("status=%s must allow a booking at the scheduled end", status)
+		}
 	}
 	// No 100-table pagination cap and no query per table.
 	if _, err := pool.Exec(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,qr_token) SELECT $1,$2,'Mesa '||n,4,md5(random()::text) FROM generate_series(1,105) n`, s.OrganizationID, s.LocationID); err != nil {
@@ -111,7 +114,7 @@ func TestReservationAvailabilityMatchesWritesForWholeInterval(t *testing.T) {
 	}
 }
 
-func TestReservationRejectsCurrentOccupationButAllowsFutureSchedule(t *testing.T) {
+func TestReservationAllowsExpiredSeatedScheduleAndBlocksWalkInAccounts(t *testing.T) {
 	pool := integrationPool(t)
 	s := seedInventoryScope(t, pool)
 	api := New(pool)
@@ -124,47 +127,56 @@ func TestReservationRejectsCurrentOccupationButAllowsFutureSchedule(t *testing.T
 	if _, err := pool.Exec(ctx, `INSERT INTO reservations(organization_id,location_id,table_id,customer_name,starts_at,guests,duration_minutes,status) VALUES($1,$2,$3,'En atención',now()-interval '3 hours',2,60,'seated')`, s.OrganizationID, s.LocationID, tableID); err != nil {
 		t.Fatal(err)
 	}
-	for _, current := range []bool{true, false} {
-		at := time.Now().Add(-time.Minute)
-		if !current {
-			at = time.Now().Add(24 * time.Hour)
-		}
+	// An open account linked to that reservation must not add another two hours.
+	if _, err := pool.Exec(ctx, `WITH created AS (
+ INSERT INTO orders(organization_id,location_id,table_id,channel,status)
+ VALUES($1,$2,$3,'salon','entregado') RETURNING id)
+ UPDATE reservations SET order_id=(SELECT id FROM created)
+ WHERE organization_id=$1 AND location_id=$2 AND table_id=$3`, s.OrganizationID, s.LocationID, tableID); err != nil {
+		t.Fatal(err)
+	}
+	for _, offset := range []time.Duration{5 * time.Minute, 24 * time.Hour} {
+		at := time.Now().Add(offset)
 		q := url.Values{"startsAt": {at.UTC().Format(time.RFC3339)}, "durationMinutes": {"60"}, "guests": {"2"}}
 		req := httptest.NewRequest("GET", "/v1/admin/reservations/availability?"+q.Encode(), nil)
 		req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
 		rec := httptest.NewRecorder()
 		api.reservationAvailability(rec, req)
-		if rec.Code != 200 || !strings.Contains(rec.Body.String(), fmt.Sprintf(`"available":%t`, !current)) {
-			t.Fatalf("current=%t: %d %s", current, rec.Code, rec.Body.String())
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"available":true`) {
+			t.Fatalf("offset=%v: %d %s", offset, rec.Code, rec.Body.String())
 		}
 		body := fmt.Sprintf(`{"customerName":"Reserva","startsAt":%q,"guests":2,"durationMinutes":60,"tableId":%q}`, at.UTC().Format(time.RFC3339), tableID)
 		req = httptest.NewRequest("POST", "/v1/admin/reservations", strings.NewReader(body))
 		req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
 		rec = httptest.NewRecorder()
 		api.createReservation(rec, req)
-		want := 201
-		if current {
-			// Availability can inspect an interval containing now, but a new
-			// reservation must start in the future before occupancy is checked.
-			want = 400
-		}
-		if rec.Code != want {
-			t.Fatalf("create current=%t: %d %s", current, rec.Code, rec.Body.String())
-		}
-		if current {
-			var problem struct {
-				Code string `json:"code"`
-			}
-			if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil || problem.Code != "invalid_reservation" {
-				t.Fatalf("past start must fail validation: %s", rec.Body.String())
-			}
-			var created int
-			if err := pool.QueryRow(ctx, `SELECT count(*) FROM reservations WHERE organization_id=$1 AND location_id=$2 AND customer_name='Reserva'`, s.OrganizationID, s.LocationID).Scan(&created); err != nil || created != 0 {
-				t.Fatalf("past reservation was persisted: count=%d error=%v", created, err)
-			}
+		if rec.Code != 201 {
+			t.Fatalf("create offset=%v: %d %s", offset, rec.Code, rec.Body.String())
 		}
 	}
+	// A separate walk-in on this table keeps its own two-hour window even if
+	// an older seated reservation is still recorded for the same table.
+	if _, err := pool.Exec(ctx, `UPDATE orders SET completed_at=now(),bill_closed_at=now()
+ WHERE organization_id=$1 AND location_id=$2 AND table_id=$3`, s.OrganizationID, s.LocationID, tableID); err != nil {
+		t.Fatal(err)
+	}
+	var walkInID string
+	if err := pool.QueryRow(ctx, `INSERT INTO orders(organization_id,location_id,table_id,channel,status)
+ VALUES($1,$2,$3,'salon','confirmado') RETURNING id`, s.OrganizationID, s.LocationID, tableID).Scan(&walkInID); err != nil {
+		t.Fatal(err)
+	}
+	q := url.Values{"startsAt": {time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)}, "durationMinutes": {"60"}, "guests": {"2"}}
+	req := httptest.NewRequest("GET", "/v1/admin/reservations/availability?"+q.Encode(), nil)
+	req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
+	rec := httptest.NewRecorder()
+	api.reservationAvailability(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"available":false`) {
+		t.Fatalf("a separate walk-in must keep its two-hour window: %d %s", rec.Code, rec.Body.String())
+	}
 	if _, err := pool.Exec(ctx, `DELETE FROM reservations WHERE organization_id=$1 AND location_id=$2`, s.OrganizationID, s.LocationID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM orders WHERE organization_id=$1 AND location_id=$2`, s.OrganizationID, s.LocationID); err != nil {
 		t.Fatal(err)
 	}
 	var orderID string
@@ -178,7 +190,7 @@ func TestReservationRejectsCurrentOccupationButAllowsFutureSchedule(t *testing.T
 				t.Fatal(err)
 			}
 		}
-		q := url.Values{"startsAt": {time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)}, "durationMinutes": {"60"}, "guests": {"2"}}
+		q := url.Values{"startsAt": {time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)}, "durationMinutes": {"60"}, "guests": {"2"}}
 		req := httptest.NewRequest("GET", "/v1/admin/reservations/availability?"+q.Encode(), nil)
 		req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
 		rec := httptest.NewRecorder()

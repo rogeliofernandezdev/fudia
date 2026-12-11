@@ -1,0 +1,36 @@
+---
+import { tablerIcons, type IconName } from "./icons";
+
+interface Props {
+  name: IconName | string;
+  size?: number;
+  strokeWidth?: number;
+  class?: string;
+  label?: string;
+}
+
+const {
+  name,
+  size = 20,
+  strokeWidth = 1.85,
+  class: className = "",
+  label,
+} = Astro.props;
+
+const rawSvg = tablerIcons[name as IconName];
+if (!rawSvg) {
+  throw new Error(`Unknown Tabler icon requested: "${name}"`);
+}
+
+const ariaAttrs = label
+  ? `role="img" aria-label="${label.replace(/"/g, "&quot;")}"`
+  : `aria-hidden="true"`;
+
+const normalizedSvg = rawSvg
+  .replace(/width="24"/, `width="${size}"`)
+  .replace(/height="24"/, `height="${size}"`)
+  .replace(/stroke-width="2"/, `stroke-width="${strokeWidth}"`)
+  .replace(/<svg /, `<svg class="${className}" ${ariaAttrs} `);
+---
+
+<Fragment set:html={normalizedSvg} />

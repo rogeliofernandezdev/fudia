@@ -292,10 +292,10 @@ paths:
     get:
       operationId: reservationAvailability
       summary: Disponibilidad de todas las mesas para un intervalo
-      description: "Requiere reservations.manage. Empresa y local se derivan de la sesión. Devuelve todas las mesas activas de tipo table con capacidad y disponibilidad para [startsAt, startsAt + durationMinutes). Pending/confirmed/seated bloquean sus intervalos completos; la tolerancia no amplía la duración. Horarios contiguos están permitidos. Una comanda activa en mesa bloquea desde su hora de registro hasta 2 horas después (o 2 horas desde el momento actual si sigue abierta tras superarlo, liberándose de inmediato si se cierra o cancela); una reserva aún en mesa que superó su horario también bloquea 2 horas desde el momento actual. excludeId excluye la propia reserva al editar. Una sola consulta; guardar revalida bajo bloqueo de mesa y exclusión en PostgreSQL."
+      description: "Requiere reservations.manage. Empresa y local se derivan de la sesión. Devuelve todas las mesas activas de tipo table con capacidad y disponibilidad para [startsAt, startsAt + durationMinutes). Pending/confirmed/seated bloquean sus intervalos completos; la tolerancia no amplía la duración. Horarios contiguos están permitidos. Una reserva deja de bloquear nuevas reservas al terminar su duración, aunque siga en mesa con la cuenta abierta; esto no cierra la atención ni su cuenta. Una comanda activa sin reserva en mesa bloquea desde su hora de registro hasta 2 horas después, liberándose antes si se cierra o cancela; transcurridas esas 2 horas no bloquea nuevas reservas aunque siga abierta. excludeId excluye la propia reserva al editar. Una sola consulta; guardar revalida bajo bloqueo de mesa y exclusión en PostgreSQL."
       security: [{ sessionCookie: [] }]
       parameters:
-        - { in: query, name: startsAt, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: startsAt, required: true, description: "Debe ser posterior al momento actual; no se admiten horarios pasados.", schema: { type: string, format: date-time } }
         - { in: query, name: durationMinutes, required: true, schema: { type: integer, minimum: 15, maximum: 360 } }
         - { in: query, name: guests, required: true, schema: { type: integer, minimum: 1, maximum: 100 } }
         - { in: query, name: excludeId, schema: { type: string, format: uuid } }

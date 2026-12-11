@@ -95,7 +95,7 @@ export function ReservationsPage(){
     <ConfirmDialog open={Boolean(seatTarget)} tone="success" title="Ubicar en mesa" description={seatTarget?`Elige la mesa donde se sentó ${seatTarget.customerName}.`:""} confirmLabel="Ubicar en mesa" pending={change.isPending} confirmDisabled={!seatTable} onCancel={()=>setSeatTarget(null)} onConfirm={()=>seatTarget&&seatTable&&change.mutate({id:seatTarget.id,status:"seated",tableId:seatTable})}>
       {seatTarget&&<FormField label="Mesa" help={tables.isLoading?"Cargando mesas…":tables.isError?"No pudimos cargar las mesas.":undefined}><Select value={seatTable} onChange={e=>setSeatTable(e.target.value)}>
         <option value="">Elige una mesa</option>
-        {(tables.data?.items??[]).filter(table=>table.id===seatTarget.tableId||(table.active&&table.seats>=seatTarget.guests)).map(table=><option key={table.id} value={table.id}>{table.name} · {table.seats} personas</option>)}
+        {(tables.data?.items??[]).filter(table=>table.id===seatTarget.tableId||(table.active&&table.seats>=seatTarget.guests)).map(table=><option key={table.id} value={table.id}>{table.name}</option>)}
       </Select></FormField>}
     </ConfirmDialog>
     {activeDetail&&<ReservationDetailDialog
@@ -216,7 +216,7 @@ function ReservationDialog({value:initial,busy,close,save,clock}:{clock?:ServerC
             <div className="span-2"><FormField label="Mesa" help={tablesHelp} error={tableConflict?"La mesa no está disponible en ese horario. Elige otra mesa o cambia la hora.":undefined}><Select {...register("tableId")} value={tableId??""}>
               <option value="">Asignar después</option>
               {tableId&&!selectedTable&&<option value={tableId} disabled>Mesa seleccionada · Pendiente de verificar</option>}
-              {eligibleTables.map(table=><option key={table.id} value={table.id} disabled={!table.available}>{table.name} · {table.seats} personas{!table.available?" · No disponible":""}</option>)}
+              {eligibleTables.map(table=><option key={table.id} value={table.id} disabled={!table.available}>{table.name}{!table.available?" · No disponible":""}</option>)}
             </Select></FormField>{checking&&<Skeleton height="var(--size-16)"/>}{availability.isError&&<Button kind="secondary" onClick={()=>void availability.refetch()}>Reintentar</Button>}</div>
           </div></section>
           <section className="form-section">
