@@ -17,6 +17,15 @@ ocupación y reservas cruzadas; un rechazo ofrece otra fecha u hora y no invita
 a reducir el grupo para alcanzar un número de sillas. Se mantiene la pregunta
 por las personas, el resumen y la confirmación explícita.
 
+Verificado en GCP el 2026-12-11 con el commit `5b2daf0b` y
+[CI completo](https://github.com/rogeliofernandezdev/fudia/actions/runs/48745236964):
+backend `00278-tep`, Concierge HTTP `00083-ben` y Tasks `00005-wil`, todos con
+100 % del tráfico. En el chat web a 390 px, el flujo preguntó por las personas y
+aceptó 100 antes de pedir el contacto; el borrador se canceló sin crear una
+reserva y sin errores JavaScript. La integración con PostgreSQL guardó 8 personas
+en una mesa de 4 sillas, mantuvo los rechazos por cruces y comprobó un único
+ganador entre solicitudes concurrentes con grupos distintos.
+
 En `FUDIA_WEB`, «Reservar» inicia un flujo determinista anterior al router y al
 filtro aritmético. Pide fecha `AAAA-MM-DD`, hora `HH:MM` y personas. Consulta una
 vez la disponibilidad y, si no existe, pide otra fecha sin solicitar contacto.
