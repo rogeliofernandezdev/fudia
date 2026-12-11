@@ -1034,6 +1034,14 @@ Tocarlo hace lo mismo que elegirlo en la lista: lo marca como leído y abre su d
 usuario. La lista tiene skeleton, error con Reintentar y estado vacío; un aviso
 nuevo se anuncia por `aria-live` sin robar el foco.
 
+Con Firestore, marcar uno o todos como leídos actualiza conjuntamente Query y
+el DTO en memoria de `/api/admin/notices`. La invalidación posterior puede
+reutilizar ese DTO sin restaurar el contador anterior ni hacer otra petición.
+La actualización local conserva la versión y la fecha de recepción remotas.
+Si falla la escritura, la reversión solo restaura su propia copia; nunca pisa
+otro leído, un aviso recién llegado o una sesión nueva. Se invalida entonces
+el DTO para reconciliar una vez por HTTP con el estado del servidor.
+
 ## Claves de intento y diario de escrituras pendientes
 
 Cada escritura crítica envía `Idempotency-Key` (`src/shared/api/idempotency.ts`).

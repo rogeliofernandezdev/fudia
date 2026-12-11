@@ -855,6 +855,26 @@ el shell), skeleton/error/vacío y anuncio `aria-live`, refresco de 15 s solo co
 `tables.read` o `cash.manage`, endpoints del contrato OpenAPI, área táctil de
 44 px y rojo reservado al contador sin leer.
 
+`notice-runtime-browser.test.mjs` monta la campana, la capa de pagos,
+`LiveUpdates` y Query reales contra una API sintética local. Se ejecuta con
+`FUDIA_NOTICE_BROWSER=1 node --test tests/notice-runtime-browser.test.mjs`
+(Chromium de Playwright instalado; `PLAYWRIGHT_BROWSERS_PATH` si corresponde).
+No crea pedidos, pagos ni reservas reales.
+
+Cubre lectura individual/todos sin rebote del contador, una lectura fallida
+con un aviso concurrente, los 13 tipos (14 casos, Yape y Plin separados),
+ausencia de consultas adicionales durante entregas de DTO, silencio antes del
+gesto y al silenciar, deduplicación y relevo de sonido entre dos pestañas con
+Web Locks nativos. Captura PCM del AudioContext real y comprueba energía y
+frecuencias de los sonidos general, doble alerta, Yape y Plin; guarda WAV y
+resultados en `.cache/notice-runtime-audio/`. No captura micrófono ni sonido
+del sistema y no certifica el volumen del altavoz físico del usuario.
+Solo la visibilidad se simula para comprobar `liveWhileHidden`, porque
+Playwright fuerza el foco de las páginas. `FUDIA_NOTICE_SECTION=behavior`
+permite repetir únicamente errores, silencio y relevo, sin repetir la matriz.
+`firestore-responses.test.mjs` cubre además las reversiones frente a otra
+actualización optimista, una revisión nueva y un cambio de sesión.
+
 ## Geografía y centrales
 
 `geographic-fields.test.mjs` conserva la selección dependiente de la dirección

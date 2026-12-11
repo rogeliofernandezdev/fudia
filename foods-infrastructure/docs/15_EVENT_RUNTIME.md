@@ -175,5 +175,12 @@ administrativa iniciada por el usuario en La Rosa Chorrillana, sede central:
 - Sin errores JavaScript registrados. Se cerraron DevTools y se restauró la
   pantalla inicial; sin pedidos, reservas, pagos ni WhatsApp externo.
 
-Esta comprobación observó campana, toast, navegación y lectura. No certifica la
-reproducción audible del sonido ni todos los tipos de aviso.
+Esta comprobación en GCP observó campana, toast, navegación y lectura.
+La ampliación local del 2026-12-11 con los componentes reales verificó los
+13 tipos de aviso (14 casos con Yape y Plin separados), PCM y frecuencias del
+AudioContext nativo, deduplicación, silencio y relevo entre pestañas. Solo se
+simuló la visibilidad para la política de segundo plano; no certifica el
+altavoz físico del usuario ni sustituye una recepción de pagos externa.
+La corrección del contador actualiza Query y el DTO en memoria conjuntamente;
+incluye reversión segura si llega otro aviso mientras falla una lectura.
+Prueba reproducible: `foods-admin-web/tests/notice-runtime-browser.test.mjs`.

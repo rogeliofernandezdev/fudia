@@ -56,3 +56,27 @@ test("al volver de una suspensión conserva la versión y exige una sola lectura
  h.applyLiveResponse(uid,id,update());assert.equal(h.readLiveResponse(source),undefined,"el aviso en cola no sustituye la revalidación al volver");
  h.rememberLiveResponse(source,headers(),initial);assert.equal(h.readLiveResponse(source).payload.unread,1);
 });
+
+test("una lectura optimista no rebota al refetch de memoria ni modifica el reloj o la revisión",async()=>{
+ const h=harness(),feed={items:[{id:"notice",read:false}],unread:1};
+ h.rememberLiveResponse(source,headers(),feed);h.setLiveResponseConnection(uid,true);
+ const received=h.liveReceivedAt(h.readLiveResponse(source).payload,0);
+ const rollback=h.optimisticallyUpdateLiveResponse(source,data=>({...data,unread:0,items:data.items.map(item=>({...item,read:true}))}));
+ assert.equal((await h.apiFetch("notices")).unread,0);
+ h.applyLiveResponse(uid,id,{...update("9007199254740993"),payload:JSON.stringify(feed)});
+ assert.equal((await h.apiFetch("notices")).unread,0,"la copia inicial no deshace el leído");
+ assert.equal(h.liveReceivedAt(h.readLiveResponse(source).payload,0),received);
+ rollback();assert.equal((await h.apiFetch("notices")).unread,1);assert.equal(h.requests.length,0);
+});
+
+test("fallar una escritura no revierte un aviso nuevo, otra lectura o una sesión distinta",()=>{
+ const h=harness();h.rememberLiveResponse(source,headers(),initial);h.setLiveResponseConnection(uid,true);
+ const first=h.optimisticallyUpdateLiveResponse(source,()=>({items:[],unread:2}));
+ const second=h.optimisticallyUpdateLiveResponse(source,()=>({items:[],unread:1}));
+ first();assert.equal(h.readLiveResponse(source).payload.unread,1);
+ h.applyLiveResponse(uid,id,update());second();
+ assert.equal(h.readLiveResponse(source).payload.items[0].title,"Pedido listo");
+ const old=h.optimisticallyUpdateLiveResponse(source,data=>({...data,unread:0}));
+ h.clearLiveResponses();h.rememberLiveResponse(source,new Headers({"X-Fudia-Live-UID":other,"X-Fudia-Live-Source":id,"X-Fudia-Live-Version":"1"}),{unread:8});h.setLiveResponseConnection(other,true);
+ old();assert.equal(h.readLiveResponse(source).payload.unread,8);
+});

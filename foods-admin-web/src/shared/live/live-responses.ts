@@ -62,6 +62,17 @@ export function readLiveResponse(source:string){
   const payload=structuredClone(cached.payload);stamp(payload,cached.receivedAt);
   return {payload,status:cached.status};
 }
+/** Keep a local write consistent with Query's optimistic value. A rollback
+ * cannot replace a newer snapshot, another write or a different session. */
+export function optimisticallyUpdateLiveResponse<T>(source:string,update:(payload:T)=>T){
+  const previous=sources.get(source);
+  if(!previous||previous.status!==200||previous.needsRead)return;
+  const payload=update(structuredClone(previous.payload) as T);
+  stamp(payload,previous.receivedAt);
+  const optimistic={...previous,payload};
+  sources.set(source,optimistic);
+  return()=>{if(sources.get(source)===optimistic)sources.set(source,previous)};
+}
 export function shouldProjectRead(source:string){return source==="/api/admin/context"||Boolean(readingQuery?.state.fetchStatus==="fetching"&&readingQuery.meta?.live)}
 export function applyLiveResponse(uid:string,id:string,data:Record<string,unknown>):string[]{
   const source=typeof data.source==="string"?localSource(data.source):"";
