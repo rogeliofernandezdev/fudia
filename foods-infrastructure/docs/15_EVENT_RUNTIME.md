@@ -151,3 +151,14 @@ worker antiguo. No se ejecutó una reversión completa del release activo.
 Los dos contenedores de datos sintéticos locales fueron retirados. El gate de
 WhatsApp/Meta permanece separado: esta prueba certifica el transporte de eventos
 desplegado y no una entrega externa a clientes.
+
+Ampliación de concurrencia: el release frontend `b0be0c47`
+([foods-gcp 252](https://github.com/rogeliofernandezdev/fudia/actions/runs/48715281109))
+corrige la competencia de la cookie de visitante durante la primera apertura
+simultánea de restaurantes. La prueba real posterior aprobó dos visitantes
+independientes por dos restaurantes (cuatro chats simultáneos), cuatro
+identidades Firebase, respuestas aisladas, lecturas cruzadas rechazadas con
+`403`, cero relecturas API por cambio y cero errores JavaScript.
+La campana y los toasts administrativos aún necesitan una comprobación de
+extremo a extremo con sesión administrativa legítima; las pruebas de chat no
+certifican esa interfaz.
