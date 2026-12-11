@@ -53,9 +53,9 @@ quede deshabilitada, agrupación de cambios y guardado en el huso del local desd
 un navegador en Tokio. Incluye error con reintento y catálogo vacío. Es emulación
 en Edge/Chromium; no sustituye una prueba en teléfono físico.
 
-El mismo helper comprueba la fecha mínima del local, horas/minutos pasados
-deshabilitados, selección de la primera opción futura y controles de al menos
-44 px. `--clock-only` ejecuta solo los casos de hora vencida y cambio de fecha
+El mismo helper comprueba la fecha mínima del local, el control nativo de hora
+restaurado el 2026-12-11, el error y bloqueo de guardado para horarios pasados,
+minutos exactos y controles de al menos 44 px. `--clock-only` ejecuta solo los casos de hora vencida y cambio de fecha
 al volver a la pestaña; `--form-only` ejecuta solo el recorrido del formulario.
 `reservation-edit-policy.test.mjs` cubre el rechazo sin margen de cinco minutos,
 el instante exacto de inicio y el paso por medianoche en la zona del local.

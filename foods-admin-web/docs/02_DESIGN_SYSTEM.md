@@ -3643,9 +3643,9 @@ mientras el despacho siga en Delivery Fudia.
   otro local*. Los campos se agrupan por cercanía en `section.form-section` sin
   título (la línea fina entre grupos la pone `.form-section+.form-section`) en
   filas de a dos: Nombre (`icon="user"`) | Teléfono; Fecha (nativa con
-  `icon={false}` y mínimo hoy en la zona del local) | Hora (dos `Select` de horas
-  y minutos, reloj de 24 horas con incrementos de cinco minutos y opciones
-  pasadas deshabilitadas; conserva minutos exactos al editar), Personas con
+  `icon={false}` y mínimo hoy en la zona del local) | Hora (control nativo
+  `Input type="time"`, `icon={false}` y `step="300"`, restaurado el 2026-12-11;
+  conserva minutos exactos al editar y muestra error si el horario ya pasó), Personas con
   `NumberStepper` táctil a todo el ancho de su columna | «Duración de la mesa»
   (`MoneyInput` con sufijo «min» y accesos rápidos `60` / `90` / `120`), Mesa a
   todo el ancho; política del local de solo lectura en `SummaryTiles` (desde

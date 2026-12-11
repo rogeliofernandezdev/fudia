@@ -23,7 +23,6 @@ import {reservationLocalParts as localParts} from "../domain/reservation-time";
 import {canEditReservation} from "../domain/reservation-rules";
 import {ReservationDepositDialog} from "./reservation-deposit-dialog";
 import {ReservationDetailDialog} from "./reservation-detail-dialog";
-import {ReservationTimePicker} from "./reservation-time-picker";
 import {useReservationFormClock} from "./use-reservation-form-clock";
 
 /** Valores del local (Locales) para una reserva nueva: 15 min de tolerancia y sin garantía si la lista aún no los trae. */
@@ -201,7 +200,7 @@ function ReservationDialog({value:initial,busy,close,save,clock}:{clock?:ServerC
           </div></section>
           <section className="form-section reservation-schedule"><div className="form-section-grid">
             <FormField className="reservation-date" label="Fecha" icon={false} error={dateError}><Input type="date" min={today} {...register("date")}/></FormField>
-            <Controller control={control} name="time" render={({field})=><ReservationTimePicker date={dateValue??""} value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} now={now} timeZone={timeZone} error={timeError} disabled={busy}/>}/>
+            <FormField className="reservation-time" label="Hora" icon={false} error={timeError}><Input type="time" step="300" disabled={busy} {...register("time")}/></FormField>
             <FormField as="div" className="reservation-stepper" label="Personas" error={errors.guests?.message}>
               <Controller control={control} name="guests" render={({field})=><NumberStepper label="Personas" min={1} max={100} value={Math.max(1,Number(field.value)||1)} disabled={busy} onChange={next=>field.onChange(String(next))}/>}/>
             </FormField>
