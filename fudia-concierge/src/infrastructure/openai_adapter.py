@@ -9,19 +9,19 @@ from typing import Any, Literal, cast
 
 from openai import AsyncOpenAI
 
-from src.ai.tiering import TOOL_LIMIT_REPLY, AgentIncompleteError
+from src.ai.tiering import READ_ONLY_TOOLS, TOOL_LIMIT_REPLY, AgentIncompleteError
+from src.ai.tool_output import direct_tool_reply, model_tool_result
 from src.domain.intents import ROUTES, AgentIntent, ConciergeRoute
 from src.domain.models import ConversationSession
+from src.infrastructure.model_usage import record_model_usage
 from src.metrics import (
     AGENT_DURATION,
     AGENT_REQUESTS,
     INTENT_ROUTES,
     MODEL_REQUESTS,
-    MODEL_TOKENS,
     SCOPE_DECISIONS,
 )
 from src.observability import fingerprint, log_event
-from src.services.usage_meter import record_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -38,16 +38,19 @@ def normalize_route(text: str) -> str:
     return text.strip().strip(ROUTE_PUNCTUATION).strip().lower()
 
 
-def _record_usage(response: Any, role: str, tier: ModelTier) -> tuple[int, int]:
+def _record_usage(response: Any, role: str, tier: ModelTier, model: str = "") -> tuple[int, int]:
     usage = getattr(response, "usage", None)
     if usage is None:
         return 0, 0
     used_in = int(getattr(usage, "input_tokens", 0) or 0)
     used_out = int(getattr(usage, "output_tokens", 0) or 0)
-    MODEL_TOKENS.labels(role=role, tier=tier, direction="input").inc(used_in)
-    MODEL_TOKENS.labels(role=role, tier=tier, direction="output").inc(used_out)
-    record_tokens(tier, used_in, used_out)
-    return used_in, used_out
+    return record_model_usage(
+        role, tier, model, used_in, used_out,
+        cached_input_tokens=int(
+            getattr(getattr(usage, "input_tokens_details", None), "cached_tokens", 0) or 0),
+        reasoning_tokens=int(
+            getattr(getattr(usage, "output_tokens_details", None), "reasoning_tokens", 0) or 0),
+    )
 
 
 def _conversation_context(
@@ -111,7 +114,7 @@ class OpenAIConciergeRouter:
             MODEL_REQUESTS.labels(role="router", tier=self.tier, result="error").inc()
             raise
         MODEL_REQUESTS.labels(role="router", tier=self.tier, result="completed").inc()
-        _record_usage(response, "router", self.tier)
+        _record_usage(response, "router", self.tier, self.model)
         value = normalize_route(response.output_text or "")
 
         if value not in ROUTES:
@@ -172,11 +175,12 @@ class OpenAIToolAgent:
         tool_calls = 0
         input_tokens = 0
         output_tokens = 0
+        read_only = True
 
         def capture_usage(response: Any) -> None:
             nonlocal input_tokens, output_tokens
             used_in, used_out = _record_usage(
-                response, self.agent_name, self.tier
+                response, self.agent_name, self.tier, self.model
             )
             input_tokens += used_in
             output_tokens += used_out
@@ -266,12 +270,23 @@ class OpenAIToolAgent:
                     call.name,
                     arguments,
                 )
+                read_only = read_only and call.name in READ_ONLY_TOOLS
+                prepared = direct_tool_reply(call.name, result) if read_only and len(calls) == 1 else ""
+                if prepared:
+                    AGENT_REQUESTS.labels(agent=self.agent_name, result="completed").inc()
+                    AGENT_DURATION.labels(agent=self.agent_name).observe(time.perf_counter() - started)
+                    log_event(logger, "concierge.agent.completed", conversation=session.conversation_id,
+                              phone=fingerprint(session.phone), agent=self.agent_name, model=self.model,
+                              tier=self.tier, durationMs=round((time.perf_counter() - started) * 1000, 1),
+                              toolCalls=tool_calls, inputTokens=input_tokens, outputTokens=output_tokens,
+                              empty=False, direct=True)
+                    return prepared
                 outputs.append(
                     {
                         "type": "function_call_output",
                         "call_id": call.call_id,
                         "output": json.dumps(
-                            result,
+                            model_tool_result(call.name, result),
                             ensure_ascii=False,
                             default=str,
                         ),

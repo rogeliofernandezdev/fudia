@@ -28,6 +28,7 @@ ToolHandler = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 # Tools without side effects on the cart, the order or the table service.
 READ_ONLY_TOOLS = frozenset(
     {
+        "show_menu",
         "search_menu",
         "get_modifier_options",
         "get_combo_options",

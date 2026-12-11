@@ -32,8 +32,8 @@ class MenuTools:
         name: str,
         args: dict[str, Any],
     ) -> dict[str, Any]:
-        if name == "search_menu":
-            query = str(args.get("query", "")).strip()
+        if name in {"show_menu", "search_menu"}:
+            query = "" if name == "show_menu" else str(args.get("query", "")).strip()
             menu = await self.context.fudia.search_menu(
                 self.context.token(),
                 query=query,
@@ -56,6 +56,12 @@ class MenuTools:
                     for index, url in enumerate(menu.virtualMenuUrls)
                 ]
             included = carta.included if carta else set()
+            if name == "show_menu":
+                return {
+                    "ok": True,
+                    "cartaText": render_carta(carta, CARTA_TEXT_CHARS) if carta else "",
+                    "noneAvailable": bool(carta and not carta.available),
+                }
             return {
                 "ok": True,
                 "query": query,

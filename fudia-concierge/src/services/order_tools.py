@@ -44,6 +44,7 @@ class OrderTools:
         args: dict[str, Any],
     ) -> dict[str, Any]:
         if name in {
+            "show_menu",
             "search_menu",
             "get_modifier_options",
             "get_combo_options",

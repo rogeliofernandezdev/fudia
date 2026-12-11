@@ -40,6 +40,11 @@ MODEL_ESCALATIONS = Counter(
     "Light-model failures and whether the stronger model took over.",
     ["agent", "result"],
 )
+MODEL_TOKEN_COMPONENTS = Counter(
+    "fudia_concierge_model_token_components_total",
+    "Non-overlapping token components; cached input and reasoning are not counted twice.",
+    ["role", "tier", "component"],
+)
 TOOL_CALLS = Counter(
     "fudia_concierge_tool_calls_total",
     "Tool executions by specialist.",

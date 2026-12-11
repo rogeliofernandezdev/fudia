@@ -18,19 +18,19 @@ from typing import Any, Literal, cast
 from google import genai
 from google.genai import types
 
-from src.ai.tiering import TOOL_LIMIT_REPLY, AgentIncompleteError
+from src.ai.tiering import READ_ONLY_TOOLS, TOOL_LIMIT_REPLY, AgentIncompleteError
+from src.ai.tool_output import direct_tool_reply, model_tool_result
 from src.domain.intents import ROUTES, AgentIntent, ConciergeRoute
 from src.domain.models import ConversationSession
+from src.infrastructure.model_usage import record_model_usage
 from src.metrics import (
     AGENT_DURATION,
     AGENT_REQUESTS,
     INTENT_ROUTES,
     MODEL_REQUESTS,
-    MODEL_TOKENS,
     SCOPE_DECISIONS,
 )
 from src.observability import fingerprint, log_event
-from src.services.usage_meter import record_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +117,7 @@ def _record_usage(
     response: types.GenerateContentResponse,
     role: str,
     tier: ModelTier,
+    model: str = "",
 ) -> tuple[int, int]:
     usage = response.usage_metadata
     if usage is None:
@@ -125,10 +126,11 @@ def _record_usage(
     output = int(usage.candidates_token_count or 0) + int(
         usage.thoughts_token_count or 0
     )
-    MODEL_TOKENS.labels(role=role, tier=tier, direction="input").inc(prompt)
-    MODEL_TOKENS.labels(role=role, tier=tier, direction="output").inc(output)
-    record_tokens(tier, prompt, output)
-    return prompt, output
+    return record_model_usage(
+        role, tier, model, prompt, output,
+        cached_input_tokens=int(usage.cached_content_token_count or 0),
+        reasoning_tokens=int(usage.thoughts_token_count or 0),
+    )
 
 
 class GeminiConciergeRouter:
@@ -141,11 +143,17 @@ class GeminiConciergeRouter:
         model: str,
         prompt_path: Path,
         tier: ModelTier,
+        *,
+        thinking_level: str = "",
     ) -> None:
         self.client = client
         self.model = model
         self.tier = tier
         self.config = types.GenerateContentConfig(
+            thinking_config=(
+                types.ThinkingConfig(thinking_level=types.ThinkingLevel(thinking_level.upper()))
+                if thinking_level else None
+            ),
             system_instruction=prompt_path.read_text(encoding="utf-8"),
             response_mime_type="text/x.enum",
             response_schema=types.Schema(
@@ -184,7 +192,7 @@ class GeminiConciergeRouter:
             MODEL_REQUESTS.labels(role="router", tier=self.tier, result="error").inc()
             raise
         MODEL_REQUESTS.labels(role="router", tier=self.tier, result="completed").inc()
-        _record_usage(response, "router", self.tier)
+        _record_usage(response, "router", self.tier, self.model)
         value = (response.text or "").strip().strip('"').strip().lower()
 
         if value not in ROUTES:
@@ -272,11 +280,12 @@ class GeminiToolAgent:
         tool_calls = 0
         input_tokens = 0
         output_tokens = 0
+        read_only = True
         contents = conversation_contents(session, user_message, 12)
 
         for _ in range(self.max_rounds):
             response = await self._generate(contents)
-            used_in, used_out = _record_usage(response, self.agent_name, self.tier)
+            used_in, used_out = _record_usage(response, self.agent_name, self.tier, self.model)
             input_tokens += used_in
             output_tokens += used_out
 
@@ -324,12 +333,23 @@ class GeminiToolAgent:
             for call in calls:
                 name = call.name or ""
                 tool_result = await tool_handler(name, dict(call.args or {}))
+                read_only = read_only and name in READ_ONLY_TOOLS
+                prepared = direct_tool_reply(name, tool_result) if read_only and len(calls) == 1 else ""
+                if prepared:
+                    AGENT_REQUESTS.labels(agent=self.agent_name, result="completed").inc()
+                    AGENT_DURATION.labels(agent=self.agent_name).observe(time.perf_counter() - started)
+                    log_event(logger, "concierge.agent.completed", conversation=session.conversation_id,
+                              phone=fingerprint(session.phone), agent=self.agent_name, model=self.model,
+                              tier=self.tier, durationMs=round((time.perf_counter() - started) * 1000, 1),
+                              toolCalls=tool_calls, inputTokens=input_tokens, outputTokens=output_tokens,
+                              empty=False, truncated=False, direct=True)
+                    return prepared
                 parts.append(
                     types.Part(
                         function_response=types.FunctionResponse(
                             id=call.id,
                             name=name,
-                            response={"output": tool_result},
+                            response={"output": model_tool_result(name, tool_result)},
                         )
                     )
                 )

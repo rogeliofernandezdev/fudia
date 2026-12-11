@@ -51,6 +51,12 @@ cliente y mesa siempre consultan al backend, y el memo muere al terminar el turn
 entre mensajes. Un turno de combo (buscar, ver opciones y agregar dos veces) bajó de 8 a 5 GET
 (2026-11-04).
 
+El ahorro de IA del 2026-12-11 no amplía ese memo ni crea caché entre mensajes.
+`show_menu` lee el mismo endpoint vigente y renderiza su respuesta localmente.
+La caché implícita de instrucciones del proveedor no sustituye estas consultas
+ni la revalidación bajo bloqueo al confirmar. Un plato mostrado antes de
+agotarse puede seguir en el historial, pero no se acepta por ese historial.
+
 ## Conversaciones y consumo
 
 POST /v1/integrations/concierge/{token}/conversations

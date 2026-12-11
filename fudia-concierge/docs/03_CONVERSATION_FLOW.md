@@ -105,6 +105,13 @@ mensaje amable y un código corto de la mesa, sin el token técnico:
 
 ## Atención y rondas
 
+Desde 2026-12-11, una petición de carta completa usa `show_menu`: conserva el
+formato de bienvenida, menús, extras, precios y páginas y devuelve la lectura
+vigente sin pedir al modelo que la copie. Las recomendaciones siguen usando
+`search_menu` y descripciones reales; no mencionar picante o alérgenos no prueba
+su ausencia. Mostrar la carta junto con otras acciones no interrumpe esas acciones.
+No hay caché nueva de catálogo entre mensajes.
+
 1. Resolver la mesa.
 2. Consultar la carta con search_menu por nombre, descripción o categoría; query vacío permite consultar la carta. Preguntas generales («¿qué tienes para hoy?», «quiero comer») usan query vacío. Si un query no coincide con nada, la tool devuelve `matched=false` junto con la carta completa, para que el agente nunca concluya que no hay productos; solo `menuEmpty=true` indica una carta vacía. La carta completa trae además `combos` con los grupos y opciones de cada combo, y marca con `includedInCombo` los platos que ya son opción de uno: el agente los muestra dentro del combo y no como platos sueltos. Para mostrar la carta completa el agente envía `cartaText` tal cual, el mismo texto que la bienvenida; `noneAvailable=true` indica que hoy no hay nada que pedir. Los productos agotados nunca se listan ni se ofrecen; si el cliente pregunta por uno, el agente dice que hoy está agotado y ofrece lo que sí hay.
    Si la búsqueda no coincide o todas sus coincidencias están agotadas/fuera de

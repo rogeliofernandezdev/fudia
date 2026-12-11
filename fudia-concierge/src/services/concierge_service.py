@@ -456,7 +456,7 @@ class ConciergeService:
                     name,
                     args,
                 )
-                if name == "search_menu":
+                if name in {"show_menu", "search_menu"}:
                     fallback = unavailable_carta_reply(result) or fallback
                     if journal is not None and registry.menu.media:
                         journal.record.media = registry.menu.media
@@ -687,6 +687,9 @@ class ConciergeService:
         if not tiers or not meter.qr_token or not meter.conversation_id:
             return
         request_id = f"{message_ref(message.message_id)[:32]}:{record.attempts}"
+        if details := meter.details():
+            log_event(logger, "concierge.usage.measured", conversation=meter.conversation_id,
+                      requestId=request_id, components=details)
         try:
             await self.fudia.report_usage(meter.qr_token, meter.conversation_id, request_id, tiers)
         except Exception as exc:

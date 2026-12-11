@@ -3,6 +3,18 @@ from __future__ import annotations
 from typing import Any
 
 TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
+    "show_menu": {
+        "type": "function",
+        "name": "show_menu",
+        "description": (
+            "Muestra la carta completa vigente del local con sus precios, combos y extras. "
+            "Úsala solo cuando el cliente pide ver la carta o saber qué hay, no para "
+            "recomendaciones, búsquedas concretas ni solicitudes mixtas. Llama sola: "
+            "el sistema envía la carta directamente sin reescribirla."
+        ),
+        "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        "strict": True,
+    },
     "search_menu": {
         "type": "function",
         "name": "search_menu",
@@ -11,7 +23,8 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             "Usa query vacío para consultar la carta disponible. Si query no "
             "coincide con nada devuelve matched=false y la carta completa; "
             "solo menuEmpty=true significa que la carta está vacía. La carta "
-            "completa trae cartaText listo para enviar y noneAvailable. "
+            "completa trae datos estructurados para recomendar y noneAvailable. "
+            "Para mostrar la carta completa usa show_menu. "
             "Si no hay coincidencias disponibles, unavailable=true: muestra "
             "cartaText completo, sin resumir alternativas ni sustituir productos."
         ),
@@ -278,6 +291,7 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
 MENU_TOOL_SCHEMAS = [
     TOOL_SCHEMAS[name]
     for name in (
+        "show_menu",
         "search_menu",
         "get_modifier_options",
         "get_combo_options",
@@ -287,6 +301,7 @@ MENU_TOOL_SCHEMAS = [
 ORDER_TOOL_SCHEMAS = [
     TOOL_SCHEMAS[name]
     for name in (
+        "show_menu",
         "search_menu",
         "get_modifier_options",
         "get_combo_options",

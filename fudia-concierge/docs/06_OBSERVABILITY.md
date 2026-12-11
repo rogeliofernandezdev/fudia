@@ -86,6 +86,21 @@ totales por nivel a foods-backend
 y mes junto con el conteo de conversaciones. El uso mensual, el tope y los
 avisos solo se ven en Plataforma (administrador de plataforma).
 
+Desde 2026-12-11, `fudia_concierge_model_token_components_total` separa
+`uncached_input`, `cached_input`, `text_output` y `reasoning` por rol/nivel.
+Son componentes disjuntos: el input total ya incluye la parte cacheada y el
+output de Responses ya incluye razonamiento; no se suman dos veces. En Vertex,
+output total suma candidatos y thoughts según sus metadatos. Valores ausentes
+equivalen a cero y los componentes se acotan al total informado.
+
+El evento `concierge.usage.measured` agrega esos componentes por modelo,
+rol/nivel y turno, correlacionado con la conversación y `requestId` existentes.
+No registra textos, QR, teléfonos ni credenciales y no agrega labels de tenant.
+El contrato mensual con foods-backend mantiene `inputTokens`/`outputTokens`;
+el detalle se consulta en logs/métricas, no se presenta como un costo exacto ni
+cambia las cuotas existentes de Plataforma. Una carta entregada directamente
+sigue siendo `agent_requests{result="completed"}` y su log incluye `direct=true`.
+
 ## Trazabilidad persistente
 
 foods-backend conserva la fuente auditable de acciones de negocio:

@@ -14,6 +14,7 @@ from src.services.tooling import EffectJournal, ToolContext
 
 MENU_TOOLS = frozenset(
     {
+        "show_menu",
         "search_menu",
         "get_modifier_options",
         "get_combo_options",

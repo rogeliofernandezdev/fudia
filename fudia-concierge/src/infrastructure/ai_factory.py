@@ -93,7 +93,7 @@ def _build_vertex(cfg: Settings, prompts: Path) -> AiStack:
 
     router_path = prompts / "concierge_router.md"
     router = TieredRouter(
-        GeminiConciergeRouter(client, models["lite"], router_path, "lite"),
+        GeminiConciergeRouter(client, models["lite"], router_path, "lite", thinking_level="minimal"),
         GeminiConciergeRouter(client, models["flash"], router_path, "flash"),
     )
     agents: dict[AgentIntent, ConversationAgent] = {

@@ -29,10 +29,11 @@ class CartaFudia(FakeFudia):
 
 
 @pytest.mark.parametrize("intent", ["menu", "order"])
-async def test_full_carta_pages_reach_the_reply(intent: AgentIntent) -> None:
+@pytest.mark.parametrize("tool", ["search_menu", "show_menu"])
+async def test_full_carta_pages_reach_the_reply(intent: AgentIntent, tool: str) -> None:
     session = ConversationSession(phone="51999999999", qr_token="a" * 32)
     registry = ToolRegistry(CartaFudia(), session, "quiero ver la carta")
-    result = await registry.execute_for(intent, "search_menu", {"query": ""})
+    result = await registry.execute_for(intent, tool, {} if tool == "show_menu" else {"query": ""})
     assert result["ok"] is True
     # ConciergeService attaches registry.menu.media to the reply record.
     assert [image.url for image in registry.menu.media] == PAGES

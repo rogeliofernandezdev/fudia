@@ -38,6 +38,43 @@ fecha de retiro: <https://docs.cloud.google.com/vertex-ai/generative-ai/docs/lea
 
 El agente de pedido ya usa Flash y no escala.
 
+## Ahorro de tokens sin reutilizar disponibilidad (2026-12-11)
+
+- `show_menu` consulta el catálogo vigente y prepara la misma carta con
+  `render_carta`. Si es la única tool de la respuesta y el turno no ejecutó
+  mutaciones, Vertex y OpenAI devuelven ese texto directamente: se evita la
+  siguiente generación que solo lo copiaba. Conserva las páginas de carta y
+  las instrucciones estáticas, el historial y los modelos actuales.
+- Recomendaciones y consultas concretas conservan `search_menu` y todos sus
+  datos estructurados (descripciones, IDs, precios, stock, combos y opciones).
+  Al modelo no se envía además la copia `cartaText` en una búsqueda exitosa.
+  Fallos, búsquedas sin coincidencias y agotados conservan su carta canónica.
+  Un turno mixto o con mutaciones previas no termina anticipadamente.
+- Solo el router Lite usa `thinking_level=minimal`; los especialistas conservan
+  `low`, salida de 4096 tokens y ocho vueltas de tools. El fallback Flash del
+  router conserva su configuración. El corpus live del router aprobó el cambio.
+- La caché implícita de Gemini reutiliza prefijos idénticos de instrucciones;
+  no constituye una respuesta guardada ni una autorización para vender.
+  No se crea una caché explícita con catálogo, precios, disponibilidad ni datos
+  de clientes. Los contenidos dinámicos se vuelven a consultar en cada turno.
+  El memo de lecturas idénticas dentro de un turno conserva su alcance previo.
+  Agregar al carrito y confirmar siguen revalidando; foods-backend comprueba
+  stock bajo bloqueo al persistir, incluso si otra mesa consumió la última unidad.
+
+La caché automática exige un tamaño mínimo y una coincidencia de prefijo;
+no se garantiza un hit ni un porcentaje de ahorro. En las muestras iniciales
+hubo cero tokens cacheados. No se añade texto artificial para alcanzar el mínimo
+ni se paga almacenamiento de caché explícita para este tráfico bajo.
+Medición y componentes: `06_OBSERVABILITY.md`.
+
+Verificación: `tests/test_token_savings.py` cubre ambos proveedores, carta sin
+segunda generación, búsquedas compactas sin pérdida de campos, turnos mixtos,
+errores, agotamiento entre turnos y rechazo al confirmar tras agotarse el stock.
+En una comparación con Gemini real y catálogo sintético, mostrar la misma carta
+pasó de 6403/296 tokens de entrada/salida a 3096/87 (dos generaciones a una).
+Es una muestra del especialista, no una proyección del ahorro de toda la factura;
+recomendaciones, historial y pedidos tienen otro consumo y variabilidad.
+
 ## Integración Vertex
 
 - SDK `google-genai==2.27.0` (se mantiene `<3.0`, antes del cambio de

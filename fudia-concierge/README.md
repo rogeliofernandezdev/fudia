@@ -41,6 +41,11 @@ Cada especialista recibe únicamente sus schemas de tools y `ToolRegistry` vuelv
 
 ## Observabilidad
 
+Optimización de IA (2026-12-11): carta vigente con entrega directa, resultados
+de búsqueda sin texto duplicado, router Lite con razonamiento mínimo y métricas
+separadas de caché/razonamiento. Conserva modelos, especialistas e inventario
+revalidado por backend. [Detalle y evidencia](docs/07_MODEL_PROVIDERS.md).
+
 - logs JSON sin conversaciones, QR ni teléfonos en claro;
 - `traceId` correlacionable desde cola hasta backend;
 - métricas Prometheus en `/metrics`;

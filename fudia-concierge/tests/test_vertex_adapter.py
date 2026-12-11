@@ -287,9 +287,19 @@ def test_function_declarations_reuse_shared_json_schema() -> None:
     declarations = function_declarations(MENU_TOOL_SCHEMAS)
 
     assert [d.name for d in declarations] == [
+        "show_menu",
         "search_menu",
         "get_modifier_options",
         "get_combo_options",
         "get_delivery_options",
     ]
-    assert declarations[0].parameters_json_schema == MENU_TOOL_SCHEMAS[0]["parameters"]
+    assert declarations[1].parameters_json_schema == MENU_TOOL_SCHEMAS[1]["parameters"]
+
+
+def test_router_can_use_minimal_thinking_without_reducing_specialist_budget(tmp_path: Path) -> None:
+    router = GeminiConciergeRouter(
+        FakeClient([]), "gemini-test-lite",  # type: ignore[arg-type]
+        prompt(tmp_path, "router.md", "route"), "lite", thinking_level="minimal",
+    )
+    assert router.config.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
+    assert router.config.max_output_tokens is None
