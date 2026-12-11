@@ -436,10 +436,6 @@ def _format_people(count: int) -> str:
     return "1 persona" if count == 1 else f"{count} personas"
 
 
-def _format_seats(count: int) -> str:
-    return "1 asiento" if count == 1 else f"{count} asientos"
-
-
 def _format_date_es(iso_date: str, reference: date | None = None) -> str:
     try:
         parsed = date.fromisoformat(iso_date)
@@ -597,14 +593,13 @@ class WebReservations:
                     draft.request_id = uuid4().hex
                     reply = exc.message + "\n\n" + RESERVATION_REVIEW_REPLY
                 elif exc.code in {"reservation_unavailable", "reservation_conflict"}:
-                    seats_label = _format_seats(draft.guests)
                     slot_date = _format_date_es(draft.date)
                     slot_time = _format_time_es(draft.time)
                     _retry_slot(draft)
                     reply = (
-                        f"Ya no tenemos disponible una mesa con {seats_label} para el "
+                        "Ya no tenemos una mesa disponible para el "
                         f"{slot_date} a las {slot_time}. No se registró la reserva. "
-                        "¿Deseas probar con otra fecha, hora o cantidad de personas?"
+                        "¿Deseas probar con otra fecha u hora?"
                     )
                 else:
                     session.reservation = None
@@ -762,13 +757,12 @@ class WebReservations:
             return exc.message + " Inténtalo nuevamente."
 
         if not availability["available"]:
-            seats_label = _format_seats(draft.guests)
             slot_date = _format_date_es(draft.date, today)
             slot_time = _format_time_es(draft.time)
             _retry_slot(draft)
             reply = (
-                f"No tenemos disponible una mesa con {seats_label} para el {slot_date} "
-                f"a las {slot_time}. ¿Deseas probar con otra fecha, hora o cantidad de personas?"
+                f"No tenemos una mesa disponible para el {slot_date} "
+                f"a las {slot_time}. ¿Deseas probar con otra fecha u hora?"
             )
             await journal.local_effect("reservation", {"reply": reply})
             return reply

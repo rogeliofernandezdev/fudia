@@ -67,11 +67,14 @@ límites de medianoche, cruce de día, filtros y aislamiento de empresa/local.
 módulos efectivos Concierge y Reservas se validan en backend. OpenAPI documenta
 los DTO completos. Fechas y final del intervalo usan la zona IANA del local.
 
-La disponibilidad contempla capacidad y todo el intervalo semiabierto de 90
+La disponibilidad del chatbot (desde 2026-12-11) no compara personas con sillas;
+conserva `guests` (1–100) y comprueba todo el intervalo semiabierto de 90
 minutos. Pending/confirmed/seated bloquean; terminales no. Una reserva activa sin
 mesa obliga a coordinación manual. Al crear se bloquea el conjunto de mesas
 candidatas ordenado por UUID en una consulta y se relee disponibilidad después
-de cualquier espera. Se asigna la menor mesa adecuada sin cruces. No hay N+1.
+de cualquier espera. Se asigna la menor mesa libre sin cruces, aunque su cantidad
+de sillas sea menor que `guests`. No se modifica la cantidad configurada de sillas.
+La validación administrativa de mesas conserva su política propia. No hay N+1.
 
 Migración 000180 agrega `locations.reservation_auto_confirm DEFAULT false`.
 LocationInput permite omitirlo para preservar la preferencia al actualizar;
@@ -83,7 +86,7 @@ La clave idempotente deriva de conversación/solicitud y se limita al local.
 Reserva, cliente prerregistrado y recibo se guardan en la misma transacción;
 el reintento recupera el recibo antes de revalidar fecha/política. El recibo
 incluye datos reconocibles, mesa/zona y estado real, nunca IDs/códigos internos.
-Pruebas cubren simultaneidad, cruces, capacidad, política, zona, depósito,
+Pruebas cubren simultaneidad entre grupos de distinto tamaño, cruces, política, zona, depósito,
 aislamiento y reversión transaccional de la migración.
 
 ## Bandeja de Pedidos

@@ -745,8 +745,8 @@ paths:
   /v1/integrations/concierge/{token}/reservation-availability:
     post:
       operationId: getConciergeReservationAvailability
-      summary: Comprueba capacidad y cruces antes de pedir los datos de contacto
-      description: "Solo lectura, sin retener una mesa. Comprueba el intervalo completo de 90 minutos en la zona del local. Excluye mesas inactivas, mostradores, reservas activas cruzadas y horarios con reservas activas por asignar. Devuelve available=false si no puede asignarse una mesa con capacidad suficiente. La creación vuelve a comprobarlo bajo bloqueo."
+      summary: Comprueba horarios y cruces antes de pedir los datos de contacto
+      description: "Solo lectura, sin retener una mesa. Comprueba el intervalo completo de 90 minutos en la zona del local. Excluye mesas inactivas, mostradores, reservas activas cruzadas y horarios con reservas activas por asignar. Registra guests sin compararlo con las sillas de la mesa: available=false solo si no hay una mesa elegible libre en ese horario. La creación vuelve a comprobarlo bajo bloqueo."
       security: [{ conciergeServiceKey: [] }]
       parameters:
         - { in: path, name: token, required: true, schema: { type: string, minLength: 32, maxLength: 32 } }
@@ -762,7 +762,7 @@ paths:
     post:
       operationId: requestConciergeReservation
       summary: Reserva una mesa disponible según la política de confirmación del local
-      description: "Empresa y local proceden exclusivamente del QR. Tras la confirmación explícita del cliente, bloquea el conjunto de mesas candidatas en orden estable y comprueba el intervalo completo de 90 minutos en una lectura nueva. Asigna una mesa activa con capacidad suficiente y sin cruce. Queda confirmed si reservationAutoConfirm está activado; en otro caso pending. Ambos estados retienen la mesa y no cobran la garantía. Reserva, cliente y recibo idempotente se confirman en una transacción. Repetir conversationId/requestId devuelve el mismo recibo, incluso después de la fecha. Otros datos con la misma clave responden 409. La política aceptada se revalida; no admite IDs del navegador."
+      description: "Empresa y local proceden exclusivamente del QR. Tras la confirmación explícita del cliente, bloquea todas las mesas candidatas en orden estable y comprueba el intervalo completo de 90 minutos en una lectura nueva. Asigna una mesa activa libre sin comparar guests con sus sillas y conserva la cantidad real de personas. Queda confirmed si reservationAutoConfirm está activado; en otro caso pending. Ambos estados retienen la mesa y no cobran la garantía. Reserva, cliente y recibo idempotente se confirman en una transacción. Repetir conversationId/requestId devuelve el mismo recibo, incluso después de la fecha. Otros datos con la misma clave responden 409. La política aceptada se revalida; no admite IDs del navegador."
       security: [{ conciergeServiceKey: [] }]
       parameters:
         - { in: path, name: token, required: true, schema: { type: string, minLength: 32, maxLength: 32 } }

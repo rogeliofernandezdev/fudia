@@ -143,19 +143,21 @@ func TestConciergeReservationAutomaticAndManualPolicies(t *testing.T) {
 	}
 }
 
-func TestConciergeReservationChecksCapacityOverlapAndAdjacentSlots(t *testing.T) {
+func TestConciergeReservationIgnoresSeatCountAndPreservesOverlapAndAdjacentSlots(t *testing.T) {
 	f := newOnlineReservationFixture(t)
 	in := f.input("one", false)
-	tooLarge := in
-	tooLarge.Guests = 5
-	if f.available(tooLarge) {
-		t.Fatal("insufficient capacity allowed")
-	}
-	if w := f.call("reservations", tooLarge); w.Code != 409 {
-		t.Fatalf("capacity: %d %s", w.Code, w.Body.String())
+	in.Guests = 8 // The available table has four seats; the chat records the full group.
+	if !f.available(in) {
+		t.Fatal("chat reservation must not be limited by configured table seats")
 	}
 	if w := f.call("reservations", in); w.Code != 200 {
 		t.Fatalf("first reservation: %d %s", w.Code, w.Body.String())
+	}
+	var guests, seats int
+	if err := f.api.db.QueryRow(context.Background(), `SELECT r.guests,t.seats FROM reservations r
+	 JOIN tables t ON t.id=r.table_id AND t.organization_id=r.organization_id AND t.location_id=r.location_id
+	 WHERE r.organization_id=$1 AND r.location_id=$2`, f.s.OrganizationID, f.s.LocationID).Scan(&guests, &seats); err != nil || guests != 8 || seats != 4 {
+		t.Fatalf("actual guest count must be preserved without changing table seats: guests=%d seats=%d err=%v", guests, seats, err)
 	}
 	for _, hour := range []string{"18:30", "19:30", "20:30"} {
 		candidate := in
@@ -192,7 +194,9 @@ func TestConciergeReservationConcurrentDifferentRequestsHaveOneWinner(t *testing
 		group.Add(1)
 		go func(i int) {
 			defer group.Done()
-			results[i] = f.call("reservations", f.input(fmt.Sprintf("competitor-%d", i), true))
+			in := f.input(fmt.Sprintf("competitor-%d", i), true)
+			in.Guests = []int{2, 5, 8, 100}[i]
+			results[i] = f.call("reservations", in)
 		}(i)
 	}
 	group.Wait()

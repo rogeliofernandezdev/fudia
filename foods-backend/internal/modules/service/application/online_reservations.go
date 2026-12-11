@@ -18,8 +18,8 @@ import (
 
 type OnlineReservationRepository interface {
 	OnlineOptions(context.Context, scope) (contracts.ReservationOptions, error)
-	LockOnlineTables(context.Context, scope, int) error
-	AvailableOnlineTable(context.Context, scope, time.Time, int, int) (OnlineReservationTable, error)
+	LockOnlineTables(context.Context, scope) error
+	AvailableOnlineTable(context.Context, scope, time.Time, int) (OnlineReservationTable, error)
 }
 type OnlineReservationTable struct{ ID, Name, Zone string }
 
@@ -99,7 +99,7 @@ func (a *OnlineReservations) Availability(ctx context.Context, s scope, in contr
 	if err != nil {
 		return out, err
 	}
-	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, start, onlineReservationDurationMinutes, in.Guests)
+	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, start, onlineReservationDurationMinutes)
 	if err != nil {
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos comprobar la disponibilidad.")
 	}
@@ -142,15 +142,15 @@ func (a *OnlineReservations) Request(ctx context.Context, s scope, in contracts.
 	if err != nil {
 		return out, err
 	}
-	if err = a.repo.LockOnlineTables(tx.Context(), s, in.Guests); err != nil {
+	if err = a.repo.LockOnlineTables(tx.Context(), s); err != nil {
 		return out, err
 	}
-	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, startsAt, onlineReservationDurationMinutes, in.Guests)
+	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, startsAt, onlineReservationDurationMinutes)
 	if err != nil {
 		return out, err
 	}
 	if table.ID == "" {
-		return out, serviceFailure(apperror.Conflict, "reservation_unavailable", "No hay una mesa disponible para esa fecha, hora y cantidad de personas. Elige otro horario.")
+		return out, serviceFailure(apperror.Conflict, "reservation_unavailable", "No hay una mesa disponible para esa fecha y hora. Elige otro horario.")
 	}
 	draft := domain.ReservationInput{CustomerName: strings.TrimSpace(in.CustomerName), CustomerPhone: in.CustomerPhone, StartsAt: startsAt.Format(time.RFC3339), Guests: in.Guests, DurationMinutes: onlineReservationDurationMinutes, TableID: &table.ID, Notes: in.Notes, ToleranceMinutes: &options.ToleranceMinutes, DepositAmount: &options.DepositAmount}
 	if _, ok := domain.ParseReservationInput(&draft); !ok {

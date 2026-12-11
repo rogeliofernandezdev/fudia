@@ -11,6 +11,12 @@ al modelo. WhatsApp conserva delivery y pedido en local; reservas solo en web.
 
 ## Solicitar una reserva por chat web (2026-12-06)
 
+Desde 2026-12-11 la cantidad de personas se conserva (1–100) sin compararla con
+las sillas de la mesa. La disponibilidad y la creación comprueban horarios,
+ocupación y reservas cruzadas; un rechazo ofrece otra fecha u hora y no invita
+a reducir el grupo para alcanzar un número de sillas. Se mantiene la pregunta
+por las personas, el resumen y la confirmación explícita.
+
 En `FUDIA_WEB`, «Reservar» inicia un flujo determinista anterior al router y al
 filtro aritmético. Pide fecha `AAAA-MM-DD`, hora `HH:MM` y personas. Consulta una
 vez la disponibilidad y, si no existe, pide otra fecha sin solicitar contacto.
@@ -25,7 +31,7 @@ no crean la reserva. La tarjeta indica aprobación manual o automática. Modific
 datos reinicia el borrador; Cancelar reserva lo descarta, nunca cancela registros.
 
 La política se consulta una vez al empezar. El backend revalida política, fecha,
-capacidad y cruces bajo bloqueo al crear. Un cambio de política exige revisión
+ocupación y cruces bajo bloqueo al crear. Un cambio de política exige revisión
 y confirmación nuevas; perder el horario vuelve a fecha conservando el contacto.
 `local_effect("reservation")` guarda cada avance; `create_reservation` guarda
 cuerpo y clave antes del POST. La recuperación repite esa operación sin modelo

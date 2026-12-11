@@ -1,5 +1,11 @@
 # Pruebas
 
+`TestConciergeReservationIgnoresSeatCountAndPreservesOverlapAndAdjacentSlots`
+verifica disponibilidad y creación para ocho personas con una mesa de cuatro
+sillas, preservando ambas cantidades y los conflictos/horarios contiguos.
+La prueba concurrente usa grupos de 2, 5, 8 y 100 personas: una mesa libre sigue
+teniendo un solo ganador. La política administrativa de capacidad se prueba aparte.
+
 `reservation_schedule_integration_test.go` contrasta consulta de disponibilidad y
 alta para intervalos anteriores, contenidos, envolventes y contiguos (08:00–09:00,
 rechazo de 08:30 y permiso a las 09:00), sin sumar tolerancia. Cubre excluir la propia

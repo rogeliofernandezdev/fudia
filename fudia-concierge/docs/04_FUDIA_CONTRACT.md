@@ -17,9 +17,11 @@ empresa/local se derivan del QR. OpenAPI es la frontera oficial.
   zona IANA, moneda, garantía, tolerancia, duración y `autoConfirm`.
 - `POST .../{token}/reservation-availability`: fecha/hora local y personas;
   devuelve disponibilidad, duración y fecha/hora finales. No expone reservas ajenas.
+  Desde 2026-12-11 no compara personas con sillas, ni al consultar ni al crear;
+  conserva el tamaño del grupo y protege los cruces y el alcance del QR.
 - `POST .../{token}/reservations`: conversación/solicitud idempotentes, contacto,
   fecha/hora, personas, notas y política aceptada (`expectedAutoConfirm`, garantía,
-  tolerancia). Asigna la menor mesa adecuada sin cruces de reservas activas en
+  tolerancia). Asigna la menor mesa libre sin cruces de reservas activas en
   90 minutos y revalida bajo bloqueo. `autoConfirm` decide confirmed/pending.
   Devuelve recibo humano con estado, mesa/zona, horario completo, contacto y política.
   La garantía no se cobra ni confirma el pago. Migración backend 000180.

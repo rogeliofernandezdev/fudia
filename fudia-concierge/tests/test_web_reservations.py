@@ -112,6 +112,7 @@ class ReservationBackend(FakeFudia):
 
 async def prepared(
     auto_confirm: bool = False,
+    *, guests: int = 4,
 ) -> tuple[ConciergeService, MemoryConversationStore, ReservationBackend]:
     store, backend = MemoryConversationStore(), ReservationBackend()
     service = ConciergeService(store, backend, NoModel())
@@ -119,7 +120,7 @@ async def prepared(
     await service.process_inbound(message("start", "FUDIA:" + QR))
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
     for index, text in enumerate(
-        ("Quiero reservar una mesa", future, "19:30", "4", "Ana Pérez", "987654321", "Sin notas")
+        ("Quiero reservar una mesa", future, "19:30", str(guests), "Ana Pérez", "987654321", "Sin notas")
     ):
         result = await service.process_inbound(message(f"data-{index}", text))
     assert "Confirmar reserva" in result.reply
@@ -251,13 +252,29 @@ async def test_unavailable_slot_is_rejected_before_contact_and_can_choose_anothe
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
     for i, text in enumerate(("Reservar", future, "19:30", "4")):
         record = await service.process_inbound(message(f"unavailable-{i}", text))
-    assert "No tenemos disponible una mesa con 4 asientos" in record.reply and not backend.reservation_calls
+    assert "No tenemos una mesa disponible" in record.reply and not backend.reservation_calls
+    assert "asientos" not in record.reply and "cantidad de personas" not in record.reply
     session = await store.get("browser-session", "web-route")
     assert session and session.reservation and session.reservation.step == "date"
     backend.available = True
     for i, text in enumerate((future, "21:00", "4")):
         record = await service.process_inbound(message(f"alternative-{i}", text))
     assert "nombres y apellidos" in record.reply
+
+
+async def test_chat_keeps_the_real_group_size_above_the_qr_table_seats() -> None:
+    service, store, backend = await prepared(guests=12)
+    session = await store.get("browser-session", "web-route")
+    assert session and session.table and session.table.seats == 4
+    assert session.reservation and session.reservation.guests == 12
+    assert backend.availability_calls[-1]["guests"] == 12
+    preview = reservation_preview(session)
+    assert preview and preview["details"]["guests"] == 12
+    assert not backend.reservation_calls, "the group still needs explicit confirmation"
+    record = await service.process_inbound(message("large-group-confirm", "Confirmar reserva"))
+    assert "Recibimos tu reserva" in record.reply
+    assert backend.reservation_calls[-1]["guests"] == 12
+    assert next(iter(backend.receipts.values()))["guests"] == 12
 
 
 async def test_slot_taken_during_checkout_does_not_create_or_lose_contact_details() -> None:
@@ -504,31 +521,34 @@ def test_parse_reservation_slot_spanish_month_and_past_day_in_current_month() ->
 
 
 async def test_unavailable_slot_keeps_date_and_time_when_user_changes_only_guests_or_time() -> None:
-    class CapacityTwoBackend(ReservationBackend):
+    class BusyTimeBackend(ReservationBackend):
         async def get_reservation_availability(
             self, token: str, slot: dict[str, Any]
         ) -> dict[str, Any]:
-            self.available = slot["guests"] <= 2 and slot["time"] != "19:00"
+            self.available = slot["time"] != "19:00"
             return await super().get_reservation_availability(token, slot)
 
-    store, backend = MemoryConversationStore(), CapacityTwoBackend()
+    store, backend = MemoryConversationStore(), BusyTimeBackend()
     service = ConciergeService(store, backend, NoModel())
     await service.process_inbound(message("start", "FUDIA:" + QR))
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
 
     await service.process_inbound(message("u1", "Reservar"))
     await service.process_inbound(message("u2", future))
-    await service.process_inbound(message("u3", "8pm"))
+    await service.process_inbound(message("u3", "7pm"))
     rejected = await service.process_inbound(message("u4", "4"))
-    assert "No tenemos disponible una mesa con 4 asientos" in rejected.reply
+    assert "No tenemos una mesa disponible" in rejected.reply
 
-    # Replying just "2" keeps the same date and 20:00 without asking for date again:
+    # Changing guests alone does not free an occupied time or compare chair counts.
     fixed = await service.process_inbound(message("u5", "2"))
+    assert "No tenemos una mesa disponible" in fixed.reply
+    assert backend.availability_calls[-1] == {"date": future, "time": "19:00", "guests": 2}
+    fixed = await service.process_inbound(message("u6", "8pm"))
     assert "nombres y apellidos" in fixed.reply
     assert backend.availability_calls[-1] == {"date": future, "time": "20:00", "guests": 2}
 
     # Same if time is unavailable and the customer replies only another time:
-    store2, backend2 = MemoryConversationStore(), CapacityTwoBackend()
+    store2, backend2 = MemoryConversationStore(), BusyTimeBackend()
     service2 = ConciergeService(store2, backend2, NoModel())
     await service2.process_inbound(message("start2", "FUDIA:" + QR))
     await service2.process_inbound(message("t1", f"Quiero reservar el {future} a las 7pm para 2"))
