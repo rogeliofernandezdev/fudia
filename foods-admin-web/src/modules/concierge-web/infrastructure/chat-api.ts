@@ -10,7 +10,14 @@ async function call<T>(qr:string,operation:string,payload:unknown={}):Promise<T>
   const newer=rememberLiveResponse(source,response.headers,data,response.status);
   if(newer){if(newer.status>=400)throw new Error("Tu sesión terminó.");return newer.payload as T}return data as T;
 }
-export const openChat=async(qr:string,scan="")=>{const ready=await call<{ready:boolean}>(qr,"session",scan?{scan}:{});clearLiveScope(`/api/public/chat/${encodeURIComponent(qr)}/`);return ready};
+export const openChat=async(qr:string,scan="")=>{
+  const open=()=>call<{ready:boolean}>(qr,"session",scan?{scan}:{});
+  // All restaurant chats share the HttpOnly visitor cookie. The first opens
+  // must finish in order across tabs so each capability binds that same visitor.
+  const ready=typeof navigator!=="undefined"&&navigator.locks
+    ?await navigator.locks.request("fudia-web-chat-session",open):await open();
+  clearLiveScope(`/api/public/chat/${encodeURIComponent(qr)}/`);return ready;
+};
 export const loadChat=(qr:string)=>call<ChatState>(qr,"state");
 /** Estado y recorrido del pedido registrado en este chat; la sesión decide cuál es. */
 export const loadChatTracking=(qr:string)=>call<ChatTracking>(qr,"tracking");

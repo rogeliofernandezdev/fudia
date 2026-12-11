@@ -145,6 +145,11 @@ mensaje, abrir la carta o las opciones siempre vuelve a validar el QR.
 - `FUDIA_CONCIERGE_API_KEY` solo en el servidor; nunca `NEXT_PUBLIC_`.
 - Cookies firmadas, HttpOnly, SameSite=Lax, Secure con HTTPS. Una identidad de
   navegador y una capacidad opaca distinta por QR/canal. No se usa un teléfono ficticio.
+- La apertura inicial se coordina entre pestañas mediante Web Locks. Si un
+  navegador nuevo abre varios restaurantes simultáneamente, todas las
+  capacidades se vinculan a la misma cookie de visitante ya establecida; no
+  compiten por reemplazarla ni invalidan los otros chats. Regresión de navegador:
+  `foods-admin-web/tests/web-chat-concurrent-browser.test.mjs`.
 - Redis vincula la capacidad al visitante, QR y ruta; renovar la página conserva
   el carrito. El historial conversacional y las capacidades son efímeros.
 - El backend Go resuelve empresa/local y autoriza cada operación. Un texto con
