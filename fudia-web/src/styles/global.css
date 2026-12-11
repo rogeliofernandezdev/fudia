@@ -8,6 +8,19 @@
     background-color: var(--site-bg);
     color: var(--site-text);
     font-family: var(--font-sans);
+    caret-color: var(--primary-600);
+    scrollbar-color: color-mix(in srgb, var(--ink-400) 45%, transparent) transparent;
+    scrollbar-width: thin;
+  }
+
+  ::selection {
+    background-color: var(--primary-150);
+    color: var(--ink-950);
+  }
+
+  :root[data-theme="dark"] ::selection {
+    background-color: rgba(255, 91, 31, 0.32);
+    color: #ffffff;
   }
 
   body {
@@ -28,7 +41,12 @@
   h4 {
     font-family: var(--font-display);
     color: var(--site-text);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   a,
@@ -52,6 +70,18 @@
 }
 
 @layer components {
+  .legal-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
   .btn-primary {
     position: relative;
     overflow: hidden;
@@ -60,7 +90,7 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: 44px;
-    padding: 0.625rem 1.375rem;
+    padding: 0.65rem 1.45rem;
     border-radius: var(--radius-pill);
     background: var(--primary-gradient);
     color: #ffffff;
@@ -76,7 +106,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.28) 50%, transparent 75%);
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.24) 50%, transparent 75%);
     transform: translateX(-130%);
     transition: transform 520ms var(--easing-out);
     pointer-events: none;
@@ -92,7 +122,7 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: 44px;
-    padding: 0.625rem 1.25rem;
+    padding: 0.65rem 1.3rem;
     border-radius: var(--radius-pill);
     border: 1px solid var(--site-border-strong);
     background-color: var(--site-card);
@@ -143,7 +173,6 @@
     border-radius: var(--radius-card);
     border: 1px solid var(--site-border);
     background-color: var(--site-card);
-    box-shadow: var(--elevation-1);
     transition:
       border-color var(--duration-base) var(--easing-out),
       box-shadow var(--duration-base) var(--easing-out),
@@ -154,24 +183,52 @@
     border-radius: var(--radius-card);
     border: 1px solid var(--site-border);
     background-color: var(--site-card);
-    box-shadow: var(--elevation-1);
     transition:
       border-color var(--duration-base) var(--easing-out),
       box-shadow var(--duration-base) var(--easing-out),
       transform var(--duration-base) var(--easing-out);
   }
 
+  /* Hero architectural dashboard stage */
+  .hero-stage {
+    border-radius: var(--radius-sheet);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-frame-bg);
+    box-shadow: var(--site-shadow-brand);
+    transition:
+      transform 320ms var(--easing-out),
+      box-shadow 320ms var(--easing-out);
+  }
+
+  /* Editorial AI showcase panel (restrained dark ink + subtle warm/violet ambient depth) */
+  .ai-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-sheet);
+    border: 1px solid var(--site-ai-stage-border);
+    background:
+      radial-gradient(65% 55% at 88% 8%, rgba(255, 91, 31, 0.16) 0%, transparent 65%),
+      radial-gradient(55% 60% at 12% 92%, rgba(139, 92, 246, 0.16) 0%, transparent 70%),
+      var(--site-ai-stage-bg);
+    box-shadow: var(--elevation-3);
+  }
+
+  .bento-photo-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--site-border);
+    background-color: #111623;
+  }
+
+  .bento-photo-card img {
+    transition: transform 520ms var(--easing-out);
+  }
+
   .card-icon-badge {
     transition: transform 240ms var(--easing-out);
   }
 
-  .pillar-banner {
-    transition:
-      transform 260ms var(--easing-out),
-      box-shadow 260ms var(--easing-out);
-  }
-
-  /* Gate hover motion strictly to fine-pointer devices */
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover {
       background: var(--primary-gradient-hover);
@@ -196,42 +253,69 @@
     }
 
     .fudia-card-interactive:hover {
-      border-color: color-mix(in srgb, var(--primary-600) 48%, var(--site-border));
-      box-shadow: var(--elevation-3);
-      transform: translateY(-4px);
+      border-color: color-mix(in srgb, var(--primary-600) 45%, var(--site-border));
+      box-shadow: var(--elevation-2);
+      transform: translateY(-3px);
     }
 
     .fudia-card-interactive:hover .card-icon-badge {
-      transform: scale(1.07) rotate(-2deg);
+      transform: scale(1.06);
     }
 
-    .pillar-banner:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 18px 38px -12px rgba(15, 23, 42, 0.32);
+    .bento-photo-card:hover img {
+      transform: scale(1.035);
     }
   }
 
-  /* Warm breathing radial glow behind hero */
+  /* Subtle warm radial glow behind circular hero culinary spread */
   .hero-glow {
     background: radial-gradient(
       circle at 50% 50%,
-      rgba(255, 91, 31, 0.28) 0%,
-      rgba(249, 115, 22, 0.1) 42%,
-      transparent 70%
+      rgba(255, 91, 31, 0.22) 0%,
+      rgba(249, 115, 22, 0.08) 46%,
+      transparent 72%
     );
-    animation: halo-breathe 6.5s ease-in-out infinite;
   }
 
   :root[data-theme="dark"] .hero-glow {
     background: radial-gradient(
       circle at 50% 50%,
-      rgba(255, 91, 31, 0.36) 0%,
-      rgba(249, 115, 22, 0.12) 46%,
+      rgba(255, 91, 31, 0.3) 0%,
+      rgba(249, 115, 22, 0.1) 48%,
       transparent 72%
     );
   }
 
-  /* Live pulsing status dot */
+  /* Gentle off-main-thread GPU drift for hero status cards */
+  .hero-float-1 {
+    animation: hero-float-a 6s ease-in-out infinite;
+  }
+
+  .hero-float-2 {
+    animation: hero-float-b 6.8s ease-in-out infinite;
+  }
+
+  .hero-float-3 {
+    animation: hero-float-c 6.4s ease-in-out infinite;
+  }
+
+  /* Clean device bezel for real mobile capture */
+  .phone-bezel {
+    border-radius: 28px;
+    border: 5px solid #1a202c;
+    background-color: #1a202c;
+    box-shadow:
+      0 20px 48px -18px rgba(15, 23, 42, 0.28),
+      0 4px 12px -4px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+  }
+
+  :root[data-theme="dark"] .phone-bezel {
+    border-color: #2d3748;
+    box-shadow: 0 24px 56px -16px rgba(0, 0, 0, 0.65);
+  }
+
+  /* Live indicator dot (used strictly for real-time status callouts) */
   .live-dot {
     position: relative;
   }
@@ -242,33 +326,25 @@
     inset: -3px;
     border-radius: 999px;
     background-color: var(--brand-600);
-    opacity: 0.45;
-    animation: live-pulse 2.2s var(--easing-out) infinite;
+    opacity: 0.4;
+    animation: live-pulse 2.4s var(--easing-out) infinite;
   }
 
-  /* Subtle hero floating cards (off-main-thread GPU transform) */
-  .hero-float-1 {
-    animation: hero-float-a 5.4s ease-in-out infinite;
-  }
-
-  .hero-float-2 {
-    animation: hero-float-b 6.4s ease-in-out infinite;
-  }
-
-  .hero-float-3 {
-    animation: hero-float-c 5.9s ease-in-out infinite;
-  }
-
+  /* Authored Hero entrance choreography */
   .hero-enter {
-    animation: hero-rise 420ms var(--easing-out) both;
+    animation: hero-rise 460ms var(--easing-out) both;
   }
 
   .hero-enter-delay-1 {
-    animation: hero-rise 460ms var(--easing-out) 60ms both;
+    animation: hero-rise 500ms var(--easing-out) 65ms both;
   }
 
   .hero-enter-delay-2 {
-    animation: hero-rise 500ms var(--easing-out) 120ms both;
+    animation: hero-rise 540ms var(--easing-out) 130ms both;
+  }
+
+  .hero-stage-enter {
+    animation: stage-reveal 620ms var(--easing-out) 110ms both;
   }
 
   .no-scrollbar {
@@ -287,7 +363,7 @@
     transform: rotate(180deg);
   }
 
-  /* Safe scroll-glide motion: NEVER opacity 0 so nothing ever appears blank while scrolling */
+  /* Safe scroll-glide motion: starts visible (opacity 0.94) so nothing ever looks blank */
   [data-lift] {
     transition:
       transform 340ms var(--easing-out),
@@ -295,7 +371,7 @@
   }
 
   .motion-lift [data-lift]:not(.is-lifted) {
-    opacity: 0.92;
+    opacity: 0.94;
     transform: translateY(10px);
   }
 
@@ -304,27 +380,23 @@
     transform: translateY(0);
   }
 
-  /* Smooth arrival settle when clicking menu links */
-  [data-section-target].is-arriving {
-    animation: section-settle 280ms var(--easing-out);
-  }
-
-  /* Tab & filter card transition */
   .panel-enter {
-    animation: panel-fade-in 230ms var(--easing-out);
+    animation: panel-fade-in 240ms var(--easing-out);
   }
 
-  /* Seamless GPU infinite marquee for hospitality formats */
+  /* Single seamless marquee for hospitality formats */
   .marquee-viewport {
     position: relative;
     overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
   }
 
   .marquee-track {
     display: flex;
     width: max-content;
     will-change: transform;
-    animation: marquee-scroll 22s linear infinite;
+    animation: marquee-scroll 28s linear infinite;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -333,7 +405,6 @@
     }
   }
 
-  /* Billing cycle price morph */
   .price-pop {
     animation: price-pop 220ms var(--easing-out);
   }
@@ -348,26 +419,14 @@
   }
 }
 
-@keyframes halo-breathe {
-  0%,
-  100% {
-    transform: scale(0.97);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.04);
-    opacity: 1;
-  }
-}
-
 @keyframes live-pulse {
   0% {
     transform: scale(0.8);
-    opacity: 0.55;
+    opacity: 0.5;
   }
   70%,
   100% {
-    transform: scale(2.1);
+    transform: scale(2.05);
     opacity: 0;
   }
 }
@@ -378,7 +437,7 @@
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -5px, 0);
   }
 }
 
@@ -388,7 +447,7 @@
     transform: translate3d(0, -50%, 0);
   }
   50% {
-    transform: translate3d(0, calc(-50% - 6px), 0);
+    transform: translate3d(0, calc(-50% - 5px), 0);
   }
 }
 
@@ -404,7 +463,7 @@
 
 @keyframes hero-rise {
   from {
-    opacity: 0.85;
+    opacity: 0.88;
     transform: translateY(10px);
   }
   to {
@@ -413,21 +472,21 @@
   }
 }
 
-@keyframes section-settle {
+@keyframes stage-reveal {
   from {
-    opacity: 0.88;
-    transform: translateY(6px);
+    opacity: 0.9;
+    transform: translateY(14px) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes panel-fade-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    transform: translateY(8px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -437,8 +496,8 @@
 
 @keyframes price-pop {
   from {
-    opacity: 0.55;
-    transform: translateY(-4px) scale(0.96);
+    opacity: 0.6;
+    transform: translateY(-4px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -447,7 +506,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-glow,
   .live-dot::after,
   .hero-float-1,
   .hero-float-2,
@@ -455,12 +513,9 @@
   .hero-enter,
   .hero-enter-delay-1,
   .hero-enter-delay-2,
-  [data-section-target].is-arriving,
+  .hero-stage-enter,
   .panel-enter,
-  .price-pop {
-    animation: none !important;
-  }
-
+  .price-pop,
   .marquee-track {
     animation: none !important;
   }
@@ -482,7 +537,7 @@
   .btn-secondary:active,
   .btn-icon:active,
   .fudia-card-interactive:hover,
-  .pillar-banner:hover {
+  .bento-photo-card:hover img {
     transform: none;
   }
 

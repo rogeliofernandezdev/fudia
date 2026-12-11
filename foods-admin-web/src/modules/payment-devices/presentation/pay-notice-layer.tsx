@@ -77,7 +77,7 @@ function PayNoticeFeed({scopeKey}:{scopeKey:string[]}){
       {askSound&&<Button kind="secondary" icon="volume" className="pay-sound-gate" onClick={enableSound}>Activar sonido de pagos</Button>}
       {visible.map(item=><PayNotice key={item.id} item={item} onOpen={openNotice} onClose={closeNotice}/>)}
     </div>}
-    <PayNotificationDetail notification={detail} mode="associate" onClose={()=>setDetail(null)} onDone={()=>{setDetail(null);void feed.refetch();void qc.invalidateQueries({queryKey:["staff-notices"]})}}/>
+    <PayNotificationDetail notification={detail} mode="associate" onClose={()=>setDetail(null)} onDone={()=>setDetail(null)}/>
   </>;
 }
 

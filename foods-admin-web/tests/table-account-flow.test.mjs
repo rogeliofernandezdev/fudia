@@ -1,3 +1,4 @@
+import {confirmedQueryStub,orderCacheStub} from "./helpers/confirmed-query-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -19,6 +20,9 @@ const controls=compile("presentation/order-service-controls.tsx",name=>{
  if(name==="@tanstack/react-query")return{useQueryClient:()=>({setQueryData:()=>{},invalidateQueries:q=>invalidations.push(q.queryKey)}),useMutation:config=>{mutations.push(config);return{isPending:false,mutate:v=>mutations.push(v)}}};
  if(name.endsWith("service-api"))return{closeOrderAccount:id=>({id})};
  if(name==="@/shared/hooks/use-intent-keys")return{useIntentKeys:()=>({keyFor:()=>"test-intent-key",settle:()=>{}})};
+
+  if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
+  if(name.endsWith("/order-cache"))return orderCacheStub;
  if(name.endsWith(".css"))return{};
  return require(name);
 });

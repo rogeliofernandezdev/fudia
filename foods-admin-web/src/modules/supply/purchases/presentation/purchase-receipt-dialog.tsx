@@ -1,7 +1,8 @@
 "use client";
 import {Dialog} from "@/design-system/dialog";
+import {useState} from "react";
 import {useForm,useWatch} from "react-hook-form";
-import {Button,FormField,Icon,IconTile,Input,Status,Textarea,ModalHeader,ModalFooter} from "@/design-system";
+import {Button,ErrorState,FormField,Icon,IconTile,Input,Status,Textarea,ModalHeader,ModalFooter} from "@/design-system";
 import {useMoney} from "@/providers";
 import {useSession} from "@/providers/session-context";
 import {formatRegionalCalendarDate,formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
@@ -14,7 +15,9 @@ import type {PurchaseOrder,PurchaseReceiptDraft} from "../domain/types";
 const trimDecimal=(value:string)=>{const n=Number(value);return value.trim()!==""&&Number.isFinite(n)?String(n):value};
 const roundQty=(value:number)=>String(Math.round(value*1000)/1000);
 
-export function PurchaseReceiptDialog({order,busy,close,save}:{order:PurchaseOrder;busy:boolean;close:()=>void;save:(draft:PurchaseReceiptDraft)=>void}){
+export function PurchaseReceiptDialog({order,busy,close,save,referenceError,retryReference}:{referenceError?:string;retryReference?:()=>void;order:PurchaseOrder;busy:boolean;close:()=>void;save:(draft:PurchaseReceiptDraft)=>void}){
+  const reference=JSON.stringify([order.status,order.items.map(item=>[item.id,item.pendingQuantity])]);
+  const[openedReference]=useState(reference);
   const{location}=useSession();
   const money=useMoney();
   const defaults:PurchaseReceiptDraft={
@@ -70,6 +73,8 @@ export function PurchaseReceiptDialog({order,busy,close,save}:{order:PurchaseOrd
   }
 
   function submit(draft:PurchaseReceiptDraft){
+    if(referenceError)return;
+    if(!["approved","partially_received"].includes(order.status)){setError("items",{type:"manual",message:"La orden ya no admite recepciones. Revisa su estado actualizado."});return;}
     for(let index=0;index<draft.items.length;index++){
       const line=draft.items[index];
       const orderLine=order.items.find(item=>item.id===line.purchaseOrderItemId);
@@ -93,6 +98,8 @@ export function PurchaseReceiptDialog({order,busy,close,save}:{order:PurchaseOrd
       <ModalHeader title="Recibir mercadería" titleId="purchase-receipt-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
       <form onSubmit={handleSubmit(submit)} noValidate>
         <div className="purchase-receipt-body" inert={busy}>
+          {referenceError&&<ErrorState title="No pudimos actualizar la orden" text={referenceError} onRetry={retryReference}/>}
+          {!busy&&openedReference!==reference&&<p role="status" className="form-help">La orden cambió mientras preparabas la recepción. Tus cantidades se conservan; revisa los pendientes actualizados antes de confirmar.</p>}
           <section className="purchase-receipt-hero" aria-label="Resumen de la orden">
             <div className="purchase-detail-identity">
               <IconTile name="truck" tone="primary" appearance="vivid" size="lg"/>
@@ -231,7 +238,7 @@ export function PurchaseReceiptDialog({order,busy,close,save}:{order:PurchaseOrd
 
         <ModalFooter>
           <Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button>
-          <Button type="submit" kind="primary" disabled={busy||receivingLines===0} loading={busy}>{busy?"Confirmando…":"Confirmar recepción"}</Button>
+          <Button type="submit" kind="primary" disabled={busy||Boolean(referenceError)||receivingLines===0} loading={busy}>{busy?"Confirmando…":"Confirmar recepción"}</Button>
         </ModalFooter>
       </form>
     </Dialog>

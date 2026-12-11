@@ -597,3 +597,9 @@ personas reciban comprobantes distintos, reintentos no dupliquen el pago,
 fallos fiscales reviertan las asignaciones y dos cajeros no cobren el mismo
 producto. El último cobro libera la mesa; pagos antiguos por monto conservan
 su comportamiento. Usar exclusivamente una base desechable migrada.
+
+`customer_live_integration_test.go` comprueba que los cambios de cliente y
+dirección solo se notifican después del commit, llegan a locales de la misma
+empresa y no a otra empresa, sin duplicar el aviso transaccional. Requiere
+PostgreSQL temporal con la migración 000186. `livestate/topics_test.go` verifica
+las dependencias de detalles mutables y el agrupamiento de reportes de caja.

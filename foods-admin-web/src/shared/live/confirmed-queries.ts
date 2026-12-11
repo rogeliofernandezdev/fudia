@@ -1,0 +1,22 @@
+import type {Query,QueryClient,QueryKey} from "@tanstack/react-query";
+import {confirmLiveResponse,invalidateLiveQueryResponses} from "./live-responses";
+
+/** A confirmed complete response updates the view without another HTTP read. */
+export function cacheConfirmedQuery<T>(client:QueryClient,queryKey:QueryKey,source:string,data:T){
+ void client.cancelQueries({queryKey,exact:true});
+ confirmLiveResponse(source,data);
+ client.setQueryData(queryKey,data);
+}
+
+/** After a partial write, read each affected active query once from the API.
+ * Complete responses listed in `confirmed` are already current. Inactive/hidden
+ * views are only marked stale; later Firestore notices reuse the pending read. */
+export function refreshQueriesAfterWrite(client:QueryClient,keys:readonly QueryKey[],confirmed:readonly QueryKey[]=[]){
+ const cache=client.getQueryCache();
+ const preserved=new Set(confirmed.map(queryKey=>cache.find({queryKey,exact:true})).filter(Boolean));
+ const queries=new Set(keys.flatMap(queryKey=>cache.findAll({queryKey})).filter(query=>!preserved.has(query)));
+ const predicate=(query:Query)=>queries.has(query);
+ void client.cancelQueries({predicate});
+ invalidateLiveQueryResponses(queries);
+ return client.invalidateQueries({predicate,refetchType:typeof document!=="undefined"&&document.hidden?"none":"active"},{cancelRefetch:false});
+}

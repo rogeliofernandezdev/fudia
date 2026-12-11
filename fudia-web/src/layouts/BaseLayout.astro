@@ -18,7 +18,7 @@ interface Props {
 }
 
 const {
-  title = `${siteConfig.brandName} · Sistema operativo para restaurantes en Latinoamérica`,
+  title = `${siteConfig.brandName} · Sistema operativo con IA para restaurantes`,
   description = siteConfig.description,
 } = Astro.props;
 ---
@@ -34,6 +34,7 @@ const {
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:image" content="/screenshots/dashboard.png" />
     <meta property="og:locale" content="es_LA" />
     <link rel="icon" type="image/png" href="/brand/logo-mark.png" />
     <script is:inline>

@@ -7,7 +7,7 @@ import type {Query} from "@tanstack/react-query";
  * devoluciones y proveedores) y `access` (roles, asignaciones y módulos de la
  * empresa, que cambian el contexto de sesión).
  */
-export type LiveTopic="attendance"|"orders"|"kitchen"|"payments"|"cash"|"notices"|"pay"|"availability"|"catalog"|"delivery"|"salon"|"reservations"|"inventory"|"purchases"|"access";
+export type LiveTopic="attendance"|"orders"|"kitchen"|"payments"|"cash"|"notices"|"pay"|"availability"|"catalog"|"delivery"|"salon"|"reservations"|"inventory"|"purchases"|"customers"|"access";
 
 /** Intervalo de consulta: fijo, apagado o calculado con el estado de la consulta. */
 export type LivePoll=number|false|((query:Query)=>number|false|undefined);

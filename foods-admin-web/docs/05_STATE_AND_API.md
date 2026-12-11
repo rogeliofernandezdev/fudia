@@ -1094,8 +1094,9 @@ Cada pago entrega su documento fiscal; los tickets/notas usan su `paymentId`.
 Después de un pago por productos, cobrar todo el saldo asigna automáticamente
 el resto. No se reconstruyen asignaciones para pagos antiguos por monto.
 
-Un cambio remoto del saldo reinicia el formulario de cobro para revisar el nuevo
-importe y evitar conservar una cantidad anterior con campos ocultos.
+Un cambio remoto del saldo conserva el formulario de cobro y sus valores,
+avisa del cambio y recalcula los límites con el saldo vigente. La clave del
+formulario es el ID del pedido; no incluye el importe pagado ni pendiente.
 
 ## Transporte de eventos (2026-12-10)
 
@@ -1104,3 +1105,48 @@ y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
 Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
 recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
+
+### Agregar consumo y volver al detalle (2026-12-11)
+
+En Pedidos y Salón, «Agregar productos» abre Comanda. Al confirmar «Agregar y
+enviar a cocina», `cacheConfirmedOrder` usa el pedido completo devuelto por el
+backend para actualizar tanto TanStack Query (`["order", id]`) como el DTO en
+memoria de esa fuente. Cancela primero cualquier lectura anterior del mismo
+detalle para que su resultado no reponga los productos viejos. Después cierra
+Comanda y abre el detalle actualizado, con productos, preparaciones y total.
+
+La invalidación de las vistas relacionadas se mantiene; las relecturas desde
+memoria ya reciben el pedido confirmado, sin esperar su publicación por Firestore
+ni hacer otro GET del detalle. Firestore sigue incorporando cambios posteriores.
+Salón no abre un aviso de éxito al agregar consumo, porque reemplazaría el detalle
+al que se debe volver. Se eliminan sus invalidaciones duplicadas del plano y pedido.
+
+### Regla de sincronización de modales (2026-12-11)
+
+Las escrituras se confirman en la API. `cacheConfirmedQuery` cancela lecturas
+anteriores y actualiza conjuntamente Query y el DTO en memoria cuando el API
+devuelve el recurso completo. `refreshQueriesAfterWrite` marca las otras fuentes
+como pendientes de lectura y refresca una sola vez cada consulta activa, aunque
+sus prefijos se solapen. Si el API devuelve un resultado parcial, también se
+relee el detalle. Las fuentes confirmadas se excluyen de esa relectura. Los
+resultados HTTP iniciados antes de la escritura no pueden reponer la copia vieja.
+Con pestaña oculta solo se marca; al volver se realiza la lectura pendiente.
+
+Los detalles abiertos observan la consulta canónica por ID, con `meta.live`, en
+vez de conservar la fila seleccionada como fuente definitiva. Firestore sigue
+distribuyendo DTO completos autorizados para cambios posteriores, incluidos
+los de otros usuarios. Reabrir un detalle con datos en memoria reactiva su
+suscripción inmediatamente, sin esperar el sondeo.
+
+Aplicado a Pedidos/Salón (consumo, cierre, traslado y transiciones), POS
+(cobros/devoluciones), Ventas, Caja (detalle, equipo, operaciones y cierre),
+Clientes, pagos detectados Yape/Plin y Compras (orden, recepción y devolución).
+Los formularios conservan el borrador, muestran un aviso si cambia su referencia
+y validan saldo/cantidades actuales. Las recepciones y clientes en edición
+mantienen su consulta abierta, sin repetir el GET al cargar el formulario.
+Los cierres/reportes de caja agrupan avisos a 5 s y Clientes a 1 s.
+
+Clientes requiere la migración backend `000186_customer_live_changes`: publica
+los cambios de cliente, dirección y consentimiento a nivel de empresa. Cada
+fuente se reconstruye por la ruta API autorizada del suscriptor. Desplegar el
+backend con esta migración antes de habilitar la actualización en vivo de Clientes.

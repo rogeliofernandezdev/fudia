@@ -1,7 +1,7 @@
 "use client";
 import {expireBrowserSession} from "@/shared/session/expire-session";
 import {beginPendingOperation,settlePendingOperation} from "@/shared/api/idempotency";
-import {readLiveResponse,rememberLiveResponse,shouldProjectRead} from "@/shared/live/live-responses";
+import {liveReadToken,readLiveResponse,rememberLiveResponse,shouldProjectRead} from "@/shared/live/live-responses";
 
 export class ApiClientError extends Error {
   constructor(
@@ -36,6 +36,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 export async function authenticatedFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const method = init?.method ?? "GET";
+  const readToken=method==="GET"?liveReadToken(path):undefined;
   if(method==="GET"&&!init?.cache){
     const cached=readLiveResponse(path);
     if(cached){if(cached.status>=400){const error=cached.payload as {message?:string;code?:string};throw new ApiClientError(error.message??"No pudimos completar la consulta.",error.code??"live_error",cached.status)}return cached.payload as T}
@@ -84,7 +85,7 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit): P
     );
   }
   if(method==="GET"){
-    const newer=rememberLiveResponse(path,response.headers,body,response.status);
+    const newer=rememberLiveResponse(path,response.headers,body,response.status,readToken);
     if(newer){if(newer.status>=400){const failure=newer.payload as {message?:string;code?:string};throw new ApiClientError(failure.message??"No pudimos completar la consulta.",failure.code??"live_error",newer.status)}return newer.payload as T}
   }
   return body as T;

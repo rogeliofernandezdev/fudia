@@ -1,5 +1,5 @@
 ---
-import { primaryNav, siteConfig } from "../data/brand";
+import { primaryNav } from "../data/brand";
 import BrandLogo from "./ui/BrandLogo.astro";
 import Icon from "./ui/Icon.astro";
 ---
@@ -9,12 +9,12 @@ import Icon from "./ui/Icon.astro";
   class="sticky top-0 z-40 border-b border-border backdrop-blur-md"
   style="background-color: var(--site-header-bg);"
 >
-  <div class="mx-auto flex h-[64px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center gap-2.5">
+  <div class="mx-auto flex h-[64px] max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
+    <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
       <button
         type="button"
         id="mobile-menu-open"
-        class="btn-icon lg:hidden"
+        class="btn-icon shrink-0 lg:hidden"
         aria-label="Abrir menú de navegación"
         aria-controls="mobile-nav-drawer"
         aria-expanded="false"
@@ -22,7 +22,11 @@ import Icon from "./ui/Icon.astro";
         <Icon name="menu-2" size={22} />
       </button>
 
-      <a href="#inicio" class="inline-flex min-h-[44px] items-center focus-visible:rounded-control" aria-label="FudIA OS Inicio">
+      <a
+        href="#inicio"
+        class="inline-flex min-h-[44px] shrink-0 items-center focus-visible:rounded-control"
+        aria-label="FudIA Inicio"
+      >
         <BrandLogo />
       </a>
     </div>
@@ -53,11 +57,11 @@ import Icon from "./ui/Icon.astro";
       }
     </nav>
 
-    <div class="flex items-center gap-2 sm:gap-2.5">
+    <div class="flex shrink-0 items-center gap-2 sm:gap-2.5">
       <button
         type="button"
         data-theme-toggle
-        class="btn-icon"
+        class="btn-icon hidden sm:inline-flex"
         aria-label="Cambiar tema claro u oscuro"
         title="Cambiar tema"
       >
@@ -65,16 +69,7 @@ import Icon from "./ui/Icon.astro";
         <span class="theme-icon-sun hidden"><Icon name="sun" size={19} /></span>
       </button>
 
-      <a
-        href={siteConfig.appUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        class="btn-secondary hidden sm:inline-flex"
-      >
-        Ingresar
-      </a>
-
-      <a href="#contacto" class="btn-primary px-4 text-sm sm:px-5 sm:text-[0.9375rem]">
+      <a href="#contacto" class="btn-primary px-3.5 text-xs sm:px-5 sm:text-[0.9375rem]">
         <span>Solicitar demo</span>
       </a>
     </div>
@@ -105,7 +100,7 @@ import Icon from "./ui/Icon.astro";
   aria-hidden="true"
 >
   <div class="flex h-[64px] items-center justify-between border-b border-border px-4">
-    <a href="#inicio" data-mobile-nav-link class="inline-flex min-h-[44px] items-center" aria-label="FudIA OS Inicio">
+    <a href="#inicio" data-mobile-nav-link class="inline-flex min-h-[44px] items-center" aria-label="FudIA Inicio">
       <BrandLogo size="sm" />
     </a>
     <button
@@ -119,9 +114,6 @@ import Icon from "./ui/Icon.astro";
   </div>
 
   <div class="flex-1 overflow-y-auto px-4 py-4">
-    <p class="mb-2 px-3 text-[11px] font-bold tracking-[0.12em] text-ink-soft uppercase">
-      FudIA OS · Secciones
-    </p>
     <nav class="flex flex-col gap-1" aria-label="Navegación móvil">
       {
         primaryNav.map((item) => (
@@ -147,15 +139,15 @@ import Icon from "./ui/Icon.astro";
     </nav>
 
     <div class="mt-5 rounded-card border border-border bg-canvas-alt p-4">
-      <p class="text-xs font-semibold text-ink">14 días de prueba gratis</p>
+      <p class="text-xs font-semibold text-ink">14 días de prueba con tu carta e IA</p>
       <p class="mt-1 text-xs leading-relaxed text-ink-muted">
-        Configuramos tu primer local con moneda, impuestos, carta, mesas, cocina y caja durante 14 días gratis.
+        Configuramos tu local con moneda, impuestos, carta con fotos, cocina, caja y FudIA Concierge IA.
       </p>
     </div>
   </div>
 
-  <div class="grid grid-cols-2 gap-2.5 border-t border-border p-4">
-    <button type="button" data-theme-toggle class="btn-secondary text-sm">
+  <div class="border-t border-border p-4">
+    <button type="button" data-theme-toggle class="btn-secondary w-full text-sm">
       <span class="theme-icon-moon inline-flex items-center gap-1.5">
         <Icon name="moon" size={17} />
         <span>Oscuro</span>
@@ -165,14 +157,6 @@ import Icon from "./ui/Icon.astro";
         <span>Claro</span>
       </span>
     </button>
-    <a
-      href={siteConfig.appUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      class="btn-primary text-sm"
-    >
-      <span>Ingresar</span>
-    </a>
   </div>
 </aside>
 
@@ -182,8 +166,9 @@ import Icon from "./ui/Icon.astro";
     border: 1px solid var(--site-pill-border);
     transform-origin: left center;
     transition:
-      transform 220ms var(--easing-out),
-      opacity 160ms ease;
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease;
   }
 
   .desktop-nav-link {
@@ -227,7 +212,6 @@ import Icon from "./ui/Icon.astro";
     const prefersReducedMotion = () =>
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // 1. Mobile drawer controls
     const openBtn = document.getElementById("mobile-menu-open");
     const closeBtn = document.getElementById("mobile-menu-close");
     const drawer = document.getElementById("mobile-nav-drawer");
@@ -249,7 +233,6 @@ import Icon from "./ui/Icon.astro";
       if (event.key === "Escape") setDrawerOpen(false);
     });
 
-    // 2. Theme toggle
     document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const root = document.documentElement;
@@ -263,7 +246,6 @@ import Icon from "./ui/Icon.astro";
       });
     });
 
-    // 3. Sliding GPU active pill indicator for desktop navigation
     const desktopNav = document.getElementById("desktop-nav");
     const indicator = document.getElementById("nav-active-indicator");
     const allNavLinks = document.querySelectorAll("[data-nav-link]");
@@ -302,7 +284,6 @@ import Icon from "./ui/Icon.astro";
     requestAnimationFrame(() => setActiveSection("inicio"));
     window.addEventListener("resize", () => setActiveSection(currentSectionId));
 
-    // 4. Interruptible smooth-scroll controller for all #section anchor links
     const header = document.getElementById("site-header");
     const progressBar = document.getElementById("scroll-progress-bar");
     let scrollRafId = 0;
@@ -319,6 +300,12 @@ import Icon from "./ui/Icon.astro";
 
     window.addEventListener("wheel", cancelSmoothScroll, { passive: true });
     window.addEventListener("touchstart", cancelSmoothScroll, { passive: true });
+
+    const normalizeNavId = (id) => {
+      if (id === "bondades") return "ia";
+      if (id === "como-funciona") return "modulos";
+      return id;
+    };
 
     const scrollToSection = (targetId) => {
       const target = document.getElementById(targetId);
@@ -337,20 +324,11 @@ import Icon from "./ui/Icon.astro";
       const destY = Math.min(rawTargetY, maxScroll);
       const distance = destY - startY;
 
-      const navMatchId = targetId === "como-funciona" ? "modulos" : targetId;
-      setActiveSection(navMatchId);
+      setActiveSection(normalizeNavId(targetId));
 
       if (history.replaceState) {
         history.replaceState(null, "", `#${targetId}`);
       }
-
-      const triggerArrival = () => {
-        if (prefersReducedMotion()) return;
-        target.classList.remove("is-arriving");
-        void target.offsetWidth;
-        target.classList.add("is-arriving");
-        setTimeout(() => target.classList.remove("is-arriving"), 300);
-      };
 
       if (prefersReducedMotion() || Math.abs(distance) < 4) {
         window.scrollTo(0, destY);
@@ -358,9 +336,10 @@ import Icon from "./ui/Icon.astro";
       }
 
       isProgrammaticScroll = true;
-      const duration = Math.min(540, Math.max(280, Math.abs(distance) * 0.34));
+      const duration = Math.min(860, Math.max(480, Math.abs(distance) * 0.45));
       const startTime = performance.now();
-      const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+      const easeInOutCubic = (t) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
       const step = (now) => {
         const elapsed = now - startTime;
@@ -372,16 +351,15 @@ import Icon from "./ui/Icon.astro";
                 Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerHeight),
                 Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
               );
-        window.scrollTo(0, startY + (liveTargetY - startY) * easeOutQuart(progress));
+        window.scrollTo(0, startY + (liveTargetY - startY) * easeInOutCubic(progress));
 
         if (progress < 1) {
           scrollRafId = requestAnimationFrame(step);
         } else {
           scrollRafId = 0;
-          triggerArrival();
           lockTimeoutId = setTimeout(() => {
             isProgrammaticScroll = false;
-          }, 120);
+          }, 140);
         }
       };
 
@@ -390,7 +368,7 @@ import Icon from "./ui/Icon.astro";
 
     document.addEventListener("click", (event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
-      if (!link) return;
+      if (!link || link.hasAttribute("data-open-legal")) return;
       const href = link.getAttribute("href");
       if (!href || href === "#") return;
 
@@ -410,8 +388,7 @@ import Icon from "./ui/Icon.astro";
       scrollToSection(targetId);
     });
 
-    // 5. Scroll progress bar + Scroll-spy synced to visible sections
-    const spySections = ["inicio", "bondades", "sistema", "modulos", "planes", "preguntas", "contacto"];
+    const spySections = ["inicio", "sistema", "ia", "bondades", "modulos", "planes", "preguntas", "contacto"];
     const updateOnScroll = () => {
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       if (progressBar) {
@@ -428,7 +405,7 @@ import Icon from "./ui/Icon.astro";
         const el = document.getElementById(id);
         if (!el) continue;
         if (el.offsetTop <= probeY) {
-          active = id;
+          active = normalizeNavId(id);
         }
       }
 
@@ -455,7 +432,6 @@ import Icon from "./ui/Icon.astro";
       { passive: true },
     );
 
-    // 6. Safe subtle scroll-glide (elements start at opacity 0.92, never invisible/blank!)
     if (!prefersReducedMotion() && "IntersectionObserver" in window) {
       document.documentElement.classList.add("motion-lift");
       const liftEls = document.querySelectorAll("[data-lift]");

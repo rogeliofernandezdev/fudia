@@ -1,3 +1,4 @@
+import {confirmedQueryStub,orderCacheStub} from "./helpers/confirmed-query-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -17,6 +18,9 @@ function mount({status="draft",api,refresh=Promise.resolve()}={}){
  const exports={};
  const source=readFileSync(new URL("../src/modules/supply/purchases/presentation/purchases-page.tsx",import.meta.url),"utf8");
  const resolve=name=>{
+  if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
+  if(name.endsWith("/order-cache"))return orderCacheStub;
+
   if(name==="react")return{
    useState:initial=>{const i=cursor++;if(!(i in state))state[i]=initial;return[state[i],value=>{state[i]=typeof value==="function"?value(state[i]):value}]},
    useRef:initial=>{const i=refCursor++;return refs[i]??(refs[i]={current:initial})},

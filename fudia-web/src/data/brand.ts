@@ -1,15 +1,17 @@
 export const siteConfig = {
-  brandName: "FudIA OS",
+  brandName: "FudIA",
+  brandSystemName: "FudIA OS",
   brandPrefix: "fud",
   brandAccent: "IA",
   brandSuffix: "OS",
-  legalName: "FudIA OS",
-  tagline: "El sistema operativo para restaurantes en Latinoamérica.",
+  legalName: "FudIA",
+  tagline: "El sistema operativo con inteligencia artificial para restaurantes en Latinoamérica.",
   description:
-    "FudIA OS es el sistema operativo SaaS multiempresa para restaurantes en Latinoamérica: Dashboard en vivo, POS, mesas, cocina (KDS), caja, inventario, chatbot web por QR (FudIA Concierge), FudIA Pay y facturación electrónica por país.",
+    "FudIA combina Inteligencia Artificial conversacional (FudIA Concierge por QR y WhatsApp) con el sistema operativo completo para restaurantes en Latinoamérica: Dashboard en vivo, salón, POS, cocina (KDS), caja, inventario, FudIA Pay y facturación electrónica por país.",
   appUrl: import.meta.env.PUBLIC_APP_URL || "https://app.fudia.pe",
   whatsappNumber: import.meta.env.PUBLIC_WHATSAPP_NUMBER || "51999999999",
   contactEmail: import.meta.env.PUBLIC_CONTACT_EMAIL || "hola@fudia.app",
+  location: "Miraflores, Lima, Perú",
   region: "Latinoamérica",
   trialDays: 14,
 } as const;
@@ -26,7 +28,7 @@ export const latamCountries = [
 export function getWhatsAppDemoUrl(message?: string): string {
   const text =
     message ??
-    "Hola, quiero solicitar una demo de FudIA OS para mi restaurante y probar los 14 días gratis.";
+    "Hola FudIA, quiero solicitar una demo para mi restaurante y probar los 14 días gratis.";
   return `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(text)}`;
 }
 
@@ -38,8 +40,8 @@ export interface NavItem {
 
 export const primaryNav: NavItem[] = [
   { id: "inicio", label: "Inicio", href: "#inicio" },
-  { id: "bondades", label: "Bondades", href: "#bondades" },
-  { id: "sistema", label: "FudIA OS", href: "#sistema" },
+  { id: "sistema", label: "Producto", href: "#sistema" },
+  { id: "ia", label: "IA", href: "#ia" },
   { id: "modulos", label: "Módulos", href: "#modulos" },
   { id: "planes", label: "Planes", href: "#planes" },
   { id: "preguntas", label: "Preguntas", href: "#preguntas" },

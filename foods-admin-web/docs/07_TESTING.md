@@ -1,5 +1,20 @@
 # Pruebas
 
+## Regresión de agregar consumo (2026-12-11)
+
+`order-consumption-cache.test.mjs` comprueba que la respuesta confirmada actualiza
+Query y el DTO en memoria, que una lectura anterior pendiente no la sobrescribe,
+que el snapshot inicial no la revierte y que los cambios posteriores de Firestore
+siguen llegando. También cubre el funcionamiento sin una fuente Firestore.
+
+`FUDIA_ORDER_BROWSER=1 node --test tests/order-consumption-browser.test.mjs`
+ejecuta los componentes reales de Pedidos, Salón, detalle y Comanda contra HTTP
+sintético, sin operaciones en el restaurante. Recorre «Agregar productos» →
+elegir un plato → «Agregar y enviar a cocina» → detalle actualizado a 1440 y
+390 px. Comprueba producto, nuevo total, ausencia de desborde y errores JavaScript,
+un solo POST y solo el GET inicial del detalle, aun sin publicar el nuevo DTO por
+Firestore. `FOODS_BROWSER_PATH` permite usar un Chromium ya instalado.
+
 ## Desfase de relojes entre Reservas y Salón (2026-12-08)
 
 server-clock.test.mjs comprueba navegadores adelantados y atrasados cuatro
@@ -946,3 +961,18 @@ inválidas, redondeo y aislamiento del contenido de ticket/nota de venta.
 con HTTP ficticio: toda la cuenta o productos, total local sin peticiones,
 comprobante individual, siguiente saldo, productos ya pagados y cierre final.
 Guarda capturas de escritorio y 390 px en `.cache/itemized-payments`.
+
+## Sincronización de detalles y borradores (2026-12-11)
+
+`tests/confirmed-queries.test.mjs` usa QueryClient/QueryObserver reales para
+comprobar confirmación completa sin GET, respuesta parcial con una relectura,
+lectura HTTP tardía, pestaña oculta y reapertura de una suscripción en memoria.
+`tests/modal-sync-browser.test.mjs` monta las páginas y diálogos reales con API
+y transporte de DTO sintéticos: detalles de Clientes, Caja, Ventas, POS,
+Yape/Plin y Compras a 1440 y 390 px, cero GET por cada DTO y borrador de cliente
+conservado y guardado. Las pruebas de formularios cubren saldo de POS, conteo
+de caja y cantidades de recepción/devolución frente a cambios externos.
+
+Ejecutar con `FUDIA_MODAL_BROWSER=1` para detalles y `FUDIA_MODAL_FORMS=1` para
+formularios; `FOODS_BROWSER_PATH` permite usar Chrome/Chromium instalado.
+Los fixtures no escriben datos de negocio ni usan servicios desplegados.

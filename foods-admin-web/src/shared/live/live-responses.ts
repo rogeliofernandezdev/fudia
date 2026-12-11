@@ -5,6 +5,9 @@ export type LiveResponse={uid:string;id:string;version:string;source:string;payl
 const sources=new Map<string,LiveResponse>();
 const owners=new Map<string,Set<Query>>();
 const receipts=new WeakMap<object,number>();
+let writeClock=0,scopeToken=0;
+const writeTokens=new Map<string,number>();
+export const liveReadToken=(source:string)=>writeTokens.get(source)??scopeToken;
 let queryClient:QueryClient|undefined;
 let readingQuery:Query|undefined;
 export function bindLiveQueries(client:QueryClient){
@@ -13,6 +16,7 @@ export function bindLiveQueries(client:QueryClient){
   // ownership at the beginning of the API read, before its first await.
   client.getQueryCache().subscribe(event=>{
     if(event.type==="updated"&&event.action.type==="fetch")readingQuery=event.query;
+    if(event.type==="observerAdded"||event.type==="observerRemoved")changed();
     if(event.type==="removed"){
       if(readingQuery===event.query)readingQuery=undefined;
       for(const [source,queries] of owners){queries.delete(event.query);if(!queries.size&&source!=="/api/admin/context"){owners.delete(source);sources.delete(source)}}
@@ -23,8 +27,10 @@ export function bindLiveQueries(client:QueryClient){
 function track(source:string){
   if(!sources.has(source)&&source.startsWith("/api/admin/")&&!shouldProjectRead(source))return;
   const queries=owners.get(source)??new Set<Query>();
-  if(readingQuery?.state.fetchStatus==="fetching")queries.add(readingQuery);
+  const added=readingQuery?.state.fetchStatus==="fetching"&&!queries.has(readingQuery);
+  if(added)queries.add(readingQuery!);
   owners.set(source,queries);
+  if(added)changed();
 }
 function stamp(payload:unknown,receivedAt:number){if(payload&&typeof payload==="object")receipts.set(payload,receivedAt)}
 /** Reading the same live payload again must not restart its server clock. */
@@ -34,16 +40,36 @@ const connectedUIDs=new Set<string>();
 export const onLiveSources=(listener:()=>void)=>{listeners.add(listener);return()=>{listeners.delete(listener)}};
 const changed=()=>listeners.forEach(listener=>listener());
 export function setLiveResponseConnection(uid:string,value:boolean){if(value)connectedUIDs.add(uid);else connectedUIDs.delete(uid)}
-export function clearLiveResponses(){sources.clear();owners.clear();connectedUIDs.clear();readingQuery=undefined;changed()}
-export function clearLiveScope(prefix:string){for(const source of sources.keys())if(source.startsWith(prefix)){sources.delete(source);owners.delete(source)}changed()}
+export function clearLiveResponses(){sources.clear();owners.clear();connectedUIDs.clear();writeTokens.clear();scopeToken=++writeClock;readingQuery=undefined;changed()}
+export function clearLiveScope(prefix:string){for(const source of sources.keys())if(source.startsWith(prefix)){sources.delete(source);owners.delete(source);writeTokens.set(source,++writeClock)}changed()}
 export function invalidateLiveResponses(prefix:string,maxAge=15000){let changed=false;const now=Date.now();for(const source of sources.values())if(source.source.startsWith(prefix)&&now-source.receivedAt>=maxAge&&!source.needsRead){source.needsRead=true;changed=true}return changed}
+/** A partial write invalidates the raw responses owned by the affected queries.
+ * Preserve the source and version so a queued snapshot cannot satisfy this read. */
+export function invalidateLiveQueryResponses(queries:ReadonlySet<Query>){
+  for(const [source,owned] of owners){
+    if([...owned].some(query=>queries.has(query))){const cached=sources.get(source);if(cached)cached.needsRead=true;writeTokens.set(source,++writeClock)}
+  }
+}
+/** A complete, confirmed API response satisfies the next memory read too. */
+export function confirmLiveResponse(source:string,payload:unknown){
+  writeTokens.set(source,++writeClock);
+  const previous=sources.get(source);
+  if(!previous||previous.status!==200)return;
+  const receivedAt=Date.now();stamp(payload,receivedAt);
+  sources.set(source,{...previous,payload,receivedAt,needsRead:false});
+}
 const active=(source:string)=>!queryClient||source==="/api/admin/context"||[...(owners.get(source)??[])].some(query=>query.isActive());
 export function liveSources(uid?:string){return [...sources.values()].filter(source=>(!uid||source.uid===uid)&&active(source.source))}
 const localSource=(source:string)=>source.startsWith("/v1/")?source.replace("/v1/","/api/"):source;
 export function seedLiveResponse(uid:string,data:{id:string;source:string;version:string;payload:unknown;status:number}){
   rememberLiveResponse(localSource(data.source),new Headers({"X-Fudia-Live-UID":uid,"X-Fudia-Live-Source":data.id,"X-Fudia-Live-Version":data.version}),data.payload,data.status);
 }
-export function rememberLiveResponse(source:string,headers:Headers,payload:unknown,status=200){
+export function rememberLiveResponse(source:string,headers:Headers,payload:unknown,status=200,readToken?:number){
+  if(readToken!==undefined&&readToken!==liveReadToken(source)){
+    const current=sources.get(source);
+    if(current&&!current.needsRead){const value=structuredClone(current.payload);stamp(value,current.receivedAt);return {payload:value,status:current.status}}
+    return;
+  }
   const uid=headers.get("X-Fudia-Live-UID"),id=headers.get("X-Fudia-Live-Source"),version=headers.get("X-Fudia-Live-Version");
   if(!uid||!id||!version||!/^\d+$/.test(version))return;
   const previous=sources.get(source);

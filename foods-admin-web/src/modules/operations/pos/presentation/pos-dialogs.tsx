@@ -42,6 +42,7 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
   const tipPercentage=tipPolicy?.percentage??0;
   const decimals=tipPolicy?.decimals??2;
   const balance=Number(order.remainingAmount);
+  const[openedBalance]=useState(order.remainingAmount);
   // Solo se ofrecen las garantías que caben en el saldo; la de la mesa del pedido viene encendida.
   const usable=byItems||hasItemPayments?[]:deposits.filter(item=>Number(item.amount)<=balance+0.000001);
   const suggested=usable.find(item=>item.suggested);
@@ -128,6 +129,7 @@ export function PaymentForm({order,methods,shiftName,shiftOptions=[],selectedShi
           {order.waiterName&&<p className="pos-checkout-row pos-checkout-person"><span>Atendió</span><b><span className="pos-checkout-avatar" aria-hidden="true">{initials(order.waiterName)}</span><span>{order.waiterName}</span></b></p>}
         </aside>
         <div className="pos-checkout-main">
+          {!busy&&openedBalance!==order.remainingAmount&&<p role="status" className="form-help">El saldo del pedido cambió. Tus datos de cobro se conservan; revisa el importe actualizado antes de confirmar.</p>}
           {usable.length>0&&<div className="pos-deposit">
             <label className="switch-row pos-deposit-switch">
               <input type="checkbox" checked={depositOn} disabled={busy} onChange={event=>chooseDeposit(event.target.checked)}/>

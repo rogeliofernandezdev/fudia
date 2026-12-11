@@ -26,6 +26,8 @@ import {useMoney} from "@/providers";
 
 import {canManageOrderService} from "../../orders/domain/order-actions";
 import {addOrderConsumption,transferOrderTable} from "../../orders/infrastructure/service-api";
+import {cacheConfirmedOrder} from "../../orders/infrastructure/order-cache";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "../../orders/presentation/order-detail-dialog";
 import {TransferTableDialog} from "../../orders/presentation/transfer-table-dialog";
 import {useOrderDeepLink} from "../../orders/presentation/use-order-deep-link";
@@ -119,11 +121,11 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000},
   });
 
-  const invalidate=useCallback(()=>Promise.all(["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>qc.invalidateQueries({queryKey:[key]}))),[qc]);
+  const invalidate=useCallback((confirmed?:Pick<Order,"id">)=>refreshQueriesAfterWrite(qc,["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>[key]),confirmed?[["order",confirmed.id]]:[]),[qc]);
 
   const advance=useMutation({
     mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendSalonOrder(v.id,intents.keyFor(`send:${v.id}`)):updateSalonOrderStatus(v.id,v.status,intents.keyFor(`status:${v.id}:${v.status}`)),
-    onSuccess:(order,v)=>{intents.settle(v.status==="confirmado"?`send:${v.id}`:`status:${v.id}:${v.status}`);const refresh=invalidate();if(order.status!=="entregado")notify({tone:"success",title:"Pedido actualizado",message:"El estado fue actualizado correctamente."});return refresh},
+    onSuccess:(order,v)=>{cacheConfirmedOrder(qc,order);intents.settle(v.status==="confirmado"?`send:${v.id}`:`status:${v.id}:${v.status}`);const refresh=invalidate(order);if(order.status!=="entregado")notify({tone:"success",title:"Pedido actualizado",message:"El estado fue actualizado correctamente."});return refresh},
     onError:e=>notify({tone:"danger",title:"No se pudo actualizar el pedido",message:e.message}),
   });
   const create=useMutation({
@@ -146,15 +148,15 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const update=useMutation({
     mutationFn:({id,v}:{id:string;v:Draft})=>additionKey?addOrderConsumption(id,v,additionKey):updateSalonOrder(id,v,editKey??newOperationKey()),
     onSuccess:o=>{
+      const added=Boolean(additionKey);
+      cacheConfirmedOrder(qc,o);
       setDraft(null);
       setEditingOrderId(null);
       setAdditionKey(null);
       setEditKey(null);
-      setDetailId(null);
-      invalidate();
-      void qc.invalidateQueries({queryKey:["salon-floor"]});
-      void qc.invalidateQueries({queryKey:["order",o.id]});
-      notify({tone:"success",title:"Comanda actualizada",message:`Pedido ${o.code} guardado correctamente.`});
+      setDetailId(added?o.id:null);
+      if(!added)notify({tone:"success",title:"Comanda actualizada",message:`Pedido ${o.code} guardado correctamente.`});
+      void invalidate(o);
     },
     onError:e=>{
       void qc.invalidateQueries({queryKey:["salon-floor"]});
@@ -166,7 +168,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   });
   const cancel=useMutation({
     mutationFn:(o:Order)=>updateSalonOrderStatus(o.id,"cancelado",intents.keyFor(`status:${o.id}:cancelado`)),
-    onSuccess:(_,o)=>{intents.settle(`status:${o.id}:cancelado`);setCancelTarget(null);invalidate();setDetailId(null);notify({tone:"success",title:"Pedido cancelado",message:"La mesa quedó libre."})},
+    onSuccess:(order,o)=>{cacheConfirmedOrder(qc,order);intents.settle(`status:${o.id}:cancelado`);setCancelTarget(null);invalidate(order);setDetailId(null);notify({tone:"success",title:"Pedido cancelado",message:"La mesa quedó libre."})},
     onError:e=>notify({tone:"danger",title:"No se pudo cancelar el pedido",message:e.message}),
   });
   const transfer=useMutation({
@@ -174,8 +176,8 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     onSuccess:moved=>{
       setTransferTarget(null);
       setTransferKey("");
-      qc.setQueryData(["order",moved.id],moved);
-      void invalidate();
+      cacheConfirmedOrder(qc,moved);
+      void invalidate(moved);
       notify({tone:"success",title:"Mesa cambiada",message:`La cuenta ahora está en ${moved.tableName||"la nueva mesa"}.`});
     },
     onError:e=>{

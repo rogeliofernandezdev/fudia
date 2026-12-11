@@ -1,27 +1,41 @@
 ---
 import { planComparisonMatrix, planTiers } from "../data/plans";
 import Icon from "./ui/Icon.astro";
+
+const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string }> = {
+  emprende: {
+    icon: "building-store",
+    tileBg: "var(--tile-orange)",
+    iconColor: "var(--primary-600)",
+  },
+  impulso: {
+    icon: "sparkles",
+    tileBg: "var(--primary-gradient)",
+    iconColor: "#ffffff",
+  },
+  escala: {
+    icon: "building-community",
+    tileBg: "var(--tile-sky)",
+    iconColor: "var(--sky-500)",
+  },
+};
 ---
 
-<section id="planes" data-section-target class="scroll-mt-[66px] bg-canvas py-6 sm:py-7">
+<section id="planes" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-9 sm:py-12">
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <div class="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
-      <div class="max-w-2xl">
-        <span class="fudia-pill">
-          <Icon name="sparkles" size={15} />
-          <span>FudIA OS · Planes transparentes</span>
-        </span>
-        <h2 class="mt-2.5 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-          Crece a tu ritmo con 14 días de prueba gratis
+      <div class="max-w-xl">
+        <h2 class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-tight">
+          Planes claros, con IA incluida desde el inicio
         </h2>
-        <p class="mt-1.5 text-base text-ink-muted">
-          Planes acumulativos de FudIA OS sin costos ocultos, listos para facturar en la moneda de tu país.
+        <p class="mt-2.5 text-sm leading-relaxed text-ink-muted sm:text-base">
+          Planes acumulativos con 14 días de prueba gratis, listos para facturar en la moneda de tu país.
         </p>
       </div>
 
       <!-- Billing cycle toggle -->
       <div
-        class="inline-flex items-center gap-1 rounded-pill border border-border bg-canvas-alt p-1"
+        class="pricing-billing inline-flex shrink-0 items-center gap-1 rounded-pill border border-border bg-surface p-1 shadow-xs"
         role="group"
         aria-label="Frecuencia de facturación"
         data-billing-toggle
@@ -30,7 +44,7 @@ import Icon from "./ui/Icon.astro";
           type="button"
           data-cycle="monthly"
           aria-pressed="true"
-          class="billing-btn is-active min-h-[40px] rounded-pill px-4 text-sm font-semibold"
+          class="billing-btn is-active min-h-[44px] rounded-pill px-4 text-sm font-semibold"
         >
           Mensual
         </button>
@@ -38,7 +52,7 @@ import Icon from "./ui/Icon.astro";
           type="button"
           data-cycle="annual"
           aria-pressed="false"
-          class="billing-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-pill px-4 text-sm font-semibold"
+          class="billing-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-pill px-4 text-sm font-semibold"
         >
           <span>Anual</span>
           <span class="rounded-pill bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-700">
@@ -48,94 +62,131 @@ import Icon from "./ui/Icon.astro";
       </div>
     </div>
 
-    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+    <div class="pricing-grid mt-8">
       {
-        planTiers.map((plan, idx) => (
-          <article
-            data-lift
-            style={`transition-delay: ${idx * 45}ms;`}
-            class:list={[
-              "fudia-card-interactive relative flex flex-col p-5 sm:p-6",
-              plan.highlighted
-                ? "border-primary-600 shadow-[0_14px_36px_-12px_rgba(255,91,31,0.28)]"
-                : "",
-            ]}
-          >
-            <div class="flex items-center justify-between gap-3">
-              <h3 class="font-display text-xl font-extrabold text-ink">{plan.name}</h3>
-              {plan.badge && (
-                <span
-                  class="rounded-pill px-3 py-1 text-xs font-bold text-white"
-                  style="background: var(--primary-gradient);"
-                >
-                  {plan.badge}
-                </span>
-              )}
-            </div>
-
-            <p class="mt-2 text-sm text-ink-muted">{plan.tagline}</p>
-
-            <div class="mt-5 border-b border-border pb-5">
-              <div class="flex items-baseline gap-1.5">
-                <span class="text-sm font-semibold text-ink-muted">USD</span>
-                <span
-                  class="font-display text-4xl font-extrabold tracking-tight text-ink"
-                  data-price-monthly={String(plan.monthlyPriceUsd)}
-                  data-price-annual={String(plan.annualPriceUsd)}
-                >
-                  {plan.monthlyPriceUsd}
-                </span>
-                <span class="text-sm font-medium text-ink-muted" data-price-suffix>
-                  / mes
-                </span>
-              </div>
-              <p class="mt-2 text-xs font-medium text-ink-soft" data-price-note>
-                O USD {plan.annualPriceUsd.toLocaleString("es-419")} facturado al año · 14 días de prueba
-              </p>
-            </div>
-
-            <div class="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-              <div class="rounded-control border border-border bg-canvas-alt px-3 py-2">
-                <p class="text-ink-soft">Locales</p>
-                <p class="mt-0.5 font-display text-sm font-bold text-ink">
-                  Hasta {plan.maxLocations} {plan.maxLocations === 1 ? "local" : "locales"}
-                </p>
-              </div>
-              <div class="rounded-control border border-border bg-canvas-alt px-3 py-2">
-                <p class="text-ink-soft">Usuarios</p>
-                <p class="mt-0.5 font-display text-sm font-bold text-ink">Hasta {plan.maxUsers}</p>
-              </div>
-            </div>
-
-            <p class="mt-3 rounded-control border border-digital-100 bg-digital-50 px-3 py-2 text-xs font-semibold text-digital-700 dark-concierge-note">
-              FudIA Concierge: {plan.conciergeConversations}
-            </p>
-
-            <ul class="mt-5 flex-1 space-y-2.5 text-sm text-ink-body">
-              {plan.features.map((feat) => (
-                <li class="flex items-start gap-2.5">
-                  <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
-                    <Icon name="check" size={13} strokeWidth={2.5} />
-                  </span>
-                  <span>{feat}</span>
-                </li>
-              ))}
-            </ul>
-
-            <a
-              href="#contacto"
-              data-select-plan={plan.id}
-              class:list={["mt-6 w-full justify-center", plan.highlighted ? "btn-primary" : "btn-secondary"]}
+        planTiers.map((plan) => {
+          const meta = planMeta[plan.id] ?? planMeta.emprende;
+          return (
+            <article
+              class:list={["plan-card", { "is-featured": plan.highlighted }]}
+              aria-labelledby={`plan-${plan.id}-title`}
             >
-              <span>Solicitar demo</span>
-              <Icon name="arrow-right" size={16} />
-            </a>
-          </article>
-        ))
+              <header class="plan-header">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <span
+                      class:list={["plan-icon-tile", { "is-vivid": plan.highlighted }]}
+                      style={`background: ${meta.tileBg}; color: ${meta.iconColor};`}
+                    >
+                      <Icon name={meta.icon} size={21} />
+                    </span>
+                    <h3 id={`plan-${plan.id}-title`} class="font-display text-xl font-extrabold text-ink">
+                      {plan.name}
+                    </h3>
+                  </div>
+                  {plan.badge && (
+                    <span class="plan-badge">
+                      {plan.badge}
+                    </span>
+                  )}
+                </div>
+                <p class="plan-tagline">{plan.tagline}</p>
+              </header>
+
+              <!-- Dinely sculptural price + icon-led capacity strip (no nested bordered boxes) -->
+              <div class="plan-summary">
+                <div class="plan-price">
+                  <div class="flex items-baseline gap-1.5">
+                    <span class="plan-currency">USD</span>
+                    <span
+                      class:list={["plan-price-value tabular", { "is-featured": plan.highlighted }]}
+                      data-price-monthly={String(plan.monthlyPriceUsd)}
+                      data-price-annual={String(plan.annualPriceUsd)}
+                    >
+                      {plan.monthlyPriceUsd}
+                    </span>
+                    <span class="plan-period" data-price-suffix>
+                      / mes
+                    </span>
+                  </div>
+                  <p class="plan-price-note tabular" data-price-note>
+                    USD {plan.annualPriceUsd.toLocaleString("es-419")} al año con pago anual
+                  </p>
+                </div>
+
+                <dl class="plan-limits" aria-label="Capacidad máxima incluida">
+                  <div class="plan-limit-item">
+                    <span class="plan-limit-icon is-orange">
+                      <Icon name="map-pin" size={16} />
+                    </span>
+                    <div class="min-w-0">
+                      <dt>Locales</dt>
+                      <dd class="tabular">
+                        {plan.maxLocations === 1 ? "1 local" : `Hasta ${plan.maxLocations}`}
+                      </dd>
+                    </div>
+                  </div>
+
+                  <div class="plan-limit-item">
+                    <span class="plan-limit-icon is-sky">
+                      <Icon name="users" size={16} />
+                    </span>
+                    <div class="min-w-0">
+                      <dt>Usuarios</dt>
+                      <dd class="tabular">Hasta {plan.maxUsers}</dd>
+                    </div>
+                  </div>
+                </dl>
+              </div>
+
+              <div class="plan-body">
+                <div class="plan-concierge">
+                  <span class="plan-concierge-icon">
+                    <Icon name="sparkles" size={15} />
+                  </span>
+                  <div class="min-w-0">
+                    <span class="block text-[11px] font-bold tracking-wide text-digital-700 uppercase dark:text-purple-300">
+                      FudIA Concierge IA
+                    </span>
+                    <span class="tabular text-xs font-medium text-ink">
+                      Hasta <strong>{plan.conciergeConversations.toLocaleString("es-419")}</strong> conversaciones / mes
+                    </span>
+                  </div>
+                </div>
+
+                <ul class="plan-features">
+                  {plan.features.map((feat) => (
+                    <li>
+                      <span class:list={["plan-check", { "is-featured": plan.highlighted }]}>
+                        <Icon name="check" size={13} strokeWidth={2.75} />
+                      </span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <footer class="plan-footer">
+                <a
+                  href="#contacto"
+                  data-select-plan={plan.id}
+                  aria-label={`Solicitar demo del plan ${plan.name}`}
+                  class:list={["plan-cta w-full justify-center", plan.highlighted ? "btn-primary" : "btn-secondary"]}
+                >
+                  <span>Solicitar demo</span>
+                  <Icon name="arrow-right" size={16} />
+                </a>
+                <p class="mt-2.5 text-center text-[11px] font-medium text-ink-soft">
+                  14 días de prueba gratis · Sin tarjeta
+                </p>
+              </footer>
+            </article>
+          );
+        })
       }
     </div>
 
-    <details class="faq-item fudia-card mt-5 p-4 sm:p-5" data-lift>
+    <details class="faq-item fudia-card mt-6 p-4 sm:p-5" data-lift>
       <summary class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4">
         <div>
           <span class="font-display text-lg font-extrabold text-ink">
@@ -207,6 +258,295 @@ import Icon from "./ui/Icon.astro";
 </section>
 
 <style>
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .plan-card {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--site-border);
+    border-radius: var(--radius-card);
+    background: var(--site-card);
+    box-shadow: var(--elevation-1);
+    transition:
+      transform 240ms var(--easing-out),
+      box-shadow 240ms var(--easing-out),
+      border-color 240ms var(--easing-out);
+  }
+
+  .plan-card.is-featured {
+    border: 1.5px solid var(--primary-600);
+    box-shadow:
+      0 18px 42px -18px rgba(255, 91, 31, 0.28),
+      0 4px 12px -4px rgba(15, 23, 42, 0.08);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .plan-card:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(in srgb, var(--primary-600) 45%, var(--site-border));
+      box-shadow: var(--elevation-3);
+    }
+
+    .plan-card.is-featured:hover {
+      border-color: var(--primary-600);
+      box-shadow:
+        0 24px 52px -18px rgba(255, 91, 31, 0.34),
+        0 8px 18px -6px rgba(15, 23, 42, 0.12);
+    }
+  }
+
+  .plan-header {
+    padding: 24px 24px 16px;
+  }
+
+  .plan-card.is-featured .plan-header {
+    background: linear-gradient(180deg, var(--primary-50) 0%, var(--site-card) 100%);
+  }
+
+  :global(:root[data-theme="dark"]) .plan-card.is-featured .plan-header {
+    background: linear-gradient(180deg, rgba(255, 91, 31, 0.14) 0%, var(--site-card) 100%);
+  }
+
+  .plan-icon-tile {
+    display: inline-grid;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: var(--radius-tile);
+  }
+
+  .plan-icon-tile.is-vivid {
+    box-shadow: var(--elevation-primary);
+  }
+
+  .plan-badge {
+    flex-shrink: 0;
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    background: var(--primary-gradient);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(255, 91, 31, 0.28);
+  }
+
+  .plan-tagline {
+    margin-top: 12px;
+    color: var(--site-text-muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  /* Clean white Dinely summary block (no gray band, no nested bordered boxes) */
+  .plan-summary {
+    padding: 4px 24px 20px;
+    border-bottom: 1px solid var(--site-border);
+  }
+
+  .plan-price {
+    text-align: left;
+  }
+
+  .plan-currency {
+    align-self: flex-start;
+    margin-top: 7px;
+    color: var(--site-text-soft);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .plan-price-value {
+    color: var(--site-text);
+    font-family: var(--font-display);
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+
+  .plan-price-value.is-featured {
+    color: var(--primary-600);
+  }
+
+  .plan-period {
+    color: var(--site-text-muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .plan-price-note {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 10px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--site-bg-alt);
+    color: var(--site-text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .plan-card.is-featured .plan-price-note {
+    background: var(--primary-50);
+    color: var(--primary-700);
+  }
+
+  :global(:root[data-theme="dark"]) .plan-card.is-featured .plan-price-note {
+    background: rgba(255, 91, 31, 0.14);
+    color: #ff8a5c;
+  }
+
+  .plan-limits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+    padding: 12px;
+    border-radius: var(--radius-tile);
+    background: var(--site-bg-alt);
+  }
+
+  .plan-limit-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .plan-limit-item + .plan-limit-item {
+    border-left: 1px solid var(--site-border);
+    padding-left: 12px;
+  }
+
+  .plan-limit-icon {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 8px;
+  }
+
+  .plan-limit-icon.is-orange {
+    background: var(--tile-orange);
+    color: var(--primary-600);
+  }
+
+  .plan-limit-icon.is-sky {
+    background: var(--tile-sky);
+    color: var(--sky-500);
+  }
+
+  .plan-limit-item dt {
+    color: var(--site-text-soft);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .plan-limit-item dd {
+    margin-top: 2px;
+    color: var(--site-text);
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .plan-body {
+    padding: 18px 24px 20px;
+  }
+
+  .plan-concierge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-tile);
+    border: 1px solid var(--digital-200);
+    background: var(--digital-50);
+  }
+
+  :global(:root[data-theme="dark"]) .plan-concierge {
+    border-color: rgba(139, 92, 246, 0.3);
+    background: rgba(139, 92, 246, 0.12);
+  }
+
+  .plan-concierge-icon {
+    display: inline-grid;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+    color: #ffffff;
+  }
+
+  .plan-features {
+    display: grid;
+    align-content: start;
+    gap: 11px;
+    margin-top: 16px;
+    color: var(--site-text-body);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .plan-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .plan-check {
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--brand-100);
+    color: var(--brand-700);
+  }
+
+  .plan-check.is-featured {
+    background: var(--primary-100);
+    color: var(--primary-700);
+  }
+
+  :global(:root[data-theme="dark"]) .plan-check {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+  }
+
+  :global(:root[data-theme="dark"]) .plan-check.is-featured {
+    background: rgba(255, 91, 31, 0.2);
+    color: #ff8a5c;
+  }
+
+  .plan-footer {
+    padding: 18px 24px 20px;
+    border-top: 1px solid var(--site-border);
+  }
+
+  .plan-cta {
+    font-size: 14px;
+  }
+
   .billing-btn {
     color: var(--site-text-muted);
     cursor: pointer;
@@ -218,10 +558,26 @@ import Icon from "./ui/Icon.astro";
     box-shadow: var(--elevation-primary);
   }
 
-  :global(:root[data-theme="dark"]) .dark-concierge-note {
-    background-color: rgba(139, 92, 246, 0.14);
-    border-color: rgba(139, 92, 246, 0.28);
-    color: #c4b5fd;
+  @media (width >= 1024px) {
+    .pricing-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: 0;
+    }
+
+    .plan-card {
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+  }
+
+  @media (width <= 600px) {
+    .plan-header { padding: 22px 20px 14px; }
+    .plan-summary { padding: 4px 20px 18px; }
+    .plan-body { padding: 16px 20px 18px; }
+    .plan-footer { padding: 16px 20px 18px; }
+    .pricing-billing { width: 100%; }
+    .billing-btn { flex: 1; }
   }
 </style>
 
@@ -260,8 +616,8 @@ import Icon from "./ui/Icon.astro";
         if (note) {
           note.textContent =
             cycle === "annual"
-              ? `Equivale a USD ${Math.round(annual / 12)} al mes · Ahorras 2 meses`
-              : `O USD ${annual.toLocaleString("es-419")} facturado al año · 14 días de prueba`;
+              ? `Equivale a USD ${(annual / 12).toLocaleString("es-419", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / mes · Ahorras 2 meses`
+              : `USD ${annual.toLocaleString("es-419")} al año con pago anual`;
         }
       });
     };

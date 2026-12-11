@@ -6,45 +6,39 @@ export interface FaqEntry {
 
 export const faqEntries: FaqEntry[] = [
   {
-    category: "Empezar con FudIA",
-    question: "¿Necesito comprar equipos especiales para usar FudIA?",
+    category: "Inteligencia Artificial",
+    question: "¿Cómo trabaja FudIA con Inteligencia Artificial?",
     answer:
-      "No. FudIA funciona desde el navegador en celulares (desde 390 px), tablets y computadoras que ya tienes. Puedes usar impresoras térmicas de 80 mm para comandas y tickets operativos.",
+      "FudIA Concierge usa agentes de IA especializados en carta, pedido y servicio para atender por WhatsApp y chat web desde el QR, validando siempre precios y stock reales contra tu servidor.",
+  },
+  {
+    category: "Inteligencia Artificial",
+    question: "¿La IA puede equivocarse con un precio o plato agotado?",
+    answer:
+      "No. Cada plato, total y disponibilidad se verifica en tiempo real en tu sistema y exige confirmación del cliente antes de pasar a cocina.",
   },
   {
     category: "Empezar con FudIA",
-    question: "¿Cómo funciona la prueba gratuita de 14 días?",
+    question: "¿Necesito comprar equipos especiales?",
     answer:
-      "Configuramos tu empresa, moneda, impuestos, primer local, usuarios y carta inicial para que pruebes el flujo real de salón, cocina, caja y Dashboard durante 14 días antes de elegir tu plan.",
+      "No. FudIA es 100 % multidispositivo: funciona en celulares, tablets y computadoras desde el navegador y se conecta con impresoras térmicas de 80 mm.",
+  },
+  {
+    category: "Empezar con FudIA",
+    question: "¿Cómo funciona la prueba de 14 días?",
+    answer:
+      "Configuramos tu local, moneda, impuestos y carta con fotos para que pruebes el flujo completo de salón, cocina, caja e IA durante 14 días sin compromiso.",
   },
   {
     category: "Fiscal y multilocal",
-    question: "¿FudIA funciona en distintos países de Latinoamérica?",
+    question: "¿Funciona en distintos países de Latinoamérica?",
     answer:
-      "Sí. Cada empresa configura sus perfiles fiscales por país con su propia moneda, impuestos, series y adaptador de facturación electrónica, manteniendo una operación unificada en todos tus locales.",
+      "Sí. Cada empresa define moneda, impuestos, series y facturación electrónica según su país, manteniendo todos sus locales en una sola cuenta.",
   },
   {
-    category: "Fiscal y multilocal",
-    question: "¿La facturación electrónica retrasa la atención en Caja?",
+    category: "Pagos y Caja",
+    question: "¿Qué hace FudIA Pay en Caja?",
     answer:
-      "No. La emisión electrónica se integra de forma opcional desde el plan Impulso y se procesa de manera asíncrona con trazabilidad y reintentos, para que el cobro en hora punta nunca se detenga.",
-  },
-  {
-    category: "Canales y pagos",
-    question: "¿Qué hace el chatbot FudIA Concierge desde el QR?",
-    answer:
-      "Cada mesa o mostrador tiene un QR permanente que abre el chatbot web del local. El cliente consulta tu carta real con fotos y precios actualizados, arma su pedido y lo confirma para enviarlo directo a tu cocina y caja.",
-  },
-  {
-    category: "Canales y pagos",
-    question: "¿Cómo ayuda FudIA Pay con pagos por billeteras digitales?",
-    answer:
-      "FudIA Pay es una app Android complementaria que detecta notificaciones entrantes de billeteras digitales locales y las envía a Caja dentro de FudIA para que el cajero confirme el pago al instante sin pedir capturas.",
-  },
-  {
-    category: "Operación",
-    question: "¿Puedo manejar varios locales desde una misma cuenta?",
-    answer:
-      "Sí. FudIA es multiempresa y multilocal: cada local mantiene sus propias mesas, cajas, stock, series de comprobantes y reportes, y puedes cambiar de sede desde la barra superior según tus permisos.",
+      "Es una app Android que detecta pagos entrantes de billeteras digitales locales y los reporta directo a Caja para confirmar al instante sin revisar capturas.",
   },
 ];

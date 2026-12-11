@@ -12,6 +12,10 @@ func ThrottleMilliseconds(source string) int {
 		return 5000
 	case strings.HasPrefix(source, "/v1/admin/attendance"):
 		return 1500
+	case strings.HasPrefix(source, "/v1/admin/cash-shifts/") && (strings.HasSuffix(source, "/report") || strings.HasSuffix(source, "/tips")):
+		return 5000
+	case strings.HasPrefix(source, "/v1/admin/customers"):
+		return 1000
 	case strings.HasPrefix(source, "/v1/admin/reservations"), strings.HasPrefix(source, "/v1/admin/personnel-payments"):
 		return 1000
 	default:
@@ -31,6 +35,10 @@ func Topics(path string) []string {
 		return []string{"access", "salon", "reservations"}
 	case "notices":
 		return []string{"notices"}
+	case "customers":
+		return []string{"customers", "orders", "payments"}
+	case "cash-users", "cash-expense-categories":
+		return []string{"cash", "access"}
 	case "dashboard":
 		return []string{"orders", "kitchen", "payments", "cash", "salon", "reservations", "availability", "delivery", "inventory"}
 	case "pos":

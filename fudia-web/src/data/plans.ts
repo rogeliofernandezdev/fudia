@@ -6,7 +6,7 @@ export interface PlanTier {
   annualPriceUsd: number;
   maxLocations: number;
   maxUsers: number;
-  conciergeConversations: string;
+  conciergeConversations: number;
   highlighted?: boolean;
   badge?: string;
   features: string[];
@@ -17,18 +17,17 @@ export const planTiers: PlanTier[] = [
   {
     id: "emprende",
     name: "Emprende",
-    tagline: "Ideal para vender y ordenar tu operación en un solo local.",
+    tagline: "Para vender, operar en vivo y atender con IA desde tu primer local.",
     monthlyPriceUsd: 25,
     annualPriceUsd: 250,
     maxLocations: 1,
     maxUsers: 6,
-    conciergeConversations: "Hasta 500 conversaciones/mes",
+    conciergeConversations: 500,
     features: [
-      "1 local y hasta 6 usuarios con roles",
-      "Dashboard, POS, pedidos, mesas y cocina (KDS)",
-      "Caja, turnos, carta, combos, clientes y reportes",
-      "Chatbot FudIA Concierge (QR y chat web)",
-      "14 días de prueba gratis",
+      "Dashboard en vivo, POS, pedidos, mesas y cocina (KDS)",
+      "Caja, turnos, carta con fotos, combos y reportes",
+      "FudIA Concierge IA (QR, WhatsApp y chat web)",
+      "Roles y permisos para tu equipo",
     ],
   },
   {
@@ -37,34 +36,32 @@ export const planTiers: PlanTier[] = [
     tagline: "Suma facturación electrónica, recetas, compras, inventario y reservas.",
     monthlyPriceUsd: 45,
     annualPriceUsd: 450,
-    maxLocations: 3,
-    maxUsers: 20,
-    conciergeConversations: "Hasta 1,500 conversaciones/mes",
+    maxLocations: 2,
+    maxUsers: 12,
+    conciergeConversations: 1500,
     highlighted: true,
     badge: "Más elegido",
     features: [
-      "Hasta 3 locales y 20 usuarios",
       "Todo lo incluido en Emprende",
       "Facturación electrónica integrada según tu país",
       "Recetas, inventario, kardex, compras y gastos",
-      "Reservas con control de mesas y tolerancia",
+      "Reservas con asignación de mesa y confirmación IA",
     ],
   },
   {
     id: "escala",
     name: "Escala",
-    tagline: "Control total para marcas y grupos con operación multilocal.",
-    monthlyPriceUsd: 79,
-    annualPriceUsd: 790,
-    maxLocations: 10,
-    maxUsers: 60,
-    conciergeConversations: "Hasta 4,000 conversaciones/mes",
+    tagline: "Control consolidado para marcas y grupos gastronómicos multilocal.",
+    monthlyPriceUsd: 85,
+    annualPriceUsd: 850,
+    maxLocations: 3,
+    maxUsers: 18,
+    conciergeConversations: 4000,
     features: [
-      "Hasta 10 locales y 60 usuarios",
       "Todo lo incluido en Impulso",
-      "Perfiles fiscales y reportes de rentabilidad por sede",
-      "Mayor capacidad mensual de FudIA Concierge",
-      "Acompañamiento para despliegue multilocal",
+      "Perfiles fiscales y rentabilidad consolidada por sede",
+      "Mayor capacidad mensual de FudIA Concierge IA",
+      "Acompañamiento dedicado para despliegue multilocal",
     ],
   },
 ];
@@ -80,10 +77,10 @@ export const planComparisonMatrix: ComparisonRow[] = [
   { module: "Dashboard en vivo, cobros (POS) y cuentas divididas", emprende: true, impulso: true, escala: true },
   { module: "Mesas, zonas y pantalla de cocina (KDS)", emprende: true, impulso: true, escala: true },
   { module: "Caja, turnos y cierre auditable", emprende: true, impulso: true, escala: true },
-  { module: "Carta, productos, modificadores y combos", emprende: true, impulso: true, escala: true },
+  { module: "Carta con fotos, modificadores y combos", emprende: true, impulso: true, escala: true },
   { module: "Clientes, impuestos por país, usuarios y reportes", emprende: true, impulso: true, escala: true },
-  { module: "Chatbot FudIA Concierge (QR y chat web)", emprende: true, impulso: true, escala: true },
-  { module: "Reservas con asignación de mesa", emprende: false, impulso: true, escala: true },
+  { module: "FudIA Concierge IA (pedidos por QR, WhatsApp y chat web)", emprende: true, impulso: true, escala: true },
+  { module: "Reservas con asignación de mesa (salón e IA)", emprende: false, impulso: true, escala: true },
   { module: "Recetas, inventario y kardex por local", emprende: false, impulso: true, escala: true },
   { module: "Compras a proveedores y gestión de gastos", emprende: false, impulso: true, escala: true },
   { module: "Facturación electrónica por país", emprende: false, impulso: true, escala: true },

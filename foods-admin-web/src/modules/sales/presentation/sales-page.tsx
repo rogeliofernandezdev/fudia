@@ -1,6 +1,7 @@
 "use client";
 import "./sales.css";
 import {useState} from "react";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import dynamic from "next/dynamic";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,DataTable,EmptyState,ErrorState,FormField,Input,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,StatCard,Tabs,Tag,type TabItem} from "@/design-system";
@@ -11,7 +12,7 @@ import {OrderChannel} from "@/modules/operations/orders";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {getSaleDetail,listSales} from "../infrastructure/sales-api";
-import type {Sale,SaleChannelOption} from "../domain/types";
+import type {Sale,SaleChannelOption,SaleDetail} from "../domain/types";
 import {localToday,periodRange,salesPeriods,type DateRange,type SalesPeriod} from "../domain/sales-periods";
 import {SaleDetailDialog} from "./sale-detail-dialog";
 const PaymentTicketDialog=dynamic(()=>import("./payment-ticket-dialog").then(module=>module.PaymentTicketDialog),{ssr:false});
@@ -54,7 +55,7 @@ export function SalesPage(){
   const channelOptions=sales.data?.channelOptions??(channelCatalog?.scope===scope?channelCatalog.options:[])??[];
   // Editar una fecha a mano parte del rango visible y pasa a «Personalizado».
   const custom=(next:Partial<DateRange>)=>{setFrom(next.from??range.from);setTo(next.to??range.to);setPeriod("custom");setPage(1)};
-  const detail=useQuery({queryKey:["sale-detail",detailId],queryFn:()=>getSaleDetail(detailId!),enabled:Boolean(detailId)});
+  const detail=useQuery({queryKey:["sale-detail",detailId],queryFn:()=>getSaleDetail(detailId!),enabled:Boolean(detailId),staleTime:0,meta:{live:["payments","orders"],poll:query=>(query.state.data as SaleDetail|undefined)?.order.completedAt?false:30000}});
   const money=useMoney();
   const cashAccess=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:getPOSCollectionAccess,enabled:canRefund&&Boolean(detailId),meta:{live:["cash"],poll:30000}});
   const refundShift=cashAccess.data?.canChooseShift?cashAccess.data.assignedShift:cashAccess.data?.shift;
@@ -62,7 +63,7 @@ export function SalesPage(){
     mutationFn:({paymentId,draft,key}:{paymentId:string;draft:RefundDraft;key:string})=>refundPayment(paymentId,draft,key),
     onSuccess:()=>{
       setRefundTarget(null);
-      for(const key of ["sales","sale-detail","pos-orders","pos-order","orders","order","cash-registers","cash-shift","pos-cash-access","dashboard"])void qc.invalidateQueries({queryKey:[key]});
+      void refreshQueriesAfterWrite(qc,["sales","sale-detail","pos-orders","pos-order","orders","order","cash-registers","cash-shift","cash-report","pos-cash-access","dashboard"].map(key=>[key]));
       notify({tone:"success",title:"Devolución registrada",message:"El saldo devuelto quedó pendiente en Cobros y el turno de caja quedó actualizado."});
     },
     onError:error=>notify({tone:"danger",title:"No se pudo registrar la devolución",message:error.message}),

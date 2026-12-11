@@ -10,6 +10,7 @@ import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,Ico
 import {useCurrency,useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {formatRegionalCalendarDate,formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {purchaseOrderResolver,supplierResolver} from "../domain/purchase-schema";
 import {purchaseLineTotal,purchaseOrderTotal,requiresWholeQuantity} from "../domain/purchase-totals";
@@ -108,19 +109,23 @@ export function PurchasesPage(){
     enabled:Boolean(orderDraft),
     staleTime:30000,
   });
+  const activeOrderId=detailId??receiptOrder?.id??orderDraft?.id;
   const detail=useQuery({
-    queryKey:["purchase-order",detailId],
+    queryKey:["purchase-order",activeOrderId],
     meta:{live:["purchases"]},
-    queryFn:()=>getPurchaseOrder(detailId!),
-    enabled:Boolean(detailId),
+    queryFn:()=>getPurchaseOrder(activeOrderId!),
+    enabled:Boolean(activeOrderId),
+    staleTime:0,
   });
+
+  const receiptId=returnReceipt?.id??receiptDetail?.id;
+  const receipt=useQuery({queryKey:["purchase-receipt",receiptId],queryFn:()=>getPurchaseReceipt(receiptId!),enabled:Boolean(receiptId),staleTime:0,meta:{live:["purchases"]}});
 
   const saveOrder=useMutation({
     mutationFn:savePurchaseOrder,
     onSuccess:()=>{
       setOrderDraft(null);
-      void qc.invalidateQueries({queryKey:["purchase-orders"]});
-      void qc.invalidateQueries({queryKey:["dashboard"]});
+      void refreshQueriesAfterWrite(qc,[["purchase-orders"],["purchase-order"],["dashboard"]]);
       notify({tone:"success",title:"Orden guardada",message:"La orden quedó en borrador y lista para revisión."});
     },
     onError:error=>notify({tone:"danger",title:"No se pudo guardar la orden",message:error.message}),
@@ -147,11 +152,7 @@ export function PurchasesPage(){
   });
 
   function refreshOrderState(){
-    return Promise.all([
-      qc.invalidateQueries({queryKey:["purchase-orders"]}),
-      qc.invalidateQueries({queryKey:["purchase-order"]}),
-      qc.invalidateQueries({queryKey:["dashboard"]}),
-    ]);
+    return refreshQueriesAfterWrite(qc,[["purchase-orders"],["purchase-order"],["dashboard"]]);
   }
   async function runOrderAction(action:()=>Promise<unknown>){
     if(orderAction.current)return;
@@ -164,14 +165,7 @@ export function PurchasesPage(){
     mutationFn:receivePurchaseOrder,
     onSuccess:result=>{
       setReceiptOrder(null);
-      void qc.invalidateQueries({queryKey:["purchase-orders"]});
-      void qc.invalidateQueries({queryKey:["purchase-order"]});
-      void qc.invalidateQueries({queryKey:["purchase-inventory"]});
-      void qc.invalidateQueries({queryKey:["inventory"]});
-      void qc.invalidateQueries({queryKey:["inventory-products"]});
-      void qc.invalidateQueries({queryKey:["inventory-movements"]});
-      void qc.invalidateQueries({queryKey:["purchase-receipts"]});
-      void qc.invalidateQueries({queryKey:["dashboard"]});
+      void refreshQueriesAfterWrite(qc,["purchase-orders","purchase-order","purchase-receipt","purchase-inventory","inventory","inventory-products","inventory-movements","purchase-receipts","dashboard"].map(key=>[key]));
       notify({
         tone:"success",
         title:result.status==="received"?"Recepción completada":"Recepción parcial registrada",
@@ -183,7 +177,7 @@ export function PurchasesPage(){
 
   const returnPurchase=useMutation({
     mutationFn:createPurchaseReturn,
-    onSuccess:result=>{setReturnReceipt(null);setReceiptDetail(null);void qc.invalidateQueries({queryKey:["purchase-order"]});void qc.invalidateQueries({queryKey:["purchase-orders"]});void qc.invalidateQueries({queryKey:["inventory"]});void qc.invalidateQueries({queryKey:["inventory-products"]});void qc.invalidateQueries({queryKey:["inventory-movements"]});notify({tone:"success",title:result.kind==="receipt_correction"?"Recepción corregida":"Devolución registrada",message:"Inventario y Kárdex quedaron actualizados."})},
+    onSuccess:result=>{setReturnReceipt(null);setReceiptDetail(null);void refreshQueriesAfterWrite(qc,["purchase-order","purchase-orders","purchase-receipt","inventory","inventory-products","inventory-movements"].map(key=>[key]));notify({tone:"success",title:result.kind==="receipt_correction"?"Recepción corregida":"Devolución registrada",message:"Inventario y Kárdex quedaron actualizados."})},
     onError:error=>notify({tone:"danger",title:"No se pudo procesar",message:error.message}),
   });
 
@@ -211,7 +205,7 @@ export function PurchasesPage(){
     setOrderDraftLoading(true);
     setOrderDraft({...emptyOrder,id});
     try{
-      const order=await getPurchaseOrder(id);
+      const order=await qc.fetchQuery({queryKey:["purchase-order",id],queryFn:()=>getPurchaseOrder(id),staleTime:0,meta:{live:["purchases"]}});
       setOrderDraft({
         id:order.id,
         supplierId:order.supplierId,
@@ -240,7 +234,7 @@ export function PurchasesPage(){
   async function openReceipt(id:string){
     setReceiptLoadingId(id);
     try{
-      const order=await getPurchaseOrder(id);
+      const order=await qc.fetchQuery({queryKey:["purchase-order",id],queryFn:()=>getPurchaseOrder(id),staleTime:0,meta:{live:["purchases"]}});
       setReceiptOrder(order);
     }catch(error){
       notify({tone:"danger",title:"No se pudo preparar la recepción",message:(error as Error).message});
@@ -250,7 +244,7 @@ export function PurchasesPage(){
   }
   async function openReceiptDetail(id:string){
     setReceiptDetailLoading(id);
-    try{setReceiptDetail(await getPurchaseReceipt(id))}
+    try{setReceiptDetail(await qc.fetchQuery({queryKey:["purchase-receipt",id],queryFn:()=>getPurchaseReceipt(id),staleTime:0,meta:{live:["purchases"]}}))}
     catch(error){notify({tone:"danger",title:"No se pudo cargar la recepción",message:(error as Error).message})}
     finally{setReceiptDetailLoading("")}
   }
@@ -415,11 +409,10 @@ export function PurchasesPage(){
       ?<RemoteModalSkeleton className="purchase-order-modal" label="Cargando datos de compra" rows={7} title={orderDraft.id?"Editar orden":"Nueva orden de compra"} close={()=>{setOrderDraft(null);setOrderDraftLoading(false)}}/>
       :activeSuppliers.isError||inventory.isError
         ?<PurchaseEditorError message={(activeSuppliers.error??inventory.error)?.message??"No pudimos cargar los datos necesarios."} close={()=>setOrderDraft(null)} retry={()=>{void activeSuppliers.refetch();void inventory.refetch()}}/>
-        :<PurchaseOrderDialog initial={orderDraft} suppliers={activeSuppliers.data?.items??[]} inventory={inventory.data?.items??[]} currencySymbol={settings.currencySymbol} busy={saveOrder.isPending} close={()=>setOrderDraft(null)} save={draft=>saveOrder.mutate(draft)}/>
+        :<PurchaseOrderDialog key={orderDraft.id||"new"} initial={orderDraft} reference={detail.data} referenceError={detail.error?.message} retryReference={()=>void detail.refetch()} suppliers={activeSuppliers.data?.items??[]} inventory={inventory.data?.items??[]} currencySymbol={settings.currencySymbol} busy={saveOrder.isPending} close={()=>setOrderDraft(null)} save={draft=>saveOrder.mutate(draft)}/>
     )}
 
     {supplierDraft&&<SupplierDialog initial={supplierDraft} busy={supplierSave.isPending} close={()=>setSupplierDraft(null)} save={draft=>supplierSave.mutate(draft)}/>}
-
     {detailId&&(detail.isLoading
       ?<RemoteModalSkeleton className="purchase-detail-modal" label="Cargando orden de compra" rows={6} title={detailMode==="view"?"Detalle de orden":"Revisar orden"} close={()=>setDetailId(null)}/>
       :detail.isError
@@ -446,9 +439,9 @@ export function PurchasesPage(){
         />
     )}
 
-    {receiptOrder&&<PurchaseReceiptDialog order={receiptOrder} busy={receive.isPending} close={()=>setReceiptOrder(null)} save={draft=>receive.mutate(draft)}/>}
-    {receiptDetail&&<ReceiptHistoryDetail receipt={receiptDetail} canManage={canManage} close={()=>setReceiptDetail(null)} startReturn={()=>setReturnReceipt(receiptDetail)}/>}
-    {returnReceipt&&<PurchaseReturnDialog receipt={returnReceipt} busy={returnPurchase.isPending} close={()=>setReturnReceipt(null)} save={draft=>returnPurchase.mutate(draft)}/>} 
+    {receiptOrder&&<PurchaseReceiptDialog key={receiptOrder.id} referenceError={detail.error?.message} retryReference={()=>void detail.refetch()} order={detail.data?.id===receiptOrder.id?detail.data:receiptOrder} busy={receive.isPending} close={()=>setReceiptOrder(null)} save={draft=>receive.mutate(draft)}/>}
+    {receiptDetail&&receipt.isError?<PurchaseDetailError message={receipt.error.message} close={()=>setReceiptDetail(null)}/>:receiptDetail&&<ReceiptHistoryDetail receipt={receipt.data??receiptDetail} canManage={canManage} close={()=>setReceiptDetail(null)} startReturn={()=>setReturnReceipt(receipt.data??receiptDetail)}/>}
+    {returnReceipt&&<PurchaseReturnDialog key={returnReceipt.id} referenceError={receipt.error?.message} retryReference={()=>void receipt.refetch()} receipt={receipt.data??returnReceipt} busy={returnPurchase.isPending} close={()=>setReturnReceipt(null)} save={draft=>returnPurchase.mutate(draft)}/>}
 
     <ConfirmDialog
       open={Boolean(supplierTarget)}
@@ -476,8 +469,9 @@ export function PurchasesPage(){
   </>;
 }
 
-function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,close,save}:{initial:PurchaseOrderDraft;suppliers:Supplier[];inventory:PurchaseInventoryOption[];currencySymbol:string;busy:boolean;close:()=>void;save:(draft:PurchaseOrderDraft)=>void}){
+function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,close,save,reference,referenceError,retryReference}:{referenceError?:string;retryReference?:()=>void;reference?:PurchaseOrder;initial:PurchaseOrderDraft;suppliers:Supplier[];inventory:PurchaseInventoryOption[];currencySymbol:string;busy:boolean;close:()=>void;save:(draft:PurchaseOrderDraft)=>void}){
   const qc=useQueryClient();
+  const[openedReference]=useState(reference?.updatedAt);
   const{location}=useSession();
   const{notify}=useFeedback();
   const money=useMoney();
@@ -496,6 +490,8 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
   const total=purchaseOrderTotal(lines);
 
   function submit(draft:PurchaseOrderDraft){
+    if(referenceError)return;
+    if(reference&&reference.status!=="draft"){setError("items",{type:"manual",message:"La orden ya no está en borrador. Revisa su estado actualizado."});return;}
     const invalid=draft.items.findIndex(line=>{
       const presentation=catalog.find(item=>item.id===line.inventoryItemId)?.presentations.find(option=>option.id===line.presentationId);
       return presentation&&requiresWholeQuantity(presentation.presentationType)&&!Number.isInteger(Number(line.quantity));
@@ -548,6 +544,8 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
     <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal purchase-order-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="purchase-order-title" aria-busy={busy}>
       <ModalHeader title={initial.id?"Editar orden":"Nueva orden de compra"} titleId="purchase-order-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
       <ModalForm onSubmit={handleSubmit(submit)} noValidate inert={busy}><ModalBody className="purchase-form-body">
+        {referenceError&&<ErrorState title="No pudimos actualizar la orden" text={referenceError} onRetry={retryReference}/>}
+        {!busy&&openedReference&&reference?.updatedAt!==openedReference&&<p role="status" className="form-help">La orden cambió mientras la editabas. Tus cambios se conservan; revisa la nueva versión antes de guardar.</p>}
         <FormSection icon="invoice" appearance="vivid" title="Datos de la orden" bare>
           <div className="form-grid purchase-order-meta-grid">
             <FormField label="Proveedor" error={errors.supplierId?.message}><Select autoFocus {...register("supplierId")}><option value="">{suppliers.length?"Selecciona un proveedor":"No hay proveedores activos"}</option>{suppliers.map(supplier=><option value={supplier.id} key={supplier.id}>{supplier.name}{supplier.taxId?" · "+supplier.taxId:""}</option>)}</Select></FormField>
@@ -613,7 +611,7 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
           <strong>{money(total)}</strong>
         </div>
       </div>}
-      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||!suppliers.length||fields.length===0} loading={busy}>{busy?"Guardando…":"Guardar borrador"}</Button></ModalFooter></ModalForm>
+      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||Boolean(referenceError)||!suppliers.length||fields.length===0} loading={busy}>{busy?"Guardando…":"Guardar borrador"}</Button></ModalFooter></ModalForm>
     </Dialog></div>
 
     {presentationTarget&&<PurchasePresentationDialog item={presentationTarget.item} close={()=>setPresentationTarget(null)} save={presentation=>{

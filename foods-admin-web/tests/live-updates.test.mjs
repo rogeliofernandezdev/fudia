@@ -114,7 +114,8 @@ test("en vivo: inventario, Kardex, compras, delivery y accesos escuchan los tema
   assert.match(read("src/modules/supply/inventory/presentation/inventory-page.tsx"),/listInventory\([^)]*\),meta:\{live:\["inventory"\]\}/,"el stock se refresca con movimientos confirmados");
   assert.match(read("src/modules/supply/inventory/presentation/kardex-page.tsx"),/meta:\{live:\["inventory"\]\}/,"el Kardex relee sus movimientos persistidos");
   const purchases=read("src/modules/supply/purchases/presentation/purchases-page.tsx");
-  assert.equal((purchases.match(/meta:\{live:\["purchases"\]\}/g)??[]).length,7,"listados, resúmenes y detalle de compras");
+  assert.ok((purchases.match(/meta:\{live:\["purchases"\]\}/g)??[]).length>=8,"listados, resúmenes, orden y recepción de compras");
+  assert.match(purchases,/queryKey:\["purchase-receipt",receiptId\][\s\S]{0,180}meta:\{live:\["purchases"\]\}/);
   assert.match(read("src/modules/delivery/presentation/failed-deliveries.tsx"),/meta:\{live:\["delivery"\]\}/);
   const fees=read("src/modules/delivery/presentation/delivery-fees-panel.tsx");
   assert.match(fees,/meta:\{live:\["delivery"\]\}/);
@@ -134,9 +135,9 @@ test("en vivo: mesas y pedidos se sincronizan sin conexiones por fila (FE-06)",(
   const orders=read("src/modules/operations/orders/presentation/orders-manager.tsx");
   assert.equal((orders.match(/meta:\{live:\["orders","kitchen","payments","delivery"(?:,"catalog")?\]/g)??[]).length,2,"listado y detalle de pedidos; el catálogo también afecta la prioridad");
   const pos=read("src/modules/operations/pos/presentation/pos-page.tsx");
-  assert.match(pos,/getPOSOrder\(detailId!\),\s*enabled:Boolean\(detailId\),[\s\S]{0,200}meta:\{live:\["orders","payments","kitchen"\]\}/,"el detalle abierto refleja cobros y platos de otros");
+  assert.match(pos,/getPOSOrder\(detailId!\),\s*enabled:Boolean\(detailId\),[\s\S]{0,200}meta:\{live:\["orders","payments","kitchen"\],poll:/,"el detalle abierto refleja cobros y platos de otros");
   const payment=pos.slice(pos.indexOf("const paymentOrder=useQuery"),pos.indexOf("const paymentOrder=useQuery")+400);
-  assert.doesNotMatch(payment,/meta:/,"el diálogo de cobro conserva sus opciones propias");
+  assert.match(payment,/meta:\{live:\["orders","payments","kitchen"\]/,"el diálogo de cobro mantiene el mismo recurso actualizado");
   assert.match(read("src/modules/operations/reservations/presentation/reservations-page.tsx"),/meta:\{live:\["reservations"\],poll:30000,liveThrottle:1000\}/,"lista y calendario agrupan los avisos del mismo canal");
   for(const file of ["salon/presentation/salon-manager.tsx","orders/presentation/orders-manager.tsx","pos/presentation/pos-page.tsx"]){
     assert.doesNotMatch(read(`src/modules/operations/${file}`),/new EventSource/,`${file} usa el canal único del layout`);

@@ -90,3 +90,15 @@ y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
 Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
 recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
+
+## Modales sincronizados (2026-12-11)
+
+`customers` depende de los temas `customers`, `orders` y `payments`, por sus
+datos y métricas comerciales; la migración 000186 publica cambios de clientes,
+direcciones y consentimientos a nivel de empresa, después del commit. Se
+conserva el aislamiento por empresa y la reconstrucción por API autorizada.
+`cash-users` y `cash-expense-categories` declaran los temas `cash`/`access`.
+El productor agrupa Clientes a 1 s y reportes/propinas de caja a 5 s, igual que
+el consumidor, evitando una reconstrucción por cada fila modificada.
+Las escrituras propias actualizan el DTO completo o fuerzan una única lectura
+si la respuesta es parcial; no dependen del siguiente aviso para ver el cambio.

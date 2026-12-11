@@ -84,7 +84,7 @@ export function searchPayOrders(q:string,paymentStatus="unpaid"){
 /** Detalle del pedido para «Ver detalle» antes de asociar. */
 export function payOrderDetail(orderId:string){
   return apiFetch<{
-    order:{code:string;channel:string;customerName?:string;status:string;total?:string};
+    order:{code:string;channel:string;customerName?:string;status:string;total?:string;completedAt?:string};
     paidAmount:string;
     remainingAmount:string;
     paymentStatus:string;

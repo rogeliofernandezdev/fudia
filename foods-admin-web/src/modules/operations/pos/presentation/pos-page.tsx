@@ -13,6 +13,7 @@ import {Button,EmptyState,ErrorState,Icon,IconName,IconTile,PageHeader,Paginatio
 import {useCurrency,useFeedback,useMoney,useSession} from "@/providers";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {newOperationKey} from "@/shared/api/idempotency";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {pageRoutes} from "@/shared/routing/page-routes";
 import type {POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrderDetail,POSOrderSummary} from "../domain/types";
@@ -76,7 +77,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
     enabled:Boolean(detailId),
     // Otro cajero puede cobrar o el mozo agregar platos con el detalle abierto.
     // El diálogo de cobro comparte la clave pero fija sus propias opciones.
-    meta:{live:["orders","payments","kitchen"]},
+    meta:{live:["orders","payments","kitchen"],poll:query=>(query.state.data as POSOrderDetail|undefined)?.order.completedAt?false:30000},
   });
   const paymentOrder=useQuery({
     queryKey:["pos-order",paymentOrderId],
@@ -85,18 +86,11 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
     staleTime:0,
     refetchOnMount:"always",
     refetchOnWindowFocus:false,
+    meta:{live:["orders","payments","kitchen"],poll:query=>(query.state.data as POSOrderDetail|undefined)?.order.completedAt?false:30000},
   });
 
   function refresh(){
-    void qc.invalidateQueries({queryKey:["pos-orders"]});
-    void qc.invalidateQueries({queryKey:["pos-order"]});
-    for(const key of ["salon-floor","orders","order","staff-notices"])void qc.invalidateQueries({queryKey:[key]});
-    void qc.invalidateQueries({queryKey:["cash-registers"]});
-    void qc.invalidateQueries({queryKey:["cash-shift"]});
-    void qc.invalidateQueries({queryKey:["pos-cash-access"]});
-    void qc.invalidateQueries({queryKey:["sales"]});
-    void qc.invalidateQueries({queryKey:["sale-detail"]});
-    void qc.invalidateQueries({queryKey:["dashboard"]});
+    void refreshQueriesAfterWrite(qc,["pos-orders","pos-order","salon-floor","orders","order","staff-notices","cash-registers","cash-shift","cash-report","pos-cash-access","sales","sale-detail","dashboard"].map(key=>[key]));
   }
 
   const pay=useMutation({
@@ -277,7 +271,7 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
     else if(!canChargeAccount(data.order))state=tableAccount(data.order)?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
     else if(!shiftName&&!shiftOptions.length)state={title:"Necesitas un turno de caja",text:"Abre un turno o únete a una caja para registrar el cobro.",icon:"register",cash:true};
     else if(!methods?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
-    else form=<PaymentForm key={`${data.order.id}:${data.paidAmount}:${data.remainingAmount}`} payableItems={data.payableItems} itemPaymentIssue={data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
+    else form=<PaymentForm key={data.order.id} payableItems={data.payableItems} itemPaymentIssue={data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
   }
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className={"crud-modal pos-payment-modal modal-panel-in"+(state?"":" pos-checkout-modal")} role="dialog" aria-modal="true" aria-labelledby="pos-payment-entry-title" aria-busy={busy||(!state&&!form)}>
 

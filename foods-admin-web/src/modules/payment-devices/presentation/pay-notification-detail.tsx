@@ -10,12 +10,13 @@ import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {payProviderLabel,payStatusMeta} from "../domain/pay-status";
 import type {PayNotification,PayOrderRef} from "../domain/types";
 import {PayProviderTag} from "./pay-status-tag";
-import {associatePayNotification,payCollectionAccess,payOrderDetail,paySalesMethods,searchPayOrders} from "../infrastructure/pay-devices-api";
+import {associatePayNotification,getPayNotification,payCollectionAccess,payOrderDetail,paySalesMethods,searchPayOrders} from "../infrastructure/pay-devices-api";
+import {refreshConfirmedPayment} from "../infrastructure/pay-cache";
 import {usePayCollection} from "./pay-collection-context";
 import {senderMatchesCustomer} from "../domain/sender-match";
 
 type PayNotificationMode="detail"|"associate";
-type Props={notification:PayNotification|null;mode?:PayNotificationMode;onClose:()=>void;onDone:()=>void};
+type Props={notification?:PayNotification|null;notificationId?:string|null;mode?:PayNotificationMode;onClose:()=>void;onDone:()=>void};
 
 const channelLabel=(channel:string)=>({salon:"Mesa",delivery:"Delivery",mostrador:"Venta rápida",recojo:"Recojo",whatsapp:"WhatsApp"}[channel]??channel);
 /** Mismos iconos y familias de color que los canales de Pedidos (índigo salón, verde delivery, naranja recojo/mostrador, violeta WhatsApp). */
@@ -35,16 +36,23 @@ function orderAge(createdAt?:string,now=Date.now()){
  * lectura (sin acciones: asociar tiene su propio botón en la tabla y en el
  * aviso) y «associate» es la tarea de cobro, donde revisar el pedido y su
  * saldo siempre precede al registro. */
-export function PayNotificationDetail({notification,mode="detail",onClose,onDone}:Props){
-  if(!notification)return null;
-  return <DetailBody key={`${notification.id}:${mode}`} notification={notification} mode={mode} onClose={onClose} onDone={onDone}/>;
+export function PayNotificationDetail({notification,notificationId,mode="detail",onClose,onDone}:Props){
+  const id=notificationId??notification?.id;
+  if(!id)return null;
+  return <LiveDetail key={`${id}:${mode}`} id={id} mode={mode} onClose={onClose} onDone={onDone}/>;
 }
 
-function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"|"mode">&{notification:PayNotification;mode:PayNotificationMode}){
+function LiveDetail({id,mode,onClose,onDone}:{id:string;mode:PayNotificationMode;onClose:()=>void;onDone:()=>void}){
+  const payment=useQuery({queryKey:["pay-notification",id],queryFn:()=>getPayNotification(id),staleTime:0,meta:{live:["pay","payments"],poll:query=>(query.state.data as PayNotification|undefined)?.status==="detected"?10000:false}});
+  if(payment.data)return <DetailBody referenceError={payment.error?.message} retryReference={()=>void payment.refetch()} notification={payment.data} mode={mode} onClose={onClose} onDone={onDone}/>;
+  return <Modal title="Detalle del pago" className="pay-detail-modal" onClose={onClose}><ModalBody>{payment.isError?<ErrorState title="No pudimos cargar el pago" text={payment.error.message} onRetry={()=>void payment.refetch()} retrying={payment.isFetching}/>:<div role="status" aria-label="Cargando el pago"><Skeleton height="var(--size-72)"/><Skeleton height="var(--size-56)"/></div>}</ModalBody></Modal>;
+}
+
+function DetailBody({notification,mode,onClose,onDone,referenceError,retryReference}:{referenceError?:string;retryReference?:()=>void;notification:PayNotification;mode:PayNotificationMode;onClose:()=>void;onDone:()=>void}){
   const qc=useQueryClient();
   const {notify}=useFeedback();
   const money=useMoney();
-  const {location}=useSession();
+  const {location,organization,user}=useSession();
   const {open}=usePayCollection();
   const [view,setView]=useState<"suggestion"|"orders"|"detail">(open?"suggestion":"orders");
   const [q,setQ]=useState("");
@@ -67,7 +75,7 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
   const methods=useQuery({queryKey:["pay-sales-methods"],queryFn:paySalesMethods,enabled:associating});
   // Con varias cajas abiertas el cobro exige elegir una (2026-12-03: sin ella
   // la asociación fallaba con «Elige una de las cajas abiertas»).
-  const access=useQuery({queryKey:["pay-collection-access"],queryFn:payCollectionAccess,enabled:associating});
+  const access=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:payCollectionAccess,enabled:associating,meta:{live:["cash","access"],poll:30000}});
   const shiftOptions=access.data?.canChooseShift?(access.data.shifts??[]):[];
   const chosenShift=shiftOptions.length===1?shiftOptions[0]!.id:shiftOptions.some(item=>item.id===shiftId)?shiftId:"";
   const shiftReady=Boolean(access.data)&&!access.isError&&(shiftOptions.length<2||Boolean(chosenShift));
@@ -80,6 +88,7 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
     queryKey:["pay-pending-orders",notification.id,query],
     queryFn:()=>searchPayOrders(query),
     enabled:associating&&methodReady&&(view==="orders"||view==="suggestion"&&!open),
+    meta:{live:["orders","payments"],poll:30000},
   });
   const amount=Number(notification.amount);
   // Lo que falta cobrar decide: un pedido con pagos parciales se compara por su saldo, no por su total.
@@ -90,13 +99,15 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
     .slice(0,8);
 
   const detail=useQuery({
-    queryKey:["pay-order-detail",selected?.id],
+    queryKey:["pos-order",selected?.id],
     queryFn:()=>payOrderDetail(selected!.id),
     enabled:associating&&Boolean(selected),
+    staleTime:0,
+    meta:{live:["orders","payments","kitchen"],poll:query=>(query.state.data as Awaited<ReturnType<typeof payOrderDetail>>|undefined)?.order.completedAt?false:30000},
   });
   const remaining=detail.data?Number(detail.data.remainingAmount):null;
   const over=remaining!==null&&amount>remaining;
-  const payable=associating&&Boolean(selected)&&!detail.isFetching&&!detail.isError&&remaining!==null&&remaining>0
+  const payable=!referenceError&&associating&&Boolean(selected)&&!detail.isFetching&&!detail.isError&&remaining!==null&&remaining>0
     &&!methods.isFetching&&methodReady&&shiftReady;
   const choose=(order:PayOrderRef)=>{setSelected(order);setShiftId(open?.id===order.id?open.shiftId??"":"");setView("detail")};
   const back=()=>{setSelected(null);setShiftId("");setView("orders")};
@@ -106,8 +117,8 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
       return associatePayNotification(notification.id,selected.id,effectiveMethod,over&&remaining!==null?remaining:undefined,chosenShift||undefined);
     },
     onSuccess:(result:PayNotification)=>{
+      void refreshConfirmedPayment(qc,result);
       notify({tone:"success",title:"Pago asociado",message:`${payProviderLabel[result.provider]} · ${money(result.amount)}. El cobro quedó registrado en el pedido.`});
-      for(const key of ["pay-notifications","pay-pending-orders","pay-notice-feed"])void qc.invalidateQueries({queryKey:[key]});
       onDone();
     },
     onError:(error:Error)=>notify({tone:"danger",title:"No se pudo asociar",message:error.message}),
@@ -117,6 +128,7 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
 
   return <Modal title={associating?"Asociar pago a pedido":"Detalle del pago"} className="pay-detail-modal" busy={associate.isPending} onClose={onClose}>
     <ModalBody className={associating?"pay-detail-body":"pay-detail-body is-detail"}>
+      {referenceError&&<ErrorState title="No pudimos actualizar el pago" text={referenceError} onRetry={retryReference}/>}
       {/* Al asociar (boceto A «Barra de cobertura», 2026-11-22) el resumen reúne
           billetera, monto, remitente y hora en una sola tarjeta: el estado
           siempre es «Detectado» y no se repite. */}
@@ -180,6 +192,7 @@ function DetailBody({notification,mode,onClose,onDone}:Omit<Props,"notification"
             {detail.isLoading?<OrderLoading label="Cargando el detalle del pedido"/>
             :detail.isError?<ErrorState className="pay-detail-state" title="No pudimos cargar el pedido" text={detail.error.message} onRetry={()=>void detail.refetch()}/>
             :detail.data&&<>
+              {selected.remainingAmount!==undefined&&Number(selected.remainingAmount)!==remaining&&<p role="status" className="form-help">El saldo del pedido cambió. Revisa el importe actualizado antes de asociar el pago.</p>}
               <SelectedOrder order={{...selected,code:detail.data.order.code,channel:detail.data.order.channel,customerName:detail.data.order.customerName??selected.customerName}} senderName={notification.senderName}/>
               {remaining!==null&&remaining>0?<PaymentCoverage provider={notification.provider} remaining={remaining} applied={Math.min(amount,remaining)} money={money}/>
               :<div className="pay-balance" role="group" aria-label="Saldo del pedido">

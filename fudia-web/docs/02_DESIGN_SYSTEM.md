@@ -33,3 +33,41 @@ Este documento es la autoridad visual de `fudia-web` (sitio web público de la m
 - **Áreas táctiles:** todo botón, enlace de navegación móvil o control interactivo mantiene al menos `44 × 44 px` en móvil.
 - **Responsive:** diseño mobile-first validado desde `390 px` sin desbordamiento horizontal; navegación superior en una sola línea en escritorio (`<= 72 px`).
 - **Movimiento:** transiciones rápidas (`160–200 ms`, `cubic-bezier(.23, 1, .32, 1)`) respetando `prefers-reduced-motion`.
+
+## Fotos del inicio y enlaces legales (2026-12-11)
+
+El círculo del inicio alterna cinco escenas de restaurantes: salón, comensales,
+atención, cocina y terraza. Usa fotografías WebP locales de 640 × 640, un fundido
+de opacidad de 700 ms (`--duration-hero-photo`) cada 5 segundos, sin botones
+superpuestos. La rotación se detiene al ocultar la pestaña, salir de pantalla
+o pasar el puntero. Con movimiento reducido permanece estática. Sin JavaScript permanece la
+primera foto. Las imágenes fallidas se omiten sin vaciar el círculo.
+
+Términos y condiciones y Política de privacidad se encuentran en el formulario
+de demo y el pie, con subrayado y área táctil de 44 px. El inicio no repite estos
+enlaces (ajuste solicitado 2026-12-11). Reutilizan
+los textos legales existentes en diálogos nativos, con cierre por X, Escape y
+fondo, foco contenido y desplazamiento interno para pantallas pequeñas.
+
+## Planes del sitio público (2026-12-11)
+
+`src/data/plans.ts` centraliza las capacidades y los precios mostrados en las
+tarjetas y el selector del formulario de demo. Impulso incluye hasta 2 locales
+y 12 usuarios por USD 45 mensuales; Escala, hasta 3 locales y 18 usuarios por
+USD 85 mensuales. La modalidad anual conserva dos meses gratis: USD 450 para
+Impulso y USD 850 para Escala. Emprende conserva sus condiciones.
+
+Las tarjetas de planes adoptan la composición corporativa Dinely: cabecera
+blanca, franja neutra `site-card-subtle` con precio de 36 px/700 alineado a la
+izquierda y capacidades en dos columnas, cuerpo de funciones y acción al pie.
+Locales y Usuarios usan etiqueta de 12 px y valor de 14 px/600, sin mezclar
+tamaños dentro del valor. El contenido comparte el mismo margen izquierdo.
+En escritorio las tres tarjetas comparten cuatro filas mediante `subgrid`:
+cabecera, resumen, funciones y pie; sus límites y botones se alinean incluso
+con descripciones de distinta longitud o al cambiar la frecuencia de pago.
+Se conservan Inter, Plus Jakarta Sans, radios de 16 px y los neutros y naranja
+de Dinely. Los botones usan radio de 10 px en escritorio y píldora en móvil.
+Impulso se destaca con contorno naranja y etiqueta suave. Los límites y
+los días de prueba no se repiten en las listas. La cuota de Concierge aparece
+una sola vez, con el acento violeta; el selector anual muestra el total y su
+equivalente mensual con dos decimales. Cabecera y menú móvil no muestran Ingresar.

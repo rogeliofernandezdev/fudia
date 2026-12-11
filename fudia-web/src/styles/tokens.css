@@ -121,6 +121,14 @@
   --site-pill-bg: var(--primary-50);
   --site-pill-border: var(--primary-200);
   --site-pill-text: var(--primary-700);
+  --site-surface-warm: var(--primary-25);
+  --site-frame-bg: var(--cloud-50);
+  --site-shadow-brand:
+    0 24px 60px -20px rgba(26, 32, 44, 0.16),
+    0 6px 20px -6px rgba(26, 32, 44, 0.08);
+  --site-ai-stage-bg: #111623;
+  --site-ai-stage-border: rgba(255, 255, 255, 0.1);
+  --site-ai-card-bg: rgba(255, 255, 255, 0.05);
 
   /* Typography */
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -145,6 +153,7 @@
   --duration-press: 120ms;
   --duration-fast: 160ms;
   --duration-base: 220ms;
+  --duration-hero-photo: 700ms;
   --easing-out: cubic-bezier(0.23, 1, 0.32, 1);
   --easing-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -166,6 +175,14 @@
   --site-pill-bg: rgba(255, 91, 31, 0.14);
   --site-pill-border: rgba(255, 91, 31, 0.32);
   --site-pill-text: #ff8a5c;
+  --site-surface-warm: #141926;
+  --site-frame-bg: #10141f;
+  --site-shadow-brand:
+    0 28px 68px -18px rgba(0, 0, 0, 0.62),
+    0 8px 24px -8px rgba(0, 0, 0, 0.4);
+  --site-ai-stage-bg: #121726;
+  --site-ai-stage-border: rgba(255, 255, 255, 0.1);
+  --site-ai-card-bg: rgba(255, 255, 255, 0.045);
 
   --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.28);
   --elevation-2: 0 8px 24px -8px rgba(0, 0, 0, 0.45);

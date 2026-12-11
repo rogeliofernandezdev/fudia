@@ -115,9 +115,11 @@ function CashManualMovementDialog({type,busy,close,save}:{type:CashMovementType;
   </Dialog></div>;
 }
 
-export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,formatMoney,close,save}:{shift:CashShift;report?:CashShiftReport;tipWorkspace?:TipWorkspace;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft,operationKey:string)=>void|Promise<void>}){
+export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,formatMoney,close,save,referenceError,retryReference}:{referenceError?:string;retryReference?:()=>void;shift:CashShift;report?:CashShiftReport;tipWorkspace?:TipWorkspace;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft,operationKey:string)=>void|Promise<void>}){
   const blind=shift.blindClose&&!shift.expectedVisible;
   const expected=Number(shift.expectedAmount||0);
+  const[openedExpected]=useState(shift.expectedAmount);
+  const closed=shift.status!=="open";
   const denominations=denominationsForCurrency(currency);
   const money=useSettings();
   const[byDenomination,setByDenomination]=useState(false);
@@ -147,7 +149,10 @@ export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,fo
     <ModalHeader title={<>{"Cerrar turno"} · {shift.cashRegisterName}</>} titleId="cash-close-title" onClose={close} busy={busy} closeLabel="Cerrar"/>
     <form onSubmit={event=>event.preventDefault()} onKeyDown={event=>{if(event.key==="Enter"&&(event.target as HTMLElement).tagName==="INPUT")event.preventDefault();}} noValidate inert={busy}>
       <div className="cash-dialog-body">
+        {referenceError&&<ErrorState title="No pudimos actualizar el cierre" text={referenceError} onRetry={retryReference}/>}
+        {closed&&<p role="status" className="form-help">Este turno ya está cerrado. Tu conteo se conserva como referencia.</p>}
         {report&&<CashReportContent report={report} showTips={false} showCashAmounts={false}/>}
+        {!blind&&!busy&&openedExpected!==shift.expectedAmount&&<p role="status" className="form-help">El efectivo esperado cambió mientras revisabas el cierre. Tu conteo se conserva; revisa la diferencia antes de confirmar.</p>}
         {blind
           ?<div className="cash-blind-close-note"><Icon name="lock" size={16}/><span><b>Cierre ciego activo</b><small>Cuenta el efectivo sin consultar el saldo esperado. La diferencia se calculará al confirmar.</small></span></div>
           :<section className="cash-close-summary" aria-label="Efectivo esperado del turno">
@@ -187,7 +192,7 @@ export function CloseCashShiftDialog({shift,report,tipWorkspace,busy,currency,fo
         </FormField>
         <p className="cash-close-warning"><Icon name="alert" size={14}/>Al cerrar el turno ya no se podrán registrar nuevos movimientos.</p>
       </div>
-      <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="button" icon="lock" disabled={busy} onClick={()=>{if(busy||sending.current)return;sending.current=true;if(byDenomination)setValue("countedAmount",denominationTotal.toFixed(2));else setValue("counts",denominations.map(value=>({denomination:String(value),quantity:""})));void handleSubmit(async draft=>{try{if(draft.tipPayout&&Number(draft.tipPayout.amount)>Number(tipWorkspace?.available??0)){setError("tipPayout",{type:"validate",message:"El monto supera las propinas pendientes."});return;}await save({...draft,counts:byDenomination?draft.counts:[]},operationKey);}finally{sending.current=false;}},()=>{sending.current=false;})().catch(()=>{sending.current=false;});}} loading={busy}>{busy?"Cerrando…":"Cerrar turno"}</Button></ModalFooter>
+      <ModalFooter><Button type="button" kind="ghost" onClick={close} disabled={busy}>Cancelar</Button><Button type="button" icon="lock" disabled={busy||closed||Boolean(referenceError)} onClick={()=>{if(busy||closed||referenceError||sending.current)return;sending.current=true;if(byDenomination)setValue("countedAmount",denominationTotal.toFixed(2));else setValue("counts",denominations.map(value=>({denomination:String(value),quantity:""})));void handleSubmit(async draft=>{try{if(draft.tipPayout&&Number(draft.tipPayout.amount)>Number(tipWorkspace?.available??0)){setError("tipPayout",{type:"validate",message:"El monto supera las propinas pendientes."});return;}await save({...draft,counts:byDenomination?draft.counts:[]},operationKey);}finally{sending.current=false;}},()=>{sending.current=false;})().catch(()=>{sending.current=false;});}} loading={busy}>{busy?"Cerrando…":"Cerrar turno"}</Button></ModalFooter>
     </form>
   </Dialog></div>;
 }

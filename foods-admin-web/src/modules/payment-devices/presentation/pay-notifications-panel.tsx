@@ -2,6 +2,7 @@
 
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {refreshConfirmedPayment} from "../infrastructure/pay-cache";
 import {IconButton,ConfirmDialog,EmptyState,ErrorState,SearchField,Select,Pagination,Status,TableSkeleton} from "@/design-system";
 import {DataTable} from "@/design-system/data-table";
 import {useFeedback,useMoney,useSession} from "@/providers";
@@ -47,12 +48,11 @@ export function PayNotificationsPanel({dateTime}:Props){
   });
 
   const done=(message:string)=>{
-    void qc.invalidateQueries({queryKey:["pay-notifications"]});
     notify({tone:"success",title:"Pago detectado actualizado",message});
   };
   const dismiss=useMutation({
     mutationFn:(id:string)=>dismissPayNotification(id),
-    onSuccess:()=>{setDismissTarget(null);done("Quedó descartado con su traza.")},
+    onSuccess:payment=>{void refreshConfirmedPayment(qc,payment);setDismissTarget(null);done("Quedó descartado con su traza.")},
     onError:(error:Error)=>notify({tone:"danger",title:"No se pudo descartar",message:error.message}),
   });
 
@@ -97,7 +97,7 @@ export function PayNotificationsPanel({dateTime}:Props){
         })}
       </tbody>
     </DataTable>}
-    <PayNotificationDetail notification={detail} mode={detailMode} onClose={()=>setDetail(null)} onDone={()=>{setDetail(null);void notifications.refetch()}}/>
+    <PayNotificationDetail notification={detail} mode={detailMode} onClose={()=>setDetail(null)} onDone={()=>setDetail(null)}/>
     {!notifications.isLoading&&!notifications.isError&&<Pagination page={page} size={size} total={notifications.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/>}
     <ConfirmDialog open={Boolean(dismissTarget)} tone="danger" title="Descartar el pago detectado"
       description="El evento queda registrado con su traza, pero ya no aparecerá como pendiente de revisión."

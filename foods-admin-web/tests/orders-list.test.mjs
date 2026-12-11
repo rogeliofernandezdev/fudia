@@ -1,3 +1,4 @@
+import {confirmedQueryStub,orderCacheStub} from "./helpers/confirmed-query-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -16,6 +17,9 @@ function mount({response=data,pending=false,error=false,placeholder=false,canMan
  const state=[],queries=[],mutations=[],requests=[],invalidations=[];let index=0;
  const navigations=[];let search=new URLSearchParams(attention?"attention=true":"");
  const {OrdersManager}=compile("modules/operations/orders/presentation/orders-manager.tsx",name=>{
+
+  if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
+  if(name.endsWith("/order-cache"))return orderCacheStub;
   if(name==="react")return{useState:initial=>{const slot=index++;if(!(slot in state))state[slot]=initial;return[state[slot],value=>{state[slot]=typeof value==="function"?value(state[slot]):value}]}};
   if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
   if(name==="next/dynamic")return{default:()=>"ManualOrderDialog"};

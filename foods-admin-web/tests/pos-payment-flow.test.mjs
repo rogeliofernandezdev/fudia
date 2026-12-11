@@ -1,3 +1,4 @@
+import {confirmedQueryStub,orderCacheStub} from "./helpers/confirmed-query-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -25,6 +26,9 @@ function compile(file,resolve,extra=""){
 function mountPage({canManage=true,shift=true,busy=false,initialOrderId="order-1",listed=[],access,selected,userId="waiter"}={}){
  const queries=[],mutations=[],changes=[],sent=[],invalidations=[],notices=[];let stateIndex=0,dynamicIndex=0;
  const resolve=name=>{
+  if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
+  if(name.endsWith("/order-cache"))return orderCacheStub;
+
   if(name==="next/dynamic")return{default:()=>["RefundDialog","PaymentTicketDialog"][dynamicIndex++]};
   if(name==="./pos-dialogs")return{PaymentForm:"PaymentForm"};
   if(name==="next/link")return{default:"Link"};

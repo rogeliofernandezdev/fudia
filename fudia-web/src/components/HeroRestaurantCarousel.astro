@@ -1,0 +1,96 @@
+---
+const photos = [
+  { name: "ambiance", alt: "Salón de restaurante con mesas de madera y luz cálida" },
+  { name: "dining", alt: "Comensales consultando el menú desde su teléfono en la mesa" },
+  { name: "service", alt: "Mozo atendiendo el salón con una tablet" },
+  { name: "kitchen", alt: "Equipo de cocina preparando platos durante el servicio" },
+  { name: "terrace", alt: "Restaurante con terraza y comensales al atardecer" },
+];
+---
+
+<div class="hero-restaurant-carousel h-full w-full" role="group" aria-label="Escenas de restaurantes" data-restaurant-carousel>
+  <div class="hero-restaurant-photos">
+    {photos.map((photo, index) => (
+      <img
+        src={`/images/hero-restaurants/${photo.name}.webp`}
+        alt={photo.alt}
+        width="640"
+        height="640"
+        loading={index === 0 ? "eager" : "lazy"}
+        fetchpriority={index === 0 ? "high" : "low"}
+        decoding="async"
+        class:list={["hero-restaurant-photo", { "is-active": index === 0 }]}
+        aria-hidden={index !== 0 ? "true" : undefined}
+      />
+    ))}
+  </div>
+</div>
+
+<style>
+  .hero-restaurant-carousel { position: relative; }
+  .hero-restaurant-photos { position: relative; isolation: isolate; width: 100%; height: 100%; overflow: hidden; border-radius: var(--radius-pill); }
+  .hero-restaurant-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--duration-hero-photo) var(--easing-out); }
+  .hero-restaurant-photo.is-previous { opacity: 1; }
+  .hero-restaurant-photo.is-active { z-index: 1; opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-restaurant-photo { transition-duration: var(--duration-fast); }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-restaurant-carousel]").forEach((carousel) => {
+    const photos = Array.from(carousel.querySelectorAll<HTMLImageElement>("img"));
+    if (photos.length < 2) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const failed = new Set<number>();
+    let current = 0;
+    let visible = false;
+    let hovered = false;
+    let advancing = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const canRotate = () => !reducedMotion.matches && visible && !document.hidden && !hovered;
+
+    const sync = () => {
+      clearTimeout(timer);
+      if (canRotate() && !advancing && photos.length - failed.size > 1) {
+        timer = setTimeout(() => void advance(), 5000);
+      }
+    };
+
+    const advance = async () => {
+      advancing = true;
+      let next = (current + 1) % photos.length;
+      while (failed.has(next) && next !== current) next = (next + 1) % photos.length;
+      try {
+        const photo = photos[next];
+        photo.loading = "eager";
+        await photo.decode();
+        if (canRotate()) {
+          photos.forEach((image) => image.classList.remove("is-previous"));
+          const previous = photos[current];
+          previous.classList.add("is-previous");
+          photos[current].classList.remove("is-active");
+          photos[current].setAttribute("aria-hidden", "true");
+          photo.classList.add("is-active");
+          photo.removeAttribute("aria-hidden");
+          photo.addEventListener("transitionend", () => previous.classList.remove("is-previous"), { once: true });
+          current = next;
+        }
+      } catch {
+        failed.add(next);
+      } finally {
+        advancing = false;
+        sync();
+      }
+    };
+
+    carousel.addEventListener("pointerenter", () => { hovered = finePointer.matches; sync(); });
+    carousel.addEventListener("pointerleave", () => { hovered = false; sync(); });
+    document.addEventListener("visibilitychange", sync);
+    reducedMotion.addEventListener("change", sync);
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(carousel);
+    sync();
+  });
+</script>

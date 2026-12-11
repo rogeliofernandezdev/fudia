@@ -6,6 +6,8 @@ import {useSession,useFeedback} from "@/providers";
 import {canManageOrderService} from "../domain/order-actions";
 import {canAddConsumption,canCloseAccount,tableAccount,type TableAccount} from "../domain/service-flow";
 import {closeOrderAccount} from "../infrastructure/service-api";
+import {cacheConfirmedOrder} from "../infrastructure/order-cache";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {serviceStatusTone} from "./order-meta";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import "./order-service.css";
@@ -14,8 +16,8 @@ function useServiceMutation(){
  const qc=useQueryClient();const{notify}=useFeedback();const intents=useIntentKeys();
  return useMutation({mutationFn:({orderId}:{orderId:string})=>closeOrderAccount(orderId,intents.keyFor(`bill-close:${orderId}`)),onSuccess:(order,{orderId})=>{
   intents.settle(`bill-close:${orderId}`);
-  qc.setQueryData(["order",order.id],order);
-  for(const key of ["order","orders","salon-floor","pos-orders","pos-order","kitchen-tickets","dashboard","sales","staff-notices"])void qc.invalidateQueries({queryKey:[key]});
+  cacheConfirmedOrder(qc,order);
+  void refreshQueriesAfterWrite(qc,["order","orders","salon-floor","pos-orders","pos-order","kitchen-tickets","dashboard","sales","staff-notices"].map(key=>[key]),[["order",order.id]]);
  },onError:error=>notify({tone:"danger",title:"No se pudo actualizar",message:error.message})});
 }
 

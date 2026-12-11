@@ -51,8 +51,10 @@ test("avisos de pago: abren «Asociar pago a pedido» en el lugar con Caja permi
  assert.match(bell,/createPortal\(<PayNotificationOpener id=\{paymentId\}/);
  const opener=read("src/modules/payment-devices/presentation/pay-notification-opener.tsx");
  assert.match(opener,/mode="associate"/,"un pago detectado va directo a asociarlo");
- assert.match(opener,/payment\.isError\s*\?<ErrorState/,"error explícito al leer el pago");
- assert.match(opener,/role="status" aria-label="Cargando el pago"/,"skeleton mientras carga");
+ assert.match(opener,/notificationId=\{id\}/,"todos los accesos comparten el detalle por id");
+ const paymentDetail=read("src/modules/payment-devices/presentation/pay-notification-detail.tsx");
+ assert.match(paymentDetail,/payment\.isError\s*\?<ErrorState/,"error explícito al leer el pago");
+ assert.match(paymentDetail,/role="status" aria-label="Cargando el pago"/,"skeleton mientras carga");
  assert.match(read("src/modules/payment-devices/infrastructure/pay-devices-api.ts"),/apiFetch<PayNotification>\(`pay-notifications\/\$\{encodeURIComponent\(id\)\}`\)/);
  const openapi=readFileSync(new URL("../../foods-backend/api/openapi.yaml",import.meta.url),"utf8");
  assert.match(openapi,/^ {2}\/v1\/admin\/pay-notifications\/\{id\}:\r?\n {4}parameters:[^\n]*\n {4}get:/m,"GET del pago en el contrato");

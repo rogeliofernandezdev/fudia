@@ -3,6 +3,8 @@ import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import "./cash.css";
 import {useState,type ReactNode} from "react";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
+import {cacheConfirmedCashShift} from "../infrastructure/cash-cache";
 import {useRouter} from "next/navigation";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconButton,IconTile,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Skeleton,Status,SummaryTiles,TableSkeleton,type SummaryTile,Tabs,TabsBar,ModalHeader,type TabItem} from "@/design-system";
@@ -61,6 +63,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   const[operationTarget,setOperationTarget]=useState<CashShift|null>(null);
   const[detailId,setDetailId]=useState<string|null>(null);
   const[reportId,setReportId]=useState<string|null>(null);
+  const activeShiftId=detailId??closeTarget?.id??teamTarget?.id??operationTarget?.id;
 
   const registers=useQuery({
     queryKey:["cash-registers",organization?.id,location?.id,user?.id],
@@ -71,30 +74,32 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
     queryKey:["cash-shifts",organization?.id,location?.id,user?.id,q,status,page,size],
     queryFn:()=>listCashShifts({q,status,page,pageSize:size}),
     enabled:tab==="history",
+    meta:{live:["cash","payments"],poll:query=>(query.state.data as {items?:CashShift[]}|undefined)?.items?.some(shift=>shift.status==="open")?30000:false},
   });
   const detail=useQuery({
-    queryKey:["cash-shift",organization?.id,location?.id,user?.id,detailId],
-    queryFn:()=>getCashShift(detailId!),
-    enabled:Boolean(detailId),
+    queryKey:["cash-shift",organization?.id,location?.id,user?.id,activeShiftId],
+    queryFn:()=>getCashShift(activeShiftId!),
+    enabled:Boolean(activeShiftId),
+    staleTime:0,
+    meta:{live:["cash","payments"],poll:query=>(query.state.data as CashShift|undefined)?.status==="closed"?false:30000},
   });
   const teamUsers=useQuery({
     queryKey:["cash-shift-users",teamTarget?.id],
     queryFn:()=>listCashShiftUsers(teamTarget!.id),
     enabled:Boolean(teamTarget),
+    meta:{live:["cash","access"],poll:30000},
   });
   const userOptions=useQuery({
     queryKey:["cash-user-options",organization?.id,location?.id,user?.id],
     queryFn:listCashUserOptions,
+    meta:{live:["cash","access"],poll:30000},
     enabled:Boolean(teamTarget),
   });
 
-  function refreshCash(){
-    void qc.invalidateQueries({queryKey:["cash-registers"]});
-    void qc.invalidateQueries({queryKey:["cash-shifts"]});
-    void qc.invalidateQueries({queryKey:["cash-shift"]});
-    void qc.invalidateQueries({queryKey:["cash-report"]});
-    void qc.invalidateQueries({queryKey:["cash-shift-current"]});
-    void qc.invalidateQueries({queryKey:["dashboard"]});
+  function refreshCash(confirmed?:CashShift){
+    const scope=[organization?.id,location?.id,user?.id];
+    if(confirmed)cacheConfirmedCashShift(qc,scope,confirmed);
+    void refreshQueriesAfterWrite(qc,["cash-registers","cash-shifts","cash-shift","cash-report","cash-shift-current","cash-shift-users","cash-user-options","pos-cash-access","cash-tips","dashboard"].map(key=>[key]),confirmed?[["cash-shift",...scope,confirmed.id]]:[]);
   }
 
   function openNewRegister(){
@@ -138,7 +143,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
     mutationFn:({cashRegisterId,draft,key}:{cashRegisterId:string;draft:Parameters<typeof openCashShift>[1];key:string})=>openCashShift(cashRegisterId,draft,key),
     onSuccess:shift=>{
       setShiftTarget(null);
-      refreshCash();
+      refreshCash(shift);
       notify({tone:"success",title:"Turno iniciado",message:`${shift.cashRegisterName} quedó operativa con un turno nuevo.`});
     },
     onError:error=>notify({tone:"danger",title:"No se pudo iniciar el turno",message:error.message}),
@@ -162,8 +167,6 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   const assignUser=useMutation({
     mutationFn:({shiftId,userId}:{shiftId:string;userId:string})=>assignCashShiftUser(shiftId,userId),
     onSuccess:()=>{
-      void qc.invalidateQueries({queryKey:["cash-shift-users"]});
-      void qc.invalidateQueries({queryKey:["cash-user-options"]});
       refreshCash();
       notify({tone:"success",title:"Usuario asignado",message:"Ya puede operar este turno desde Caja y POS."});
     },
@@ -173,8 +176,6 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   const unassignUser=useMutation({
     mutationFn:({shiftId,userId}:{shiftId:string;userId:string})=>unassignCashShiftUser(shiftId,userId),
     onSuccess:()=>{
-      void qc.invalidateQueries({queryKey:["cash-shift-users"]});
-      void qc.invalidateQueries({queryKey:["cash-user-options"]});
       refreshCash();
       notify({tone:"success",title:"Usuario retirado",message:"Ya no puede operar este turno."});
     },
@@ -197,7 +198,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
     mutationFn:({shiftId,draft,key}:{shiftId:string;draft:Parameters<typeof closeCashShift>[1];key:string})=>closeCashShift(shiftId,draft,key),
     onSuccess:shift=>{
       setCloseTarget(null);
-      refreshCash();
+      refreshCash(shift);
       notify({
         tone:"success",
         title:"Turno cerrado",
@@ -210,6 +211,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
 
   const registerItems=registers.data?.items??[];
   const historyItems=history.data?.items??[];
+  const currentShift=(shift:CashShift)=>detail.data?.id===shift.id?detail.data:shift;
 
   /** Fecha y hora del local; `part` devuelve solo la fecha o solo la hora para tablas de dos líneas. */
   function dateTime(value:string,part?:"date"|"time"){
@@ -329,23 +331,24 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
     {registerDialog&&canManageRegisters&&<CashRegisterDialog initial={registerEditTarget} busy={saveRegister.isPending} close={()=>{setRegisterDialog(false);setRegisterEditTarget(null)}} save={draft=>{if(canManageRegisters)saveRegister.mutate({target:registerEditTarget,draft})}}/>}
     {shiftTarget&&<OpenCashShiftDialog cashRegister={shiftTarget} busy={startShift.isPending} close={()=>setShiftTarget(null)} save={(draft,key)=>startShift.mutate({cashRegisterId:shiftTarget.id,draft,key})}/>}
     {movementTarget&&<CashMovementDialog type={movementTarget.type} asExpense={cashExpenses} busy={movement.isPending} close={()=>setMovementTarget(null)} save={(draft,key)=>movement.mutate({shiftId:movementTarget.shift.id,draft,key})}/>}
-    {closeTarget&&canCloseCashShift(closeTarget,user?.id,canManage)&&<CashClosingDialog shift={closeTarget} busy={closeShiftMutation.isPending} currency={settings.currency} formatMoney={money} close={()=>setCloseTarget(null)} save={async(draft,key)=>{if(!canCloseCashShift(closeTarget,user?.id,canManage))return;try{await closeShiftMutation.mutateAsync({shiftId:closeTarget.id,draft,key});}catch{/* onError reports the API response. */}}}/>}
+    {closeTarget&&canCloseCashShift(closeTarget,user?.id,canManage)&&<CashClosingDialog referenceError={detail.error?.message} retryReference={()=>void detail.refetch()} shift={currentShift(closeTarget)} busy={closeShiftMutation.isPending} currency={settings.currency} formatMoney={money} close={()=>setCloseTarget(null)} save={async(draft,key)=>{if(!canCloseCashShift(currentShift(closeTarget),user?.id,canManage))return;try{await closeShiftMutation.mutateAsync({shiftId:closeTarget.id,draft,key});}catch{/* onError reports the API response. */}}}/>}
     {reportId&&<CashReportDialog shiftId={reportId} close={()=>setReportId(null)}/>}
     {teamTarget&&<CashTeamDialog
-      shift={teamTarget}
+      shift={currentShift(teamTarget)}
       users={teamUsers.data?.items??[]}
       options={userOptions.data?.items??[]}
       loading={teamUsers.isLoading||userOptions.isLoading}
-      error={teamUsers.error?.message||userOptions.error?.message}
-      retrying={teamUsers.isFetching||userOptions.isFetching}
-      retry={()=>{void teamUsers.refetch();void userOptions.refetch()}}
+      error={detail.error?.message||teamUsers.error?.message||userOptions.error?.message}
+      retrying={detail.isFetching||teamUsers.isFetching||userOptions.isFetching}
+      retry={()=>{void detail.refetch();void teamUsers.refetch();void userOptions.refetch()}}
       busyUserId={assignUser.isPending?assignUser.variables?.userId??null:unassignUser.isPending?unassignUser.variables?.userId??null:null}
       close={()=>setTeamTarget(null)}
       assign={userId=>assignUser.mutate({shiftId:teamTarget.id,userId})}
       unassign={userId=>unassignUser.mutate({shiftId:teamTarget.id,userId})}
     />}
     {operationTarget&&<CashOperationDialog
-      shift={operationTarget}
+      referenceError={detail.error?.message} retryReference={()=>void detail.refetch()}
+      shift={currentShift(operationTarget)}
       registers={registerItems}
       busy={cashOperation.isPending}
       close={()=>setOperationTarget(null)}

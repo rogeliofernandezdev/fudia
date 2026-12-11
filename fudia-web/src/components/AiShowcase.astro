@@ -1,0 +1,138 @@
+---
+import { aiCapabilities } from "../data/modules";
+import Icon from "./ui/Icon.astro";
+
+const aiAgents = [
+  {
+    name: "Agente de Carta",
+    detail: "Lee platos, fotos, combos y disponibilidad real",
+    icon: "tools-kitchen-2",
+    tone: "background: var(--tile-orange); color: var(--primary-600);",
+  },
+  {
+    name: "Agente de Pedido",
+    detail: "Arma el carrito, valida precios y confirma rondas",
+    icon: "brain",
+    tone: "background: var(--tile-violet); color: var(--digital-700);",
+  },
+  {
+    name: "Agente de Servicio",
+    detail: "Gestiona reservas, cuenta y traspaso a tu equipo",
+    icon: "shield-check",
+    tone: "background: var(--tile-green); color: var(--brand-700);",
+  },
+];
+---
+
+<section id="ia" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-6 sm:py-8">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-9">
+      <!-- Left: Brand thesis on applied AI (compact, fits cleanly in one laptop viewport) -->
+      <div class="lg:col-span-5" data-lift>
+        <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink leading-[1.08] sm:text-3xl lg:text-[2.15rem]">
+          Inteligencia Artificial que opera tu hora punta
+        </h2>
+
+        <p class="mt-2.5 max-w-[46ch] text-sm leading-relaxed text-ink-muted sm:text-[0.95rem]">
+          La <strong class="font-bold text-primary-600">IA</strong> en <strong class="font-semibold text-ink">FudIA</strong> se conecta a tu carta, precios y mesas reales por WhatsApp y QR.
+        </p>
+
+        <ol class="mt-4 divide-y divide-border border-y border-border">
+          {
+            aiCapabilities.map((item) => (
+              <li class="flex items-start gap-3 py-3">
+                <span
+                  class="mt-0.5 inline-grid h-8 w-8 shrink-0 place-items-center rounded-tile text-digital-700 dark:text-purple-300"
+                  style="background: var(--tile-violet);"
+                >
+                  <Icon name={item.icon} size={17} />
+                </span>
+                <div class="min-w-0">
+                  <h3 class="font-display text-sm font-bold text-ink sm:text-[0.95rem]">{item.title}</h3>
+                  <p class="mt-0.5 text-xs leading-relaxed text-ink-muted sm:text-[0.8125rem]">{item.description}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+
+        <div class="mt-4 flex flex-wrap items-center gap-2.5">
+          <a href="#contacto" class="btn-primary text-sm">
+            <span>Solicitar demo</span>
+            <Icon name="arrow-right" size={16} />
+          </a>
+          <a href="#sistema" data-open-screen="concierge" class="btn-secondary text-sm">
+            <span>Ver captura completa</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Clean, proportional brand showcase aligned with left column -->
+      <div class="lg:col-span-7" data-lift style="transition-delay: 55ms;">
+        <div
+          class="rounded-sheet border border-border p-4 sm:p-5"
+          style="background-color: var(--site-surface-warm);"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div class="flex items-center gap-2">
+              <span class="live-dot inline-block h-2 w-2 rounded-full bg-brand-600"></span>
+              <span class="font-display text-sm font-bold text-ink">
+                fud<span class="text-primary-600">IA</span> Concierge
+              </span>
+              <span class="text-xs text-ink-soft">· QR en mesa y mostrador</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
+              <span class="rounded-chip border border-border bg-surface px-2 py-0.5">WhatsApp</span>
+              <span class="rounded-chip border border-border bg-surface px-2 py-0.5">Chat web</span>
+            </div>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 items-center gap-5 sm:grid-cols-12">
+            <!-- Sleek proportional single phone preview (full height fits cleanly in viewport) -->
+            <div class="mx-auto w-full max-w-[196px] sm:col-span-5">
+              <figure class="phone-bezel">
+                <img
+                  src="/screenshots/concierge-pedido.png"
+                  alt="FudIA Concierge con IA mostrando la carta real, el resumen Tu pedido con foto del plato y Confirmar pedido"
+                  width="360"
+                  height="720"
+                  loading="lazy"
+                  class="block h-auto w-full"
+                />
+              </figure>
+            </div>
+
+            <!-- Right column inside stage: Clean multi-agent architecture breakdown -->
+            <div class="flex flex-col gap-2.5 sm:col-span-7">
+              <p class="font-display text-[11px] font-bold tracking-wide text-ink-soft uppercase">
+                Cómo trabaja la IA en cada mensaje
+              </p>
+
+              {
+                aiAgents.map((agent) => (
+                  <div class="fudia-card flex items-start gap-3 p-3">
+                    <span
+                      class="inline-grid h-8 w-8 shrink-0 place-items-center rounded-tile"
+                      style={agent.tone}
+                    >
+                      <Icon name={agent.icon} size={17} />
+                    </span>
+                    <div class="min-w-0">
+                      <p class="font-display text-sm font-bold text-ink">{agent.name}</p>
+                      <p class="mt-0.5 text-xs leading-snug text-ink-muted">{agent.detail}</p>
+                    </div>
+                  </div>
+                ))
+              }
+
+              <div class="mt-0.5 flex items-center gap-2 rounded-tile border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800 dark:border-brand-600/30 dark:bg-brand-600/12 dark:text-brand-400">
+                <Icon name="shield-lock" size={15} />
+                <span>Precios, stock y totales validados en servidor</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
