@@ -114,7 +114,40 @@ payloads de conversaciones ni URLs con capacidades.
 
 ## Evidencia de activación
 
-La implementación y las pruebas locales no significan que GCP esté activado.
-Registrar aquí las revisiones, el estado real de colas/jobs y las pruebas del
-navegador después del corte. El gate de WhatsApp/Meta permanece separado:
-las pruebas sintéticas de esta migración no envían mensajes a clientes.
+Activado el 2026-12-10, America/Lima. Código `72ba8e14`,
+[release foods-gcp 251 aprobado](https://github.com/rogeliofernandezdev/fudia/actions/runs/48709188038).
+El job SQL terminó correctamente y una lectura posterior de PostgreSQL real
+confirmó las migraciones `000183`, `000184` y `000185`.
+
+| Servicio | Revisión promovida |
+| --- | --- |
+| Backend | `fudia-api-dev-00276-boy` |
+| Concierge HTTP | `fudia-concierge-dev-00079-gov` |
+| Procesador Tasks | `fudia-concierge-tasks-dev-00001-biq` |
+| Frontend | `fudia-web-dev-00393-ziw` |
+| Imágenes | `fudia-processor-dev-00031-nez` |
+
+Ambas colas quedaron `RUNNING`; el pool anterior está Ready con
+`manualInstanceCount=0`, y Tasks tiene mínimo cero y máximo dos instancias.
+Los tres jobs Scheduler están `ENABLED` y registraron entrega HTTP `204`
+con OIDC real. El endpoint interno del API devolvió `401` sin autenticación.
+TTL de `queries` y `liveAccess` activo, payload sin índices y protección de
+borrado Firestore habilitada. Las diez variables nuevas de eventos quedaron
+guardadas en GitHub Environment `gcp-dev`, sin extraer sus otras variables.
+
+Prueba final con Chromium a 390 px contra los servicios desplegados:
+
+- Sesión pública creada por el flujo legítimo del chat de desarrollo.
+- DTO completo leído desde Firestore con la identidad Firebase de ese visitante.
+- Tres pestañas, un cliente activo, actualización de mensaje y respuesta por
+  Cloud Tasks, **cero lecturas API** de estado/carta/seguimiento por el cambio.
+- Cierre de la principal, relevo y segunda actualización en las restantes,
+  también sin releer la API.
+- Otro visitante legítimo recibió `403` al leer el documento del primero.
+- Sin errores JavaScript. Sin pedidos, reservas, pagos ni WhatsApp externo.
+
+Se ensayó pausa/reanudación de ambas colas sin purgar tareas ni reactivar el
+worker antiguo. No se ejecutó una reversión completa del release activo.
+Los dos contenedores de datos sintéticos locales fueron retirados. El gate de
+WhatsApp/Meta permanece separado: esta prueba certifica el transporte de eventos
+desplegado y no una entrega externa a clientes.
