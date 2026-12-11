@@ -5,6 +5,7 @@ import "../../styles/salon-comanda.css";
 import "../../styles/salon.css";
 import {useState,useCallback,useEffect} from "react";
 import {formatTableOccupation} from "../domain/occupation-time";
+import {tableStatusMeta} from "../domain/table-status";
 import {reservationArrival,reservationPreNotice} from "@/shared/reservation-arrival";
 import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {ReservationPreNotice} from "./reservation-pre-notice";
@@ -252,6 +253,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             const upcoming=t.upcomingReservation;
             const reserved=Boolean(reservation&&reservation.status!=="seated");
             const meta=o?statusMeta[o.status]??{label:o.status,tone:"gray" as const}:null;
+            const tableMeta=tableStatusMeta[reservation?(reserved?"reserved":"seated"):"free"];
             const elapsed=o?formatTableOccupation(t.occupiedSince,clock):null;
             const tableState=o||reservation?"occupied":"free";
             // A la espera del cliente: sin pedido y reserva aún no sentada.
@@ -279,7 +281,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
                 <header className="salon-table-head">
                   {/* Con reserva, quien reservó va bajo el plato (esperando o ya sentado); ya sentada, la cabecera muestra la zona como las demás mesas. */}
                   <span className="salon-table-who">{awaiting&&reservation?`Reserva ${reservationTime(reservation.startsAt)}`:reservation?(t.zone||seats):o?(o.customerName||t.zone||seats):t.zone}</span>
-                  {o&&meta?<Status tone={meta.tone} emphasis>{meta.label}</Status>:reservation?<Status tone={reserved?"blue":"sky"} emphasis>{reserved?"Reservada":"En mesa"}</Status>:<Status tone="green" emphasis>Libre</Status>}
+                  {o&&meta?<Status tone={meta.tone} emphasis>{meta.label}</Status>:<Status tone={tableMeta.tone} emphasis>{tableMeta.label}</Status>}
                 </header>
 
                 <div className={`salon-table-stage${elapsed?.known?" has-time":""}`}>

@@ -14,7 +14,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),"../.."),require=crea
 let feedbackSlot=0;
 const noop=()=>{},disabled=()=>{throw new Error("Operations disabled in visual specimen")};
 const money=value=>`S/ ${Number(value).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
-const tables=Array.from({length:8},(_,i)=>({id:String(i),name:String(i+1).padStart(2,"0"),zone:i<4?"Salón":"Terraza",seats:4,occupiedSince:new Date(Date.now()-35*60000).toISOString(),order:i%3?null:{id:`order-${i}`,code:`PED-DEMO${i}`,channel:i===3?"whatsapp":"salon",status:i===0?"listo":"preparando",total:"52",customerName:i===0?"Familia Torres":"",waiterName:"Ana García"}}));
+const tables=Array.from({length:8},(_,i)=>({id:String(i),name:String(i+1).padStart(2,"0"),zone:i<4?"Salón":"Terraza",seats:4,occupiedSince:new Date(Date.now()-35*60000).toISOString(),order:i%3?null:{id:`order-${i}`,code:`PED-DEMO${i}`,channel:i===3?"whatsapp":"salon",status:i===0?"listo":i===6?"entregado":"preparando",total:"52",customerName:i===0?"Familia Torres":"",waiterName:"Ana García"}}));
 tables[1].reservation={id:"reservation-1",customerName:"Rosa María Quispe Fernández",status:"confirmed",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+90*60000).toISOString()};
 tables[2].reservation={id:"reservation-2",customerName:"Luis Torres",status:"seated",startsAt:new Date().toISOString(),endsAt:new Date(Date.now()+90*60000).toISOString()};
 function load(path){

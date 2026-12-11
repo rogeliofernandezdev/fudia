@@ -16,6 +16,8 @@ function loadShared(path){
 }
 const regional=loadShared("i18n/regional-format");
 const arrival=loadShared("reservation-arrival");
+const tableStatus={};
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/modules/operations/salon/domain/table-status.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:tableStatus});
 function render(tables){
  const exports={},changes=[];
  vm.runInNewContext(code,{exports,Date,Intl,require:name=>{
@@ -31,6 +33,7 @@ function render(tables){
   if(name.endsWith("/use-floor-schedule"))return{useFloorSchedule:()=>{}};
   if(name.endsWith("/use-reservation-clock"))return{useReservationClock:()=>Date.now()};
   if(name.endsWith("/occupation-time"))return{formatTableOccupation:()=>null};
+  if(name.endsWith("/table-status"))return tableStatus;
   if(name.endsWith("/regional-format"))return{formatRegionalDateTime:(value,context,options)=>regional.formatRegionalDateTime(value,context,{...options,hourCycle:"h23"})};
   if(name==="@/shared/reservation-arrival")return arrival;
   if(name==="@/shared/time/server-clock")return loadShared("time/server-clock");

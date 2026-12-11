@@ -827,7 +827,8 @@ build. Revisar escritorio y 390 px; `?long` prueba nombres/importes largos y
 
 `node tests/helpers/salon-feedback-preview.mjs` sirve los componentes reales en
 `localhost:5199/salon`, `/success`, `/confirm` y `/danger`, con datos ilustrativos
-y sin operaciones. Revisar Mesas en 390 y 1280 px: «Libre» con `Status.green`,
+y sin operaciones. Revisar Mesas en 390 y 1280 px: «Libre» con `Status.gray`
+(aprobado 2026-12-11), distinto de «Entregado» con `Status.green`,
 contenedores originales, dos/cuatro columnas sin desborde. Los símbolos de
 éxito y confirmación positiva deben computar `rgb(3, 192, 86)` y check blanco;
 confirmación destructiva conserva el rojo, Cancelar neutro y botones móviles de 44 px.

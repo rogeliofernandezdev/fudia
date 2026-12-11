@@ -76,7 +76,9 @@ test("la pantalla conserva el centrado, el polling parcial y estados semánticos
  assert.match(page,/setInterval\(\(\)=>setClock\(Date\.now\(\)\),30000\)/);
  assert.match(page,/floor\.isError&&!floor\.data/);
  assert.match(page,/<Status tone=\{meta\.tone\} emphasis>\{meta\.label\}<\/Status>/,"estado operativo destacado y suave (2026-11-25): el plato es el único color pleno");
- assert.match(page,/<Status tone="green" emphasis>Libre<\/Status>/,"Libre usa el estado positivo compartido aprobado");
+ assert.match(page,/<Status tone=\{tableMeta\.tone\} emphasis>\{tableMeta\.label\}<\/Status>/,"ocupación usa el mapeo central de Salón");
+ const tableStatus=readFileSync(new URL("../src/modules/operations/salon/domain/table-status.ts",import.meta.url),"utf8");
+ assert.match(tableStatus,/free:\{label:"Libre",tone:"gray"\}/,"Libre usa gris neutro, distinto de Entregado verde (aprobado 2026-12-11)");
  assert.doesNotMatch(page,/<Status tone="red">Ocupada<\/Status>/);
  assert.doesNotMatch(page,/className="salon-table-order-status"/);
  assert.match(page,/elapsed\?\.known&&<small className=\{`salon-table-elapsed/,"sin hora de apertura no se muestra «—»");
@@ -134,7 +136,7 @@ test("paleta de salón Dinely/Zillo: plato naranja, casetón gris y color semán
  const page=readFileSync(new URL("../src/modules/operations/salon/presentation/salon-manager.tsx",import.meta.url),"utf8");
  assert.match(page,/<dl className="salon-overview-stats" aria-label="Resumen del salón">/);
  assert.match(page,/<dd><IconTile name="grid" tone="navy" appearance="vivid"\/>/,"Mesas: navy sobre la cifra");
- assert.match(page,/<dd><IconTile name="check" tone="brand" appearance="vivid"\/>/,"Libres: verde de Libre");
+ assert.match(page,/<dd><IconTile name="check" tone="brand" appearance="vivid"\/>/,"Libres: indicador positivo del resumen, independiente del estado gris");
  assert.match(page,/<dd><IconTile name="utensils" tone="primary" appearance="vivid"\/>/,"Ocupadas: azul del plato");
  assert.match(page,/<dd><IconTile name="wallet" tone="sky" appearance="vivid"\/>/,"Consumo abierto: celeste de cuenta");
  assert.match(page,/<b key=\{freeCount\}>\{freeCount\}<\/b>/,"la cifra lleva key para remontar al cambiar");

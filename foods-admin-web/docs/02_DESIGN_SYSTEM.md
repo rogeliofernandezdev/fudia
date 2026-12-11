@@ -786,6 +786,8 @@ Estándar aprobado y obligatorio para todas las pantallas, listados y modales qu
 presenten estos estados. La semántica de Pedidos y Salón se centraliza en
 `orderStatus` de `order-meta.ts`; Cocina/Barra usa `serviceStatusTone` y la cuenta
 usa `accountTone` de `order-service-controls.tsx`, sin reinterpretar etiquetas del API.
+Los estados de ocupación de Salón se centralizan en `salon/domain/table-status.ts`:
+«Libre» usa `gray` (aprobado el 2026-12-11), para distinguirlo de «Entregado» `green`.
 
 Reglas de aplicación:
 
@@ -860,7 +862,7 @@ Matriz semántica completa:
 | Preparación | Pendiente | `blue` — índigo | Aún sin preparar; coincide con el carril «Por preparar» y se distingue del ámbar de Preparando |
 | Sin preparación | Por entregar (`listo`) | `purple` — morado | Disponible para servir; misma etiqueta y color que Cocina y Barra |
 | Cuenta | Cuenta abierta | `sky` — celeste tenue | Sigue admitiendo consumo; distinto de Confirmado |
-| Mesa (Salón) | Libre | `green` — menta y acento verde vivo | Mesa sin pedido; etiqueta explícita Libre, aprobada en la paleta positiva global |
+| Mesa (Salón) | Libre | `gray` — gris neutro | Mesa sin atención activa; etiqueta explícita Libre, distinta de Entregado verde (aprobado 2026-12-11) |
 | Cuenta | Por cobrar | `orange` — ámbar | Espera el pago |
 | Cuenta | Pagada | `green` — verde | Pago completo |
 | Cuenta | Finalizada | `gray` — gris neutro | Atención terminada; visualmente distinta del verde de Pagada |
@@ -1419,7 +1421,7 @@ La tarjeta usa `radius-card` y lleva el acento «Cobalto» aprobado en vivo
 flotantes ni doble borde.
 
 Sin rojo, sin verde fuera del `Status`, sin bandas superiores ni pseudo-elementos
-decorativos. «Libre» usa el tono positivo compartido `green`; los estados de
+decorativos. «Libre» usa el tono neutro compartido `gray` (aprobado 2026-12-11); los estados de
 pedido conservan sus mapeos. «Cobrado por» queda en el detalle de la mesa. El skeleton reproduce
 cabecera, plato y pie.
 
@@ -1430,8 +1432,8 @@ ritmo de una app, no una banda apretada. Cada tarjeta pone su `IconTile` `vivid`
 de 32 px junto a la cifra de 22 px / 800 con cifras tabulares —misma fila,
 centrados— y el rótulo de 12 px / 600 debajo, alineado al eje izquierdo («Libres» en
 `navigation-900`, el tono de «Abrir mesa»; «Ocupadas» en `primary-700`, el del
-plato). Los tiles llevan la paleta compartida: `navy` para Mesas, `brand` (verde de
-«Libre») para Libres, `primary` para Ocupadas y `sky` para Consumo abierto (cuenta
+plato). Los tiles llevan la paleta compartida: `navy` para Mesas, `brand` (indicador
+positivo de disponibilidad, independiente del estado gris «Libre») para Libres, `primary` para Ocupadas y `sky` para Consumo abierto (cuenta
 abierta). La cifra nunca se parte y remonta suave al refrescarse (polling de 10 s);
 es el único movimiento del salón y se apaga con `prefers-reduced-motion`.
 En móvil (≤600 px) el tablero pasa a 2×2 con hueco de `space-2`; las tarjetas
