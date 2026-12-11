@@ -4821,7 +4821,10 @@ mantiene fechas de al menos 44 px con cantidades y agenda del día seleccionado.
 Cada reserva abre `ReservationDetailDialog` y conserva sus acciones autorizadas.
 Cliente, intervalo horario, personas y mesa identifican el registro; `Status`
 reutiliza `reservationStatus`, sin colores nuevos ni códigos internos. `Tag`
-gris muestra cantidades. Cabecera `primary-50`, período en 20 px/700, encabezados
+gris muestra cantidades. Cabecera naranja sólida `primary-600`, período y controles
+blancos (`surface`), contornos y fondos translúcidos; pestaña activa con subrayado
+blanco (aprobado 2026-12-11). Sin la instrucción inferior para seleccionar espacios.
+Período en 20 px/700, encabezados
 `cloud-100`, fechas oscuras en 16 px/700, filetes `line-strong` y hora en tinte
 naranja con icono de reloj. Los estados conservan su única píldora suave.
 En Día y Semana, los espacios seleccionables son blancos (`surface`), sin texto,
