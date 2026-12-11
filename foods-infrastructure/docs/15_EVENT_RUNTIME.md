@@ -159,6 +159,21 @@ simultánea de restaurantes. La prueba real posterior aprobó dos visitantes
 independientes por dos restaurantes (cuatro chats simultáneos), cuatro
 identidades Firebase, respuestas aisladas, lecturas cruzadas rechazadas con
 `403`, cero relecturas API por cambio y cero errores JavaScript.
-La campana y los toasts administrativos aún necesitan una comprobación de
-extremo a extremo con sesión administrativa legítima; las pruebas de chat no
-certifican esa interfaz.
+
+Campana y toast verificados en GCP el 2026-12-11 (America/Lima), con la sesión
+administrativa iniciada por el usuario en La Rosa Chorrillana, sede central:
+
+- Dos llamados sintéticos de asistencia desde el chat público de Mesa 14.
+- Cada aviso apareció en el toast superior derecho y en la campana; el contador
+  pasó de tres avisos sin leer a cuatro, sin recargar la pantalla.
+- Abrir el aviso navegó a Salón y lo marcó leído. Al finalizar quedaron leídos
+  únicamente los dos avisos propios; los tres avisos anteriores se conservaron
+  sin leer. El contador final se confirmó nuevamente en Dashboard.
+- En la segunda llegada se observó Network de Chrome con el filtro `notices`:
+  **0 solicitudes del feed**, mientras el aviso y el contador se actualizaban.
+  Los DTO llegaron por Firestore, sin una relectura API por el evento.
+- Sin errores JavaScript registrados. Se cerraron DevTools y se restauró la
+  pantalla inicial; sin pedidos, reservas, pagos ni WhatsApp externo.
+
+Esta comprobación observó campana, toast, navegación y lectura. No certifica la
+reproducción audible del sonido ni todos los tipos de aviso.
