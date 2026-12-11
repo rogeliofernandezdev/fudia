@@ -75,6 +75,24 @@ pasó de 6403/296 tokens de entrada/salida a 3096/87 (dos generaciones a una).
 Es una muestra del especialista, no una proyección del ahorro de toda la factura;
 recomendaciones, historial y pedidos tienen otro consumo y variabilidad.
 
+Activación en GCP: commit `8ae863bb`,
+[foods-gcp aprobado](https://github.com/rogeliofernandezdev/fudia/actions/runs/48740998654),
+revisiones `fudia-concierge-dev-00081-fuv` y
+`fudia-concierge-tasks-dev-00003-pay`, ambas al 100 %. CI aprobó ruff, mypy,
+pytest, integración Redis, build Python y contenedor; preflight y release reales
+completados. El router Lite/minimal aprobó los 52 casos live de alcance,
+inyección e intención. La recomendación por característica conservó la
+incertidumbre explícita cuando la carta no acredita «sin picante».
+
+Una consulta de carta en el chat web real a 390 px devolvió la carta completa
+por Firestore, cero GET de state/menu/tracking durante la actualización, cero
+errores JavaScript y sin desborde. Los registros de Tasks confirmaron
+`direct=true`, una tool y el detalle de tokens de router/especialista, sin
+tokens cacheados en esas muestras. El worker continuo permaneció en cero y
+ambas colas RUNNING. No se crearon pedidos ni se modificó el stock real: los
+casos de agotamiento concurrente y rechazo de confirmación se cubrieron con
+dobles de backend en las pruebas, conservando la validación autoritativa existente.
+
 ## Integración Vertex
 
 - SDK `google-genai==2.27.0` (se mantiene `<3.0`, antes del cambio de
