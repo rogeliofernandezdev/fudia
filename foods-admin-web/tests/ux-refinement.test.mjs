@@ -43,7 +43,7 @@ test("Cocina actualiza los paneles sin modal exitoso y conserva el error",()=>{
   const source=read("src/modules/operations/kitchen/presentation/kitchen-board.tsx");
   const success=source.slice(source.indexOf("onSuccess:"),source.indexOf("onError:"));
   assert.equal(success.includes("notify("),false);
-  assert.ok(success.includes("invalidateQueries"));
+  assert.match(success,/refreshQueriesAfterWrite\(qc,\[\["kitchen-tickets"\],\.\.\.relatedQueries\(variables\.ticket\.orderId\)\]\)/,"la confirmación refresca comandas y vistas relacionadas mediante el helper compartido");
   assert.match(source,/onError:error=>notify\(\{tone:"danger"/);
 });
 test("la acción primaria tiene una sola definición en degradado naranja y comparte geometría",()=>{
