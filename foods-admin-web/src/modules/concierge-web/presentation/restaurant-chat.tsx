@@ -1,4 +1,5 @@
 "use client";
+import {usesFirestore} from "@/shared/live/live-state";
 
 import Image from "next/image";
 import {useEffect,useRef,useState} from "react";
@@ -91,9 +92,9 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const connected=useChatEvents(qr,session.isSuccess&&!chatFailed);
   // Con el canal en vivo cada cambio llega como aviso y la consulta queda de respaldo.
   // Sin canal: rápido mientras el local responde, normal durante el minuto siguiente a la última actividad y espaciado cuando el chat está quieto.
-  const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:query=>connected?(query.state.data?.pending?CHAT_LIVE_POLL.pending:CHAT_LIVE_POLL.idle):query.state.data?.pending?1200:Date.now()-activeAt.current<60_000?4000:12_000});
+  const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:usesFirestore()?false:query=>connected?(query.state.data?.pending?CHAT_LIVE_POLL.pending:CHAT_LIVE_POLL.idle):query.state.data?.pending?1200:Date.now()-activeAt.current<60_000?4000:12_000});
   const menuLive=useQueryEvents("web-chat-menu",qr,chatMenuEventsUrl(qr),session.isSuccess&&Boolean(client.getQueryState(["web-chat-menu",qr])?.dataUpdatedAt));
-  const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess&&showMenu,retry:false,staleTime:30_000,meta:{liveThrottle:5000},refetchOnWindowFocus:false,refetchInterval:showMenu?(menuLive?60_000:30_000):false});
+  const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess&&showMenu,retry:false,staleTime:30_000,meta:{liveThrottle:5000},refetchOnWindowFocus:false,refetchInterval:usesFirestore()?false:showMenu?(menuLive?60_000:30_000):false});
   const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void client.invalidateQueries({queryKey:["web-chat",qr]},{cancelRefetch:false})},onError:(_error,input)=>setFailed(input)});
   const state=chat.data;
   // Una confirmación nueva abre el resumen completo; cerrar o ir a Carta la reconoce sin repetirla.

@@ -1,3 +1,5 @@
+> Decisión vigente del 2026-12-11: con Firestore no hay polling de datos a la API, ni siquiera durante una desconexión. Los intervalos y el respaldo SSE descritos históricamente abajo solo aplican al modo de compatibilidad.
+
 # Estado e integración
 
 ## Reloj común de Reservas y Salón (2026-12-08)
@@ -1146,7 +1148,40 @@ y validan saldo/cantidades actuales. Las recepciones y clientes en edición
 mantienen su consulta abierta, sin repetir el GET al cargar el formulario.
 Los cierres/reportes de caja agrupan avisos a 5 s y Clientes a 1 s.
 
+Cocina y Barra aplican también esta regla al iniciar/marcar lista una comanda
+y al confirmar platos. Sus PATCH responden `204`, por lo que se descarta el
+DTO anterior y se realiza una lectura autoritativa por consulta activa mediante
+`refreshQueriesAfterWrite`. La tarjeta no espera la publicación Firestore para
+cambiar de carril. Con varios platos guardándose, solo el último refresca el
+tablero para no pisar los demás cambios optimistas. Una transición de comanda
+fallida conserva el estado anterior y muestra el error.
+
 Clientes requiere la migración backend `000186_customer_live_changes`: publica
 los cambios de cliente, dirección y consentimiento a nivel de empresa. Cada
 fuente se reconstruye por la ruta API autorizada del suscriptor. Desplegar el
 backend con esta migración antes de habilitar la actualización en vivo de Clientes.
+
+### Firestore sin polling de datos (2026-12-11)
+
+La política `liveRefetchInterval` devuelve `false` siempre en modo Firestore,
+conectado o desconectado. La pérdida/reconexión del canal no invalida las
+pantallas ni habilita intervalos HTTP; el SDK y el canal recuperan sus
+suscripciones. Los DTO recibidos siguen actualizando las consultas observadas.
+Se conservan cargas iniciales, escrituras, relecturas puntuales tras respuestas
+parciales y la recuperación al volver a una vista que quedó invalidada.
+
+Se retiraron además intervalos propios de imágenes de producto, perfil del
+restaurante, suscripción, documentos fiscales, dispositivos y vinculación de
+pagos. Ahora declaran `meta.live`. La migración backend 000187 publica sus
+cambios desde PostgreSQL para que el reemplazo no congele esas vistas. El
+vencimiento del QR de pagos usa un temporizador local, sin consultar al servidor.
+Chat público, carta, seguimiento y motorizado tampoco activan sus intervalos
+heredados cuando usan Firestore.
+
+La renovación técnica del token y del alcance de las suscripciones conserva
+su llamada de bootstrap; no consulta los datos de negocio de las pantallas.
+Los relojes visuales, reconexiones del canal y envíos GPS no son polling de
+lecturas. Los paneles externos que aún no usan el canal (central de delivery y
+vinculación del proveedor WhatsApp) conservan su mecanismo propio y requieren
+una migración específica de su principal antes de adoptar esta política.
+Desplegar 000187 en backend antes de publicar el frontend sin intervalos.

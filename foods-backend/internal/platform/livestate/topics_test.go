@@ -13,6 +13,9 @@ func TestMutableModalSourcesAreProjectedWithTheirDependencies(t *testing.T) {
 		{"/v1/admin/cash-shifts/shift/report", "payments"},
 		{"/v1/admin/purchase-receipts/receipt", "purchases"},
 		{"/v1/admin/pay-notifications/payment", "pay"},
+		{"/v1/admin/locations/local/pay-devices/pairing/code", "pay"},
+		{"/v1/admin/subscription", "access"},
+		{"/v1/admin/organization/profile", "catalog"},
 	} {
 		if !slices.Contains(Topics(tc.path), tc.topic) {
 			t.Errorf("%s does not subscribe to %s", tc.path, tc.topic)

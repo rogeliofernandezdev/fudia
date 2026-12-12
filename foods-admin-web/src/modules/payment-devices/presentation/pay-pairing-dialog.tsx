@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button,Icon,ModalHeader,Skeleton,Spinner} from "@/design-system";
 import {Dialog} from "@/design-system/dialog";
-import type {PayPairingDraft} from "../domain/types";
+import type {PayPairingDraft,PayPairingStatus} from "../domain/types";
 import {createPayPairing,getPayPairingStatus} from "../infrastructure/pay-devices-api";
 
 type Props={
@@ -59,12 +59,14 @@ export function PayPairingDialog({locationId,locationName,onClose,onLinked}:Prop
     queryKey:["pay-pairing-status",locationId,draft?.id],
     queryFn:()=>getPayPairingStatus(locationId,draft!.id),
     enabled:Boolean(draft?.id),
-    refetchInterval:query=>["linked","expired"].includes(query.state.data?.status??"")?false:STATUS_POLL_MS,
-    refetchIntervalInBackground:true,
+    meta:{live:["pay"],poll:query=>["linked","expired"].includes((query.state.data as PayPairingStatus|undefined)?.status??"")?false:STATUS_POLL_MS},
+    refetchIntervalInBackground:false,
     retry:false,
     gcTime:0,
   });
-  const state=status.data?.status??"pending";
+  const[expiredId,setExpiredId]=useState("");
+  useEffect(()=>{if(!draft)return;const remaining=Date.parse(draft.expiresAt)-Date.now();const timer=setTimeout(()=>setExpiredId(draft.id),Math.max(0,remaining));return()=>clearTimeout(timer)},[draft]);
+  const state=status.data?.status==="linked"?"linked":draft?.id===expiredId?"expired":status.data?.status??"pending";
 
   useEffect(()=>{
     if(state!=="linked"||linkedOnce.current)return;

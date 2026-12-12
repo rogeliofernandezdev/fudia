@@ -16,6 +16,8 @@ func ThrottleMilliseconds(source string) int {
 		return 5000
 	case strings.HasPrefix(source, "/v1/admin/customers"):
 		return 1000
+	case strings.Contains(source, "/pay-devices"):
+		return 1000
 	case strings.HasPrefix(source, "/v1/admin/reservations"), strings.HasPrefix(source, "/v1/admin/personnel-payments"):
 		return 1000
 	default:
@@ -27,12 +29,19 @@ func ThrottleMilliseconds(source string) int {
 // Values are transport topics, never a frontend business catalogue.
 func Topics(path string) []string {
 	path = strings.TrimPrefix(path, "/v1/admin/")
+	if strings.HasPrefix(path, "locations/") && strings.Contains(path, "/pay-devices") {
+		return []string{"pay", "access"}
+	}
 	first := strings.Split(path, "/")[0]
 	switch first {
 	case "context", "available-locations", "my-locations":
 		return []string{"access"}
 	case "locations":
 		return []string{"access", "salon", "reservations"}
+	case "subscription":
+		return []string{"access"}
+	case "organization":
+		return []string{"access", "catalog"}
 	case "notices":
 		return []string{"notices"}
 	case "customers":

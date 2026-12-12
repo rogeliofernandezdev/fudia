@@ -263,7 +263,7 @@ test("seguimiento en el chat: atajo «Seguir pedido» solo con pedido registrado
  assert.match(chat,/<IconRoute size=\{16\}\/>Seguir pedido/);
  assert.match(chat,/\{showTracking&&!showCart&&state\.trackable&&<OrderTracking qr=\{qr\}/);
  const view=read("src/modules/concierge-web/presentation/order-tracking.tsx");
- assert.match(view,/refetchInterval:query=>trackingPollMs\(query\.state\.data,live\)/,"el intervalo lo decide el estado del pedido y el canal");
+ assert.match(view,/refetchInterval:usesFirestore\(\)\?false:query=>trackingPollMs\(query\.state\.data,live\)/,"Firestore no activa intervalos de seguimiento");
  assert.match(chat,/<OrderTracking qr=\{qr\} live=\{connected\}/,"el panel sabe si el canal del chat está conectado");
  assert.match(view,/<RouteMap origin=/);
  assert.match(read("src/modules/concierge-web/infrastructure/chat-bff.ts"),/"messages", "tracking"\]/);

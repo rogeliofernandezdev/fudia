@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {useQueryClient,type QueryClient} from "@tanstack/react-query";
 import {openEventStream} from "@/shared/live/live-channel";
+import {usesFirestore} from "@/shared/live/live-state";
 
 /** Consulta de respaldo con el canal conectado: el aviso llega en menos de un segundo. */
 export const CHAT_LIVE_POLL={pending:5_000,idle:30_000} as const;
@@ -30,11 +31,11 @@ export function useChatEvents(qr:string,enabled:boolean):boolean{
   const client=useQueryClient();
   const [connected,setConnected]=useState(false);
   useEffect(()=>{
-    if(!enabled||typeof EventSource==="undefined")return;
+    if(!enabled||(!usesFirestore()&&typeof EventSource==="undefined"))return;
     const close=openEventStream(`/api/public/chat/${encodeURIComponent(qr)}/events`,{
       events:{change:()=>refreshChat(client,qr)},
       terminal:["expired"],
-      onConnected:value=>{setConnected(value);refreshChat(client,qr,true)},
+      onConnected:value=>{setConnected(value);if(!usesFirestore())refreshChat(client,qr,true)},
     });
     const resume=()=>{if(!document.hidden)refreshChat(client,qr,true)};
     if(typeof document!=="undefined")document.addEventListener("visibilitychange",resume);

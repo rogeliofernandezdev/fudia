@@ -2,7 +2,7 @@
 import {useEffect} from "react";
 import {useQueryClient,type Query,type QueryClient} from "@tanstack/react-query";
 import {useSession} from "@/providers/session-context";
-import {liveThrottleWait,matchesLiveTopics,needsLiveResync,setLiveConnected} from "./live-state";
+import {liveThrottleWait,matchesLiveTopics,needsLiveResync,setLiveConnected,usesFirestore} from "./live-state";
 import {openEventStream} from "./live-channel";
 
 const EVENTS_URL="/api/admin/events";
@@ -62,9 +62,9 @@ function resumeLive(client:QueryClient){
  * Abre el canal en vivo del local de la sesión: una sola conexión por empresa y
  * local, que se cierra al cerrar sesión o cambiar de local. Cada evento `change`
  * refresca solo las consultas que declararon esos temas en `meta.live` (las
- * pesadas, agrupadas con `liveThrottle`). Al perder el canal se refrescan todas las
- * consultas en vivo para pasar a su intervalo normal; al conectarlo, solo las que
- * tienen datos de más de `LIVE_RESYNC_GRACE_MS`, para no repetir lo recién cargado.
+ * pesadas, agrupadas con `liveThrottle`). En Firestore, conectar o desconectar
+ * solo cambia el estado del canal: sus DTO actualizan los datos. La relectura
+ * por conexión y los intervalos solo pertenecen al modo SSE de compatibilidad.
  * Con la pestaña oculta los avisos solo marcan; al volver se relee una vez.
  * Reintentos, vigilancia del latido y reanudación: `openEventStream`.
  */
@@ -73,16 +73,16 @@ export function LiveUpdates(){
   const {organization,location}=useSession();
   const scope=organization&&location?`${organization.id}:${location.id}`:"";
   useEffect(()=>{
-    if(!scope||typeof EventSource==="undefined")return;
+    if(!scope||(!usesFirestore()&&typeof EventSource==="undefined"))return;
     const deferred:Deferred=new Map();
     const close=openEventStream(EVENTS_URL,{
       events:{change:data=>{
         try{
           const topics=(JSON.parse(data) as {topics?:string[]}).topics??[];
           if(topics.length)refreshLive(client,deferred,topics.includes("*")?undefined:new Set(topics));
-        }catch{/* Un evento ilegible se ignora: la consulta de respaldo lo cubre. */}
+        }catch{/* Se conserva el último DTO válido ante un aviso ilegible. */}
       }},
-      onConnected:connected=>{setLiveConnected(connected);refreshLive(client,deferred,undefined,connected)},
+      onConnected:connected=>{setLiveConnected(connected);if(!usesFirestore())refreshLive(client,deferred,undefined,connected)},
     });
     const onVisibility=()=>resumeLive(client);
     if(typeof document!=="undefined")document.addEventListener("visibilitychange",onVisibility);

@@ -4,6 +4,7 @@ import "./kitchen.css";
 import {useEffect,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import type {LiveTopic} from "@/shared/live/live-state";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {Button,ChoiceGroup,ErrorState,Icon,IconName,PageHeader,Skeleton,Tabs,type TabTone} from "@/design-system";
 import {useFeedback,useSession} from "@/providers";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
@@ -42,6 +43,7 @@ function urgencyCopy(tone:KitchenUrgency):{label:string|null;icon:IconName}{
 }
 
 const KITCHEN_TOPICS:readonly LiveTopic[]=["kitchen","orders"];
+const relatedQueries=(orderId:string)=>[...["orders","salon-floor","pos-orders","pos-order","dashboard","staff-notices"].map(key=>[key]),["order",orderId]];
 
 export function KitchenBoard(){
   const qc=useQueryClient();
@@ -65,7 +67,7 @@ export function KitchenBoard(){
   const tickets=useQuery({
     queryKey:["kitchen-tickets",channel,destination],
     queryFn:()=>listKitchenTickets(channel,destination),
-    // Con el canal en vivo se refresca al cambiar una comanda; el intervalo queda de respaldo.
+    // Firestore entrega cambios externos; poll solo corresponde al modo SSE heredado.
     meta:{live:()=>platesInFlight()?[]:KITCHEN_TOPICS,poll:()=>platesInFlight()?false:10000},
     // Una pantalla de cocina visible sigue refrescando; una pestaña oculta o minimizada
     // no (nadie la ve) y se actualiza al recuperar el foco.
@@ -76,11 +78,9 @@ export function KitchenBoard(){
 
   const advance=useMutation({
     mutationFn:({ticket,status}:{ticket:KitchenTicket;status:Extract<KitchenStatus,"preparando"|"listo">})=>updateKitchenTicketStatus(ticket.id,status),
-    onSuccess:(_,variables)=>{
-      void qc.invalidateQueries({queryKey:["kitchen-tickets"]});
-      for(const key of ["orders","salon-floor","pos-orders","pos-order","dashboard","staff-notices"])void qc.invalidateQueries({queryKey:[key]});
-      void qc.invalidateQueries({queryKey:["order",variables.ticket.orderId]});
-    },
+    // El PATCH confirma sin DTO (204): descartar también la copia del canal y
+    // leer una vez el estado autorizado, sin esperar la publicación Firestore.
+    onSuccess:(_,variables)=>refreshQueriesAfterWrite(qc,[["kitchen-tickets"],...relatedQueries(variables.ticket.orderId)]),
     onError:error=>notify({tone:"danger",title:"No se pudo actualizar la comanda",message:error.message}),
   });
 
@@ -97,10 +97,7 @@ export function KitchenBoard(){
       await qc.cancelQueries({queryKey:["kitchen-tickets"]});
       patchPlate(ticket.id,itemId,status,new Date(now).toISOString());
     },
-    onSuccess:(_,variables)=>{
-      for(const key of ["orders","salon-floor","pos-orders","pos-order","dashboard","staff-notices"])void qc.invalidateQueries({queryKey:[key]});
-      void qc.invalidateQueries({queryKey:["order",variables.ticket.orderId]});
-    },
+    onSuccess:(_,variables)=>refreshQueriesAfterWrite(qc,relatedQueries(variables.ticket.orderId)),
     onError:(error,{ticket,itemId,previous})=>{
       patchPlate(ticket.id,itemId,previous);
       notify({tone:"danger",title:"No se pudo actualizar el plato",message:error.message});
@@ -108,7 +105,7 @@ export function KitchenBoard(){
     onSettled:(_,__,{ticket,itemId})=>{
       togglePending(ticket.id+"/"+itemId,false);
       // Con varios platos en vuelo, solo el último refresca: así un refresco temprano no pisa los otros optimistas.
-      if(qc.isMutating({mutationKey:["kitchen-plate"]})===1)void qc.invalidateQueries({queryKey:["kitchen-tickets"]});
+      if(qc.isMutating({mutationKey:["kitchen-plate"]})===1)return refreshQueriesAfterWrite(qc,[["kitchen-tickets"]]);
     },
   });
 

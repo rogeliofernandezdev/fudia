@@ -9,12 +9,12 @@ const require=createRequire(import.meta.url);
 const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 function compile(file,imports={},globals={}){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??require(name),setTimeout,clearTimeout,JSON,Set,Boolean,Math,...globals});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??require(name),process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"sse"}},setTimeout,clearTimeout,JSON,Set,Boolean,Math,...globals});
   return exports;
 }
 const query=(meta,data)=>({meta,state:{data}});
 
-test("en vivo: sin canal consulta con su intervalo; con canal baja al respaldo de 60 s",()=>{
+test("compatibilidad SSE: sin canal consulta con su intervalo; con canal baja al respaldo de 60 s",()=>{
   const live=compile("src/shared/live/live-state.ts");
   const kitchen=query({live:["kitchen","orders"],poll:10000});
   assert.equal(live.liveRefetchInterval(kitchen),10000);
@@ -27,6 +27,28 @@ test("en vivo: sin canal consulta con su intervalo; con canal baja al respaldo d
   assert.equal(live.liveRefetchInterval(detail),false,"un pedido completado deja de consultarse");
   live.setLiveConnected(false);
   assert.equal(live.liveRefetchInterval(query({live:["orders"],poll:q=>q.state.data?.completedAt?false:10000},{})),10000);
+});
+
+test("Firestore no activa polling de datos, ni conectado ni durante una desconexión",()=>{
+  const live=compile("src/shared/live/live-state.ts",{},{process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"firestore"}}});
+  for(const connected of [false,true,false]){
+    live.setLiveConnected(connected);
+    for(const meta of [{live:["orders"],poll:10000},{live:["pay"],poll:90000},{poll:1000},{live:["cash"],poll:()=>1000},undefined])assert.equal(live.liveRefetchInterval(query(meta)),false);
+  }
+});
+
+test("Firestore conecta y reconecta sin releer pantallas; sus DTO siguen actualizando las consultas",()=>{
+ const live=compile("src/shared/live/live-state.ts",{},{process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"firestore"}}});
+ const calls=[];let options;
+ const {LiveUpdates}=compile("src/shared/live/live-updates.tsx",{
+  react:{useEffect:effect=>effect()},"@tanstack/react-query":{useQueryClient:()=>({invalidateQueries:(...args)=>calls.push(args)})},
+  "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"local"}})},"./live-state":live,
+  "./live-channel":{openEventStream:(_url,value)=>{options=value;return()=>{}}},
+ });
+ LiveUpdates();for(const value of [true,false,true,false])options.onConnected(value);
+ assert.equal(calls.length,0,"los cambios de conexión no son avisos de negocio");
+ options.events.change(JSON.stringify({topics:["orders"]}));assert.equal(calls.length,1);
+ assert.equal(calls[0][0].predicate(query({live:["orders"]})),true);
 });
 
 test("en vivo: un aviso refresca solo las consultas de sus temas, también los temas según el estado",()=>{

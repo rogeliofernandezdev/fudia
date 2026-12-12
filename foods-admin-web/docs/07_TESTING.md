@@ -976,3 +976,71 @@ de caja y cantidades de recepción/devolución frente a cambios externos.
 Ejecutar con `FUDIA_MODAL_BROWSER=1` para detalles y `FUDIA_MODAL_FORMS=1` para
 formularios; `FOODS_BROWSER_PATH` permite usar Chrome/Chromium instalado.
 Los fixtures no escriben datos de negocio ni usan servicios desplegados.
+
+## Dos usuarios y Firestore real (prueba optativa)
+
+`foods-backend/cmd/api/order_modal_firestore_browser_test.go` contiene
+`TestOrderModalTwoUsersWithRealFirestore`. Requiere PostgreSQL desechable en
+127.0.0.1, una base cuyo nombre contiene `_test`, las migraciones completas y
+`FUDIA_LIVE_INTEGRATION=1`/`FUDIA_CROSS_DEVICE_FIRESTORE=1`. La identidad GCP
+existente debe poder escribir las proyecciones de prueba y ejecutar
+`iam.serviceAccounts.signBlob` para el firmante Firebase configurado; la prueba
+no modifica IAM. Proyecto, firmante, clave web pública y token OAuth se reciben
+por `FUDIA_TEST_FIREBASE_PROJECT`, `FUDIA_TEST_FIREBASE_IDENTITY`,
+`FUDIA_TEST_FIREBASE_KEY` y `FUDIA_TEST_GOOGLE_TOKEN`, sin versionar credenciales.
+
+El helper `tests/helpers/order-two-users-firestore-browser.mjs` abre contextos
+independientes de cajero (1440 px) y mozo (390 px), con sesiones y permisos reales
+del API local. Usa los componentes de Pedidos, SessionProvider y el SDK Firebase
+reales. El mozo agrega un producto de 8 a un pedido de 40; el cajero debe ver
+48 en el mismo modal, sin otro GET del detalle ni inyección de snapshots.
+El dispatcher/projector de producción procesa las señales localmente; esta
+prueba no pasa por Cloud Tasks ni por el BFF desplegado. No modifica pedidos
+del restaurante. Elimina sus identidades Firebase y proyecciones al terminar;
+el operador debe retirar el PostgreSQL temporal. Capturas y red quedan en
+`.cache/cross-device-firestore`.
+
+Estado del ensayo del 2026-12-11: preparación del restaurante, sesiones, permisos
+y carga del modal del cajero verificados. La identidad local recibió 403 al
+firmar para Firebase, por lo que la prueba completa todavía está pendiente.
+El preflight detecta esta dependencia antes de abrir los navegadores.
+
+## Firestore sin consultas periódicas (2026-12-11)
+
+`live-updates.test.mjs` comprueba intervalos deshabilitados incluso sin conexión
+y cero invalidaciones al conectar, desconectar o reconectar Firestore.
+`no-polling-browser.test.mjs` (`FUDIA_NO_POLL_BROWSER=1`) abre detalles reales
+de Clientes, Caja, Ventas, POS, Yape/Plin y Compras a 390 px con transporte
+sintético, avanza cinco minutos conectado y cinco desconectado y exige cero
+consultas adicionales. Al reconectar y entregar un DTO el modal debe cambiar
+sin GET. Esta prueba mide tráfico de la UI; no sustituye el ensayo Firebase
+real que requiere permiso de firma. No ejecutar a la vez que `next build`,
+porque el fixture utiliza sus estilos compilados.
+
+## Escenario exacto: mozo agrega y cajero observa (2026-12-11)
+
+`order-cross-user-browser.test.mjs` (`FUDIA_CROSS_USER_BROWSER=1`) pasó con
+contextos de navegador independientes: mozo en Salón a 390 px y cajero de
+consulta en Pedidos a 1440 px. El pedido pasó de 30 a 55 con una sola escritura.
+El cajero mantuvo el modal abierto y el total anterior durante cinco minutos
+virtuales; únicamente el DTO recibido cambió productos y total, con cero GET
+adicionales del pedido y cero errores JavaScript. El API, los roles y la
+entrega del DTO son fixtures; los componentes, la caché y su actualización
+son reales. No es una prueba de Firebase IAM ni de usuarios desplegados.
+Capturas y resultado: `.cache/order-cross-user`.
+
+La revisión IAM confirmó que la cuenta de servicio del backend desplegado
+puede firmar para sí misma. La identidad local del ensayo no tiene ese permiso.
+El 403 del ensayo aislado es de `iam.serviceAccounts.signBlob`, necesario para
+emitir tokens Firebase personalizados; no pide que el mozo o el cajero tengan
+cuenta Google Cloud, ni demuestra un fallo del firmante desplegado.
+
+## Transiciones de Cocina sin esperar el evento (2026-12-11)
+
+`kitchen-sync-browser.test.mjs` (`FUDIA_KITCHEN_SYNC_BROWSER=1`) ejecuta el
+tablero real a 1440 y 390 px con API y transporte aislados. Sin entregar
+snapshots, «Iniciar» debe mover la tarjeta después del PATCH confirmado y
+una sola lectura del tablero; un PATCH rechazado mantiene el carril anterior.
+También comprueba el marcado por plato, el DTO duplicado posterior y cinco
+minutos sin consultas periódicas. Usa los estilos de `next build`; no ejecutar
+simultáneamente con el build. No requiere credenciales ni escribe en restaurantes.

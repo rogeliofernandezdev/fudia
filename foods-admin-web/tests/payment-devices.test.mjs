@@ -27,7 +27,7 @@ test("Fudia Pay: la vinculación es como WhatsApp Web: QR, «Vinculando…» al 
   assert.match(dialog,/createPayPairing\(locationId\)/,"el diálogo genera el código temporal");
   assert.match(dialog,/toCanvas\(canvas\.current,draft\.code/,"el QR se dibuja con el código, no con credenciales");
   assert.match(dialog,/getPayPairingStatus\(locationId,draft!\.id\)/,"sigue el estado del código mostrado");
-  assert.match(dialog,/\["linked","expired"\]\.includes\(query\.state\.data\?\.status\?\?""\)\?false:STATUS_POLL_MS/,"consulta hasta que se vincula o vence");
+  assert.match(dialog,/meta:\{live:\["pay"\]/,"recibe el estado por Firestore sin intervalo propio");
   assert.match(dialog,/Vinculando\{status\.data\?\.model/,"al escanear el QR cede su lugar al progreso con el modelo");
   assert.match(dialog,/<Spinner size=\{40\}\/>/);
   assert.match(dialog,/onLinked\(status\.data\?\.deviceName/,"al vincular avisa al panel, que cierra el modal");

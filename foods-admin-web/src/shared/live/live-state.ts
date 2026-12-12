@@ -17,10 +17,9 @@ export type LiveTopics=readonly LiveTopic[]|((query:Query)=>readonly LiveTopic[]
 
 /**
  * Una consulta en vivo declara en `meta` los temas que la afectan y su intervalo
- * normal: `meta:{live:["kitchen","orders"],poll:10_000}`. Con el canal conectado
- * se refresca al llegar uno de sus temas y su consulta periódica baja a
- * `LIVE_FALLBACK_MS` (respaldo por si se pierde un aviso); sin canal, consulta
- * con `poll` como siempre. No se combina con un `refetchInterval` propio.
+ * heredado: `meta:{live:["kitchen","orders"],poll:10_000}`. Firestore no usa
+ * intervalos de lectura, ni durante una desconexión: solo aplica sus DTO y
+ * reconecta el canal. `poll` se conserva para el transporte SSE de compatibilidad.
  *
  * `liveThrottle` (ms) agrupa los avisos de una consulta pesada: si su dato tiene
  * menos de esa edad, el aviso no relee al momento sino una sola vez al cumplirse
@@ -50,6 +49,9 @@ let connected=false;
 export function isLiveConnected(){return connected}
 export function setLiveConnected(value:boolean){connected=value}
 
+/** Firestore owns reconnection; losing it must never enable API polling. */
+export function usesFirestore(){return process.env.NEXT_PUBLIC_LIVE_TRANSPORT==="firestore"}
+
 function topicsOf(query:Query):readonly LiveTopic[]{
   const live=query.meta?.live;
   return (typeof live==="function"?live(query):live)??[];
@@ -57,6 +59,7 @@ function topicsOf(query:Query):readonly LiveTopic[]{
 
 /** `refetchInterval` por defecto del QueryClient: aplica `meta.poll` según el canal. */
 export function liveRefetchInterval(query:Query):number|false{
+  if(usesFirestore())return false;
   const poll=query.meta?.poll;
   const value=typeof poll==="function"?poll(query):poll;
   if(!value)return false;

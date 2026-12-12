@@ -15,6 +15,7 @@ function render(overrides={}){
  const queries=[{isSuccess:true},{data:state},{data:{items:[],currencySymbol:"S/"}}];
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
+  if(name==="@/shared/live/live-state")return {usesFirestore:()=>false};
   if(name.endsWith("reservation-card"))return {ReservationCard:()=>null};
   if(name.endsWith(".css")||name.endsWith("order-tracking"))return {};
   if(name==="@/shared/format/plain-text")return {plainText:value=>String(value??"").replace(/<[^>]*>/g,"").trim()};

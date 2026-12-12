@@ -12,7 +12,7 @@ function fixture({age=1000,throttle=0,hidden=false}={}){
   const query={meta:{liveThrottle:throttle},state:{dataUpdatedAt:now-age,isInvalidated:false}};
   const client={getQueryCache:()=>({find:()=>query}),invalidateQueries:(filters,opts)=>{calls.push({filters,opts});query.state.isInvalidated=true}};
   const document={hidden,addEventListener:(_,cb)=>visibility=cb,removeEventListener:()=>{visibility=undefined}};
-  const live={LIVE_RESYNC_GRACE_MS:15000,liveThrottleWait:q=>Math.max(0,q.state.dataUpdatedAt+(q.meta.liveThrottle??0)-now)};
+  const live={usesFirestore:()=>false,LIVE_RESYNC_GRACE_MS:15000,liveThrottleWait:q=>Math.max(0,q.state.dataUpdatedAt+(q.meta.liveThrottle??0)-now)};
   const exports={};
   const js=ts.transpileModule(read("src/shared/live/use-query-events.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(js,{exports,document,EventSource:function(){},Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},require:name=>({

@@ -9,7 +9,7 @@ const root=new URL("../",import.meta.url);
 const read=file=>readFileSync(new URL(file,root),"utf8").replaceAll("\r\n","\n");
 function compile(file){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:()=>({})});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:()=>({}),process:{env:{}}});
   return exports;
 }
 const plates=compile("src/modules/operations/kitchen/domain/plates.ts");
@@ -79,7 +79,8 @@ test("el tablero marca platos con check circular, progreso y reversión con erro
   const plateMutation=board.slice(board.indexOf("const markPlate"));
   assert.ok(plateMutation.includes("patchPlate(ticket.id,itemId,previous)"),"el error revierte solo ese plato");
   assert.match(plateMutation,/notify\(\{tone:"danger",title:"No se pudo actualizar el plato"/);
-  for(const key of ["orders","salon-floor","pos-orders","pos-order","dashboard"])assert.ok(plateMutation.includes(`"${key}"`),key);
+  assert.match(plateMutation,/refreshQueriesAfterWrite\(qc,relatedQueries\(variables.ticket.orderId\)\)/);
+  for(const key of ["orders","salon-floor","pos-orders","pos-order","dashboard"])assert.ok(board.includes(`"${key}"`),key);
   assert.ok(board.includes('"Marcar listo"'),"marcar toda la comanda sigue disponible");
 });
 
@@ -149,7 +150,7 @@ test("con platos guardándose, ni el aviso en vivo ni el respaldo pisan el marca
   assert.match(board,/const platesInFlight=\(\)=>qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)>0;/);
   assert.match(board,/meta:\{live:\(\)=>platesInFlight\(\)\?\[\]:KITCHEN_TOPICS,poll:\(\)=>platesInFlight\(\)\?false:10000\}/);
   assert.match(board,/const KITCHEN_TOPICS:readonly LiveTopic\[\]=\["kitchen","orders"\];/);
-  assert.match(board,/if\(qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)===1\)void qc\.invalidateQueries\(\{queryKey:\["kitchen-tickets"\]\}\)/,"el último plato confirmado relee el tablero");
+  assert.match(board,/if\(qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)===1\)return refreshQueriesAfterWrite\(qc,\[\["kitchen-tickets"\]\]\)/,"el último plato confirmado relee el tablero y descarta el DTO anterior");
   // Así se comporta el canal con esos temas dinámicos.
   const live=compile("src/shared/live/live-state.ts");
   let saving=true;

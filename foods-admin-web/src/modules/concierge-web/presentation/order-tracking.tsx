@@ -1,4 +1,5 @@
 "use client";
+import {usesFirestore} from "@/shared/live/live-state";
 
 import {useQuery} from "@tanstack/react-query";
 import {IconCheck,IconX} from "@tabler/icons-react";
@@ -16,7 +17,7 @@ const point=(value:TrackingPoint|null)=>value?{lat:value.latitude,lng:value.long
  * intervalo lo decide `trackingPollMs`.
  */
 export function OrderTracking({qr,live,onClose}:{qr:string;live:boolean;onClose:()=>void}) {
-  const tracking=useQuery({queryKey:["web-chat-tracking",qr],queryFn:()=>loadChatTracking(qr),retry:false,staleTime:0,refetchInterval:query=>trackingPollMs(query.state.data,live)});
+  const tracking=useQuery({queryKey:["web-chat-tracking",qr],queryFn:()=>loadChatTracking(qr),retry:false,staleTime:0,refetchInterval:usesFirestore()?false:query=>trackingPollMs(query.state.data,live)});
   const data=tracking.data;
   const steps=data?.available?trackingSteps(data):[];
   const note=data?.available?courierNote(data,tracking.dataUpdatedAt):"";

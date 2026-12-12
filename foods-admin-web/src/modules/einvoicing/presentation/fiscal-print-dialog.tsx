@@ -21,7 +21,7 @@ export function FiscalPrintDialog({documentId,close,onShowTicket,wait=false}:{do
  const[waited,setWaited]=useState(!wait);
  useEffect(()=>{if(waited)return;const timer=window.setTimeout(()=>setWaited(true),AUTHORITY_WAIT_MS);return()=>window.clearTimeout(timer);},[waited]);
  const detail=useQuery({queryKey:["fiscal-document",documentId],queryFn:()=>getFiscalDocument(documentId),staleTime:0,refetchOnWindowFocus:false,
-  refetchInterval:query=>{const data=query.state.data;if(!data)return false;const phase=fiscalPrintPhase(data,waited);return phase==="ready"||phase==="rejected"?false:waited?4000:1000;}});
+  meta:{live:["payments","orders"],poll:query=>{const data=query.state.data as Awaited<ReturnType<typeof getFiscalDocument>>|undefined;if(!data)return false;const phase=fiscalPrintPhase(data,waited);return phase==="ready"||phase==="rejected"?false:waited?4000:1000;}}});
  const data=detail.data,phase=data?fiscalPrintPhase(data,waited):null;
  const printable=phase==="ready"||phase==="pending";
  const key=printable&&data?`${data.id}:${data.digestValue}`:"";

@@ -102,3 +102,14 @@ El productor agrupa Clientes a 1 s y reportes/propinas de caja a 5 s, igual que
 el consumidor, evitando una reconstrucción por cada fila modificada.
 Las escrituras propias actualizan el DTO completo o fuerzan una única lectura
 si la respuesta es parcial; no dependen del siguiente aviso para ver el cambio.
+
+## Eliminación del polling en Firestore (2026-12-11)
+
+El navegador no relee datos por intervalos ni al perder el canal Firestore.
+La migración 000187 publica cambios de dispositivos, códigos de vinculación,
+documentos fiscales, imágenes, perfil y suscripciones. Cada DTO sigue usando
+el endpoint autorizado del observador. Los dispositivos pueden verse desde
+otro local autorizado de la empresa: sus señales son de empresa y la ruta
+conserva la autorización por local. Las fuentes de dispositivos agrupan 1 s.
+`TestPushOnlySourcesPublishOnceAfterCommit` verifica señales durables de QR,
+imágenes y perfil después del commit y la agrupación por tema.

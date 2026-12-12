@@ -9,10 +9,9 @@ export function useOrganizationSubscription(){
   queryKey:["organization-subscription",organization?.id,user?.id],
   queryFn:getOrganizationSubscription,
   enabled:Boolean(user&&organization&&can("subscription.read")),
-  // El plan cambia muy rara vez y el backend aplica sus límites: basta con revisarlo
- // cada minuto y al volver a la pestaña si el dato tiene más de un minuto.
+  // Firestore publica los cambios del plan; poll solo rige para compatibilidad.
   staleTime:60000,
   refetchOnWindowFocus:true,
-  refetchInterval:60000,
+  meta:{live:["access"],poll:60000},
  });
 }
