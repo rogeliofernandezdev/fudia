@@ -44,7 +44,7 @@ export function PayNotificationsPanel({dateTime}:Props){
     queryKey:["pay-notifications",status,provider,q,page,size],
     queryFn:()=>listPayNotificationPage({status,provider,q,page,size}),
     placeholderData:previous=>previous,
-    meta:{live:["pay"],poll:query=>(query.state.data as {items?:Array<{status:string}>}|undefined)?.items?.some(item=>item.status==="detected")?10000:30000},
+    meta:{live:["pay"]},
   });
 
   const done=(message:string)=>{

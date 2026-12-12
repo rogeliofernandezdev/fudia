@@ -67,12 +67,12 @@ export function KitchenBoard(){
   const tickets=useQuery({
     queryKey:["kitchen-tickets",channel,destination],
     queryFn:()=>listKitchenTickets(channel,destination),
-    // Firestore entrega cambios externos; poll solo corresponde al modo SSE heredado.
-    meta:{live:()=>platesInFlight()?[]:KITCHEN_TOPICS,poll:()=>platesInFlight()?false:10000},
+    // Firestore entrega los cambios externos; no hay intervalos HTTP.
+    meta:{live:()=>platesInFlight()?[]:KITCHEN_TOPICS},
     // Una pantalla de cocina visible sigue refrescando; una pestaña oculta o minimizada
     // no (nadie la ve) y se actualiza al recuperar el foco.
     refetchIntervalInBackground:false,
-    refetchOnWindowFocus:"always",
+    refetchOnWindowFocus:false,
     placeholderData:keepPreviousData,
   });
 

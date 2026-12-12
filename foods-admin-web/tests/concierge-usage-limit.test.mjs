@@ -1,3 +1,4 @@
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync,statSync} from "node:fs";
 import {createRequire} from "node:module";
@@ -32,6 +33,7 @@ function sourceFiles(dir,out=[]){
 function platformApi(){
  const calls=[];
  const api=compile(`${platform}infrastructure/platform-api.ts`,name=>{
+  if(name==="@/shared/live/live-responses")return liveResponseStub;
   if(name==="@/shared/api/client")return {ApiClientError:class extends Error{},apiFetch:async()=>({})};
   if(name==="@/shared/session/expire-session")return {expireBrowserSession(){}};
   if(name==="@/shared/api/idempotency")return {newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};

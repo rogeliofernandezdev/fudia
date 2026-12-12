@@ -7,6 +7,7 @@ import (
 
 	"github.com/foods-platform/foods-backend/internal/modules/platformadmin/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 )
 
@@ -92,6 +93,9 @@ func (a *Platform) saveWhatsAppChannel(ctx context.Context, s scope, id string, 
 
 func (a *Platform) LinkWhatsApp(ctx context.Context, in domain.WhatsAppLinkInput) (domain.WhatsAppConnection, error) {
 	var out domain.WhatsAppConnection
+	if in.SessionRef != "" {
+		return a.WhatsAppLink(ctx, in.SessionRef)
+	}
 	in.CountryCode = strings.ToUpper(strings.TrimSpace(in.CountryCode))
 	if len(in.CountryCode) != 2 || len(in.SessionRef) > 80 {
 		return out, platformFailure(apperror.Invalid, "invalid_link", "Revisa el país y la vinculación.")
@@ -108,7 +112,24 @@ func (a *Platform) LinkWhatsApp(ctx context.Context, in domain.WhatsAppLinkInput
 		return out, platformFailure(apperror.Unavailable, "provider_unavailable", "No pudimos consultar la vinculación de WhatsApp.")
 	}
 	out.ProviderKey = "" // Identificadores técnicos solo viajan entre servicios.
-	return out, nil
+	if out.Provider != domain.Whatsmeow || out.CountryCode != in.CountryCode || !linkRefPattern.MatchString(out.SessionRef) {
+		return out, platformFailure(apperror.Unavailable, "provider_invalid_response", "El proveedor no devolvió una vinculación válida.")
+	}
+	if a.links == nil {
+		return out, platformFailure(apperror.Unavailable, "live_link_unavailable", "La vinculación en vivo no está configurada.")
+	}
+	s, ok := requestscope.From(ctx)
+	if !ok || s.UserID == "" {
+		return out, platformFailure(apperror.Unauthenticated, "unauthenticated", "Inicia sesión para continuar.")
+	}
+	owned, err := a.links.OwnWhatsAppLink(ctx, s.UserID, out)
+	if errors.Is(err, ErrNotFound) {
+		return out, platformFailure(apperror.Conflict, "link_already_owned", "La vinculación ya fue iniciada desde otra sesión de administración.")
+	}
+	if err != nil {
+		return out, platformFailure(apperror.Unavailable, "live_link_unavailable", "No pudimos preparar la vinculación en vivo.")
+	}
+	return owned, nil
 }
 
 func (a *Platform) WhatsAppRoutes(ctx context.Context) ([]domain.WhatsAppRoute, error) {

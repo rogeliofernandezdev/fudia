@@ -1,5 +1,4 @@
 "use client";
-import {usesFirestore} from "@/shared/live/live-state";
 
 import Image from "next/image";
 import {useEffect,useRef,useState} from "react";
@@ -13,7 +12,7 @@ import {chatMenuEventsUrl,loadChat,loadChatMenu,loadProductOptions,newChatReques
 import {useQueryEvents} from "@/shared/live/use-query-events";
 import {OrderTracking} from "./order-tracking";
 import {ReservationCard} from "./reservation-card";
-import {CHAT_LIVE_POLL,useChatEvents} from "./use-chat-events";
+import {useChatEvents} from "./use-chat-events";
 import "./restaurant-chat.css";
 
 // Solo énfasis de texto: React escapa el contenido y nunca interpreta HTML.
@@ -82,19 +81,17 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const feed=useRef<HTMLDivElement>(null);
   const following=useRef(true);
   const composer=useRef<HTMLInputElement>(null);
-  const activeAt=useRef(0);
   const shownReservation=useRef<string|null>(null);
   const [dismissedReservation,setDismissedReservation]=useState<string|null>(null);
   const session=useQuery({queryKey:["web-chat-session",qr],queryFn:()=>openChat(qr,scan),retry:false,staleTime:Infinity,gcTime:0});
   // Una sesión vencida o un chat que no carga no mantiene abierto el canal. Se lee
   // de la caché porque `chat` se declara después; su cambio vuelve a renderizar.
   const chatFailed=client.getQueryState(["web-chat",qr])?.status==="error";
-  const connected=useChatEvents(qr,session.isSuccess&&!chatFailed);
-  // Con el canal en vivo cada cambio llega como aviso y la consulta queda de respaldo.
-  // Sin canal: rápido mientras el local responde, normal durante el minuto siguiente a la última actividad y espaciado cuando el chat está quieto.
-  const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:usesFirestore()?false:query=>connected?(query.state.data?.pending?CHAT_LIVE_POLL.pending:CHAT_LIVE_POLL.idle):query.state.data?.pending?1200:Date.now()-activeAt.current<60_000?4000:12_000});
-  const menuLive=useQueryEvents("web-chat-menu",qr,chatMenuEventsUrl(qr),session.isSuccess&&Boolean(client.getQueryState(["web-chat-menu",qr])?.dataUpdatedAt));
-  const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess&&showMenu,retry:false,staleTime:30_000,meta:{liveThrottle:5000},refetchOnWindowFocus:false,refetchInterval:usesFirestore()?false:showMenu?(menuLive?60_000:30_000):false});
+  useChatEvents(qr,session.isSuccess&&!chatFailed);
+  // Firestore entrega el estado; una desconexión no habilita lecturas periódicas.
+  const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:false});
+  useQueryEvents("web-chat-menu",qr,chatMenuEventsUrl(qr),session.isSuccess&&Boolean(client.getQueryState(["web-chat-menu",qr])?.dataUpdatedAt));
+  const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess&&showMenu,retry:false,staleTime:30_000,meta:{liveThrottle:5000},refetchOnWindowFocus:false,refetchInterval:false});
   const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void client.invalidateQueries({queryKey:["web-chat",qr]},{cancelRefetch:false})},onError:(_error,input)=>setFailed(input)});
   const state=chat.data;
   // Una confirmación nueva abre el resumen completo; cerrar o ir a Carta la reconoce sin repetirla.
@@ -123,7 +120,6 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const inCart=new Map<string,number>();
   for (const item of state?.cart.items??[]) inCart.set(item.productId,(inCart.get(item.productId)??0)+item.quantity);
   useEffect(()=>{
-    activeAt.current=Date.now();
     const ref=reservationFocusRef;
     if(following.current&&ref&&shownReservation.current!==ref&&feed.current){
       const cards=feed.current.querySelectorAll<HTMLElement>(".chat-reservation");
@@ -236,7 +232,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
             :state.cart.items.length>0&&<button type="button" className="restaurant-chat-primary" disabled={disabled} onClick={()=>act({name:"prepare_confirmation"})}>Finalizar pedido</button>}
         </>}
       </section>}
-      {showTracking&&!showCart&&state.trackable&&<OrderTracking qr={qr} live={connected} onClose={()=>setShowTracking(false)}/>}
+      {showTracking&&!showCart&&state.trackable&&<OrderTracking qr={qr} onClose={()=>setShowTracking(false)}/>}
       <div ref={bottom}/>
     </div>
     {error&&<p className="restaurant-chat-alert" role="alert">{error.message} <button type="button" onClick={()=>void chat.refetch()}>Reintentar</button></p>}

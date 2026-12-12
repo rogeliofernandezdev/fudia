@@ -1,3 +1,4 @@
+CREATE SEQUENCE IF NOT EXISTS gateway_connection_revision_seq;
 CREATE TABLE IF NOT EXISTS gateway_sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   country_code char(2) NOT NULL CHECK (country_code ~ '^[A-Z]{2}$'),

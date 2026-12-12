@@ -32,7 +32,7 @@ export function elapsed(iso:string,now=Date.now()){
  */
 export function AttentionOrders({className="",style}:{className?:string;style?:CSSProperties}){
   const money=useMoney();
-  const list=useQuery({queryKey:["orders","dashboard-attention"],queryFn:context=>listOrders({q:"",channel:"",status:"",page:1,pageSize:ATTENTION_ORDERS,attention:true},context?.signal),meta:{live:["orders","kitchen","payments","delivery","catalog"],poll:10_000,liveThrottle:5_000}});
+  const list=useQuery({queryKey:["orders","dashboard-attention"],queryFn:context=>listOrders({q:"",channel:"",status:"",page:1,pageSize:ATTENTION_ORDERS,attention:true},context?.signal),meta:{live:["orders","kitchen","payments","delivery","catalog"],liveThrottle:5_000}});
   const channelLabel=(value:string)=>list.data?.channelOptions.find(option=>option.value===value)?.label??value;
   const items:Order[]=list.data?.items.slice(0,ATTENTION_ORDERS)??[];
   return <section className={`panel dash-card dash-orders ${className}`.trim()} style={style} aria-label="Pedidos por atender">

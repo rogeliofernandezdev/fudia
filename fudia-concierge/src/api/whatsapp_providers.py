@@ -79,7 +79,7 @@ async def link_provider(request: Request) -> dict[str, Any]:
 
 
 class GatewayEvent(BaseModel):
-    type: Literal["message", "status"]
+    type: Literal["message", "status", "connection"]
     provider: Literal["WHATSMEOW"]
     sessionRef: UUID
     countryCode: str = Field(pattern=r"^[A-Z]{2}$")
@@ -92,6 +92,10 @@ class GatewayEvent(BaseModel):
     timestamp: int = Field(ge=0)
     callbackRef: str = ""
     state: str = ""
+    revision: int = Field(default=0, ge=0)
+    phoneNumber: str = Field(default="", max_length=20)
+    qrCode: str = Field(default="", max_length=4096)
+    expiresAt: str = Field(default="", max_length=40)
 
 
 @router.post("/gateway/events")
@@ -103,6 +107,18 @@ async def gateway_event(request: Request) -> dict[str, Any]:
             raise ValueError
     except (ValidationError, ValueError) as exc:
         raise HTTPException(400, "Evento de WhatsApp inválido.") from exc
+    if event.type == "connection":
+        if event.revision <= 0 or event.state not in {
+            "pairing", "connected", "disconnected", "unlinked", "connecting",
+        }:
+            raise HTTPException(400, "Estado de vinculación inválido.")
+        await request.app.state.fudia.record_whatsapp_connection({
+            "provider": event.provider, "sessionRef": str(event.sessionRef),
+            "countryCode": event.countryCode, "revision": event.revision,
+            "state": event.state, "phoneNumber": event.phoneNumber,
+            "qrCode": event.qrCode, "expiresAt": event.expiresAt,
+        })
+        return {"status": "accepted"}
     providers = manager(request)
     await providers.routes(fresh=True)
     action = parse_payload(event.buttonPayload) if event.buttonPayload else None

@@ -49,8 +49,8 @@ export function secretReferences(value, allowedKeys) {
 }
 
 export function liveConfiguration(env, project, identity) {
-  const transport=env.GCP_LIVE_TRANSPORT||"sse";
-  if(!["sse","firestore"].includes(transport))throw new Error("GCP_LIVE_TRANSPORT inválido.");
+  const transport=env.GCP_LIVE_TRANSPORT||"disabled";
+  if(!["disabled","firestore"].includes(transport))throw new Error("GCP_LIVE_TRANSPORT inválido.");
   if(transport!=="firestore")return null;
   if(env.GCP_CONCIERGE_QUEUE_TRANSPORT!=="cloud_tasks")throw new Error("Firestore requiere Cloud Tasks activo.");
   const name=required(env,"GCP_LIVE_TASKS_QUEUE",resourceName);
@@ -113,8 +113,8 @@ export function configuration(target, env) {
       };
     }
   } else {
-    config.liveTransport=env.GCP_LIVE_TRANSPORT||"sse";
-    if(!["sse","firestore"].includes(config.liveTransport))throw new Error("GCP_LIVE_TRANSPORT inválido.");
+    config.liveTransport="firestore";
+    if(env.GCP_LIVE_TRANSPORT && env.GCP_LIVE_TRANSPORT!=="firestore")throw new Error("El frontend utiliza exclusivamente Firestore.");
     if (config.service === backendService) throw new Error("Backend y frontend deben usar servicios distintos.");
     config.apiURL = env.FOODS_API_URL ? httpsURL(env.FOODS_API_URL, "FOODS_API_URL") : "";
     config.conciergeURL = env.FUDIA_CONCIERGE_URL ? httpsURL(env.FUDIA_CONCIERGE_URL, "FUDIA_CONCIERGE_URL") : "";
@@ -176,8 +176,7 @@ export function runMigrations(config, digest, cloud) {
 }
 
 export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
-  // SSE closes after 15 minutes in the API (10 in the public chat). Both the
-  // upstream and its BFF need room to finish before Cloud Run cuts the request.
+  // Requests are finite; the timeout retains room for internal task processing.
   // Application deadlines still bound normal API and BFF operations.
   const args = ["run", "deploy", config.service, "--image", digest, "--service-account", config.identity,
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",
@@ -245,7 +244,7 @@ export function buildImage(config, run = command) {
   const args = ["build", "--platform", "linux/amd64", "-t", config.image];
   if (config.target === "backend") args.push("--build-arg", `VERSION=${config.sha.slice(0, 8)}`);
   else {
-    args.push("--build-arg", `NEXT_PUBLIC_LIVE_TRANSPORT=${config.liveTransport||"sse"}`);
+    args.push("--build-arg", `NEXT_PUBLIC_LIVE_TRANSPORT=${config.liveTransport||"firestore"}`);
     args.push("--build-arg", `NEXT_PUBLIC_MAP_PROVIDER=${config.mapProvider}`);
     if (config.mapProvider === "google") args.push("--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${config.googleMapsKey}`, "--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=${config.googleMapsMapId}`);
     else args.push("--build-arg", `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${config.mapToken}`);

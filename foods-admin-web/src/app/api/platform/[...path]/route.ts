@@ -6,6 +6,7 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
   const target=new URL(`${api}/v1/platform/${path.join("/")}`);
   request.nextUrl.searchParams.forEach((value,key)=>target.searchParams.append(key,value));
   const headers=new Headers({Accept:"application/json"});
+  for(const name of ["X-Fudia-Live","X-Fudia-Live-Sources"]){const value=request.headers.get(name);if(value)headers.set(name,value)}
   const cookie=request.headers.get("cookie");
   if(cookie)headers.set("cookie",cookie);
   // Clave de intento de escritura (p. ej. registro de pago SaaS): el API la
@@ -20,6 +21,7 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
     const contentType=response.headers.get("content-type");
     const requestId=response.headers.get("x-request-id");
     if(contentType)responseHeaders.set("Content-Type",contentType);
+    for(const name of ["X-Fudia-Live-UID","X-Fudia-Live-Source","X-Fudia-Live-Version","X-Fudia-Live-Canonical-Source"]){const value=response.headers.get(name);if(value)responseHeaders.set(name,value)}
     if(requestId)responseHeaders.set("X-Request-ID",requestId);
     if(response.status===204)return new NextResponse(null,{status:204,headers:responseHeaders});
     const text=await response.text();

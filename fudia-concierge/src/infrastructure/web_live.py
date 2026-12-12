@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 
 from config.settings import Settings
 from src.infrastructure.cloud_tasks import CloudTaskPublisher
@@ -125,11 +125,16 @@ class WebLive:
         except Exception:
             pass  # The durable pending marker is reconciled by Scheduler.
 
-    async def bootstrap(self, data: Any, table: Any, sources: list[str] | None = None) -> dict[str, Any]:
+    async def bootstrap(self, data: Any, sources: list[str] | None = None) -> dict[str, Any]:
         uid = self.uid(data.capability)
         raw = await self.redis.get(self.key(uid))
+        if not raw:
+            raise HTTPException(503, "El canal espera la carga inicial del chat.")
+        meta = json.loads(raw)
+        bound = meta.get("request", {})
+        if any(bound.get(key) != getattr(data, key) for key in ("qr", "visitor", "capability")):
+            raise HTTPException(410, "La sesión del chat no está disponible.")
         if raw:
-            meta = json.loads(raw)
             meta["expires"] = time.time() + 300
             await self.redis.set(self.key(uid), json.dumps(meta), ex=360)
             await self.redis.expire(self.key(uid) + ":models", 360)
@@ -144,8 +149,8 @@ class WebLive:
                 await self.redis.expire(self.key(uid) + ":active", 360)
         now = datetime.now(UTC)
         scope = {
-            "organization": table.organizationId,
-            "location": table.locationId,
+            "organization": meta["organization"],
+            "location": meta["location"],
             "user": hashlib.sha256(data.visitor.encode()).hexdigest(),
         }
         fields: dict[str, Any] = {key: {"stringValue": value} for key, value in scope.items()}

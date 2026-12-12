@@ -338,7 +338,7 @@ type ModifierGroup struct {
 	Options  map[string]ModifierOption
 }
 
-// FloorSnapshot schedules time-driven changes that do not produce a write/SSE event.
+// FloorSnapshot schedules time-driven changes that do not produce a write event.
 type FloorSnapshot struct {
 	Items        []FloorTable `json:"items"`
 	ObservedAt   string       `json:"observedAt"`

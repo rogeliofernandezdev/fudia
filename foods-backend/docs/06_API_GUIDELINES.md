@@ -17,7 +17,8 @@ GET /v1/admin/orders/floor agrega observedAt (hora de PostgreSQL) y nextChangeAt
 del mismo local, con mesa activa. Se excluyen tolerancia cero, estados terminales
 y esperas vencidas; el fin usa el mínimo de duración y tolerancia. Las mesas y
 este plazo se leen en un batch, sin consultas por mesa ni escrituras periódicas.
-El cliente relee una vez en ese instante; SSE sigue cubriendo cambios de datos.
+Las tareas de reservas publican los cambios horarios por Firestore. El cliente
+no programa relecturas HTTP por nextChangeAt: el reloj visual se mantiene local.
 
 ## Disponibilidad administrativa por intervalo (2026-12-07)
 

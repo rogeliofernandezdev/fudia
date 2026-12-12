@@ -11,7 +11,7 @@ export function useOrganizationSubscription(){
   enabled:Boolean(user&&organization&&can("subscription.read")),
   // Firestore publica los cambios del plan; poll solo rige para compatibilidad.
   staleTime:60000,
-  refetchOnWindowFocus:true,
-  meta:{live:["access"],poll:60000},
+  refetchOnWindowFocus:false,
+  meta:{live:["access"]},
  });
 }

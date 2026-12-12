@@ -24,7 +24,7 @@ type Handlers struct {
 		Pay(http.ResponseWriter, *http.Request)
 		Decide(http.ResponseWriter, *http.Request)
 	}
-	// Live transmite por SSE los temas que cambian en el local (GET /v1/admin/events).
+	// Live devuelve el bootstrap autorizado de Firestore (GET /v1/admin/events).
 	Live interface {
 		Serve(http.ResponseWriter, *http.Request)
 	}
@@ -92,6 +92,7 @@ type Handlers struct {
 		PartnerLogin(http.ResponseWriter, *http.Request)
 		PartnerLogout(http.ResponseWriter, *http.Request)
 		PartnerSession(http.ResponseWriter, *http.Request)
+		PartnerEvents(http.ResponseWriter, *http.Request)
 		PartnerPassword(http.ResponseWriter, *http.Request)
 		// Panel web de la central: pedidos, acciones y ubicación (con sesión del operador).
 		Panel(http.ResponseWriter, *http.Request)
@@ -323,6 +324,8 @@ type SubscriptionsHandler interface {
 }
 type PlatformHandler interface {
 	LinkWhatsApp(http.ResponseWriter, *http.Request)
+	WhatsAppLinkStatus(http.ResponseWriter, *http.Request)
+	WhatsAppConnectionEvent(http.ResponseWriter, *http.Request)
 	WhatsAppHistory(http.ResponseWriter, *http.Request)
 	WhatsAppRoutes(http.ResponseWriter, *http.Request)
 	RegisterLegacyRoute(http.ResponseWriter, *http.Request)

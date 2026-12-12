@@ -75,11 +75,11 @@
           "401": {
             "description": "Credencial inválida"
           },
-          "503": {
-            "description": "No disponible"
-          },
           "404": {
             "description": "Sesión inexistente o de otro país"
+          },
+          "503": {
+            "description": "No disponible"
           }
         },
         "parameters": [
@@ -118,12 +118,6 @@
               }
             }
           },
-          "401": {
-            "description": "Credencial inválida"
-          },
-          "503": {
-            "description": "No disponible"
-          },
           "202": {
             "description": "Envío incierto",
             "content": {
@@ -134,11 +128,17 @@
               }
             }
           },
+          "400": {
+            "description": "Mensaje o destinatario inválido"
+          },
+          "401": {
+            "description": "Credencial inválida"
+          },
           "409": {
             "description": "callbackRef reutilizado con otro contenido"
           },
-          "400": {
-            "description": "Mensaje o destinatario inválido"
+          "503": {
+            "description": "No disponible"
           }
         },
         "requestBody": {
@@ -299,6 +299,12 @@
           },
           "expiresAt": {
             "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Versión monotónica del estado. Los cambios viajan por el outbox privado a Concierge."
           }
         }
       }

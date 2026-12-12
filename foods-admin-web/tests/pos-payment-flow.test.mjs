@@ -23,7 +23,7 @@ function compile(file,resolve,extra=""){
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name==="./payment-items-picker"?{PaymentItemsPicker:"PaymentItemsPicker"}:name==="../domain/payment-items"?compile("../domain/payment-items.ts",require):resolve(name)});
  return exports;
 }
-function mountPage({canManage=true,shift=true,busy=false,initialOrderId="order-1",listed=[],access,selected,userId="waiter"}={}){
+function mountPage({canManage=true,shift=true,busy=false,initialOrderId="order-1",listed=[],access,selected,userId="waiter",refreshing=false,fetchedAfterMount=true}={}){
  const queries=[],mutations=[],changes=[],sent=[],invalidations=[],notices=[];let stateIndex=0,dynamicIndex=0;
  const resolve=name=>{
   if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
@@ -35,7 +35,7 @@ function mountPage({canManage=true,shift=true,busy=false,initialOrderId="order-1
   if(name==="react")return{...require(name),useState:value=>{const index=stateIndex++;return[index===0&&selected?selected:value,next=>changes.push({index,next})]}};
   if(name==="@tanstack/react-query")return{
    useQueryClient:()=>({invalidateQueries:options=>invalidations.push(options.queryKey)}),
-   useQuery:options=>{queries.push(options);return{isLoading:false,isPending:false,isFetching:false,isError:false,refetch:()=>{},data:options.queryKey[0]==="pos-cash-access"?(access??{shift:shift?{cashRegisterName:"Caja principal",code:"CAJ-001",openedByName:"Ana"}:null}):options.queryKey[0]==="pos-orders"?{items:listed,total:listed.length}:options.queryKey[0]==="payment-methods"?{items:catalog}:options.enabled?detail:undefined}},
+   useQuery:options=>{queries.push(options);return{isLoading:false,isPending:false,isFetching:refreshing,isFetchedAfterMount:fetchedAfterMount,isError:false,refetch:()=>{},data:options.queryKey[0]==="pos-cash-access"?(access??{shift:shift?{cashRegisterName:"Caja principal",code:"CAJ-001",openedByName:"Ana"}:null}):options.queryKey[0]==="pos-orders"?{items:listed,total:listed.length}:options.queryKey[0]==="payment-methods"?{items:catalog}:options.enabled?detail:undefined}},
    useMutation:options=>{mutations.push(options);return{isPending:busy,mutate:input=>sent.push(input)}},
   };
   if(name.endsWith("/tips"))return tipCalculation;
@@ -139,6 +139,14 @@ test("el cobro espera el pedido y el turno con skeleton, sin formulario con sald
  const skeleton=view.POSPaymentLoading();
  assert.equal(skeleton.props["aria-busy"],"true");
  assert.equal(skeleton.props["aria-label"],"Cargando formulario de cobro");
+});
+test("la lectura de apertura espera saldo actual; una relectura posterior mantiene montado el formulario",()=>{
+ const opening=mountPage({refreshing:true,fetchedAfterMount:false});
+ assert.equal(opening.entry.props.loading,true);
+ assert.equal(nodes(opening.POSPaymentEntry(opening.entry.props)).some(node=>node.type==="PaymentForm"),false);
+ const refreshing=mountPage({refreshing:true});
+ assert.equal(refreshing.entry.props.loading,false);
+ assert.ok(nodes(refreshing.POSPaymentEntry(refreshing.entry.props)).some(node=>node.type==="PaymentForm"));
 });
 
 test("carga y formulario conservan el mismo modal y el formulario no depende de un chunk dinámico",()=>{

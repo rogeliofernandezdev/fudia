@@ -28,13 +28,19 @@ func ThrottleMilliseconds(source string) int {
 // Technical read-model dependencies, shared by admission and publication.
 // Values are transport topics, never a frontend business catalogue.
 func Topics(path string) []string {
+	if path == "/v1/delivery-partner/panel" || path == "/v1/delivery-partner/session" {
+		return []string{"delivery-partner"}
+	}
+	if path == "/v1/platform/whatsapp-channels/link" || strings.HasPrefix(path, "/v1/platform/whatsapp-link-sessions/") {
+		return []string{"whatsapp-link"}
+	}
 	path = strings.TrimPrefix(path, "/v1/admin/")
 	if strings.HasPrefix(path, "locations/") && strings.Contains(path, "/pay-devices") {
 		return []string{"pay", "access"}
 	}
 	first := strings.Split(path, "/")[0]
 	switch first {
-	case "context", "available-locations", "my-locations":
+	case "context", "me", "available-locations", "my-locations":
 		return []string{"access"}
 	case "locations":
 		return []string{"access", "salon", "reservations"}

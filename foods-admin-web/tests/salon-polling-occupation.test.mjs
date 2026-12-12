@@ -68,9 +68,9 @@ test("la tolerancia de la reserva corre de su valor configurado a cero",()=>{
  assert.equal(reservationArrival("invalida",15,Date.parse(starts)).expired,true,"sin hora válida no se inventa una espera");
 });
 
-test("la pantalla conserva el centrado, el polling parcial y estados semánticos",()=>{
+test("la pantalla conserva el centrado, la actualización por Firestore y estados semánticos",()=>{
  const page=readFileSync(new URL("../src/modules/operations/salon/presentation/salon-manager.tsx",import.meta.url),"utf8");
- assert.match(page,/meta:\{live:\["orders","kitchen","payments","salon","reservations"\],poll:10000\}/);
+ assert.match(page,/meta:\{live:\["orders","kitchen","payments","salon","reservations"\]\}/);
  assert.match(page,/refetchIntervalInBackground:false/);
  assert.match(page,/formatTableOccupation\(t\.occupiedSince,clock\)/);
  assert.match(page,/setInterval\(\(\)=>setClock\(Date\.now\(\)\),30000\)/);
@@ -89,7 +89,7 @@ test("la pantalla conserva el centrado, el polling parcial y estados semánticos
  assert.match(page,/<span className="salon-table-who">\{awaiting&&reservation\?`Reserva \$\{reservationTime\(reservation\.startsAt\)\}`:reservation\?\(t\.zone\|\|seats\):o\?\(o\.customerName\|\|t\.zone\|\|seats\):t\.zone\}<\/span>/,"a la espera la cabecera dice la hora; ya sentada, la zona como las demás mesas; si no, quién está o dónde");
  assert.match(page,/\{reservation\?<span className="salon-table-wait">\s*<span className="salon-table-guest"><span title=\{reservation\.customerName\}>\{reservation\.customerName\}<\/span><\/span>\s*<small className="salon-table-caption">\{tableCaption\}<\/small>/,"ya sentada, quien reservó sigue bajo el plato, sobre el mozo");
  assert.match(page,/customerName=\{reservation\.customerName\}/,"a la espera, el nombre de quien reservó va bajo la mesa");
- assert.match(page,/useFloorSchedule\(floor.data,receivedAt,floor.refetch\)/,"un solo reloj de red que conserva la recepción del snapshot");
+ assert.doesNotMatch(page,/useFloorSchedule/,"el backend publica los cambios horarios por Firestore");
  const wait=readFileSync(new URL("../src/modules/operations/salon/presentation/reservation-wait.tsx",import.meta.url),"utf8");
  assert.match(wait,/<span className="salon-table-guest"><Icon name="calendar" size=\{14\}\/><span title=\{customerName\}>\{customerName\}<\/span><\/span>\s*<small className="salon-table-caption">Tolerancia/,"nombre y cuenta regresiva juntos bajo el anillo");
  assert.match(page,/const plateSize=plate\.length<=3\?"is-short":plate\.length<=6\?"is-medium":"is-long"/,"el tamaño del nombre en el plato sigue a su largo");

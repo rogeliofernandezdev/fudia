@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     cloud_tasks_queue: str = ""
     cloud_tasks_target: str = ""
     cloud_tasks_identity: str = ""
-    live_transport: Literal["sse", "firestore"] = "sse"
+    live_transport: Literal["disabled", "firestore"] = "disabled"
     live_tasks_queue: str = ""
     firebase_project_id: str = ""
     firebase_service_account: str = ""

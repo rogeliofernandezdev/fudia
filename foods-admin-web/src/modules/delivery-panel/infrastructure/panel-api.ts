@@ -1,5 +1,5 @@
 import type {CourierAction,CourierAssignment,CourierPosition,CourierView,PanelAction,PanelActionResult,PartnerPanel,PartnerSession} from "../domain/types";
-import {readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
+import {clearLiveScope,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
 
 // El panel de la central exige la sesión del operador: viaja en una cookie
 // HttpOnly que el BFF del mismo origen reenvía a foods-backend. El enlace del
@@ -15,7 +15,7 @@ export class PanelRequestError extends Error{
 async function call<T>(url:string,init?:RequestInit):Promise<T>{
   if(!init?.method){const cached=readLiveResponse(url);if(cached){const data=cached.payload as {message?:string;code?:string};if(cached.status>=400)throw new PanelRequestError(data.message??"Este enlace ya no está disponible.",cached.status,data.code??"");return cached.payload as T}}
   const request:RequestInit={cache:"no-store",...init};
-  if(!init?.method&&process.env.NEXT_PUBLIC_LIVE_TRANSPORT==="firestore"&&url.startsWith("/api/public/delivery-courier/")){const headers=new Headers(init?.headers);headers.set("X-Fudia-Live","1");request.headers=headers}
+  if(!init?.method&&(url.startsWith("/api/public/delivery-courier/")||url.startsWith(partnerBase))){const headers=new Headers(init?.headers);headers.set("X-Fudia-Live","1");request.headers=headers}
   const response=await fetch(url,request);
   if(response.status===204)return undefined as T;
   const data=await response.json().catch(()=>null) as {message?:string;code?:string}|null;
@@ -34,7 +34,7 @@ export const courierLinkEnded=(error:unknown)=>error instanceof PanelRequestErro
 export const courierEventsUrl=(token:string)=>`${courierBase(token)}/events`;
 
 export const loginPartner=(email:string,password:string)=>call<PartnerSession>(`${partnerBase}/auth/login`,post({email,password}));
-export const logoutPartner=()=>call<void>(`${partnerBase}/auth/logout`,{method:"POST"});
+export const logoutPartner=async()=>{try{await call<void>(`${partnerBase}/auth/logout`,{method:"POST"})}finally{clearLiveScope(partnerBase)}};
 export const loadPartnerSession=()=>call<PartnerSession>(`${partnerBase}/session`);
 export const changePartnerPassword=(currentPassword:string,newPassword:string)=>call<PartnerSession>(`${partnerBase}/password`,post({currentPassword,newPassword}));
 

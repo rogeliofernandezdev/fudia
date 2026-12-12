@@ -42,7 +42,7 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit): P
     if(cached){if(cached.status>=400){const error=cached.payload as {message?:string;code?:string};throw new ApiClientError(error.message??"No pudimos completar la consulta.",error.code??"live_error",cached.status)}return cached.payload as T}
   }
   const headers: Record<string, string> = {"Content-Type": "application/json", ...(init?.headers as Record<string, string> | undefined)};
-  if(method==="GET"&&process.env.NEXT_PUBLIC_LIVE_TRANSPORT==="firestore"&&shouldProjectRead(path))headers["X-Fudia-Live"]="1";
+  if(method==="GET"&&shouldProjectRead(path))headers["X-Fudia-Live"]="1";
   // Diario de intento pendiente: si la clave de escritura ya se envió y el
   // resultado fue incierto, un reintento del mismo intento (incluso tras
   // recargar el navegador) reutiliza la clave guardada en vez de crear una

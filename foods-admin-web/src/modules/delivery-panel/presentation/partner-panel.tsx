@@ -1,6 +1,8 @@
 "use client";
 
 import {useEffect,useId,useState,type ReactNode} from "react";
+import {useQueryEvents} from "@/shared/live/use-query-events";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useRouter} from "next/navigation";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,ErrorState,FormField,Icon,IconTile,InlineNotice,Input,PageHeader,Skeleton,Status,Tag} from "@/design-system";
@@ -15,7 +17,6 @@ import {OrderDetails,hour} from "./order-details";
 import {DispatchWorkspace} from "./dispatch-workspace";
 import "./partner-panel.css";
 
-const POLL_MS=5_000;
 
 type Confirming={order:PanelOrder;kind:"reject"|"release"|"fail"|"change"};
 
@@ -162,9 +163,11 @@ export function PartnerPanel(){
   const client=useQueryClient();
   const router=useRouter();
   const queryKey=["delivery-partner-panel"];
-  const panel=useQuery({queryKey,queryFn:loadPartnerPanel,retry:false,staleTime:0,refetchIntervalInBackground:true,refetchInterval:query=>query.state.error?POLL_MS*6:POLL_MS});
-  // Tras un corte de conexión se reintenta junto con el panel para recuperar el nombre del operador.
-  const session=useQuery({queryKey:["delivery-partner-session"],queryFn:loadPartnerSession,retry:false,staleTime:60_000,refetchInterval:query=>query.state.error?POLL_MS*6:false});
+  const panel=useQuery({queryKey,queryFn:loadPartnerPanel,retry:false,staleTime:0,refetchOnWindowFocus:false,refetchInterval:false,meta:{live:["delivery-partner"],liveThrottle:1000,liveWhileHidden:true}});
+  // La identidad del operador recibe también los cambios por Firestore.
+  const session=useQuery({queryKey:["delivery-partner-session"],queryFn:loadPartnerSession,retry:false,staleTime:60_000,refetchOnWindowFocus:false,refetchInterval:false,meta:{live:["delivery-partner"],liveWhileHidden:true}});
+  useQueryEvents("delivery-partner-panel","","/api/delivery-partner/events",panel.isSuccess);
+  useQueryEvents("delivery-partner-session","","/api/delivery-partner/events",session.isSuccess);
   const [leaving,setLeaving]=useState(false);
   // Sesión vencida, cerrada en otro dispositivo o con contraseña temporal: vuelve al acceso.
   const signedOut=needsLogin(panel.error)||needsPasswordChange(panel.error)||needsLogin(session.error);
@@ -192,7 +195,7 @@ export function PartnerPanel(){
     setNextCourier("");
     const feedback=outcomeFeedback(outcome,order.orderCode,action);
     notify({tone:feedback.tone==="warning"?"info":feedback.tone,title:feedback.title,message:feedback.message});
-    void client.invalidateQueries({queryKey});
+    void refreshQueriesAfterWrite(client,[queryKey]);
   };
   const onError=(error:Error)=>{
     setConfirming(null);

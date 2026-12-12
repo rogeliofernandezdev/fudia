@@ -1,3 +1,4 @@
+import {captureLiveReadOwner,liveReadToken,readLiveResponse,rememberLiveResponse,shouldProjectRead} from "@/shared/live/live-responses";
 import {ApiClientError,apiFetch} from "@/shared/api/client";
 import {beginPendingOperation,idempotencyHeader,settlePendingOperation} from "@/shared/api/idempotency";
 import {expireBrowserSession} from "@/shared/session/expire-session";
@@ -8,7 +9,10 @@ import {optionalLimit} from "../domain/concierge-usage";
 async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
  const target=`/api/platform/${path}`;
  const method=init?.method??"GET";
+ const ownSource=captureLiveReadOwner(),token=liveReadToken(target);
+ if(method==="GET"){const cached=readLiveResponse(target);if(cached){if(cached.status>=400)throw new ApiClientError((cached.payload as {message?:string}).message??"No pudimos consultar los datos.","live_error",cached.status);return cached.payload as T}}
  const headers:Record<string,string>={"Content-Type":"application/json",...(init?.headers as Record<string,string>|undefined)};
+ if(method==="GET"&&shouldProjectRead(target))headers["X-Fudia-Live"]="1";
  // Diario de intento pendiente: reintenta sin duplicar aunque el navegador se recargue;
  // una respuesta definitiva (2xx/4xx) libera la entrada y un resultado incierto la conserva.
  const journaled=Boolean(headers["Idempotency-Key"])&&method!=="GET"&&method!=="HEAD"&&(init?.body===undefined||init?.body===null||typeof init.body==="string");
@@ -34,6 +38,12 @@ async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
   response.status,
   body.correlationId??response.headers.get("X-Request-ID")??undefined,
  );
+ if(method==="GET"||headers["X-Fudia-Live"]==="1"){
+  const source=(response.headers.get("X-Fudia-Live-Canonical-Source")??target).replace(/^\/v1\//,"/api/");
+  if(source!==target)ownSource(source);
+  const newer=rememberLiveResponse(source,response.headers,body,response.status,source===target?token:undefined);
+  if(newer){if(newer.status>=400)throw new ApiClientError((newer.payload as {message?:string}).message??"No pudimos consultar los datos.","live_error",newer.status);return newer.payload as T}
+ }
  return body as T;
 }
 
@@ -176,5 +186,5 @@ export async function listSpecialTaxRegimes(){return platformFetch<SpecialTaxReg
 export async function saveSpecialTaxRate(regime:string,input:SpecialTaxRateInput,id?:string){return platformFetch<void>(id?`special-tax-rates/${encodeURIComponent(id)}`:`special-tax-regimes/${encodeURIComponent(regime)}/rates`,{method:id?"PATCH":"POST",body:JSON.stringify(input)});}
 export async function deleteSpecialTaxRate(id:string){return platformFetch<void>(`special-tax-rates/${encodeURIComponent(id)}`,{method:"DELETE"});}
 
-export async function linkPlatformWhatsApp(countryCode:string,sessionRef?:string){return platformFetch<WhatsAppConnection>("whatsapp-channels/link",{method:"POST",cache:"no-store",body:JSON.stringify({countryCode,sessionRef})});}
+export async function linkPlatformWhatsApp(countryCode:string,sessionRef?:string){if(sessionRef)return platformFetch<WhatsAppConnection>(`whatsapp-link-sessions/${encodeURIComponent(sessionRef)}`);return platformFetch<WhatsAppConnection>("whatsapp-channels/link",{method:"POST",headers:{"X-Fudia-Live":"1"},cache:"no-store",body:JSON.stringify({countryCode,sessionRef})});}
 export async function listWhatsAppChannelHistory(id:string){return platformFetch<{items:WhatsAppChannelHistory[]}>(`whatsapp-channels/${encodeURIComponent(id)}/history`,{cache:"no-store"});}

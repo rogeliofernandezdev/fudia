@@ -3,14 +3,12 @@ from __future__ import annotations
 import asyncio
 import os
 import secrets
-import threading
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from config.settings import Settings
-from src.api import web_chat
 from src.api.web_chat import router
 from src.domain.models import InboundMessage, ProcessingRecord
 from src.infrastructure.queue import MemoryInboundQueue
@@ -68,7 +66,7 @@ async def test_listener_loss_closes_every_open_stream() -> None:
         events.task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await events.task
-        assert queue.get_nowait() is None, "the browser reconnects or keeps polling"
+        assert queue.get_nowait() is None, "internal subscribers are released"
         assert events.count() == 0
     finally:
         await events.close()
@@ -101,13 +99,8 @@ async def test_only_web_turns_announce_the_end_of_a_reply() -> None:
     assert calls == ["capability"]
 
 
-def test_events_stream_requires_the_capability_and_relays_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_events_require_the_capability_and_never_fall_back_to_sse() -> None:
     url = redis_url()
-    monkeypatch.setattr(web_chat, "EVENTS_COALESCE_SECONDS", 0.01)
-    # TestClient buffers the whole body: the stream ends by its own limit and the
-    # change is written from another thread while it is still open.
-    monkeypatch.setattr(web_chat, "EVENTS_HEARTBEAT_SECONDS", 0.2)
-    monkeypatch.setattr(web_chat, "EVENTS_MAX_SECONDS", 1.5)
     app = FastAPI()
     app.include_router(router)
     cfg = Settings(
@@ -127,25 +120,8 @@ def test_events_stream_requires_the_capability_and_relays_changes(monkeypatch: p
         assert client.post("/internal/web-chat/events", json=bound).status_code == 401
         stolen = {**bound, "visitor": secrets.token_urlsafe(32)}
         assert client.post("/internal/web-chat/events", json=stolen, headers=headers).status_code == 410
-        portal = client.portal
-        assert portal is not None
-        writer = threading.Timer(
-            0.4, lambda: portal.call(app.state.whatsapp.web.append, capability, "web:x", "assistant", "Hola")
-        )
-        writer.start()
         response = client.post("/internal/web-chat/events", json=bound, headers=headers)
-        writer.join()
-        assert response.status_code == 200
-        assert response.headers["content-type"].startswith("text/event-stream")
-        # The heartbeat is a named event the browser watches; drop it with its data line.
-        lines = response.text.splitlines()
-        assert "event: ping" in lines, "the browser needs a visible heartbeat"
-        events = [
-            line
-            for index, line in enumerate(lines)
-            if line and line != "event: ping" and not (index and lines[index - 1] == "event: ping")
-        ]
-        assert events[:3] == ["retry: 5000", "event: ready", "data: {}"]
-        assert events[3:] == ["event: change", "data: {}"], "one change, then the stream closes by its limit"
-        assert capability not in response.text
-        assert app.state.whatsapp.web_events.count() == 0, "a closed stream leaves no listener"
+        assert response.status_code == 503
+        assert response.headers["content-type"].startswith("application/json")
+        assert "Firestore" in response.json()["detail"]
+        assert app.state.whatsapp.web_events.count() == 0

@@ -16,6 +16,10 @@ La autoridad visual exclusiva de este proyecto es
 
 ## Reglas
 
+- Cambios en vivo: aplicar la regla 18 del `AGENTS.md` raíz. Firestore es el único
+  canal; no usar SSE ni polling para peticiones recurrentes, ni activar un
+  respaldo por configuración ausente o desconexión. Las renovaciones técnicas
+  del canal no releen los datos de las pantallas.
 - `src/app` se limita a routing, layouts y BFF; no aloja features ni CSS de negocio.
 - Toda vertical nueva vive en `src/modules/<vertical>` y expone una API pública desde `index.ts`.
 - `src/components` no se usa como contenedor genérico de features.

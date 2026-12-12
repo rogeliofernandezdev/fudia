@@ -73,13 +73,13 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
     queryKey:["order-selected-availability",location?.id,selectedIds],
     queryFn:()=>listSelectedProductAvailability(selectedIds),
     enabled:selectedIds.length>0,
-    meta:{live:["availability","catalog"],poll:10000},
+    meta:{live:["availability","catalog"]},
     refetchIntervalInBackground:false,
-    refetchOnWindowFocus:"always",
+    refetchOnWindowFocus:false,
     staleTime:0,
   });
   const selectedComboIds=Array.from(new Set(v.lines.filter(line=>line.itemType==="combo").map(line=>line.productId))).sort();
-  const selectedCombos=useQuery({queryKey:["order-selected-combos",location?.id,selectedComboIds],queryFn:()=>listOrderComboDetails(selectedComboIds),enabled:selectedComboIds.length>0,meta:{live:["availability","catalog","orders"],poll:10000},refetchIntervalInBackground:false,refetchOnWindowFocus:"always",staleTime:0});
+  const selectedCombos=useQuery({queryKey:["order-selected-combos",location?.id,selectedComboIds],queryFn:()=>listOrderComboDetails(selectedComboIds),enabled:selectedComboIds.length>0,meta:{live:["availability","catalog","orders"]},refetchIntervalInBackground:false,refetchOnWindowFocus:false,staleTime:0});
   const noteShortcuts=useQuery({queryKey:["note-shortcuts",organization?.id,"active"],queryFn:()=>listNoteShortcuts({activeOnly:true}),staleTime:60000,meta:{live:["catalog"]}});
   const shortcutItems=(noteShortcuts.data?.items??[]).filter((item):item is NoteShortcut=>Boolean(item&&typeof item.label==="string"));
   const handleCreateShortcut=async(input:{label:string;scope:NoteShortcutScope})=>{const created=await createNoteShortcut(input);void noteShortcuts.refetch();return created};

@@ -643,6 +643,12 @@ class FudiaClient:
         data = await self._json("GET", "/v1/integrations/concierge/whatsapp/routes")
         return [ChannelRoute.model_validate(item) for item in data.get("items", [])]
 
+    async def record_whatsapp_connection(self, connection: dict[str, Any]) -> None:
+        await self._json(
+            "POST", "/v1/integrations/concierge/whatsapp/connection",
+            retryable=True, json=connection,
+        )
+
     async def register_legacy_whatsapp_route(self, route: ChannelRoute) -> None:
         await self._json("POST", "/v1/integrations/concierge/whatsapp/legacy-route",
                          retryable=True, json=route.model_dump())

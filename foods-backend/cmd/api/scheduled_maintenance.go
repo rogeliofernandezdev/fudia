@@ -41,7 +41,7 @@ func scheduledMaintenance(db *pgxpool.Pool, delivery deliverySweeper, reservatio
 		_, payErr := pay.Sweep(ctx, time.Now())
 		limitErr := database.NewRateLimits(db).Purge(ctx)
 		_, retentionErr := maintenance.NewRetention(db, maintenance.RetentionFromEnv(os.Getenv)).Run(ctx)
-		_, liveErr := db.Exec(ctx, `DELETE FROM live_read_models WHERE expires_at<now()-interval '1 hour'`)
+		_, liveErr := db.Exec(ctx, `WITH expired_links AS (DELETE FROM platform_whatsapp_link_states WHERE expires_at<now()) DELETE FROM live_read_models WHERE expires_at<now()-interval '1 hour'`)
 		return errors.Join(payErr, limitErr, retentionErr, liveErr)
 	}
 	return fast, slow

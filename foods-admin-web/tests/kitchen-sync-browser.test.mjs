@@ -24,7 +24,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
  const modules={
   providers:`export const useSession=()=>({organization:{id:'restaurant'},location:{id:'location',country:'PE'},can:()=>true});export const useFeedback=()=>({notify:value=>{window.kitchenFixture.feedback=value}});`,
   design:['page-header','icons','skeleton','states','form-controls','form-section','tabs'].map(name=>`export * from './src/design-system/${name}'`).join(';'),
-  channel:`export const openEventStream=(_url,options)=>{window.kitchenFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
+  channel:`export const openLiveChannel=(_url,options)=>{window.kitchenFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
   link:`import React from 'react';export default function Link({children,...props}){return <a {...props}>{children}</a>}`,
  };
  for(const [filter,path]of [[/^@\/providers(?:\/.*)?$/,"providers"],[/^@\/design-system$/,"design"],[/live-channel$/,"channel"],[/^next\/link$/,"link"]])b.onResolve({filter},()=>({path,namespace:"fixture"}));

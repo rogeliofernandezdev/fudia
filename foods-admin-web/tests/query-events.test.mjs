@@ -17,7 +17,7 @@ function fixture({age=1000,throttle=0,hidden=false}={}){
   const js=ts.transpileModule(read("src/shared/live/use-query-events.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(js,{exports,document,EventSource:function(){},Date:{now:()=>now},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},require:name=>({
     react:{useState:v=>[v,x=>states.push(x)],useEffect:fn=>{cleanup=fn()}},
-    "@tanstack/react-query":{useQueryClient:()=>client},"./live-channel":{openEventStream:(_url,o)=>{options=o;return ()=>states.push("closed")}},"./live-state":live,
+    "@tanstack/react-query":{useQueryClient:()=>client},"./live-channel":{openLiveChannel:(_url,o)=>{options=o;return ()=>states.push("closed")}},"./live-state":live,
   }[name])});
   exports.useQueryEvents("menu","qr","/events",true);
   return {calls,query,options,timers,document,states,advance:ms=>{now+=ms},resume:()=>visibility?.(),cleanup:()=>cleanup?.()};
@@ -27,6 +27,12 @@ test("avisos por enlace: conectar no duplica datos recientes; un cambio reutiliz
   const f=fixture();f.options.onConnected(true);assert.equal(f.calls.length,0);
   f.options.events.change();assert.equal(f.calls.length,1);assert.equal(f.calls[0].opts.cancelRefetch,false);
   f.cleanup();assert.equal(f.states.at(-1),"closed");
+});
+
+test("un dato antiguo tampoco se relee al conectar, desconectar o volver a una pestaña sin cambios",()=>{
+  const f=fixture({age:60000});
+  for(const connected of [true,false,true])f.options.onConnected(connected);
+  f.resume();assert.equal(f.calls.length,0);f.cleanup();
 });
 test("avisos por enlace: oculta solo marca y al volver relee una vez",()=>{
   const f=fixture({hidden:true});for(let i=0;i<5;i++)f.options.events.change();
@@ -46,6 +52,6 @@ test("carta bajo demanda y motorizado sin sondeo oculto ni enlaces inválidos",(
   const sending=chat.slice(chat.indexOf("const send=useMutation"),chat.indexOf("const state=chat.data"));
   assert.doesNotMatch(sending,/web-chat-menu/);
   const courier=read("src/modules/delivery-panel/presentation/courier-panel.tsx");
-  assert.match(courier,/refetchIntervalInBackground:false/);assert.match(courier,/courierLinkEnded\(query\.state\.error\)\?false/);
-  assert.match(courier,/live\?60_000/);
+  assert.match(courier,/refetchIntervalInBackground:false/);assert.match(courier,/enabled:!finished&&!ended/);
+  assert.match(courier,/refetchInterval:false/);
 });

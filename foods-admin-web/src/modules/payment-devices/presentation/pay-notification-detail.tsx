@@ -43,7 +43,7 @@ export function PayNotificationDetail({notification,notificationId,mode="detail"
 }
 
 function LiveDetail({id,mode,onClose,onDone}:{id:string;mode:PayNotificationMode;onClose:()=>void;onDone:()=>void}){
-  const payment=useQuery({queryKey:["pay-notification",id],queryFn:()=>getPayNotification(id),staleTime:0,meta:{live:["pay","payments"],poll:query=>(query.state.data as PayNotification|undefined)?.status==="detected"?10000:false}});
+  const payment=useQuery({queryKey:["pay-notification",id],queryFn:()=>getPayNotification(id),staleTime:0,meta:{live:["pay","payments"]}});
   if(payment.data)return <DetailBody referenceError={payment.error?.message} retryReference={()=>void payment.refetch()} notification={payment.data} mode={mode} onClose={onClose} onDone={onDone}/>;
   return <Modal title="Detalle del pago" className="pay-detail-modal" onClose={onClose}><ModalBody>{payment.isError?<ErrorState title="No pudimos cargar el pago" text={payment.error.message} onRetry={()=>void payment.refetch()} retrying={payment.isFetching}/>:<div role="status" aria-label="Cargando el pago"><Skeleton height="var(--size-72)"/><Skeleton height="var(--size-56)"/></div>}</ModalBody></Modal>;
 }
@@ -75,7 +75,7 @@ function DetailBody({notification,mode,onClose,onDone,referenceError,retryRefere
   const methods=useQuery({queryKey:["pay-sales-methods"],queryFn:paySalesMethods,enabled:associating});
   // Con varias cajas abiertas el cobro exige elegir una (2026-12-03: sin ella
   // la asociación fallaba con «Elige una de las cajas abiertas»).
-  const access=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:payCollectionAccess,enabled:associating,meta:{live:["cash","access"],poll:30000}});
+  const access=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:payCollectionAccess,enabled:associating,meta:{live:["cash","access"]}});
   const shiftOptions=access.data?.canChooseShift?(access.data.shifts??[]):[];
   const chosenShift=shiftOptions.length===1?shiftOptions[0]!.id:shiftOptions.some(item=>item.id===shiftId)?shiftId:"";
   const shiftReady=Boolean(access.data)&&!access.isError&&(shiftOptions.length<2||Boolean(chosenShift));
@@ -88,7 +88,7 @@ function DetailBody({notification,mode,onClose,onDone,referenceError,retryRefere
     queryKey:["pay-pending-orders",notification.id,query],
     queryFn:()=>searchPayOrders(query),
     enabled:associating&&methodReady&&(view==="orders"||view==="suggestion"&&!open),
-    meta:{live:["orders","payments"],poll:30000},
+    meta:{live:["orders","payments"]},
   });
   const amount=Number(notification.amount);
   // Lo que falta cobrar decide: un pedido con pagos parciales se compara por su saldo, no por su total.
@@ -103,7 +103,7 @@ function DetailBody({notification,mode,onClose,onDone,referenceError,retryRefere
     queryFn:()=>payOrderDetail(selected!.id),
     enabled:associating&&Boolean(selected),
     staleTime:0,
-    meta:{live:["orders","payments","kitchen"],poll:query=>(query.state.data as Awaited<ReturnType<typeof payOrderDetail>>|undefined)?.order.completedAt?false:30000},
+    meta:{live:["orders","payments","kitchen"]},
   });
   const remaining=detail.data?Number(detail.data.remainingAmount):null;
   const over=remaining!==null&&amount>remaining;

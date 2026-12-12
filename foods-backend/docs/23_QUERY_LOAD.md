@@ -88,7 +88,7 @@ del negocio; `pg_stat_statements` permanece como decisión del operador.
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
 y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
-Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+Las referencias Redis/SSE son históricas; no hay respaldo SSE. Configuración, corte,
 recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
 
 ## Modales sincronizados (2026-12-11)
@@ -113,3 +113,36 @@ otro local autorizado de la empresa: sus señales son de empresa y la ruta
 conserva la autorización por local. Las fuentes de dispositivos agrupan 1 s.
 `TestPushOnlySourcesPublishOnceAfterCommit` verifica señales durables de QR,
 imágenes y perfil después del commit y la agrupación por tema.
+
+
+## Cierre de SSE y principales externos (2026-12-12)
+
+Firestore es el único transporte de pantallas. Las referencias anteriores a SSE,
+polling y modo de compatibilidad son históricas. Ni la ausencia de configuración
+ni una desconexión activan un transporte alternativo. Los endpoints de eventos
+administrativos, chat y motorizado devuelven bootstrap JSON; el antiguo endpoint
+de avisos de carta responde 410.
+
+000188 admite operadores de centrales sin empresa/local prestados y usuarios
+globales de plataforma. Las señales de reparto se agrupan por partner; cada
+publicación revalida sesión, pertenencia y estado. Revocar la sesión o desactivar
+la central corta el acceso antes de publicar otros DTO. Cambios del propio usuario
+actualizan también contexto/perfil globales.
+
+000189 guarda el estado efímero de vinculación WhatsApp por administrador. El
+POST inicial registra la fuente GET autorizada sin lectura adicional; callbacks
+privados del gateway actualizan QR/conexión con revisión monótona. La renovación
+solo extiende TTL, sin avisar ni releer el estado. El bootstrap del motorizado
+renueva las fuentes registradas, sin ejecutar de nuevo su vista. Concierge usa
+el ámbito ya autorizado del chat y valida la capacidad en Redis al renovar.
+
+Aplicar migraciones y desplegar API, Concierge y gateway compatibles antes del
+frontend que elimina el polling externo. No habilitar SSE para recuperación.
+
+
+La revisión final retiró también las relecturas por horario de Salón y
+Asistencias. Salón recibe las tareas de reservas existentes. El proyector de
+Asistencias programa una continuación en el próximo inicio de segmento del
+DTO marks (hora del servidor), usando la misma cola durable; al llegar el
+plazo revalida el acceso y publica el DTO. No programa reportes, jornadas
+terminadas ni fuentes cuyo TTL ya venció.

@@ -71,9 +71,9 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
     // cargado (loadedAvailability, lotes de 100) y la carta completa al recuperar foco.
     // Con varias páginas, un aviso de disponibilidad tampoco recarga la carta: lo
     // cubre loadedAvailability; solo un cambio de productos la vuelve a leer.
-    meta:{live:query=>loadedPageCount(query.state.data)>1?["catalog"]:["availability","catalog"],poll:query=>loadedPageCount(query.state.data)>1?false:10000},
+    meta:{live:query=>loadedPageCount(query.state.data)>1?["catalog"]:["availability","catalog"]},
     refetchIntervalInBackground:false,
-    refetchOnWindowFocus:"always",
+    refetchOnWindowFocus:false,
   });
   const comboCatalog=useInfiniteQuery({
     queryKey:["order-catalog","combos",q,pageSize],
@@ -90,7 +90,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
     queryKey:["order-catalog-availability",cat,q,loadedIds],
     queryFn:()=>listSelectedProductAvailability(loadedIds),
     enabled:!combos&&loadedIds.length>0,
-    meta:{live:["availability","catalog"],poll:10000},
+    meta:{live:["availability","catalog"]},
     refetchIntervalInBackground:false,
     placeholderData:previous=>previous,
   });
@@ -205,7 +205,7 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
     return result;
   });
   const money=useMoney();
-  const combo=useQuery({queryKey:["order-combo",comboId],queryFn:()=>getOrderCombo(comboId),staleTime:0,refetchOnMount:"always",meta:{live:["availability","catalog","orders"],poll:10000},refetchIntervalInBackground:false});
+  const combo=useQuery({queryKey:["order-combo",comboId],queryFn:()=>getOrderCombo(comboId),staleTime:0,refetchOnMount:"always",meta:{live:["availability","catalog","orders"]},refetchIntervalInBackground:false});
   const data=combo.data;
   const initialMapped=useRef(false);
 

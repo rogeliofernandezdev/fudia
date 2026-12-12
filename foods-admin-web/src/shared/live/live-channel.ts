@@ -1,8 +1,7 @@
-import {openEventStream as openSSE,type EventStreamOptions} from "./event-stream";
+import type {LiveChannelOptions} from "./live-channel-options";
 
-/** Runtime stays compatible with local/AWS SSE during the controlled cutover. */
-export function openEventStream(url:string,options:EventStreamOptions):()=>void{
-  if(process.env.NEXT_PUBLIC_LIVE_TRANSPORT!=="firestore")return openSSE(url,options);
+/** Firestore es el único canal. Ninguna variable ni fallo activa SSE. */
+export function openLiveChannel(url:string,options:LiveChannelOptions):()=>void{
   let closed=false;
   let dispose:(()=>void)|undefined;
   void import("./firestore-channel").then(module=>{

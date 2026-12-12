@@ -58,36 +58,32 @@ func (l *liveData) publicBootstrap(w http.ResponseWriter, r *http.Request, s req
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	source := strings.TrimSuffix(r.URL.Path, "/events")
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
-	out := httptest.NewRecorder()
-	l.projector.Handler.ServeHTTP(out, request)
-	if out.Code != 200 {
-		w.WriteHeader(out.Code)
-		_, _ = w.Write(out.Body.Bytes())
+	uid := livestate.CourierUID(s, source)
+	ids := strings.Split(r.Header.Get("X-Fudia-Live-Sources"), ",")
+	if len(ids) > 100 {
+		shared.Fail(w, 400, "too_many_live_sources", "Demasiadas fuentes en vivo.")
 		return
 	}
-	model, err := l.registry.RegisterCourier(ctx, s, source, topics[0], out.Body.Bytes())
+	if err := l.registry.Renew(ctx, uid, ids); err != nil {
+		shared.Fail(w, 503, "live_unavailable", "No pudimos renovar los datos en vivo.")
+		return
+	}
+	data, err := l.firebase.Bootstrap(ctx, uid, map[string]string{"organization": s.OrganizationID, "location": s.LocationID, "user": uid})
 	if err != nil {
 		shared.Fail(w, 503, "live_unavailable", "No pudimos preparar los datos en vivo.")
 		return
 	}
-	if err := l.firebase.Publish(ctx, []livestate.Model{model}); err != nil {
-		shared.Fail(w, 503, "live_unavailable", "No pudimos preparar los datos en vivo.")
-		return
-	}
-	data, err := l.firebase.Bootstrap(ctx, model.UID, map[string]string{"organization": s.OrganizationID, "location": s.LocationID, "user": model.UID})
-	if err != nil {
-		shared.Fail(w, 503, "live_unavailable", "No pudimos preparar los datos en vivo.")
-		return
-	}
-	data["sources"] = []any{map[string]any{"id": model.ID, "version": fmt.Sprint(model.Version), "source": model.Source, "payload": model.Payload, "status": 200}}
 	w.Header().Set("Cache-Control", "no-store")
 	shared.WriteJSON(w, 200, data)
 }
 
 func configureLiveData(ctx context.Context, db *pgxpool.Pool) (*liveData, error) {
-	if os.Getenv("LIVE_TRANSPORT") != "firestore" {
+	transport := os.Getenv("LIVE_TRANSPORT")
+	if transport == "" || transport == "disabled" {
 		return nil, nil
+	}
+	if transport != "firestore" {
+		return nil, errors.New("LIVE_TRANSPORT only supports firestore or disabled")
 	}
 	firebase, err := livestate.NewFirebase(ctx, os.Getenv("FIREBASE_PROJECT_ID"), os.Getenv("FIREBASE_SERVICE_ACCOUNT"), os.Getenv("FIREBASE_WEB_API_KEY"))
 	if err != nil {

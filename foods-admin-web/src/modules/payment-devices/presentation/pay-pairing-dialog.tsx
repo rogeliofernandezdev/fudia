@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button,Icon,ModalHeader,Skeleton,Spinner} from "@/design-system";
 import {Dialog} from "@/design-system/dialog";
-import type {PayPairingDraft,PayPairingStatus} from "../domain/types";
+import type {PayPairingDraft} from "../domain/types";
 import {createPayPairing,getPayPairingStatus} from "../infrastructure/pay-devices-api";
 
 type Props={
@@ -15,9 +15,6 @@ type Props={
   /** El teléfono quedó vinculado: el panel cierra el modal, avisa y refresca la lista. */
   onLinked:(deviceName:string)=>void;
 };
-
-/** Cada cuánto se consulta el estado del código mientras el QR está a la vista. */
-const STATUS_POLL_MS=1500;
 
 /**
  * «Vincular dispositivo de pagos», como WhatsApp Web: genera el código
@@ -59,7 +56,7 @@ export function PayPairingDialog({locationId,locationName,onClose,onLinked}:Prop
     queryKey:["pay-pairing-status",locationId,draft?.id],
     queryFn:()=>getPayPairingStatus(locationId,draft!.id),
     enabled:Boolean(draft?.id),
-    meta:{live:["pay"],poll:query=>["linked","expired"].includes((query.state.data as PayPairingStatus|undefined)?.status??"")?false:STATUS_POLL_MS},
+    meta:{live:["pay"]},
     refetchIntervalInBackground:false,
     retry:false,
     gcTime:0,

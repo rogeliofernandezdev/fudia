@@ -10,6 +10,7 @@ export function useCurrentProfile(){
     queryFn:getMyProfile,
     enabled:Boolean(user&&organization&&location),
     staleTime:300000,
-    refetchOnWindowFocus:"always",
+    meta:{live:["access"]},
+    refetchOnWindowFocus:false,
   });
 }

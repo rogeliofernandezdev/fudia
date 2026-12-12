@@ -31,7 +31,7 @@ export function ContextSwitcher(){
   const orgLocations=useQuery({queryKey:["org-locations",orgId],queryFn:()=>listOrgLocations(orgId),enabled:open&&!!orgId&&!!user?.platformAdmin});
   // Guardar/desactivar locales y cambiar usuarios/roles la invalidan; al recuperar el foco
   // solo se revalida si tiene más de un minuto (antes, en cada foco de cada pestaña).
-  const myLocations=useQuery({queryKey:["available-locations",organization?.id,user?.id],queryFn:listAvailableLocations,enabled:!!user&&!user.platformAdmin,staleTime:60000,refetchOnWindowFocus:true,meta:{live:["access"]}});
+  const myLocations=useQuery({queryKey:["available-locations",organization?.id,user?.id],queryFn:listAvailableLocations,enabled:!!user&&!user.platformAdmin,staleTime:60000,refetchOnWindowFocus:false,meta:{live:["access"]}});
   const locations=user?.platformAdmin?orgLocations:myLocations;
   const locOptions=locations.data?.items??[];
   const loading=locations.isLoading||Boolean(user?.platformAdmin&&orgs.isLoading);

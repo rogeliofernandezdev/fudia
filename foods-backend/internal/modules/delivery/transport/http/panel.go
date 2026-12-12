@@ -10,6 +10,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
+	"github.com/foods-platform/foods-backend/internal/platform/livestate"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
@@ -39,9 +40,27 @@ func operatorFrom(ctx context.Context) domain.OperatorSession {
 }
 
 // OperatorAuth exige la sesión de un operador activo; sin ella responde 401 y borra la cookie.
+// WithOperatorReplay is installed only by the trusted composition authorizer.
+func WithOperatorReplay(ctx context.Context, session domain.OperatorSession) context.Context {
+	return context.WithValue(ctx, operatorKey{}, session)
+}
+
+func (h *Handler) PartnerEvents(w http.ResponseWriter, r *http.Request) {
+	if h.live.Bootstrap == nil {
+		shared.Fail(w, 503, "live_unavailable", "Las actualizaciones en vivo no están disponibles.")
+		return
+	}
+	session := operatorFrom(r.Context())
+	h.live.Bootstrap(w, r, requestscope.Scope{UserID: session.OperatorID})
+}
+
 func (h *Handler) OperatorAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		if livestate.IsReplay(r.Context()) && operatorFrom(r.Context()).OperatorID != "" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		session, err := h.operators.Authenticate(r.Context(), sessionToken(r))
 		if err != nil {
 			if sessionToken(r) != "" {
@@ -50,6 +69,7 @@ func (h *Handler) OperatorAuth(next http.Handler) http.Handler {
 			shared.WriteError(w, err)
 			return
 		}
+		livestate.AdmitPartner(r.Context(), requestscope.Scope{UserID: session.OperatorID}, sessionToken(r), session.PartnerID)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), operatorKey{}, session)))
 	})
 }

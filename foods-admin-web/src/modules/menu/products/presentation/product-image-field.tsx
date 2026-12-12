@@ -13,7 +13,7 @@ export function ProductImageField({draft,name,busy,scopeKey,onSelect,onRemove,on
  const[preview,setPreview]=useState<string|null>(null);
  const[changed,setChanged]=useState(false);
  const[error,setError]=useState("");
- const detail=useQuery({queryKey:["product-image-detail",scopeKey,draft.id],queryFn:()=>getProduct(draft.id!),enabled:Boolean(draft.id&&!changed),retry:1,refetchOnWindowFocus:true,meta:{live:["catalog"],poll:query=>(query.state.data as ProductDraft|undefined)?.imageStatus==="PROCESSING"?2000:30*60*1000}});
+ const detail=useQuery({queryKey:["product-image-detail",scopeKey,draft.id],queryFn:()=>getProduct(draft.id!),enabled:Boolean(draft.id&&!changed),retry:1,refetchOnWindowFocus:false,meta:{live:["catalog"]}});
  const image=detail.data??draft;
  const local=image.imageStatus==="PROCESSING"?localImagePreview(scopeKey,image.imageId):null;
  const source=changed?preview:local??image.imageVariants?.medium??image.imageUrl;

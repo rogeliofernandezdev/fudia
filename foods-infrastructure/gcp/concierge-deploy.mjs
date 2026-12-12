@@ -141,7 +141,7 @@ export function runtimeArgs(c, apiURL, worker = false, caAsEnv = worker) {
 }
 
 export function httpArgs(c, digest, apiURL, exists) {
-  // The web chat SSE stream renews after 10 minutes. Match the BFF's 20-minute
+  // Requests are finite, including chat bootstrap. Keep the existing
   // ceiling instead of cutting the connection and forcing a resync every 30 s.
   return ["run", "deploy", c.http, "--image", digest, "--service-account", c.httpIdentity,
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",

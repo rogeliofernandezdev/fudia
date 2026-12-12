@@ -55,6 +55,7 @@ func (a *API) Routes() *http.ServeMux {
 		// Panel web de la central: el operador entra con su cuenta (sesión en cookie propia).
 		m.Handle("POST /v1/delivery-partner/auth/login", http.HandlerFunc(d.PartnerLogin))
 		m.Handle("POST /v1/delivery-partner/auth/logout", http.HandlerFunc(d.PartnerLogout))
+		m.Handle("GET /v1/delivery-partner/events", d.OperatorReady(http.HandlerFunc(d.PartnerEvents)))
 		m.Handle("GET /v1/delivery-partner/session", d.OperatorAuth(http.HandlerFunc(d.PartnerSession)))
 		m.Handle("POST /v1/delivery-partner/password", d.OperatorAuth(http.HandlerFunc(d.PartnerPassword)))
 		m.Handle("GET /v1/delivery-partner/panel", d.OperatorReady(http.HandlerFunc(d.Panel)))
@@ -134,6 +135,8 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("POST /v1/platform/whatsapp-channels", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.createPlatformWhatsAppChannel))))
 	m.Handle("PATCH /v1/platform/whatsapp-channels/{id}", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.updatePlatformWhatsAppChannel))))
 	m.Handle("POST /v1/platform/whatsapp-channels/link", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Platform.LinkWhatsApp))))
+	m.Handle("GET /v1/platform/whatsapp-link-sessions/{ref}", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Platform.WhatsAppLinkStatus))))
+	m.Handle("POST /v1/integrations/concierge/whatsapp/connection", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Platform.WhatsAppConnectionEvent)))
 	m.Handle("GET /v1/platform/whatsapp-channels/{id}/history", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.handlers.Platform.WhatsAppHistory))))
 	m.Handle("GET /v1/integrations/concierge/whatsapp/routes", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Platform.WhatsAppRoutes)))
 	m.Handle("POST /v1/integrations/concierge/whatsapp/legacy-route", a.conciergeServiceAuth(http.HandlerFunc(a.handlers.Platform.RegisterLegacyRoute)))

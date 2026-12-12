@@ -11,7 +11,6 @@ import {formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {ReservationPreNotice} from "./reservation-pre-notice";
 import {ReservationWait} from "./reservation-wait";
 import {serverClockTime} from "@/shared/time/server-clock";
-import {useFloorSchedule} from "./use-floor-schedule";
 import {liveReceivedAt} from "@/shared/live/live-responses";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
@@ -106,11 +105,10 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     queryKey:["salon-floor"],
     queryFn:getSalonFloor,
     // React Query refreshes only this cached resource, never the entire page.
-    meta:{live:["orders","kitchen","payments","salon","reservations"],poll:10000},
+    meta:{live:["orders","kitchen","payments","salon","reservations"]},
     refetchIntervalInBackground:false,
   });
   const receivedAt=liveReceivedAt(floor.data,floor.dataUpdatedAt);
-  useFloorSchedule(floor.data,receivedAt,floor.refetch);
   const serverClock={observedAt:floor.data?.observedAt,receivedAt};
   // Hora de la reserva en la zona horaria del local, nunca la del navegador.
   const reservationTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
@@ -118,7 +116,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     queryKey:["order",detailId],
     queryFn:()=>getSalonOrder(detailId!),
     enabled:Boolean(detailId),
-    meta:{live:["orders","kitchen","payments"],poll:query=>(query.state.data as {completedAt?:string|null}|undefined)?.completedAt?false:10000},
+    meta:{live:["orders","kitchen","payments"]},
   });
 
   const invalidate=useCallback((confirmed?:Pick<Order,"id">)=>refreshQueriesAfterWrite(qc,["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>[key]),confirmed?[["order",confirmed.id]]:[]),[qc]);

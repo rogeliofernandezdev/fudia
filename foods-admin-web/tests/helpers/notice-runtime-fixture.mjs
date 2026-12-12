@@ -46,7 +46,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   payments:`export {PayProviderTag} from './src/modules/payment-devices/presentation/pay-status-tag';export {usePayLeader} from './src/modules/payment-devices/presentation/use-pay-leader';export {PayNotificationOpener} from './src/modules/payment-devices/presentation/pay-notification-opener';`,
   navigation:`export const useRouter=()=>({push:route=>{window.noticeFixture.route=route}});`,
   link:`import React from 'react';export default function Link({children,...props}){return <a {...props}>{children}</a>}`,
-  channel:`export const openEventStream=(_url,options)=>{window.noticeFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
+  channel:`export const openLiveChannel=(_url,options)=>{window.noticeFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
   wake:`export const usePayDeviceWake=()=>null;`,
   api:`import {apiFetch} from './src/shared/api/client';export const listPayNotifications=()=>apiFetch('pay-notifications?status=detected');export const getPayNotification=id=>apiFetch('pay-notifications/'+id);export const payCollectionAccess=async()=>({allowed:false});export const paySalesMethods=async()=>({items:[]});export const searchPayOrders=async()=>({items:[]});export const payOrderDetail=async()=>({});export const listPayNotificationPage=async()=>({items:[]});export const associatePayNotification=async()=>{throw new Error('Test-only: no payments')};export const dismissPayNotification=async()=>{throw new Error('Test-only: no payments')};`,
  };

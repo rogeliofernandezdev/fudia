@@ -15,6 +15,9 @@ func (h *Handler) LinkWhatsApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.service.LinkWhatsApp(r.Context(), in)
+	if err == nil {
+		w.Header().Set("X-Fudia-Live-Canonical-Source", "/v1/platform/whatsapp-link-sessions/"+out.SessionRef)
+	}
 	respond(w, 200, out, err)
 }
 func (h *Handler) WhatsAppRoutes(w http.ResponseWriter, r *http.Request) {
@@ -36,4 +39,22 @@ func (h *Handler) RegisterLegacyRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	err := h.service.RegisterLegacyRoute(r.Context(), in)
 	respond(w, 200, map[string]bool{"registered": err == nil}, err)
+}
+
+func (h *Handler) WhatsAppLinkStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	out, err := h.service.WhatsAppLink(r.Context(), r.PathValue("ref"))
+	respond(w, 200, out, err)
+}
+func (h *Handler) WhatsAppConnectionEvent(w http.ResponseWriter, r *http.Request) {
+	var in domain.WhatsAppConnection
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_request", "El evento no es válido.")
+		return
+	}
+	if err := h.service.RecordWhatsAppConnection(r.Context(), in); err != nil {
+		shared.WriteError(w, err)
+		return
+	}
+	w.WriteHeader(204)
 }

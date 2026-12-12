@@ -43,5 +43,5 @@ El siguiente push relevante puede activar el bot; no crea Redis ni concede IAM.
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
 y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
-Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+Las referencias Redis/SSE son históricas; no hay respaldo SSE. Configuración, corte,
 recuperación y evidencia real de activación: [runtime de eventos](docs/15_EVENT_RUNTIME.md).

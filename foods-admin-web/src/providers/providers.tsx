@@ -28,7 +28,7 @@ function createClient(){
     queryCache:new QueryCache({onError}),
     mutationCache:new MutationCache({onError}),
     // Reintentar un 403 no lo resuelve: solo retrasa el mensaje.
-    defaultOptions:{queries:{staleTime:20_000,retry:(failures,error)=>!isPermissionError(error)&&failures<1,refetchInterval:liveRefetchInterval}},
+    defaultOptions:{queries:{staleTime:20_000,refetchOnWindowFocus:false,refetchOnReconnect:false,retry:(failures,error)=>!isPermissionError(error)&&failures<1,refetchInterval:liveRefetchInterval}},
   });
   bindLiveQueries(client);
   return client;

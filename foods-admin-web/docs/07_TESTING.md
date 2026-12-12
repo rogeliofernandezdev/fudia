@@ -962,6 +962,19 @@ con HTTP ficticio: toda la cuenta o productos, total local sin peticiones,
 comprobante individual, siguiente saldo, productos ya pagados y cierre final.
 Guarda capturas de escritorio y 390 px en `.cache/itemized-payments`.
 
+`itemized-payments.test.mjs` cubre también agrupación de rondas iguales,
+separación por precio/personalización, reparto a los IDs originales, pagos
+parciales y redondeo fraccionario. `pos-payment-flow.test.mjs` distingue la
+lectura inicial de una relectura posterior para conservar el formulario.
+
+`FUDIA_CHECKOUT_BROWSER=1 node --test tests/checkout-refresh-browser.test.mjs`
+prueba la página POS real a 1440 y 390 px con HTTP y canal en vivo sintéticos:
+dos rondas de papa a la huancaína en una fila con cantidad 2, selección y
+referencia conservadas durante una relectura lenta, diez minutos sin polling
+conectado/desconectado y validación de cantidades ante un pago externo por DTO.
+Comprueba una sola petición por la relectura y ninguna por selección o DTO;
+guarda capturas en `.cache/checkout-refresh`. No escribe en la API del negocio.
+
 ## Sincronización de detalles y borradores (2026-12-11)
 
 `tests/confirmed-queries.test.mjs` usa QueryClient/QueryObserver reales para
@@ -1007,6 +1020,13 @@ El preflight detecta esta dependencia antes de abrir los navegadores.
 
 ## Firestore sin consultas periódicas (2026-12-11)
 
+Desde el 2026-12-12, `live-updates.test.mjs` verifica también ausencia de
+polling con variable ausente o antigua (`sse`), elección exclusiva de Firestore
+y fallo del canal sin fallback. `query-events.test.mjs` cubre conectar y volver
+a una pestaña con datos antiguos sin relecturas si no hubo cambios. El fixture
+de modales ya no define una variable de transporte, para que la prueba de red
+detecte regresiones en el comportamiento predeterminado.
+
 `live-updates.test.mjs` comprueba intervalos deshabilitados incluso sin conexión
 y cero invalidaciones al conectar, desconectar o reconectar Firestore.
 `no-polling-browser.test.mjs` (`FUDIA_NO_POLL_BROWSER=1`) abre detalles reales
@@ -1044,3 +1064,19 @@ una sola lectura del tablero; un PATCH rechazado mantiene el carril anterior.
 También comprueba el marcado por plato, el DTO duplicado posterior y cinco
 minutos sin consultas periódicas. Usa los estilos de `next build`; no ejecutar
 simultáneamente con el build. No requiere credenciales ni escribe en restaurantes.
+
+
+### Regresión Firestore exclusivo (2026-12-12)
+
+La prueba event-stream.test.mjs ahora impide EventSource, meta.poll e intervalos
+HTTP en todo src. live-updates/query-events prueban desconexión, pausa oculta,
+alertas y aplicación de DTO. external-live-browser.test.mjs (variable
+FUDIA_EXTERNAL_LIVE_BROWSER=1) monta central y vinculación WhatsApp reales con
+HTTP/Firestore sintéticos a 390/1440 px: diez minutos simulados, cero lecturas
+periódicas, POST inicial único y borrador conservado. No sustituye comprobar
+credenciales ni despliegues reales en Google Cloud.
+
+Las pruebas backend external_live_integration_test.go exigen
+FUDIA_LIVE_INTEGRATION=1 y DATABASE_URL localhost con nombre que incluya _test.
+Verifican aislamiento entre centrales, revocación, propiedad del QR, callbacks
+fuera de orden y renovación técnica sin señales nuevas. Nunca usar datos reales.

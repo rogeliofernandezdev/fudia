@@ -27,17 +27,7 @@ func (h *Handler) WithLive(live realtime.Events) *Handler { h.live = live; retur
 // MenuEvents carries no catalogue or administrative data, only a public QR's
 // catalogue invalidation. Reads and order confirmation keep their own checks.
 func (h *Handler) MenuEvents(w http.ResponseWriter, r *http.Request) {
-	s, err := h.service.MenuScope(r.Context(), r.PathValue("token"))
-	if err != nil {
-		shared.WriteError(w, err)
-		return
-	}
-	h.live.ServeScoped(w, r, s, func(topic string) bool { return topic == "catalog" || topic == "availability" || topic == "inventory" }, func() bool {
-		// These public signals contain no data. Resolve the QR once at admission,
-		// not once per subscriber for every stock change. Every menu read and
-		// confirmation independently resolves the current QR and authorizes it.
-		return true
-	})
+	shared.Fail(w, 410, "live_transport_changed", "La carta se actualiza por Firestore desde el chat del restaurante.")
 }
 
 func New(service *application.Concierge, key func() string) *Handler {

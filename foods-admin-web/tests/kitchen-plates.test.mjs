@@ -148,7 +148,7 @@ test("el tablero muestra el contador del plato con tokens del sistema",()=>{
 test("con platos guardándose, ni el aviso en vivo ni el respaldo pisan el marcado optimista (FE-07)",()=>{
   const board=read("src/modules/operations/kitchen/presentation/kitchen-board.tsx");
   assert.match(board,/const platesInFlight=\(\)=>qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)>0;/);
-  assert.match(board,/meta:\{live:\(\)=>platesInFlight\(\)\?\[\]:KITCHEN_TOPICS,poll:\(\)=>platesInFlight\(\)\?false:10000\}/);
+  assert.match(board,/meta:\{live:\(\)=>platesInFlight\(\)\?\[\]:KITCHEN_TOPICS\}/);
   assert.match(board,/const KITCHEN_TOPICS:readonly LiveTopic\[\]=\["kitchen","orders"\];/);
   assert.match(board,/if\(qc\.isMutating\(\{mutationKey:\["kitchen-plate"\]\}\)===1\)return refreshQueriesAfterWrite\(qc,\[\["kitchen-tickets"\]\]\)/,"el último plato confirmado relee el tablero y descarta el DTO anterior");
   // Así se comporta el canal con esos temas dinámicos.
@@ -161,9 +161,9 @@ test("con platos guardándose, ni el aviso en vivo ni el respaldo pisan el marca
   assert.equal(live.liveRefetchInterval(query),false,"el respaldo se pausa");
   saving=false;
   assert.equal(live.matchesLiveTopics(query,kitchen),true);
-  assert.equal(live.liveRefetchInterval(query),10000);
+  assert.equal(live.liveRefetchInterval(query),false);
   live.setLiveConnected(true);
-  assert.equal(live.liveRefetchInterval(query),live.LIVE_FALLBACK_MS);
+  assert.equal(live.liveRefetchInterval(query),false);
   // El estado ficticio no sobrevive a un error ni la comanda avanza sin respuesta.
   const advance=board.slice(board.indexOf("const advance"),board.indexOf("const[pendingPlates"));
   assert.doesNotMatch(advance,/onMutate|setQueriesData|setQueryData/,"avanzar la comanda espera al servidor");

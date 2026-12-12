@@ -942,7 +942,7 @@ test("una sesión activa no se reemplaza silenciosamente",()=>{
   assert.ok(login.includes("Cerrar sesión y cambiar de cuenta"),"Cambiar de cuenta exige cerrar la sesión anterior");
   assert.ok(login.includes('broadcastSessionChange("signed-in")'),"El login avisa a las demás pestañas");
   assert.ok(shell.includes('broadcastSessionChange("signed-out")'),"El logout avisa a las demás pestañas");
-  assert.ok(session.includes('refetchOnWindowFocus:"always"'),"El contexto se vuelve a validar al recuperar el foco");
+  assert.ok(session.includes('refetchOnWindowFocus:false'),"El contexto se mantiene actualizado por Firestore sin lectura al recuperar foco");
   assert.ok(providers.includes("listenForSessionChange"),"Todas las rutas reaccionan al cambio de identidad en otra pestaña");
   assert.ok(session.includes("isUnauthorized"),"Una sesión vencida se diferencia de un error temporal");
   assert.ok(shell.includes("AdminSessionError"),"Los fallos de sesión conservan una presentación completa");

@@ -1,6 +1,5 @@
-// Package realtime reparte a las pantallas abiertas los avisos de cambio que
-// PostgreSQL emite con pg_notify (migración 000138). Un aviso solo dice qué tema
-// cambió en qué empresa y local; los datos se vuelven a leer por la API.
+// Package realtime contains notification parsing and Firestore bootstrap ports.
+// The internal notification hub is also used to verify PostgreSQL triggers.
 package realtime
 
 import (
@@ -34,7 +33,7 @@ type subscriber struct {
 
 // Hub mantiene los suscriptores por empresa y local. Publicar nunca bloquea: si
 // un suscriptor lento llena su búfer, el aviso se descarta y la pantalla lo
-// recupera con su consulta de respaldo.
+// conserva su última lectura; este hub no conecta navegadores.
 type Hub struct {
 	mu    sync.RWMutex
 	subs  map[*subscriber]struct{}
@@ -44,11 +43,11 @@ type Hub struct {
 func NewHub() *Hub { return &Hub{subs: map[*subscriber]struct{}{}} }
 
 // Ready indica si hay una conexión escuchando a PostgreSQL. Sin ella, la API
-// rechaza nuevas suscripciones para que el navegador siga con su polling normal.
+// rechaza nuevas suscripciones internas.
 func (h *Hub) Ready() bool { return h.ready.Load() }
 
 // SetReady cambia el estado de la escucha. Al perderla se cierran todas las
-// suscripciones: los navegadores vuelven al polling hasta reconectar.
+// suscripciones internas.
 func (h *Hub) SetReady(ready bool) {
 	if h.ready.Swap(ready) == ready || ready {
 		return

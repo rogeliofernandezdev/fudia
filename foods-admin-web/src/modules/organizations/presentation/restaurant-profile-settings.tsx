@@ -3,14 +3,14 @@ import {useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {ErrorState,Skeleton} from "@/design-system";
 import {useSession} from "@/providers/session-context";
-import {getRestaurantProfile,profileDraft,saveRestaurantProfile,type RestaurantProfile,type RestaurantProfileDraft} from "../infrastructure/restaurant-profile-api";
+import {getRestaurantProfile,profileDraft,saveRestaurantProfile,type RestaurantProfileDraft} from "../infrastructure/restaurant-profile-api";
 import {RestaurantLogoField,VirtualMenuField} from "./restaurant-profile-fields";
 import {OrganizationPanel} from "./organization-panel";
 
 /** Borrador de la identidad (fundación, logo y carta) que Mi restaurante guarda junto con la empresa. */
 export function useRestaurantProfile(){
  const{organization}=useSession(),client=useQueryClient(),key=["restaurant-profile",organization?.id];
- const query=useQuery({queryKey:key,queryFn:()=>getRestaurantProfile(),meta:{live:["catalog","access"],poll:query=>{const data=query.state.data as RestaurantProfile|undefined;return data?.menuPages.some(page=>page.status==="PROCESSING")||data?.logo?.status==="PROCESSING"?2000:60000}}});
+ const query=useQuery({queryKey:key,queryFn:()=>getRestaurantProfile(),meta:{live:["catalog","access"]}});
  const[draft,setDraft]=useState<RestaurantProfileDraft|null>(null),[reading,setReading]=useState(false);
  const value=draft??(query.data?profileDraft(query.data):null);
  async function persist(){

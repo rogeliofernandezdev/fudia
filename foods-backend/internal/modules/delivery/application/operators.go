@@ -282,7 +282,15 @@ func (a *Operators) Authenticate(ctx context.Context, token string) (domain.Oper
 	if token == "" {
 		return domain.OperatorSession{}, failure(apperror.Unauthenticated, "unauthenticated", "Inicia sesión para continuar.")
 	}
-	session, err := a.repo.OperatorSession(ctx, tokenHash(token))
+	return a.AuthenticateHash(ctx, tokenHash(token))
+}
+
+// AuthenticateHash revalidates an existing live subscription without persisting its cookie.
+func (a *Operators) AuthenticateHash(ctx context.Context, hash []byte) (domain.OperatorSession, error) {
+	if len(hash) != 32 {
+		return domain.OperatorSession{}, errOperatorSession
+	}
+	session, err := a.repo.OperatorSession(ctx, hash)
 	if errors.Is(err, ErrNotFound) {
 		return session, errOperatorSession
 	}

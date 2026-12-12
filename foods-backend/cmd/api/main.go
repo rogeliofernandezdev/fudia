@@ -67,18 +67,14 @@ func main() {
 		os.Exit(1)
 	}
 	defer closeImages()
-	// Canal en vivo: una conexión LISTEN por instancia reparte los avisos de
-	// PostgreSQL a las pantallas abiertas por SSE.
-	liveHub := realtime.NewHub()
+	// Firestore distribuye DTO autorizados; no hay transporte SSE de respaldo.
 	liveModels, err := configureLiveData(ctx, db)
 	if err != nil {
 		logger.Error("live_configuration_unavailable", observability.ErrorAttrs(err)...)
 		os.Exit(1)
 	}
-	liveEvents := realtime.Events{Hub: liveHub, Done: ctx.Done()}
-	if liveModels == nil {
-		go realtime.Listen(ctx, db, liveHub, logger)
-	} else {
+	liveEvents := realtime.Events{}
+	if liveModels != nil {
 		liveEvents.Bootstrap = liveModels.bootstrap
 		liveEvents.PublicBootstrap = liveModels.publicBootstrap
 		liveEvents.PublicRead = liveModels.publicRead
@@ -275,7 +271,7 @@ func newServer(handler http.Handler) *http.Server {
 
 // Cancel database work before the socket's write deadline, leaving time to send
 // the handler's explicit error response instead of dropping the connection.
-// El canal en vivo (realtime.Path) queda abierto: no lleva plazo.
+// Los bootstrap de Firestore son peticiones finitas con el plazo normal.
 func requestDeadline(timeout time.Duration, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/internal/live/") {
@@ -283,10 +279,6 @@ func requestDeadline(timeout time.Duration, next http.Handler) http.Handler {
 			ctx, cancel := context.WithTimeout(r.Context(), 240*time.Second)
 			defer cancel()
 			next.ServeHTTP(w, r.WithContext(ctx))
-			return
-		}
-		if realtime.IsStreamPath(r.URL.Path) {
-			next.ServeHTTP(w, r)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
@@ -350,10 +342,6 @@ func requestLogger(logger *slog.Logger, next http.Handler, metrics ...*observabi
 		meta := observability.From(r.Context())
 		if meta.OrganizationID != "" {
 			attrs = append(attrs, "organization_id", meta.OrganizationID, "location_id", meta.LocationID)
-		}
-		if realtime.IsStreamPath(r.URL.Path) {
-			logger.InfoContext(r.Context(), "http_stream", attrs...)
-			return
 		}
 		if duration >= slowAfter {
 			logger.WarnContext(r.Context(), "http_request_slow", attrs...)

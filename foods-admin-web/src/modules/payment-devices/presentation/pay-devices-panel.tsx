@@ -43,7 +43,7 @@ export function PayDevicesPanel({locationId,locationName,dateTime}:Props){
   const devices=useQuery({
     queryKey:payDevicesKey(locationId,status,page),
     queryFn:()=>listPayDevices(locationId,{status,page,size:PAGE_SIZE}),
-    meta:{live:["pay"],liveThrottle:1000,poll:30000},
+    meta:{live:["pay"],liveThrottle:1000},
   });
   const refresh=useCallback(()=>void qc.invalidateQueries({queryKey:["pay-devices",locationId]}),[qc,locationId]);
   const closePairing=useCallback(()=>setPairing(false),[]);
@@ -118,7 +118,7 @@ export function useActivePayDeviceCount(locationId:string|undefined,enabled:bool
     queryKey:payDevicesKey(locationId??"","active",1),
     queryFn:()=>listActivePayDevices(locationId!),
     enabled:enabled&&Boolean(locationId),
-    meta:{live:["pay"],liveThrottle:1000,poll:30000},
+    meta:{live:["pay"],liveThrottle:1000},
   });
   return query.data?.total;
 }

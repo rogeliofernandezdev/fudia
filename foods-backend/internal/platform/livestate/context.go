@@ -15,6 +15,8 @@ type replayKey struct{}
 type Admission struct {
 	Scope       requestscope.Scope
 	SessionHash []byte
+	Kind        string
+	PartnerID   string
 }
 
 func AdmissionFrom(ctx context.Context) *Admission {
@@ -31,6 +33,14 @@ func Admit(ctx context.Context, scope requestscope.Scope, token string) {
 		hash := sha256.Sum256([]byte(token))
 		a.Scope = scope
 		a.SessionHash = hash[:]
+	}
+}
+
+// AdmitPartner is called only after the operator cookie has been authenticated.
+func AdmitPartner(ctx context.Context, scope requestscope.Scope, token, partnerID string) {
+	Admit(ctx, scope, token)
+	if a := AdmissionFrom(ctx); a != nil {
+		a.Kind, a.PartnerID = "partner", partnerID
 	}
 }
 

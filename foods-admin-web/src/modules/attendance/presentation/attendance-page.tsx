@@ -1,11 +1,11 @@
 "use client";
-import {useEffect,useState,type ReactNode} from "react";
+import {useState,type ReactNode} from "react";
 import {useRouter} from "next/navigation";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,DataTable,DocumentButton,EmptyState,ErrorState,FormField,IconTile,InlineNotice,Input,Modal,ModalBody,ModalCancel,ModalFooter,PageHeader,Pagination,RowActionButton,SearchField,Select,Skeleton,StatCard,Status,SummaryTiles,TableSkeleton,Tag,Tabs,TabsBar,type SummaryTile,type TabItem} from "@/design-system";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
-import {isLiveConnected} from "@/shared/live/live-state";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {newOperationKey} from "@/shared/api/idempotency";
 import {pageRoutes} from "@/shared/routing/page-routes";
 import {getAttendance,getAttendanceSchedules,markAttendance,settleAttendance} from "../infrastructure/api";
@@ -59,7 +59,7 @@ export function AttendancePage(){
     queryKey:["attendance",organization?.id,location?.id,user?.id,workspaceView,range.from,range.to],
     queryFn:()=>getAttendance(range.from,range.to,{view:workspaceView}),
     enabled:tab!=="schedules"&&valid,
-    meta:{live:["attendance"],liveThrottle:1500,poll:qState=>tab==="marks"&&(qState.state.data as Workspace|undefined)?.rows.some(j=>!j.cancelled&&j.calculation.shiftStatus!=="finished")?30000:false},
+    meta:{live:["attendance"],liveThrottle:1500},
   });
   const schedulesQuery=useQuery({
     queryKey:["attendance-schedules",organization?.id,location?.id,user?.id,currentWeek,debouncedQ.trim(),schedulePage,scheduleSize],
@@ -69,10 +69,7 @@ export function AttendancePage(){
   });
   const data=query.data;
   const schedulesData=schedulesQuery.data;
-  // One wake-up for the next scheduled start, with the same server snapshot.
-  const refetch=query.refetch;
-  useEffect(()=>{if(tab!=="marks"||!data)return;const delay=Math.min(...data.rows.flatMap(j=>j.segments.map(s=>Date.parse(s.start)-Date.parse(data.observedAt))).filter(d=>d>0));if(!Number.isFinite(delay))return;const timer=window.setTimeout(()=>{if(!document.hidden)void refetch({cancelRefetch:false})},Math.min(delay+100,2147483647));return()=>window.clearTimeout(timer)},[tab,data,refetch]);
-  function refresh(){if(isLiveConnected())return;void qc.invalidateQueries({queryKey:["attendance"]});void qc.invalidateQueries({queryKey:["attendance-schedules"]});void qc.invalidateQueries({queryKey:["attendance-calendar"]});void qc.invalidateQueries({queryKey:["attendance-holidays"]});void qc.invalidateQueries({queryKey:["personnel-payments"]})}
+  function refresh(){void refreshQueriesAfterWrite(qc,[["attendance"],["attendance-schedules"],["attendance-calendar"],["attendance-holidays"],["personnel-payments"]])}
   const mutation=useMutation({mutationFn:(work:()=>Promise<unknown>)=>work(),onSuccess:()=>{setEditor(null);setDetail(undefined);setEditSchedule(undefined);setScheduleForEmployeeId(undefined);setSettle(null);refresh();notify({tone:"success",title:"Asistencias actualizadas",message:"Los cambios se guardaron correctamente."})},onError:(error:Error)=>notify({tone:"danger",title:"No se pudo completar la acción",message:error.message})});
   const mark=useMutation({mutationFn:({id,kind,key}:{id:string;kind:string;key:string})=>markAttendance(id,kind,key),onSuccess:()=>{refresh();notify({tone:"success",title:"Marcación registrada",message:"Se utilizó la hora oficial del sistema."})},onError:(error:Error)=>notify({tone:"danger",title:"No se pudo registrar la marcación",message:error.message})});
   const[markKeys]=useState(()=>new Map<string,string>());

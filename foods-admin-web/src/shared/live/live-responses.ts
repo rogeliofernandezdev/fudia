@@ -24,11 +24,13 @@ export function bindLiveQueries(client:QueryClient){
     }
   });
 }
-function track(source:string){
+/** Capture ownership before awaiting an initialization response with a canonical read URL. */
+export function captureLiveReadOwner(){const query=readingQuery;return(source:string)=>track(source,query)}
+function track(source:string,query=readingQuery){
   if(!sources.has(source)&&source.startsWith("/api/admin/")&&!shouldProjectRead(source))return;
   const queries=owners.get(source)??new Set<Query>();
-  const added=readingQuery?.state.fetchStatus==="fetching"&&!queries.has(readingQuery);
-  if(added)queries.add(readingQuery!);
+  const added=query?.state.fetchStatus==="fetching"&&!queries.has(query);
+  if(added)queries.add(query!);
   owners.set(source,queries);
   if(added)changed();
 }

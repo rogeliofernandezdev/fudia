@@ -49,7 +49,7 @@ function PayNoticeFeed({scopeKey}:{scopeKey:string[]}){
   const feed=useQuery({
     queryKey:["pay-notice-feed",...scopeKey],
     queryFn:()=>listPayNotifications({status:"detected",provider:""}),
-    meta:{live:["pay"],poll:10000,liveWhileHidden:true},
+    meta:{live:["pay"],liveWhileHidden:true},
     refetchOnWindowFocus:false,
     retry:1,
     gcTime:0,

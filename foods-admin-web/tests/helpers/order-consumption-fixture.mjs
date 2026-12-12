@@ -30,7 +30,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   navigation:`const router={replace:()=>{}};export const useRouter=()=>router;export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);`,
   link:`import React from 'react';export default function Link({children,...props}){return <a {...props}>{children}</a>}`,
   dynamic:`export default function dynamic(){return ()=>null}`,
-  channel:`export const openEventStream=(_url,options)=>{window.orderFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
+  channel:`export const openLiveChannel=(_url,options)=>{window.orderFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
  };
  for(const [filter,path]of [[/^@\/providers(?:\/.*)?$/,"providers"],[/^@\/design-system$/,"design"],[/^@\/modules\/delivery$/,"delivery"],[/^@\/modules\/menu$/,"menu"],[/^next\/navigation$/,"navigation"],[/^next\/link$/,"link"],[/^next\/dynamic$/,"dynamic"],[/live-channel$/,"channel"]])b.onResolve({filter},()=>({path,namespace:"fixture"}));
  b.onLoad({filter:/.*/,namespace:"fixture"},({path})=>({loader:"tsx",resolveDir:root,contents:modules[path]}));

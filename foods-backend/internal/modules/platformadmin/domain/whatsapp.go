@@ -24,6 +24,7 @@ type WhatsAppRoute struct {
 }
 
 type WhatsAppConnection struct {
+	Revision    int64  `json:"revision,omitempty"`
 	Provider    string `json:"provider"`
 	CountryCode string `json:"countryCode"`
 	SessionRef  string `json:"sessionRef,omitempty"`

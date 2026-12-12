@@ -18,7 +18,7 @@ const count=(source,pattern)=>(source.match(pattern)??[]).length;
  * - web-audio: un solo AudioContext por página que se habilita con el primer gesto;
  * - event-stream: las escuchas del EventSource se cierran con `source.close()`.
  */
-const permanentListeners=new Map([["shared/audio/web-audio.ts",3],["shared/live/event-stream.ts",4]]);
+const permanentListeners=new Map([["shared/audio/web-audio.ts",3]]);
 
 test("rendimiento: toda escucha de ventana o documento se retira al desmontar (FE-10)",()=>{
   const leaks=files.flatMap(({path,source})=>{
@@ -34,7 +34,7 @@ test("rendimiento: intervalos, observadores y canales se cierran",()=>{
     if(count(source,/setInterval\(/g)>count(source,/clearInterval\(/g))found.push(`${path}: setInterval sin clearInterval`);
     if(/new (ResizeObserver|IntersectionObserver|MutationObserver)\(/.test(source)&&!/\.disconnect\(\)/.test(source))found.push(`${path}: observador sin disconnect`);
     if(count(source,/new BroadcastChannel\(/g)>count(source,/\.close\(\)/g))found.push(`${path}: BroadcastChannel sin close`);
-    if(/new EventSource\(/.test(source)&&path!=="shared/live/event-stream.ts")found.push(`${path}: EventSource fuera de openEventStream`);
+    if(/new EventSource\(/.test(source))found.push(`${path}: EventSource fuera de openLiveChannel`);
     return found;
   });
   assert.deepEqual(leaks,[]);

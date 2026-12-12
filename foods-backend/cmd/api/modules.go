@@ -145,6 +145,18 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	dispatcher := deliveryapp.NewDispatcher(deliveryRepo, work).WithNotices(notices).WithHandoff(orderHandoff{orders}).WithPanel(deliveryRepo)
 	orders.WithDispatch(dispatcher)
 	operators := deliveryapp.NewOperators(deliveryRepo, work, credentials.Credentials{})
+	if live.Projector != nil {
+		live.Projector.AuthorizePartner = func(ctx context.Context, hash []byte, expected requestscope.Scope, partnerID string) (context.Context, error) {
+			session, err := operators.AuthenticateHash(ctx, hash)
+			if err != nil {
+				return nil, err
+			}
+			if session.OperatorID != expected.UserID || session.PartnerID != partnerID {
+				return nil, apperror.New(apperror.Unauthenticated, "live_scope_changed", "La sesión cambió.")
+			}
+			return deliveryhttp.WithOperatorReplay(requestscope.With(ctx, expected), session), nil
+		}
+	}
 
 	accessRepo := subscriptionpg.NewAccess(db)
 	access := subscriptionapp.NewAccess(accessRepo)
@@ -155,6 +167,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	profiles := orgapp.NewRestaurantProfiles(orgpg.NewRestaurantProfiles(db), menu.RestaurantMedia())
 	platform := platformapp.New(platformpg.New(db), work, organizations, subscriptions,
 		credentials.Credentials{}, platformdiag.Diagnostics{}, platformdiag.Diagnostics{})
+	platform.WithWhatsAppLinks(platformpg.New(db))
 	platform.WithWhatsApp(platformwhatsapp.New(os.Getenv("FUDIA_CONCIERGE_URL"), os.Getenv("FUDIA_CONCIERGE_API_KEY")))
 
 	paymentsRepo := billingpg.NewPayments(db)

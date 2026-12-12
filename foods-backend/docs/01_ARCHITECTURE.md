@@ -9,15 +9,15 @@ Todos los flujos del backend usan los módulos y repositorios descritos en
 `internal/transport/httpapi` compone las rutas y sus permisos. El paquete
 `internal/legacy` fue retirado.
 
-`platform/realtime` reparte los avisos de cambio a las pantallas abiertas. La
-migración 000138 (ampliada en 000159 con inventario, compras, delivery y accesos) agrega triggers que emiten `pg_notify('foods_live',
-'empresa:local:tema')` al escribir en las tablas operativas; `cmd/api` mantiene
-una conexión dedicada con `LISTEN` (sacada del pool) y el endpoint
-`GET /v1/admin/events` transmite por SSE solo los temas del local de la sesión,
-agrupados cada 250 ms, con un evento `ping` cada 25 s (el navegador lo vigila para detectar una conexión muerta) y cierre a los 15 minutos (el
-navegador reconecta). El aviso no lleva datos: cada pantalla vuelve a leer por su
-endpoint con sus permisos. Si se pierde la escucha, el endpoint responde 503 y las
-pantallas siguen con su consulta periódica. Requiere conexión directa a
-PostgreSQL: un PgBouncer en modo transacción acepta `LISTEN` pero no entrega los
-avisos (las pantallas lo cubren con su consulta de respaldo de 60 s). La ruta queda
-fuera del plazo de 30 s por petición y del aviso de petición lenta.
+Firestore es el único canal de pantallas (decisión del 2026-12-12). Las
+señales transaccionales de PostgreSQL se distribuyen con Cloud Tasks; cada
+proyección reconstruye el DTO con el mismo endpoint y autorización de la API.
+Los endpoints de eventos devuelven únicamente bootstrap JSON de credenciales;
+no transmiten SSE. El navegador realiza la carga inicial, las escrituras y las
+relecturas puntuales previstas en AGENTS.md. Una desconexión, renovación o
+reconexión no activa polling ni vuelve a pedir datos de la pantalla.
+
+Las migraciones 000188 y 000189 añaden principales de centrales de reparto y
+vinculaciones privadas de WhatsApp. La autorización del operador se revalida
+antes de cada publicación; los QR solo pertenecen al administrador que inició
+la vinculación. No se toma prestado el ámbito de un restaurante.

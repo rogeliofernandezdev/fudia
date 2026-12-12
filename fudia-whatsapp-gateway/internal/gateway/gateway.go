@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"sync"
@@ -22,6 +23,7 @@ var phonePattern = regexp.MustCompile(`^[1-9][0-9]{7,14}$`)
 var refPattern = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
 
 type Connection struct {
+	Revision    int64  `json:"revision"`
 	Provider    string `json:"provider"`
 	CountryCode string `json:"countryCode"`
 	SessionRef  string `json:"sessionRef"`
@@ -34,6 +36,7 @@ type Connection struct {
 type connectionClient interface{ ConnectContext(context.Context) error }
 
 type session struct {
+	revision                       int64
 	mu                             sync.Mutex
 	ref, country, phone, state, qr string
 	expires                        time.Time
@@ -46,7 +49,11 @@ type session struct {
 func (s *session) view() Connection {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := Connection{Provider: "WHATSMEOW", CountryCode: s.country, SessionRef: s.ref, State: s.state, PhoneNumber: s.phone}
+	return s.viewLocked()
+}
+
+func (s *session) viewLocked() Connection {
+	out := Connection{Revision: s.revision, Provider: "WHATSMEOW", CountryCode: s.country, SessionRef: s.ref, State: s.state, PhoneNumber: s.phone}
 	if s.state == "pairing" && time.Now().Before(s.expires) {
 		out.QRCode = s.qr
 		out.ExpiresAt = s.expires.UTC().Format(time.RFC3339)
@@ -208,6 +215,7 @@ func (g *Gateway) StartLink(ctx context.Context, country string) (Connection, er
 				s.qr = ""
 			}
 			s.mu.Unlock()
+			g.connectionChanged(s)
 		}
 	}()
 	go g.connect(s)
@@ -283,8 +291,42 @@ func (g *Gateway) onEvent(s *session, event any) {
 		s.mu.Unlock()
 	case *events.Message:
 		g.incoming(s, v)
+		return
 	case *events.Receipt:
 		g.receipt(s, v)
+		return
+	default:
+		return
+	}
+	g.connectionChanged(s)
+}
+
+// Connection changes use the existing durable outbox. The consumer may receive
+// the same version twice; it must never replace a newer QR or connection state.
+func (g *Gateway) connectionChanged(s *session) {
+	s.mu.Lock()
+	if g.db == nil {
+		s.revision++
+		s.mu.Unlock()
+		return
+	} // Isolated transport tests have no persistent owner.
+	ctx, cancel := context.WithTimeout(g.ctx, 3*time.Second)
+	defer cancel()
+	// PostgreSQL orders callbacks across process restarts and clock changes.
+	if err := g.db.QueryRowContext(ctx, `SELECT nextval('gateway_connection_revision_seq')`).Scan(&s.revision); err != nil {
+		s.mu.Unlock()
+		g.relayFailures.Add(1)
+		return
+	}
+	out := s.viewLocked()
+	s.mu.Unlock()
+	event := struct {
+		Connection
+		Type      string `json:"type"`
+		Timestamp int64  `json:"timestamp"`
+	}{out, "connection", time.Now().Unix()}
+	if err := g.enqueue(ctx, s.ref, fmt.Sprintf("connection:%d", out.Revision), event); err != nil {
+		g.relayFailures.Add(1)
 	}
 }
 

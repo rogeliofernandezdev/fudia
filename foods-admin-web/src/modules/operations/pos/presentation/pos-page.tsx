@@ -57,7 +57,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
   const current=useQuery({
     queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],
     queryFn:getPOSCollectionAccess,
-    meta:{live:["cash"],poll:30000},
+    meta:{live:["cash"]},
   });
   const canCollect=canManage||(!current.isError&&Boolean(current.data?.shift));
   const methods=useQuery({
@@ -69,7 +69,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
   const orders=useQuery({
     queryKey:["pos-orders",debouncedQ,paymentStatus,page,size],
     queryFn:context=>listPOSOrders({q:debouncedQ,paymentStatus,page,pageSize:size},context?.signal),
-    meta:{live:["orders","payments"],poll:30000},
+    meta:{live:["orders","payments"]},
   });
   const detail=useQuery({
     queryKey:["pos-order",detailId],
@@ -77,7 +77,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
     enabled:Boolean(detailId),
     // Otro cajero puede cobrar o el mozo agregar platos con el detalle abierto.
     // El diálogo de cobro comparte la clave pero fija sus propias opciones.
-    meta:{live:["orders","payments","kitchen"],poll:query=>(query.state.data as POSOrderDetail|undefined)?.order.completedAt?false:30000},
+    meta:{live:["orders","payments","kitchen"]},
   });
   const paymentOrder=useQuery({
     queryKey:["pos-order",paymentOrderId],
@@ -86,7 +86,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
     staleTime:0,
     refetchOnMount:"always",
     refetchOnWindowFocus:false,
-    meta:{live:["orders","payments","kitchen"],poll:query=>(query.state.data as POSOrderDetail|undefined)?.order.completedAt?false:30000},
+    meta:{live:["orders","payments","kitchen"]},
   });
 
   function refresh(){
@@ -200,7 +200,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
 
     {paymentOrderId&&paymentOrder.data&&<PayCollectionRegistration order={{id:paymentOrderId,code:paymentOrder.data.order.code,pending:paymentOrder.data.remainingAmount,...(shift?{shiftId:shift.id}:{})}}/>}
     {paymentOrderId&&<POSPaymentEntry
-      loading={paymentOrder.isPending||paymentOrder.isFetching}
+      loading={/* Solo la apertura espera una lectura actual; luego se conserva el formulario. */paymentOrder.isPending||(!paymentOrder.isFetchedAfterMount&&paymentOrder.isFetching)}
       error={paymentOrder.error?.message}
       data={paymentOrder.data}
       shiftLoading={current.isLoading}

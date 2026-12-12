@@ -142,7 +142,7 @@ test("panel de la central con sesión; enlace del motorizado público; lo irreve
  assert.match(view,/needsLogin\(panel\.error\)\|\|needsPasswordChange\(panel\.error\)/,"sesión vencida o contraseña temporal vuelven al acceso");
  assert.match(view,/router\.replace\("\/delivery-panel\/login"\)/);
  assert.match(view,/logoutPartner\(\)/,"el operador cierra su sesión");
- assert.match(view,/refetchIntervalInBackground:true/,"los pedidos nuevos llegan con el panel en segundo plano");
+ assert.match(view,/liveWhileHidden:true/,"los pedidos nuevos llegan por Firestore con el panel en segundo plano");
  assert.match(view,/onConfirm\("reject"\)/,"rechazar pide confirmación");
  assert.doesNotMatch(view,/useCourierLocation/,"la central ya no comparte ubicación: lo hace el motorizado");
  assert.doesNotMatch(view,/"pickup"|"deliver"/,"recoger y entregar se registran en el enlace del motorizado");
@@ -263,8 +263,8 @@ test("seguimiento en el chat: atajo «Seguir pedido» solo con pedido registrado
  assert.match(chat,/<IconRoute size=\{16\}\/>Seguir pedido/);
  assert.match(chat,/\{showTracking&&!showCart&&state\.trackable&&<OrderTracking qr=\{qr\}/);
  const view=read("src/modules/concierge-web/presentation/order-tracking.tsx");
- assert.match(view,/refetchInterval:usesFirestore\(\)\?false:query=>trackingPollMs\(query\.state\.data,live\)/,"Firestore no activa intervalos de seguimiento");
- assert.match(chat,/<OrderTracking qr=\{qr\} live=\{connected\}/,"el panel sabe si el canal del chat está conectado");
+ assert.match(view,/refetchInterval:false/,"el seguimiento nunca activa intervalos HTTP");
+ assert.match(chat,/<OrderTracking qr=\{qr\}/,"el seguimiento recibe cambios por el mismo canal Firestore");
  assert.match(view,/<RouteMap origin=/);
  assert.match(read("src/modules/concierge-web/infrastructure/chat-bff.ts"),/"messages", "tracking"\]/);
  const map=read("src/design-system/maps/mapbox-route-provider.tsx");

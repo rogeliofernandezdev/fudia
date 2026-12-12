@@ -95,16 +95,13 @@ gcloud scheduler jobs pause fudia-live-reconcile-dev --location us-central1 --pr
 gcloud scheduler jobs pause fudia-live-housekeeping-dev --location us-central1 --project project-fb804674-13ae-4b1f-b63
 ```
 
-Para regresar a Redis/SSE, con las colas pausadas restaurar las revisiones
-anteriores compatibles de API, frontend y HTTP, usando
+La recuperación conserva Firestore como único canal de pantallas (decisión del
+2026-12-12). Con las colas pausadas solo se restauran revisiones compatibles
+con Firestore de API, frontend y Concierge mediante
 `gcloud run services update-traffic SERVICIO --to-revisions REVISION=100`.
-Restaurar el worker anterior con
-`gcloud run worker-pools update fudia-concierge-worker-dev --instances 1`.
-Conservar proyecto/región en cada comando. Nunca activar el pool continuo y
-Cloud Tasks simultáneamente sobre el mismo inbox. No revertir ni borrar tablas
-183–185 durante recuperación; no copiar bases ni cambiar sus secretos.
-La reversión completa del modo exige cambiar también las variables de CI;
-de otro modo el siguiente push volvería a activar Tasks/Firestore.
+No reactivar SSE, polling ni el worker continuo como respaldo. Conservar
+proyecto/región explícitos, las tablas 183–189 y los secretos existentes.
+No ejecutar consumidores duplicados sobre el mismo inbox.
 
 No ensayar un rollback completo con conversaciones de clientes en curso.
 El ensayo seguro pausa/reanuda colas y verifica retención, sin reactivar dos

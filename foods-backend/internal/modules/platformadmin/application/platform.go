@@ -43,6 +43,7 @@ type Platform struct {
 	repo          Repository
 	work          unitofwork.Manager
 	whatsapp      WhatsAppProvider
+	links         WhatsAppLinkRepository
 }
 
 func (a *Platform) WithTips(tips billingcontracts.InitialTipConfigurator) *Platform {

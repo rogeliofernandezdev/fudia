@@ -1,7 +1,8 @@
 "use client";
 
 import {useEffect, useRef, useState} from "react";
-import {useQuery} from "@tanstack/react-query";
+import {useQuery,useQueryClient} from "@tanstack/react-query";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import CountrySelect from "react-select";
 import {Button, ConfirmDialog, ErrorState, FormField, Input, ModalBody, ModalForm, ModalFooter, ModalHeader, Select, Skeleton} from "@/design-system";
 import {Dialog} from "@/design-system/dialog";
@@ -23,12 +24,24 @@ export function WhatsAppChannelEditor({initial,existing,countries,usedCountries,
  const [error,setError]=useState("");
  const [confirm,setConfirm]=useState<PlatformWhatsAppChannelDraft|null>(null);
  const [linking,setLinking]=useState(false);
+ const [linkGeneration,setLinkGeneration]=useState(0);
+ const [expiredQR,setExpiredQR]=useState("");
+ const client=useQueryClient();
  const sessionRef=useRef("");
  const [qrError,setQrError]=useState("");
  const canvas=useRef<HTMLCanvasElement>(null);
- const link=useQuery({queryKey:["whatsapp-device-link",draft.countryCode,linking],queryFn:async()=>{const data=await linkPlatformWhatsApp(draft.countryCode,sessionRef.current||undefined);sessionRef.current=data.sessionRef??sessionRef.current;return data},enabled:linking&&draft.provider==="WHATSMEOW",refetchInterval:query=>query.state.data?.state==="connected"?false:3000,retry:false,gcTime:0});
+ const linkKey=["whatsapp-device-link",draft.countryCode,linking,linkGeneration];
+ const link=useQuery({queryKey:linkKey,queryFn:async()=>{const data=await linkPlatformWhatsApp(draft.countryCode,sessionRef.current||undefined);sessionRef.current=data.sessionRef??sessionRef.current;return data},enabled:linking&&draft.provider==="WHATSMEOW",refetchInterval:false,refetchOnWindowFocus:false,meta:{live:["whatsapp-link"]},retry:false,gcTime:0});
  const history=useQuery({queryKey:["whatsapp-channel-history",existing?.id],queryFn:()=>listWhatsAppChannelHistory(existing!.id),enabled:Boolean(existing),gcTime:0});
  const code=link.data?.qrCode;
+ const qrVersion=code?`${code}:${link.data?.expiresAt??""}`:"";
+ const qrExpired=Boolean(qrVersion&&qrVersion===expiredQR);
+ useEffect(()=>{
+  if(!qrVersion||!link.data?.expiresAt)return;
+  const expires=Date.parse(link.data.expiresAt);if(!Number.isFinite(expires))return;
+  const timer=setTimeout(()=>setExpiredQR(qrVersion),Math.max(0,expires-Date.now()));
+  return()=>clearTimeout(timer);
+ },[qrVersion,link.data?.expiresAt]);
  const value=linking&&draft.provider==="WHATSMEOW"&&link.data?.state==="connected"?{...draft,sessionRef:link.data.sessionRef,phoneNumber:link.data.phoneNumber}:draft;
  useEffect(()=>{
   if(!code||!canvas.current)return;
@@ -68,11 +81,12 @@ export function WhatsAppChannelEditor({initial,existing,countries,usedCountries,
     {draft.provider==="WHATSMEOW"&&<section className="whatsapp-link span-2" aria-label="Vinculación de dispositivo">
      <p>En WhatsApp, abre Dispositivos vinculados y escanea este QR.</p>
      <p className="form-help">Este QR privado vincula el número de Fudia. Los QR de los clientes se conservan.</p>
-     <Button kind="secondary" loading={link.isFetching} disabled={pending||link.isFetching} onClick={()=>{if(linking){if(["unlinked","disconnected"].includes(link.data?.state??""))sessionRef.current="";void link.refetch()}else{setQrError("");setLinking(true)}}}>{link.isFetching?"Consultando…":linking?"Consultar vinculación":"Vincular WhatsApp"}</Button>
+     <Button kind="secondary" loading={link.isFetching} disabled={pending||link.isFetching} onClick={()=>{if(linking){if(qrExpired||["unlinked","disconnected"].includes(link.data?.state??"")){sessionRef.current="";setLinkGeneration(value=>value+1)}else void refreshQueriesAfterWrite(client,[linkKey])}else{setQrError("");setLinking(true)}}}>{link.isFetching?"Consultando…":qrExpired?"Generar otro QR":linking?"Consultar vinculación":"Vincular WhatsApp"}</Button>
      {link.isFetching&&!link.data&&<Skeleton className="whatsapp-device-placeholder"/>}
      {link.isError&&<ErrorState title="No pudimos consultar WhatsApp" text={link.error.message} onRetry={()=>void link.refetch()}/>}
      {link.data&&<p role="status">{connectionLabel(link.data.state)}{link.data.state==="connected"&&` · ${link.data.phoneNumber}`}</p>}
-     {code&&link.data?.state!=="connected"&&<><canvas ref={canvas} className="whatsapp-device-qr" aria-label="QR privado para vincular WhatsApp" role="img"/><p className="form-help">El QR se actualiza automáticamente mientras esperas. No lo compartas.</p></>}
+     {code&&!qrExpired&&link.data?.state!=="connected"&&<><canvas ref={canvas} className="whatsapp-device-qr" aria-label="QR privado para vincular WhatsApp" role="img"/><p className="form-help">El QR se actualiza automáticamente mientras esperas. No lo compartas.</p></>}
+     {qrExpired&&link.data?.state!=="connected"&&<p role="status" className="form-help">El QR venció. Genera otro para continuar.</p>}
      {qrError&&<p className="field-error" role="alert">{qrError}</p>}
     </section>}
     <label className="switch-row span-2"><input type="checkbox" checked={draft.active} disabled={pending} onChange={e=>setDraft({...draft,active:e.target.checked})}/><span aria-hidden="true"/><b>Activar canal para este país</b></label>

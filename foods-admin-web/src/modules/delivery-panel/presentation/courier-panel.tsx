@@ -1,5 +1,4 @@
 "use client";
-import {usesFirestore} from "@/shared/live/live-state";
 
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
@@ -14,8 +13,6 @@ import {useStoredFlag} from "@/shared/hooks/use-stored-flag";
 import {OrderDetails} from "./order-details";
 import "./partner-panel.css";
 import "./dispatch-workspace.css";
-
-const POLL_MS=5_000;
 
 const locationCopy:Record<LocationStatus,string>={
   off:"Actívala para que el cliente siga su pedido.",
@@ -55,8 +52,8 @@ export function CourierPanel({token}:{token:string}){
   const queryKey=["delivery-courier",token];
   const [finished,setFinished]=useState(false);
   const ended=courierLinkEnded(client.getQueryState(queryKey)?.error);
-  const live=useQueryEvents("delivery-courier",token,courierEventsUrl(token),!finished&&!ended&&client.getQueryState(queryKey)?.status==="success");
-  const view=useQuery({queryKey,queryFn:()=>loadCourierView(token),enabled:!finished&&!ended,retry:false,staleTime:0,refetchOnWindowFocus:false,refetchIntervalInBackground:false,refetchInterval:usesFirestore()?false:query=>courierLinkEnded(query.state.error)?false:live?60_000:query.state.error?POLL_MS*6:POLL_MS});
+  useQueryEvents("delivery-courier",token,courierEventsUrl(token),!finished&&!ended&&client.getQueryState(queryKey)?.status==="success");
+  const view=useQuery({queryKey,queryFn:()=>loadCourierView(token),enabled:!finished&&!ended,retry:false,staleTime:0,refetchOnWindowFocus:false,refetchIntervalInBackground:false,refetchInterval:false});
   const [sharing,setSharing]=useStoredFlag("fudia-courier-location");
   const [confirming,setConfirming]=useState<"deliver"|"not_delivered"|null>(null);
   const order=view.data?.order;

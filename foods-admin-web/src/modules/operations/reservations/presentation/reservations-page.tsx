@@ -52,7 +52,7 @@ export function ReservationsPage(){
   const[refundTarget,setRefundTarget]=useState<Reservation|null>(null);
   const[detailTarget,setDetailTarget]=useState<Reservation|null>(null);
   const money=useMoney();
-  const list=useQuery({queryKey:["reservations",organization?.id,location?.id,"calendar",search,status,calendarRange.from,calendarRange.to],queryFn:()=>listReservationCalendar({q:search,status,from:calendarRange.from,to:calendarRange.to}),enabled:Boolean(organization&&location&&can("reservations.read")),staleTime:10000,meta:{live:["reservations"],poll:30000,liveThrottle:1000}});
+  const list=useQuery({queryKey:["reservations",organization?.id,location?.id,"calendar",search,status,calendarRange.from,calendarRange.to],queryFn:()=>listReservationCalendar({q:search,status,from:calendarRange.from,to:calendarRange.to}),enabled:Boolean(organization&&location&&can("reservations.read")),staleTime:10000,meta:{live:["reservations"],liveThrottle:1000}});
   const clock:ServerClock={observedAt:list.data?.observedAt,receivedAt:liveReceivedAt(list.data,list.dataUpdatedAt)};
   const tables=useQuery({queryKey:["reservation-tables",organization?.id,location?.id],queryFn:()=>listTables({q:"",status:"active",page:1,pageSize:100}),enabled:Boolean(seatTarget),staleTime:30000});
   const save=useMutation({mutationFn:({draft,key}:{draft:ReservationDraft;key:string})=>saveReservation(draft,key,timeZone),onSuccess:()=>{setDraft(null);void qc.invalidateQueries({queryKey:["reservations"]});notify({tone:"success",title:"Reserva guardada",message:"La reserva quedó disponible para el equipo del local."})},onError:e=>notify({tone:"danger",title:"No se pudo guardar",message:e.message})});
@@ -168,7 +168,7 @@ function ReservationDialog({value:initial,busy,close,save,clock}:{clock?:ServerC
   const validSchedule=start.getTime()>now&&Number.isInteger(durationNum)&&durationNum>=15&&durationNum<=360&&Number.isInteger(Number(guestsValue))&&Number(guestsValue)>=1&&Number(guestsValue)<=100;
   const schedule=validSchedule?JSON.stringify({startsAt:start.toISOString(),durationMinutes:durationNum,guests,excludeId:initial.id}):"";
   const debouncedSchedule=useDebouncedValue(schedule);
-  const availability=useQuery({queryKey:["reservation-availability",organization?.id,location?.id,debouncedSchedule],queryFn:()=>reservationAvailability(JSON.parse(debouncedSchedule)),enabled:Boolean(debouncedSchedule&&debouncedSchedule===schedule),staleTime:10000,meta:{live:["reservations","salon","orders"],poll:30000,liveThrottle:1000}});
+  const availability=useQuery({queryKey:["reservation-availability",organization?.id,location?.id,debouncedSchedule],queryFn:()=>reservationAvailability(JSON.parse(debouncedSchedule)),enabled:Boolean(debouncedSchedule&&debouncedSchedule===schedule),staleTime:10000,meta:{live:["reservations","salon","orders"],liveThrottle:1000}});
   const checking=validSchedule&&(schedule!==debouncedSchedule||availability.isPending||availability.isFetching);
   const tables=schedule===debouncedSchedule?availability.data?.items??[]:[];
   const eligibleTables=tables.filter(table=>table.seats>=guests||table.id===tableId);

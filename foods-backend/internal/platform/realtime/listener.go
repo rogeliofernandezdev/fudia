@@ -11,13 +11,13 @@ import (
 
 // Listen mantiene una conexión dedicada con LISTEN foods_live y publica cada
 // aviso en el hub. Si la conexión se cae, marca el hub como no disponible
-// (las pantallas vuelven al polling) y reintenta con espera creciente hasta que
+// y reintenta con espera creciente hasta que
 // ctx termine. La conexión se saca del pool (Hijack): queda ocupada esperando
 // avisos y no debe volver a usarse para consultas.
 //
 // Requiere una conexión directa a PostgreSQL: un PgBouncer en modo transacción
 // acepta LISTEN pero no entrega los avisos. En ese caso las pantallas siguen
-// actualizándose con su consulta de respaldo.
+// sin una escucha interna válida.
 func Listen(ctx context.Context, pool *pgxpool.Pool, hub *Hub, logger *slog.Logger) {
 	wait := time.Second
 	for ctx.Err() == nil {

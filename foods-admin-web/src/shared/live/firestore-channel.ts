@@ -1,19 +1,19 @@
 import {deleteApp,initializeApp,type FirebaseOptions} from "firebase/app";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithCustomToken,signOut} from "firebase/auth";
 import {doc,getFirestore,initializeFirestore,memoryLocalCache,onSnapshot,terminate,type Unsubscribe} from "firebase/firestore";
-import type {EventStreamOptions} from "./event-stream";
-import {applyLiveResponse,decodeLiveResponse,invalidateLiveResponses,liveSources,onLiveSources,seedLiveResponse,setLiveResponseConnection} from "./live-responses";
+import type {LiveChannelOptions} from "./live-channel-options";
+import {applyLiveResponse,decodeLiveResponse,liveSources,onLiveSources,seedLiveResponse,setLiveResponseConnection} from "./live-responses";
 
 type Bootstrap={uid:string;token:string;config:FirebaseOptions;renewAfterMs:number;sources?:Parameters<typeof seedLiveResponse>[1][]};
 type Packet={kind:"sources";tab:string;uid:string;ids:string[]}|{kind:"ready";uid:string;connected:boolean}|{kind:"data";uid:string;id:string;data:Record<string,unknown>}|{kind:"request"};
-type Sink={events:EventStreamOptions["events"];onConnected:EventStreamOptions["onConnected"]};
+type Sink={events:LiveChannelOptions["events"];onConnected:LiveChannelOptions["onConnected"]};
 const brokers=new Map<string,{sinks:Set<Sink>;close:()=>void;connected:boolean}>();
 
 /** A Web Lock owns the only remote client. Followers receive complete payloads
  * through BroadcastChannel. Firebase uses memory cache, so logout has no
  * persistent business-data cache to erase. Closing/freezing a leader releases
  * its lock; another tab takes over and resumes from document versions. */
-export function openFirestoreChannel(url:string,options:EventStreamOptions):()=>void{
+export function openFirestoreChannel(url:string,options:LiveChannelOptions):()=>void{
   url=url.replace(/\/menu-events$/,"/events");
   let broker=brokers.get(url);
   if(!broker){
@@ -30,6 +30,7 @@ export function openFirestoreChannel(url:string,options:EventStreamOptions):()=>
 
 function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
   const prefix=url.slice(0,url.lastIndexOf("/events"));
+  const ownsSource=(source:string)=>source.startsWith(prefix)||(prefix==="/api/admin"&&source.startsWith("/api/platform/"));
   const tab=crypto.randomUUID();
   const channel=typeof BroadcastChannel!=="undefined"?new BroadcastChannel(`fudia-live:${url}`):undefined;
   const controller=new AbortController();
@@ -58,7 +59,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
     queueTopics(applyLiveResponse(owner,id,data));
   };
   const announce=()=>{
-    const expected=liveSources().filter(source=>source.source.startsWith(prefix)).map(source=>source.uid);
+    const expected=liveSources().filter(source=>ownsSource(source.source)).map(source=>source.uid);
     if(leader&&uid&&expected.length&&!expected.includes(uid)){mark(false);schedule();return}
     if(!uid){if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);return}
     const sources=liveSources(uid);const ids=sources.map(source=>source.id);
@@ -103,7 +104,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
     reset=close;
     try{
       const bootstrap=async()=>{
-        const local=liveSources(uid||undefined).filter(source=>source.source.startsWith(prefix));
+        const local=liveSources(uid||undefined).filter(source=>ownsSource(source.source));
         const ids=[...new Set([...owners.values()].flatMap(owner=>owner.ids).concat(local.map(source=>source.id)))];
         if(ids.length>100)throw new Error("live_sources_limit");
         const response=await fetch(url,{headers:{Accept:"application/json","X-Fudia-Live-Sources":ids.join(",")},cache:"no-store",signal:AbortSignal.any([controller.signal,lifetime.signal,AbortSignal.timeout(25_000)])});
@@ -164,10 +165,10 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
     else void own().finally(()=>{acquiring=false});
   }
   const unsubscribe=onLiveSources(announce);
-  let lastPulse=Date.now(),frozenAt=0;
-  const resume=()=>{if(!document.hidden){if(invalidateLiveResponses(prefix,frozenAt&&Date.now()-frozenAt>15000?0:15000))queueTopics(["*"]);frozenAt=0;announce();if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);if(!acquiring)acquire()}};
+  let lastPulse=Date.now();
+  const resume=()=>{if(!document.hidden){announce();if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);if(!acquiring)acquire()}};
   const pulse=setInterval(()=>{const now=Date.now();if(now-lastPulse>90000)resume();lastPulse=now;announce()},20_000);
-  const freeze=()=>{frozenAt=Date.now();release?.()};
+  const freeze=()=>{release?.()};
   document.addEventListener("visibilitychange",resume);document.addEventListener("resume",resume);document.addEventListener("freeze",freeze);
   acquire();announce();
   return()=>{

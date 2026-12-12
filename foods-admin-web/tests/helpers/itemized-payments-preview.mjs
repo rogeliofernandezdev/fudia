@@ -98,12 +98,13 @@ try{
   assert.equal(payments.length,2);assert.equal(payments[1].amount,'26.00');assert.deepEqual(payments[1].items.map(item=>item.name),['Arroz chaufa','Inka Cola']);assert.equal(payments[1].fiscalDocument.number,'B001-2');
   assert.equal(calls.filter(call=>call.method==='POST').length,2);assert.equal(calls.filter(call=>call.path==='/api/admin/pos/orders/order').length,3);
   assert.deepEqual(errors,[]);console.log(JSON.stringify({width,...metrics,initialReads:4,selectionReads:0,charges:2,detailReads:3,documents:['B001-1','B001-2']}));
-  // With two identical units, select one, increase only to two, and leave one for the next person.
+  // With two identical units, start with both, then leave one for the next person.
   payments=[];calls=[];products[0].qty='2.00';await page.reload();await scope.waitFor();await scope.selectOption('items');
   const counter=page.getByRole('group',{name:'Cantidad a pagar de Arroz con pollo',exact:true});
   assert.equal(await counter.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
   await page.getByRole('checkbox',{name:/Arroz con pollo/}).check();
-  assert.equal(await counter.locator('output').innerText(),'1');assert.equal(await counter.getByRole('button',{name:/Disminuir/}).isDisabled(),true);
+  assert.equal(await counter.locator('output').innerText(),'2');assert.equal(await counter.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
+  await counter.getByRole('button',{name:/Disminuir/}).click();assert.equal(await counter.locator('output').innerText(),'1');assert.equal(await counter.getByRole('button',{name:/Disminuir/}).isDisabled(),true);
   await counter.getByRole('button',{name:/Aumentar/}).click();assert.equal(await counter.locator('output').innerText(),'2');assert.equal(await counter.getByRole('button',{name:/Aumentar/}).isDisabled(),true);
   await counter.getByRole('button',{name:/Disminuir/}).click();assert.equal(await counter.locator('output').innerText(),'1');assert.equal(calls.length,4);
   await page.locator('.modal-body').evaluate(el=>el.scrollTop=0);await page.locator('.pos-checkout-main').evaluate(el=>el.scrollTop=0);

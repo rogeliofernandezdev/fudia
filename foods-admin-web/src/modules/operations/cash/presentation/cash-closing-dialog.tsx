@@ -11,7 +11,7 @@ import "./cash-report.css";
 
 export function CashClosingDialog({shift,busy,currency,formatMoney,close,save,referenceError,retryReference}:{referenceError?:string;retryReference?:()=>void;shift:CashShift;busy:boolean;currency:string;formatMoney:(value:number)=>string;close:()=>void;save:(draft:CloseCashShiftDraft,operationKey:string)=>Promise<void>}){
  const{organization,location,user}=useSession();
- const tips=useQuery({queryKey:["cash-tips",organization?.id,location?.id,user?.id,shift.id],queryFn:()=>getTipWorkspace(shift.id),retry:false,meta:{live:["cash","payments"],liveThrottle:5000,poll:shift.status==="closed"?false:30000}});
+ const tips=useQuery({queryKey:["cash-tips",organization?.id,location?.id,user?.id,shift.id],queryFn:()=>getTipWorkspace(shift.id),retry:false,meta:{live:["cash","payments"],liveThrottle:5000}});
  const blind=shift.blindClose&&!shift.expectedVisible;
  const report=useCashReport(shift.id,!blind);
  if(tips.isLoading||(!blind&&report.isLoading))return <RemoteModalSkeleton className="cash-close-modal" label="Cargando resumen para cerrar caja" rows={6} title={<>{"Cerrar turno"} · {shift.cashRegisterName}</>} close={close}/>;

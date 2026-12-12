@@ -12,7 +12,7 @@ import {OrderChannel} from "@/modules/operations/orders";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {getSaleDetail,listSales} from "../infrastructure/sales-api";
-import type {Sale,SaleChannelOption,SaleDetail} from "../domain/types";
+import type {Sale,SaleChannelOption} from "../domain/types";
 import {localToday,periodRange,salesPeriods,type DateRange,type SalesPeriod} from "../domain/sales-periods";
 import {SaleDetailDialog} from "./sale-detail-dialog";
 const PaymentTicketDialog=dynamic(()=>import("./payment-ticket-dialog").then(module=>module.PaymentTicketDialog),{ssr:false});
@@ -51,13 +51,13 @@ export function SalesPage(){
     const result=await listSales({q:debouncedQ,channel,page,pageSize:size,from:range.from,to:range.to},context?.signal);
     setChannelCatalog({scope,options:result.channelOptions??[]});
     return result;
-  },enabled:!invalidRange,meta:{live:["payments"],poll:30000}});
+  },enabled:!invalidRange,meta:{live:["payments"]}});
   const channelOptions=sales.data?.channelOptions??(channelCatalog?.scope===scope?channelCatalog.options:[])??[];
   // Editar una fecha a mano parte del rango visible y pasa a «Personalizado».
   const custom=(next:Partial<DateRange>)=>{setFrom(next.from??range.from);setTo(next.to??range.to);setPeriod("custom");setPage(1)};
-  const detail=useQuery({queryKey:["sale-detail",detailId],queryFn:()=>getSaleDetail(detailId!),enabled:Boolean(detailId),staleTime:0,meta:{live:["payments","orders"],poll:query=>(query.state.data as SaleDetail|undefined)?.order.completedAt?false:30000}});
+  const detail=useQuery({queryKey:["sale-detail",detailId],queryFn:()=>getSaleDetail(detailId!),enabled:Boolean(detailId),staleTime:0,meta:{live:["payments","orders"]}});
   const money=useMoney();
-  const cashAccess=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:getPOSCollectionAccess,enabled:canRefund&&Boolean(detailId),meta:{live:["cash"],poll:30000}});
+  const cashAccess=useQuery({queryKey:["pos-cash-access",organization?.id,location?.id,user?.id],queryFn:getPOSCollectionAccess,enabled:canRefund&&Boolean(detailId),meta:{live:["cash"]}});
   const refundShift=cashAccess.data?.canChooseShift?cashAccess.data.assignedShift:cashAccess.data?.shift;
   const refund=useMutation({
     mutationFn:({paymentId,draft,key}:{paymentId:string;draft:RefundDraft;key:string})=>refundPayment(paymentId,draft,key),

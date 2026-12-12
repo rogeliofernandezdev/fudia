@@ -1,13 +1,10 @@
 package realtime
 
 import (
-	"bufio"
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
@@ -76,66 +73,11 @@ func mustSubscribe(hub *Hub) <-chan string {
 	return topics
 }
 
-func TestEventsStreamsCoalescedChanges(t *testing.T) {
-	hub := NewHub()
-	hub.SetReady(true)
-	events := Events{Hub: hub, Coalesce: 20 * time.Millisecond, Heartbeat: time.Hour}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := requestscope.With(r.Context(), requestscope.Scope{OrganizationID: "org", LocationID: "loc"})
-		events.Serve(w, r.WithContext(ctx))
-	}))
-	defer server.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, nil)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 200 || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream") {
-		t.Fatalf("unexpected response %d %s", response.StatusCode, response.Header.Get("Content-Type"))
-	}
-	reader := bufio.NewReader(response.Body)
-	readEvent := func() string {
-		var lines []string
-		for {
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				t.Fatalf("read stream: %v", err)
-			}
-			line = strings.TrimRight(line, "\n")
-			if line == "" {
-				if len(lines) > 0 {
-					return strings.Join(lines, "|")
-				}
-				continue
-			}
-			lines = append(lines, line)
-		}
-	}
-	if first := readEvent(); first != "retry: 5000" {
-		t.Fatalf("unexpected first block %q", first)
-	}
-	if ready := readEvent(); ready != "event: ready|data: {}" {
-		t.Fatalf("unexpected ready event %q", ready)
-	}
-	for hub.Subscribers() == 0 {
-		time.Sleep(5 * time.Millisecond)
-	}
-	hub.Publish(Change{OrganizationID: "org", LocationID: "loc", Topic: "orders"})
-	hub.Publish(Change{OrganizationID: "org", LocationID: "loc", Topic: "kitchen"})
-	hub.Publish(Change{OrganizationID: "org", LocationID: "loc", Topic: "orders"})
-	if change := readEvent(); change != `event: change|data: {"topics":["kitchen","orders"]}` {
-		t.Fatalf("changes must arrive grouped once, got %q", change)
-	}
-}
-
 func TestEventsRejectsWithoutListener(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, Path, nil)
 	request = request.WithContext(requestscope.With(request.Context(), requestscope.Scope{OrganizationID: "org", LocationID: "loc"}))
-	Events{Hub: NewHub()}.Serve(recorder, request)
+	Events{}.Serve(recorder, request)
 	if recorder.Code != 503 || !strings.Contains(recorder.Body.String(), "live_unavailable") {
 		t.Fatalf("expected 503 live_unavailable, got %d %s", recorder.Code, recorder.Body.String())
 	}

@@ -53,7 +53,7 @@ test("cabecera y perfil comparten consulta aislada por usuario, empresa y local"
   assert.deepEqual(Array.from(first.queryKey),["my-profile","user-a","org-a","local-a"]);
   assert.equal(first.queryFn,getMyProfile);
   assert.equal(first.enabled,true);
-  assert.equal(first.refetchOnWindowFocus,"always");
+  assert.equal(first.refetchOnWindowFocus,false);
   session={...session,location:{id:"local-b"}};
   assert.notDeepEqual(Array.from(useCurrentProfile().queryKey),Array.from(first.queryKey));
   session={user:null,organization:null,location:null};

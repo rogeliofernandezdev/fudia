@@ -68,31 +68,31 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   const registers=useQuery({
     queryKey:["cash-registers",organization?.id,location?.id,user?.id],
     queryFn:()=>listCashRegisters(),
-    meta:{live:["cash","payments"],poll:30000},
+    meta:{live:["cash","payments"]},
   });
   const history=useQuery({
     queryKey:["cash-shifts",organization?.id,location?.id,user?.id,q,status,page,size],
     queryFn:()=>listCashShifts({q,status,page,pageSize:size}),
     enabled:tab==="history",
-    meta:{live:["cash","payments"],poll:query=>(query.state.data as {items?:CashShift[]}|undefined)?.items?.some(shift=>shift.status==="open")?30000:false},
+    meta:{live:["cash","payments"]},
   });
   const detail=useQuery({
     queryKey:["cash-shift",organization?.id,location?.id,user?.id,activeShiftId],
     queryFn:()=>getCashShift(activeShiftId!),
     enabled:Boolean(activeShiftId),
     staleTime:0,
-    meta:{live:["cash","payments"],poll:query=>(query.state.data as CashShift|undefined)?.status==="closed"?false:30000},
+    meta:{live:["cash","payments"]},
   });
   const teamUsers=useQuery({
     queryKey:["cash-shift-users",teamTarget?.id],
     queryFn:()=>listCashShiftUsers(teamTarget!.id),
     enabled:Boolean(teamTarget),
-    meta:{live:["cash","access"],poll:30000},
+    meta:{live:["cash","access"]},
   });
   const userOptions=useQuery({
     queryKey:["cash-user-options",organization?.id,location?.id,user?.id],
     queryFn:listCashUserOptions,
-    meta:{live:["cash","access"],poll:30000},
+    meta:{live:["cash","access"]},
     enabled:Boolean(teamTarget),
   });
 

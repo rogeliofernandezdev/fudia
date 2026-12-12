@@ -7,19 +7,14 @@ import type {Query} from "@tanstack/react-query";
  * devoluciones y proveedores) y `access` (roles, asignaciones y módulos de la
  * empresa, que cambian el contexto de sesión).
  */
-export type LiveTopic="attendance"|"orders"|"kitchen"|"payments"|"cash"|"notices"|"pay"|"availability"|"catalog"|"delivery"|"salon"|"reservations"|"inventory"|"purchases"|"customers"|"access";
-
-/** Intervalo de consulta: fijo, apagado o calculado con el estado de la consulta. */
-export type LivePoll=number|false|((query:Query)=>number|false|undefined);
+export type LiveTopic="delivery-partner"|"whatsapp-link"|"attendance"|"orders"|"kitchen"|"payments"|"cash"|"notices"|"pay"|"availability"|"catalog"|"delivery"|"salon"|"reservations"|"inventory"|"purchases"|"customers"|"access";
 
 /** Temas de la consulta: fijos o según su estado (p. ej. cuántas páginas cargó). */
 export type LiveTopics=readonly LiveTopic[]|((query:Query)=>readonly LiveTopic[]);
 
 /**
- * Una consulta en vivo declara en `meta` los temas que la afectan y su intervalo
- * heredado: `meta:{live:["kitchen","orders"],poll:10_000}`. Firestore no usa
- * intervalos de lectura, ni durante una desconexión: solo aplica sus DTO y
- * reconecta el canal. `poll` se conserva para el transporte SSE de compatibilidad.
+ * Una consulta en vivo declara `meta:{live:["kitchen","orders"]}`.
+ * Firestore entrega DTO completos; no se admiten intervalos HTTP.
  *
  * `liveThrottle` (ms) agrupa los avisos de una consulta pesada: si su dato tiene
  * menos de esa edad, el aviso no relee al momento sino una sola vez al cumplirse
@@ -29,42 +24,24 @@ export type LiveTopics=readonly LiveTopic[]|((query:Query)=>readonly LiveTopic[]
  * para las consultas que alertan con sonido (campana y pagos detectados), que
  * deben sonar aunque nadie esté mirando el panel.
  */
-export type LiveQueryMeta={live?:LiveTopics;poll?:LivePoll;liveThrottle?:number;liveWhileHidden?:boolean};
+export type LiveQueryMeta={live?:LiveTopics;liveThrottle?:number;liveWhileHidden?:boolean};
 
 declare module "@tanstack/react-query" {
   interface Register {queryMeta:LiveQueryMeta&Record<string,unknown>}
 }
-
-/** Respaldo con el canal conectado: el aviso llega en menos de un segundo. */
-export const LIVE_FALLBACK_MS=60_000;
-
-/**
- * Al conectar el canal solo se releen las consultas con datos de más de esta edad:
- * lo recién cargado al abrir la página no se pide dos veces.
- */
-export const LIVE_RESYNC_GRACE_MS=15_000;
 
 let connected=false;
 
 export function isLiveConnected(){return connected}
 export function setLiveConnected(value:boolean){connected=value}
 
-/** Firestore owns reconnection; losing it must never enable API polling. */
-export function usesFirestore(){return process.env.NEXT_PUBLIC_LIVE_TRANSPORT==="firestore"}
-
 function topicsOf(query:Query):readonly LiveTopic[]{
   const live=query.meta?.live;
   return (typeof live==="function"?live(query):live)??[];
 }
 
-/** `refetchInterval` por defecto del QueryClient: aplica `meta.poll` según el canal. */
-export function liveRefetchInterval(query:Query):number|false{
-  if(usesFirestore())return false;
-  const poll=query.meta?.poll;
-  const value=typeof poll==="function"?poll(query):poll;
-  if(!value)return false;
-  return connected&&topicsOf(query).length?Math.max(value,LIVE_FALLBACK_MS):value;
-}
+/** Nunca programa lecturas HTTP, tampoco sin configuración o durante una desconexión. */
+export function liveRefetchInterval():false{return false}
 
 /** Milisegundos que faltan para que un aviso pueda releer la consulta (0: ya puede). */
 export function liveThrottleWait(query:Query,now=Date.now()){
@@ -72,12 +49,6 @@ export function liveThrottleWait(query:Query,now=Date.now()){
   const updated=query.state.dataUpdatedAt;
   if(!throttle||!updated)return 0;
   return Math.max(0,updated+throttle-now);
-}
-
-/** ¿Hay que releerla al conectar? Solo si su dato es más viejo que `LIVE_RESYNC_GRACE_MS` (o aún no tiene). */
-export function needsLiveResync(query:Query,now=Date.now()){
-  const updated=query.state.dataUpdatedAt;
-  return !updated||now-updated>=LIVE_RESYNC_GRACE_MS;
 }
 
 /** ¿La consulta es en vivo y depende de alguno de los temas avisados? Sin temas: cualquiera en vivo. */

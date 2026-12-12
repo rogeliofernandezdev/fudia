@@ -1,3 +1,4 @@
+import {liveResponseStub} from "./helpers/live-response-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -14,6 +15,7 @@ const sessionStub=()=>({location:{country:"PE",timezone:"America/Lima"},user:{pl
 test("correos: la API usa las rutas de plataforma del contrato",async()=>{
  const calls=[];
  const api=compile("src/modules/platform/infrastructure/platform-api.ts",name=>{
+  if(name==="@/shared/live/live-responses")return liveResponseStub;
   if(name==="@/shared/api/client")return{ApiClientError:class extends Error{},apiFetch:async()=>({})};
   if(name==="@/shared/session/expire-session")return{expireBrowserSession(){}};
   if(name==="@/shared/api/idempotency")return idempotency;

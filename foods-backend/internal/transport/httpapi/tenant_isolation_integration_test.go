@@ -50,6 +50,7 @@ var locationScoped = map[string]bool{
 
 // isolationRoutes classifies every route pattern with path values.
 var isolationRoutes = map[string]string{
+	"GET /v1/platform/whatsapp-link-sessions/{ref}":                                  classPlatform,
 	"PATCH /v1/admin/attendance/employees/{id}":                                      "attendanceemployee",
 	"POST /v1/admin/attendance/journeys/{id}/marks":                                  "attendancejourney",
 	"POST /v1/admin/attendance/journeys/{id}/review":                                 "attendancejourney",

@@ -17,12 +17,13 @@ import (
 // session and installs current permissions before replaying a read-only route.
 type Authorizer func(context.Context, []byte, requestscope.Scope) (context.Context, error)
 type Projector struct {
-	Registry  *Registry
-	Firebase  *Firebase
-	Handler   http.Handler
-	Authorize Authorizer
-	Continue  func(context.Context, []asyncsignals.Signal, string) error
-	Defer     func(context.Context, string, time.Time) error
+	Registry         *Registry
+	Firebase         *Firebase
+	Handler          http.Handler
+	Authorize        Authorizer
+	AuthorizePartner func(context.Context, []byte, requestscope.Scope, string) (context.Context, error)
+	Continue         func(context.Context, []asyncsignals.Signal, string) error
+	Defer            func(context.Context, string, time.Time) error
 }
 
 func (p *Projector) Publish(ctx context.Context, signals []asyncsignals.Signal) error {
@@ -37,15 +38,17 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		SELECT p.* FROM live_read_models p WHERE p.expires_at>now() AND ($2='' OR p.id::text>$2) AND EXISTS (
 		  SELECT 1 FROM jsonb_array_elements($1::jsonb) s
 		  WHERE s->'payload'->>'initial'=p.id::text OR (
-		    s->'payload'->>'organization'=p.organization_id::text
+		    p.principal_kind <> 'partner' AND s->'payload'->>'organization'=p.organization_id::text
 		    AND (s->'payload'->>'location'='' OR s->'payload'->>'location'=p.location_id::text)
 		    AND (s->'payload'->>'topic'=ANY(p.topics) OR s->'payload'->>'topic'='access'))
+		    OR (p.principal_kind='partner' AND s->'payload'->>'partner'=p.partner_id::text)
+		    OR (s->'payload'->>'user'=p.user_id::text AND s->'payload'->>'topic'=ANY(p.topics))
 		) ORDER BY p.id LIMIT 5 FOR UPDATE
 	), claimed AS(
 		UPDATE live_read_models p SET refresh_after=now()+make_interval(secs=>p.throttle_ms/1000.0)
 		FROM matched m WHERE p.id=m.id AND m.refresh_after<=now() RETURNING p.id,p.refresh_after
-	) SELECT m.id::text,m.uid,m.source,m.organization_id::text,m.location_id::text,
-		COALESCE(m.user_id::text,''),m.session_hash,m.topics,m.payload,m.status,nextval('async_signal_revision_seq'),m.principal_kind,
+	) SELECT m.id::text,m.uid,m.source,COALESCE(m.organization_id::text,''),COALESCE(m.location_id::text,''),
+		COALESCE(m.user_id::text,m.principal_id::text,''),m.session_hash,m.topics,m.payload,m.status,nextval('async_signal_revision_seq'),m.principal_kind,COALESCE(m.partner_id::text,''),
 		c.id IS NOT NULL,COALESCE(c.refresh_after,m.refresh_after)
 	FROM matched m LEFT JOIN claimed c ON c.id=m.id ORDER BY m.id`, string(data), cursor)
 	if err != nil {
@@ -54,7 +57,7 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 	models := []Model{}
 	for rows.Next() {
 		var m Model
-		if err := rows.Scan(&m.ID, &m.UID, &m.Source, &m.Scope.OrganizationID, &m.Scope.LocationID, &m.Scope.UserID, &m.SessionHash, &m.Topics, &m.Payload, &m.Status, &m.Version, &m.Kind, &m.Ready, &m.RefreshAfter); err != nil {
+		if err := rows.Scan(&m.ID, &m.UID, &m.Source, &m.Scope.OrganizationID, &m.Scope.LocationID, &m.Scope.UserID, &m.SessionHash, &m.Topics, &m.Payload, &m.Status, &m.Version, &m.Kind, &m.PartnerID, &m.Ready, &m.RefreshAfter); err != nil {
 			rows.Close()
 			return err
 		}
@@ -85,7 +88,16 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		err = nil
 		readCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 		authorized := readCtx
-		if m.Kind != "courier" {
+		if m.Kind == "partner" {
+			if p.AuthorizePartner == nil {
+				cancel()
+				return errors.New("partner live authorization unavailable")
+			}
+			authorized, err = p.AuthorizePartner(readCtx, m.SessionHash, m.Scope, m.PartnerID)
+			if err == nil {
+				authorized = WithReplay(authorized)
+			}
+		} else if m.Kind != "courier" {
 			authorized, err = p.Authorize(readCtx, m.SessionHash, m.Scope)
 			if err == nil {
 				authorized = WithReplay(authorized)
@@ -120,6 +132,14 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		}
 		m.Payload = append([]byte{}, out.Body.Bytes()...)
 		m.Status = out.Code
+		if deadline := nextAttendanceChange(m.Source, m.Payload); m.Status == 200 && !deadline.IsZero() {
+			if p.Defer == nil {
+				return errors.New("attendance live deadline unavailable")
+			}
+			if err := p.Defer(ctx, m.ID, deadline); err != nil {
+				return err
+			}
+		}
 		if size+len(m.Payload) > 3*1024*1024 {
 			if err := p.Firebase.Publish(ctx, publish); err != nil {
 				return err

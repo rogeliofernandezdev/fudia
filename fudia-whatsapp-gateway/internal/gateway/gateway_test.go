@@ -3,7 +3,9 @@ package gateway
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
@@ -227,6 +229,21 @@ func TestPostgresOwnershipDurableSessionAndIdempotentTransport(t *testing.T) {
 	if count != 1 {
 		t.Fatal("duplicate ingress persisted")
 	}
+	link := g.sessions[ref]
+	link.state, link.qr, link.expires = "pairing", "private-test-qr", time.Now().Add(time.Minute)
+	g.connectionChanged(link)
+	firstRevision := link.view().Revision
+	var callback []byte
+	if err = g.db.QueryRowContext(ctx, `SELECT payload FROM gateway_inbound_outbox WHERE session_id=$1 AND event_key=$2`, ref, fmt.Sprintf("connection:%d", firstRevision)).Scan(&callback); err != nil {
+		t.Fatal(err)
+	}
+	var connection struct {
+		Connection
+		Type string `json:"type"`
+	}
+	if err = json.Unmarshal(callback, &connection); err != nil || connection.Type != "connection" || connection.QRCode != "private-test-qr" || connection.Revision <= 0 {
+		t.Fatal("private pairing callback was not persisted", err)
+	}
 	delete(g.sessions, ref) // The fake has no socket; the persisted real device is recovered below.
 	originalKey := *device.IdentityKey.Priv
 	g.Close()
@@ -237,6 +254,11 @@ func TestPostgresOwnershipDurableSessionAndIdempotentTransport(t *testing.T) {
 	restored := g.sessions[ref]
 	if restored == nil || *restored.client.Store.IdentityKey.Priv != originalKey || restored.phone != "+51987654321" {
 		t.Fatal("SQL device credentials were not recovered")
+	}
+	restored.state = "connected"
+	g.connectionChanged(restored)
+	if restored.view().Revision <= firstRevision || restored.view().QRCode != "" {
+		t.Fatal("restart reused an older connection revision or exposed a stale QR")
 	}
 	// Test data is confined to the explicitly selected disposable gateway DB.
 	_, _ = g.db.ExecContext(ctx, `DELETE FROM gateway_inbound_outbox WHERE session_id=$1`, ref)

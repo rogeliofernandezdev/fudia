@@ -43,7 +43,28 @@ paths:
     parameters: [{"$ref": "#/components/parameters/EntityId"}]
     patch: {"operationId": "updatePlatformWhatsAppChannel", "security": [{"sessionCookie": []}], "description": "Edita el mismo registro. País inmutable. revision evita sobrescrituras. El cambio crea una referencia histórica inmutable; no mueve pedidos ni conversaciones.", "responses": {"200": {"description": "Resultado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PlatformWhatsAppChannel"}}}}, "400": {"description": "Solicitud inválida"}, "401": {"description": "Sin autenticación"}, "403": {"description": "Solo administrador global"}, "409": {"description": "País duplicado, configuración modificada o proveedor no operativo"}, "503": {"description": "Servicio no disponible"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PlatformWhatsAppChannelInput"}}}}}
   /v1/platform/whatsapp-channels/link:
-    post: {"operationId": "linkPlatformWhatsApp", "security": [{"sessionCookie": []}], "description": "Solo administrador global. Sin sessionRef inicia vinculación; con sessionRef consulta estado y QR vigente. Respuesta privada Cache-Control no-store.", "responses": {"200": {"description": "Resultado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WhatsAppConnection"}}}}, "400": {"description": "Solicitud inválida"}, "401": {"description": "Sin autenticación"}, "403": {"description": "Solo administrador global"}, "409": {"description": "País duplicado, configuración modificada o proveedor no operativo"}, "503": {"description": "Servicio no disponible"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WhatsAppLinkInput"}}}}}
+    post: {"operationId": "linkPlatformWhatsApp", "security": [{"sessionCookie": []}], "description": "Solo administrador global. Inicia la vinculación y devuelve su estado completo. Con X-Fudia-Live=1 registra la fuente canónica de lectura sin un GET adicional. Respuesta privada Cache-Control no-store.", "responses": {"200": {"description": "Resultado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WhatsAppConnection"}}}}, "400": {"description": "Solicitud inválida"}, "401": {"description": "Sin autenticación"}, "403": {"description": "Solo administrador global"}, "409": {"description": "País duplicado, configuración modificada o proveedor no operativo"}, "503": {"description": "Servicio no disponible"}}, "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WhatsAppLinkInput"}}}}}
+  /v1/platform/whatsapp-link-sessions/{ref}:
+    parameters: [{ in: path, name: ref, required: true, schema: { type: string, format: uuid } }]
+    get:
+      operationId: getPlatformWhatsAppLink
+      security: [{ sessionCookie: [] }]
+      description: Estado privado de vinculación del administrador que la inició. Firestore entrega los cambios del gateway; esta lectura no consulta al proveedor externo.
+      responses:
+        "200": { description: Estado actual, content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppConnection' } } } }
+        "401": { $ref: '#/components/responses/Unauthorized' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "404": { description: Vinculación ajena o vencida }
+  /v1/integrations/concierge/whatsapp/connection:
+    post:
+      operationId: recordWhatsAppConnection
+      security: [{ conciergeServiceKey: [] }]
+      description: Callback privado del gateway, reenviado por Concierge. Versiones repetidas o antiguas no reemplazan el último QR; no inicia vinculaciones ni activa canales.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppConnection' } } } }
+      responses:
+        "204": { description: Estado recibido }
+        "400": { description: Evento inválido }
+        "401": { $ref: '#/components/responses/Unauthorized' }
   /v1/platform/whatsapp-channels/{id}/history:
     parameters: [{"$ref": "#/components/parameters/EntityId"}]
     get: {"operationId": "listWhatsAppChannelHistory", "security": [{"sessionCookie": []}], "description": "Auditoría del registro del país y duplicados archivados; sin secretos.", "responses": {"200": {"description": "Resultado", "content": {"application/json": {"schema": {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/WhatsAppChannelHistory"}}}}}}}, "400": {"description": "Solicitud inválida"}, "401": {"description": "Sin autenticación"}, "403": {"description": "Solo administrador global"}, "409": {"description": "País duplicado, configuración modificada o proveedor no operativo"}, "503": {"description": "Servicio no disponible"}}}
@@ -489,6 +510,16 @@ paths:
       security: [{ partnerSessionCookie: [] }]
       responses:
         "204": { description: Sesión cerrada }
+  /v1/delivery-partner/events:
+    get:
+      operationId: getDeliveryPartnerLiveBootstrap
+      security: [{ partnerSessionCookie: [] }]
+      description: Credencial Firestore del operador y su central. Sesión y central se revalidan antes de cada DTO; renovar la credencial no relee panel ni sesión.
+      responses:
+        "200": { description: Credencial privada, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } } } }
+        "401": { description: Sesión vencida o revocada }
+        "403": { description: Requiere cambio de contraseña }
+        "503": { description: Firestore no disponible; sin sondeo de respaldo }
   /v1/delivery-partner/session:
     get:
       operationId: getDeliveryPartnerOperatorSession
@@ -560,7 +591,7 @@ paths:
       summary: Avisos de catálogo y disponibilidad del local resuelto por el QR
       description: "SSE sin datos. El backend resuelve empresa y local desde el QR vigente; el cliente no elige el alcance. ready, change, ping y expired usan cargas vacías. El BFF del chat exige mismo origen y sus cookies firmadas."
       responses:
-        "200": { description: Avisos de cambio, content: { text/event-stream: { schema: { type: string } } } }
+        "410": { description: Canal antiguo retirado; usar Firestore del chat público }
         "404": { description: table_not_found }
         "503": { description: live_unavailable }
   /v1/public/delivery-courier/{token}/events:
@@ -571,7 +602,7 @@ paths:
       summary: Avisos en vivo del reparto autorizado por el enlace del motorizado
       description: "SSE sin datos ni identificadores. ready inicia el canal; change indica que debe releerse el reparto; ping mantiene la conexión; expired cierra un enlace revocado o terminado sin reintentar. Solo avisa cambios de ese reparto. La ubicación enviada por el propio motorizado no genera una relectura. El sondeo queda como respaldo."
       responses:
-        "200": { description: Credencial Firestore con el reparto completo o flujo SSE según configuración, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } }, text/event-stream: { schema: { type: string } } } }
+        "200": { description: Credencial Firestore del reparto; no relee su contenido, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } } } }
         "404": { description: delivery_courier_not_found }
         "503": { description: live_unavailable }
   /v1/public/delivery-courier/{token}/actions:
@@ -2866,21 +2897,13 @@ paths:
         autorizado con X-Fudia-Live=1 devuelve X-Fudia-Live-UID, X-Fudia-Live-Source y
         X-Fudia-Live-Version cuando admite sincronización. Firestore entrega el DTO
         completo por fuente según api/live.yaml; no se relee la API por aviso.
-        El transporte SSE siguiente se conserva para entornos con LIVE_TRANSPORT=sse.
-        Flujo text/event-stream que queda abierto. Al conectar envía `retry: 5000` y el evento `ready`;
-        luego, cada vez que se confirma una escritura del local, el evento `change` con
-        `{"topics":[...]}` (orders, kitchen, payments, cash, notices, pay, availability, catalog,
-        delivery, salon, reservations), agrupando en un solo evento los avisos que llegan juntos.
-        Envía un comentario `: ping` cada 25 s y cierra el flujo a los 15 minutos o al apagar la API;
-        el cliente reconecta. No lleva datos del negocio: la pantalla vuelve a leer por su endpoint,
-        con sus permisos. Responde 503 `live_unavailable` cuando la API no está escuchando a la base;
-        el cliente sigue con su consulta periódica.
+        No se admiten SSE ni sondeo de respaldo. Renovar esta credencial no relee datos de negocio.
       security: [{ sessionCookie: [] }]
       responses:
-        "200": { description: Credencial Firestore o flujo SSE según configuración, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } }, text/event-stream: { schema: { type: string } } } }
+        "200": { description: Credencial Firestore, content: { application/json: { schema: { $ref: './live.yaml#/components/schemas/Bootstrap' } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { description: Actualizaciones en vivo no disponibles; usar la consulta periódica, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: Actualizaciones en vivo no disponibles; conservar el último DTO y recuperar Firestore, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /v1/admin/notices:
     get:
       operationId: listStaffNotices
@@ -5232,7 +5255,7 @@ components:
     PlatformWhatsAppChannelInput: {"type": "object", "required": ["countryCode", "phoneNumber", "displayName", "active"], "properties": {"countryCode": {"type": "string", "pattern": "^[A-Z]{2}$"}, "phoneNumber": {"type": "string"}, "displayName": {"type": "string"}, "active": {"type": "boolean"}, "provider": {"$ref": "#/components/schemas/WhatsAppProvider"}, "sessionRef": {"type": "string", "maxLength": 80, "writeOnly": true}, "revision": {"type": "integer", "minimum": 1}}}
     PlatformWhatsAppChannel: {"type": "object", "required": ["id", "countryCode", "countryName", "phoneNumber", "displayName", "active", "provider", "connectionState", "revision", "needsReconciliation"], "properties": {"id": {"type": "string", "format": "uuid"}, "countryCode": {"type": "string"}, "countryName": {"type": "string"}, "phoneNumber": {"type": "string"}, "displayName": {"type": "string"}, "active": {"type": "boolean"}, "provider": {"$ref": "#/components/schemas/WhatsAppProvider"}, "connectionState": {"type": "string"}, "revision": {"type": "integer"}, "needsReconciliation": {"type": "boolean"}}}
     WhatsAppLinkInput: {"type": "object", "required": ["countryCode"], "properties": {"countryCode": {"type": "string", "pattern": "^[A-Z]{2}$"}, "sessionRef": {"type": "string", "format": "uuid"}}}
-    WhatsAppConnection: {"type": "object", "required": ["provider", "countryCode", "state", "phoneNumber"], "properties": {"provider": {"$ref": "#/components/schemas/WhatsAppProvider"}, "countryCode": {"type": "string"}, "sessionRef": {"type": "string"}, "state": {"type": "string"}, "phoneNumber": {"type": "string"}, "qrCode": {"type": "string", "description": "Dato temporal privado para QR de dispositivo; nunca persistir en cliente ni compartir."}, "expiresAt": {"type": "string", "format": "date-time"}}}
+    WhatsAppConnection: {"type": "object", "required": ["provider", "countryCode", "state", "phoneNumber"], "properties": {"revision":{"type":"integer","format":"int64","minimum":0},"provider": {"$ref": "#/components/schemas/WhatsAppProvider"}, "countryCode": {"type": "string"}, "sessionRef": {"type": "string"}, "state": {"type": "string"}, "phoneNumber": {"type": "string"}, "qrCode": {"type": "string", "description": "Dato temporal privado para QR de dispositivo; nunca persistir en cliente ni compartir."}, "expiresAt": {"type": "string", "format": "date-time"}}}
     WhatsAppChannelHistory: {"type": "object", "required": ["action", "createdAt", "after"], "properties": {"action": {"type": "string"}, "createdAt": {"type": "string", "format": "date-time"}, "before": {"type": ["object", "null"]}, "after": {"type": "object"}}}
     WhatsAppRoute: {"type": "object", "required": ["routingKey", "countryCode", "provider", "providerKey", "phoneNumber", "active", "legacy"], "properties": {"routingKey": {"type": "string"}, "countryCode": {"type": "string"}, "provider": {"$ref": "#/components/schemas/WhatsAppProvider"}, "providerKey": {"type": "string", "description": "Referencia técnica interna; no es una credencial."}, "phoneNumber": {"type": "string"}, "active": {"type": "boolean"}, "legacy": {"type": "boolean"}}}
     ConciergeCustomerIdentity: {"type": "object", "required": ["provider", "subject"], "properties": {"provider": {"$ref": "#/components/schemas/WhatsAppProvider"}, "subject": {"type": "string", "maxLength": 256}, "verifiedPhone": {"type": "string", "description": "Solo evidencia autenticada del proveedor. Un teléfono escrito por el cliente no prueba identidad."}}}

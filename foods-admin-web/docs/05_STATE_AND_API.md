@@ -1100,12 +1100,26 @@ Un cambio remoto del saldo conserva el formulario de cobro y sus valores,
 avisa del cambio y recalcula los límites con el saldo vigente. La clave del
 formulario es el ID del pedido; no incluye el importe pagado ni pendiente.
 
+Corrección del 2026-12-12: la apertura espera la lectura actual del pedido,
+incluso con caché; una relectura posterior en segundo plano no sustituye el
+formulario por el skeleton ni reinicia su borrador. Firestore continúa sin
+polling HTTP, conectado o desconectado.
+
+El selector agrupa líneas de distintas rondas cuando coinciden producto,
+tipo, nombre, precio, nota, componentes del combo y modificadores. La cantidad
+inicial es todo lo pendiente del grupo; se puede reducir para otro comensal.
+La selección se distribuye entre los IDs originales con cantidades pendientes,
+respetando el redondeo incremental de cada línea. Sin detalle suficiente no se
+agrupa solo por nombre. Un cambio externo que deja una selección por encima de
+lo disponible conserva el borrador, muestra el error y bloquea el envío hasta
+corregirla.
+
 ## Transporte de eventos (2026-12-10)
 
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
 y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
-Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
+Las referencias Redis/SSE son históricas; no hay respaldo SSE. Configuración, corte,
 recuperación y evidencia real de activación: [runtime de eventos](../../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
 
 ### Agregar consumo y volver al detalle (2026-12-11)
@@ -1163,7 +1177,22 @@ backend con esta migración antes de habilitar la actualización en vivo de Clie
 
 ### Firestore sin polling de datos (2026-12-11)
 
-La política `liveRefetchInterval` devuelve `false` siempre en modo Firestore,
+**Actualización 2026-12-12:** el frontend utiliza exclusivamente Firestore.
+`live-channel` ya no importa ni abre SSE, y `liveRefetchInterval` devuelve
+siempre `false`, también sin variable de transporte o con un valor heredado
+`sse`. Las lecturas registran sus fuentes autorizadas sin depender de esa
+variable. Se retiraron todas las propiedades `meta.poll` y su tipo del
+contrato compartido. Chat, carta, seguimiento y motorizado
+tampoco conservan intervalos alternativos. La conexión, desconexión, renovación
+y reconexión no releen datos de negocio; al volver a una pestaña solo se
+recupera lo invalidado. Las descripciones anteriores de respaldo SSE/30/60 s
+son históricas y no corresponden al comportamiento vigente del frontend.
+
+La carga inicial y las relecturas puntuales autorizadas tras una escritura
+parcial, un rechazo que requiere saldo actual o una acción explícita siguen
+por HTTP. No hay cambio automático a SSE ni polling si Firestore falla.
+
+La política `liveRefetchInterval` devuelve `false` siempre,
 conectado o desconectado. La pérdida/reconexión del canal no invalida las
 pantallas ni habilita intervalos HTTP; el SDK y el canal recuperan sus
 suscripciones. Los DTO recibidos siguen actualizando las consultas observadas.
@@ -1181,7 +1210,37 @@ heredados cuando usan Firestore.
 La renovación técnica del token y del alcance de las suscripciones conserva
 su llamada de bootstrap; no consulta los datos de negocio de las pantallas.
 Los relojes visuales, reconexiones del canal y envíos GPS no son polling de
-lecturas. Los paneles externos que aún no usan el canal (central de delivery y
-vinculación del proveedor WhatsApp) conservan su mecanismo propio y requieren
-una migración específica de su principal antes de adoptar esta política.
-Desplegar 000187 en backend antes de publicar el frontend sin intervalos.
+lecturas. La central de delivery y la vinculación WhatsApp también usan el
+canal; las migraciones 000188–000189 autorizan sus principales privados.
+Desplegar 000187–000189 en backend, Concierge y gateway compatibles, antes
+de publicar el frontend. No hay respaldo SSE ni polling.
+
+
+### Auditoría completa del canal (2026-12-12)
+
+| Pantallas | Actualización vigente |
+| --- | --- |
+| POS/cobro, Caja, ventas, Salón, Pedidos, Cocina, reservas | DTO Firestore con meta.live y helpers de escritura; sin intervalos |
+| Catálogo, disponibilidad, imágenes, combos, inventario y compras | Una consulta por fuente; DTO por tema; throttle de consultas pesadas |
+| Clientes, asistencia, perfil, suscripción y contexto de sesión | DTO por ámbito autorizado; sin refetch al foco/reconectar |
+| Campana y pagos detectados | Firestore con liveWhileHidden para alertas con sonido |
+| Chat, carta, seguimiento y enlace del motorizado | Bootstrap JSON y Firestore; renovación sin relectura de datos |
+| Central de reparto | Principal propio, fuentes panel/sesión, revocación de acceso y cambios por partner |
+| Vincular WhatsApp | POST inicial registra su DTO; callbacks ordenados actualizan QR/conexión privados por Firestore |
+
+No quedan EventSource, adaptadores SSE ni meta.poll en el código ejecutable del
+frontend. Las rutas BFF de eventos rechazan respuestas que no sean JSON.
+Los temporizadores restantes son relojes visuales, vencimiento local del QR,
+heartbeat entre pestañas, renovación de credenciales y envío GPS autorizado;
+ninguno consulta periódicamente datos de la pantalla.
+
+Los callbacks WhatsApp usan el outbox durable del gateway y una revisión SQL
+monótona. Concierge verifica la clave privada y el backend valida el payload;
+el estado de mayor revisión prevalece aunque llegue antes que el POST inicial.
+El formulario conserva su nombre sin guardar. Un QR vencido se oculta localmente
+y permite solicitar otro mediante acción explícita.
+
+Los cambios por horario de Salón y Asistencias tampoco consultan desde un
+temporizador: backend programa su publicación por Firestore. Las escrituras
+de asistencia usan el helper de respuesta parcial para una única lectura
+autoritativa de cada fuente activa.

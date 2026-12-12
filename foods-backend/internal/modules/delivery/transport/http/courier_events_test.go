@@ -1,18 +1,16 @@
 package http
 
 import (
-	"bufio"
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/foods-platform/foods-backend/internal/modules/delivery/application"
 	"github.com/foods-platform/foods-backend/internal/platform/realtime"
+	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 )
 
 type liveCourierRepo struct {
@@ -26,55 +24,33 @@ func (r *liveCourierRepo) CourierLiveScope(_ context.Context, token string) (app
 	}
 	return application.CourierLiveScope{OrganizationID: "org", LocationID: "loc", DispatchID: "assignment"}, nil
 }
-func TestCourierEventsAuthorizeFilterAndStopRevokedLinks(t *testing.T) {
+func TestCourierEventsAuthorizesEveryFirestoreBootstrap(t *testing.T) {
 	repo := &liveCourierRepo{}
-	hub := realtime.NewHub()
-	hub.SetReady(true)
 	dispatcher := application.NewDispatcher(nil, nil).WithPanel(repo)
-	handler := New(nil, dispatcher).WithLive(realtime.Events{Hub: hub, Coalesce: time.Millisecond, Heartbeat: time.Second, MaxDuration: 2 * time.Second})
+	calls := 0
+	handler := New(nil, dispatcher).WithLive(realtime.Events{PublicBootstrap: func(w http.ResponseWriter, r *http.Request, s requestscope.Scope, topics []string) {
+		calls++
+		if s.OrganizationID != "org" || s.LocationID != "loc" || len(topics) != 1 || topics[0] != "courier.assignment" {
+			t.Fatal("foreign scope")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte("{}"))
+	}})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /courier/{token}", handler.CourierEvents)
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	invalid, err := http.Get(server.URL + "/courier/" + strings.Repeat("b", 32))
-	if err != nil {
-		t.Fatal(err)
+	request := func(token string) int {
+		out := httptest.NewRecorder()
+		mux.ServeHTTP(out, httptest.NewRequest("GET", "/courier/"+token, nil))
+		return out.Code
 	}
-	invalid.Body.Close()
-	if invalid.StatusCode != 404 {
-		t.Fatalf("foreign link accepted: %d", invalid.StatusCode)
+	if request(strings.Repeat("b", 32)) != 404 || calls != 0 {
+		t.Fatal("foreign link reached bootstrap")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	request, _ := http.NewRequestWithContext(ctx, "GET", server.URL+"/courier/"+strings.Repeat("a", 32), nil)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal(err)
+	if request(strings.Repeat("a", 32)) != 200 || calls != 1 {
+		t.Fatal("valid bootstrap unavailable")
 	}
-	defer response.Body.Close()
-	scanner := bufio.NewScanner(response.Body)
-	var lines []string
-	for scanner.Scan() {
-		line := scanner.Text()
-		lines = append(lines, line)
-		switch line {
-		case "event: ready":
-			hub.Publish(realtime.Change{OrganizationID: "other", LocationID: "loc", Topic: "courier.assignment"})
-			hub.Publish(realtime.Change{OrganizationID: "org", LocationID: "loc", Topic: "courier.other-assignment"})
-			hub.Publish(realtime.Change{OrganizationID: "org", LocationID: "loc", Topic: "courier.assignment"})
-		case "event: change":
-			repo.revoked.Store(true)
-			hub.Publish(realtime.Change{OrganizationID: "org", LocationID: "loc", Topic: "courier.assignment"})
-		}
-	}
-	if err = scanner.Err(); err != nil && !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	text := strings.Join(lines, "\n")
-	if strings.Count(text, "event: change") != 1 || !strings.Contains(text, "event: expired") {
-		t.Fatalf("unexpected stream: %s", text)
-	}
-	if strings.Contains(text, "assignment") || strings.Contains(text, "topics") {
-		t.Fatalf("private identifiers leaked: %s", text)
+	repo.revoked.Store(true)
+	if request(strings.Repeat("a", 32)) != 404 || calls != 1 {
+		t.Fatal("revoked link reached bootstrap")
 	}
 }

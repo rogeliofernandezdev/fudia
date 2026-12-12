@@ -62,7 +62,7 @@ export function DashboardView(){
   const canOpen=(href:string)=>{const item=navigationItemForPath(href);return Boolean(item&&user&&canOpenNavigationItem(item,{...session,user,modules:modules??{}}))};
   const settings=useSettings();
   const[period,setPeriod]=useState<DashboardPeriodKey>("today");
-  const query=useQuery({queryKey:["dashboard",organization?.id,location?.id,period],queryFn:()=>getDashboard(period),meta:{live:["orders","payments","cash","availability","reservations"],poll:30000,liveThrottle:15_000},placeholderData:keepPreviousData});
+  const query=useQuery({queryKey:["dashboard",organization?.id,location?.id,period],queryFn:()=>getDashboard(period),meta:{live:["orders","payments","cash","availability","reservations"],liveThrottle:15_000},placeholderData:keepPreviousData});
   const data=query.data;
   const money=(value:string|number)=>{
     const n=Number(value||0);

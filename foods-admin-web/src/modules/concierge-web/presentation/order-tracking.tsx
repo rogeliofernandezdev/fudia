@@ -1,10 +1,9 @@
 "use client";
-import {usesFirestore} from "@/shared/live/live-state";
 
 import {useQuery} from "@tanstack/react-query";
 import {IconCheck,IconX} from "@tabler/icons-react";
 import {RouteMap,Skeleton} from "@/design-system";
-import {courierNote,showsMap,trackingHeadline,trackingPollMs,trackingSteps} from "../domain/tracking";
+import {courierNote,showsMap,trackingHeadline,trackingSteps} from "../domain/tracking";
 import type {TrackingPoint} from "../domain/types";
 import {loadChatTracking} from "../infrastructure/chat-api";
 
@@ -13,11 +12,10 @@ const point=(value:TrackingPoint|null)=>value?{lat:value.latitude,lng:value.long
 /**
  * Seguimiento del pedido registrado en este chat: en qué paso va y, en un
  * delivery, el mapa con el local, la entrega y el repartidor. Solo consulta
- * mientras está abierto; los pasos llegan por el canal del chat (`live`) y el
- * intervalo lo decide `trackingPollMs`.
+ * mientras está abierto; los pasos llegan por Firestore, sin intervalos HTTP.
  */
-export function OrderTracking({qr,live,onClose}:{qr:string;live:boolean;onClose:()=>void}) {
-  const tracking=useQuery({queryKey:["web-chat-tracking",qr],queryFn:()=>loadChatTracking(qr),retry:false,staleTime:0,refetchInterval:usesFirestore()?false:query=>trackingPollMs(query.state.data,live)});
+export function OrderTracking({qr,onClose}:{qr:string;onClose:()=>void}) {
+  const tracking=useQuery({queryKey:["web-chat-tracking",qr],queryFn:()=>loadChatTracking(qr),retry:false,staleTime:0,refetchInterval:false});
   const data=tracking.data;
   const steps=data?.available?trackingSteps(data):[];
   const note=data?.available?courierNote(data,tracking.dataUpdatedAt):"";

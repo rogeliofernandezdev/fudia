@@ -419,3 +419,27 @@ async def test_legacy_customer_memory_is_revalidated_before_persistent_visit() -
     session = await store.get(PHONE, "original")
     assert session.selection is None and session.venue.organizationId == "org-1"
     assert backend.origins[-1]["identity"]["verifiedPhone"] == PHONE
+
+
+def test_connection_callback_updates_private_pairing_before_channel_activation() -> None:
+    app, queue = gateway_app()
+    recorded: list[dict[str, Any]] = []
+
+    class PairingBackend:
+        async def record_whatsapp_connection(self, value: dict[str, Any]) -> None:
+            recorded.append(value)
+
+    app.state.fudia = PairingBackend()
+    # Pairing is not an active messaging channel yet.
+    payload = event(type="connection", revision=7, state="pairing", qrCode="private-qr",
+                    expiresAt="2026-12-12T18:00:00Z", providerKey="must-not-be-forwarded")
+    with TestClient(app) as client:
+        path = "/internal/whatsapp/gateway/events"
+        assert client.post(path, json=payload).status_code == 401
+        headers = {"X-Fudia-Gateway-Key": KEY}
+        assert client.post(path, json={**payload, "revision": 0}, headers=headers).status_code == 400
+        assert client.post(path, json=payload, headers=headers).json() == {"status": "accepted"}
+    assert len(recorded) == 1
+    assert recorded[0]["revision"] == 7 and recorded[0]["qrCode"] == "private-qr"
+    assert "providerKey" not in recorded[0] and "sender" not in recorded[0]
+    assert queue.pending == []

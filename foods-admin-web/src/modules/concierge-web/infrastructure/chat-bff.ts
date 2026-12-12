@@ -72,14 +72,8 @@ export async function proxyChat(request:NextRequest, qr:string, operation:string
   }
 }
 
-/**
- * Canal en vivo del chat (`GET /api/public/chat/{qr}/events`). EventSource solo
- * hace GET y, en el mismo origen, no envía `Origin`: se exige la cabecera Fetch
- * Metadata `same-origin`. La identidad viaja en las mismas cookies HttpOnly que
- * las operaciones; la URL no lleva ninguna credencial. El aviso no trae datos:
- * el navegador vuelve a leer el estado por POST.
- */
-export async function proxyChatEvents(request:NextRequest, qr:string, channel:"chat"|"menu"="chat") {
+/** Bootstrap privado de Firestore; conserva las cookies y exige mismo origen. */
+export async function proxyChatEvents(request:NextRequest, qr:string) {
   if (!/^[a-f0-9]{32}$/.test(qr)) return NextResponse.json({message:"Esta ruta de chat no existe."},{status:404});
   if (request.headers.get("sec-fetch-site")!=="same-origin") {
     return NextResponse.json({message:"Abre el chat desde el QR del local."},{status:403});
@@ -90,22 +84,19 @@ export async function proxyChatEvents(request:NextRequest, qr:string, channel:"c
   const capability=verify(request.cookies.get(cookieName(qr))?.value,key);
   if (!visitor || !capability) return NextResponse.json({message:"Tu sesión venció. Vuelve a abrir el chat."},{status:410});
   try {
-    const json=request.headers.get("Accept")?.includes("application/json");
-    const accept=json?"application/json":"text/event-stream";
-    // Sin plazo: el flujo queda abierto. Cerrar la pestaña o cambiar de QR
-    // aborta también la conexión con Concierge.
-    const upstream=channel==="menu"&&!json?await fetch(new URL(`/v1/public/tables/${qr}/menu-events`,process.env.FOODS_API_URL??"http://localhost:8080"),{
-      headers:{Accept:accept},cache:"no-store",redirect:"error",signal:request.signal,
-    }):await fetch(new URL("/internal/web-chat/events",process.env.FUDIA_CONCIERGE_URL??"http://localhost:8010"),{
+    const accept="application/json";
+    // Bootstrap finito. La suscripción posterior es directa a Firestore.
+    const upstream=await fetch(new URL("/internal/web-chat/events",process.env.FUDIA_CONCIERGE_URL??"http://localhost:8010"),{
       method:"POST", headers:{"Content-Type":"application/json","Accept":accept,"X-Fudia-Concierge-Key":key,"X-Fudia-Live-Sources":request.headers.get("X-Fudia-Live-Sources")??""},
       body:JSON.stringify({qr,visitor,capability}), cache:"no-store",redirect:"error",signal:request.signal,
     });
+    if (!upstream.headers.get("content-type")?.includes("application/json")) return NextResponse.json({message:"El canal Firestore no está disponible."},{status:503});
     if (!upstream.ok || !upstream.body) {
       const data=await upstream.json().catch(()=>({}));
       return NextResponse.json({message:typeof data.detail==="string"?data.detail:"El chat en vivo no está disponible."},{status:upstream.status===200?503:upstream.status,headers:{"Cache-Control":"no-store"}});
     }
     return new NextResponse(upstream.body,{status:200,headers:{
-      "Content-Type":json?"application/json":"text/event-stream","Cache-Control":json?"no-store":"no-cache, no-transform","X-Accel-Buffering":"no","Referrer-Policy":"no-referrer",
+      "Content-Type":"application/json","Cache-Control":"no-store","Referrer-Policy":"no-referrer",
     }});
   } catch {
     return NextResponse.json({message:"El chat en vivo no está disponible."},{status:503});
