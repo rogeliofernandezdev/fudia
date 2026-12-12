@@ -16,12 +16,15 @@ import (
 // rate and latency rules stay for a future collector: they live in process
 // metrics, not in the database this evaluator reads.
 type ConditionsSnapshot struct {
-	OutboxDead             int
-	OutboxOldestAgeSeconds float64
-	FiscalDead             int
-	FiscalOldestAgeSeconds float64
-	PoolAcquired           int
-	PoolMax                int
+	OutboxDead                     int
+	OutboxOldestAgeSeconds         float64
+	LiveSignalOldestAgeSeconds     float64
+	LiveSignalStalled              int
+	LiveProjectionOldestAgeSeconds float64
+	FiscalDead                     int
+	FiscalOldestAgeSeconds         float64
+	PoolAcquired                   int
+	PoolMax                        int
 }
 
 type ConditionsSource interface {
@@ -52,6 +55,7 @@ const (
 	conditionFiscalDead  = "Comprobantes fiscales agotados"
 	conditionFiscalStall = "Emisión fiscal detenida"
 	conditionPool        = "Pool PostgreSQL cerca de su límite"
+	conditionLiveStall   = "Sincronización en vivo retrasada"
 
 	resolvedDetail = "La condición dejó de cumplirse en la última evaluación."
 )
@@ -95,6 +99,8 @@ type alertCondition struct {
 func snapshotConditions(snap ConditionsSnapshot) []alertCondition {
 	poolTripped := snap.PoolMax > 0 && float64(snap.PoolAcquired)/float64(snap.PoolMax) > 0.9
 	return []alertCondition{
+		{key: "live_projection_stalled", condition: "Publicación Firestore retrasada", tripped: snap.LiveProjectionOldestAgeSeconds > 120, detail: fmt.Sprintf("Hay fuentes autorizadas sin confirmación de Firestore desde hace %.0f segundos. El Scheduler conserva y reencola su recuperación.", snap.LiveProjectionOldestAgeSeconds)},
+		{key: "live_signals_stalled", condition: conditionLiveStall, tripped: snap.LiveSignalOldestAgeSeconds > 120 || snap.LiveSignalStalled > 0, detail: fmt.Sprintf("La señal pendiente más antigua lleva %.0f segundos; %d señales acumulan al menos cinco fallos de envío. Se conservan para reintento.", snap.LiveSignalOldestAgeSeconds, snap.LiveSignalStalled)},
 		{key: "outbox_dead", condition: conditionOutboxDead, tripped: snap.OutboxDead > 0, detail: fmt.Sprintf("Hay %d eventos que agotaron sus intentos y requieren revisión.", snap.OutboxDead)},
 		{key: "outbox_stalled", condition: conditionOutboxStall, tripped: snap.OutboxOldestAgeSeconds > 300, detail: fmt.Sprintf("El evento pendiente más antiguo lleva %.0f segundos sin entregarse.", snap.OutboxOldestAgeSeconds)},
 		{key: "fiscal_dead", condition: conditionFiscalDead, tripped: snap.FiscalDead > 0, detail: fmt.Sprintf("Hay %d comprobantes que agotaron su presupuesto de reintentos.", snap.FiscalDead)},

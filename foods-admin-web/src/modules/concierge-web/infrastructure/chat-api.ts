@@ -21,6 +21,8 @@ export const openChat=async(qr:string,scan="")=>{
 export const loadChat=(qr:string)=>call<ChatState>(qr,"state");
 /** Estado y recorrido del pedido registrado en este chat; la sesión decide cuál es. */
 export const loadChatTracking=(qr:string)=>call<ChatTracking>(qr,"tracking");
+/** Explicitly opening a finished follow-up may refer to a new order in this chat. */
+export const clearChatTracking=(qr:string)=>clearLiveScope(`/api/public/chat/${encodeURIComponent(qr)}/tracking`);
 export const loadChatMenu=(qr:string)=>call<ChatMenu>(qr,"menu");
 export const chatMenuEventsUrl=(qr:string)=>`/api/public/chat/${encodeURIComponent(qr)}/menu-events`;
 export const loadProductOptions=(qr:string,productId:string)=>call<ProductOptions>(qr,"options",{productId});

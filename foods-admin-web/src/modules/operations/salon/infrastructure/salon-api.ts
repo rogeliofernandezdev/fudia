@@ -31,6 +31,7 @@ export function createSalonOrder(draft:Draft,sendToKitchen:boolean,operationKey:
 }
 export function updateSalonOrder(id:string,draft:Draft,operationKey:string){
  return apiFetch<Order>(`orders/${id}`,{method:"PATCH",headers:idempotencyHeader(operationKey),body:JSON.stringify({
+  expectedVersion:draft.expectedVersion,
   customerName:draft.customerName,customerPhone:draft.customerPhone,address:draft.address,reference:draft.reference,
   notes:draft.notes,deliveryFee:Number(draft.deliveryFee)||0,items:linesPayload(draft),
  })});

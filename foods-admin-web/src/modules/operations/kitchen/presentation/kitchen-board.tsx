@@ -5,6 +5,7 @@ import {useEffect,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import type {LiveTopic} from "@/shared/live/live-state";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
+import {LiveConnectionStatus} from "@/shared/live/live-connection-status";
 import {Button,ChoiceGroup,ErrorState,Icon,IconName,PageHeader,Skeleton,Tabs,type TabTone} from "@/design-system";
 import {useFeedback,useSession} from "@/providers";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
@@ -126,6 +127,7 @@ export function KitchenBoard(){
       title={destination==="bar"?"Barra":"Cocina"}
       description="Prepara y libera pedidos del local con una cola clara por estado."
       action={<div className="kitchen-header-tools">
+        <LiveConnectionStatus apiError={tickets.isError}/>
         {attentionLabel&&<span className={`kitchen-attention${late>0?"":" is-due-soon"}`}><Icon name="alert" size={14}/>{attentionLabel}</span>}
         {/* Estación: qué pantalla se opera (Cocina o Barra). No es un filtro de pedidos: usa los botones de opción
             del sistema (`ChoiceGroup`) para no confundirse con las pestañas del origen (2026-12-05). */}

@@ -58,13 +58,15 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit): P
     ...init,
     headers,
   });
-  if (journaled) settlePendingOperation(attemptScope, headers["Idempotency-Key"], response.status);
   if(response.status===401)expireBrowserSession();
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) {
+    if (journaled) settlePendingOperation(attemptScope, headers["Idempotency-Key"], response.status);
+    return undefined as T;
+  }
   const raw = await response.text();
   let body: {message?: string; code?: string} & Record<string, unknown>;
   try {
-    body = raw ? JSON.parse(raw) : {};
+    body = JSON.parse(raw);
   } catch {
     throw new ApiClientError(
       response.ok
@@ -76,6 +78,9 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit): P
       response.status,
     );
   }
+  // Receiving headers does not confirm receipt of the result. A truncated
+  // success body must keep the same attempt key, including after a reload.
+  if (journaled) settlePendingOperation(attemptScope, headers["Idempotency-Key"], response.status);
   if (!response.ok) {
     throw new ApiClientError(
       body.message ?? "No pudimos completar la operación.",

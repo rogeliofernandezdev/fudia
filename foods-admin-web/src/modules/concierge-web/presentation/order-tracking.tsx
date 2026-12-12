@@ -3,7 +3,7 @@
 import {useQuery} from "@tanstack/react-query";
 import {IconCheck,IconX} from "@tabler/icons-react";
 import {RouteMap,Skeleton} from "@/design-system";
-import {courierNote,showsMap,trackingHeadline,trackingSteps} from "../domain/tracking";
+import {courierNote,showsMap,trackingFinished,trackingHeadline,trackingSteps} from "../domain/tracking";
 import type {TrackingPoint} from "../domain/types";
 import {loadChatTracking} from "../infrastructure/chat-api";
 
@@ -15,7 +15,7 @@ const point=(value:TrackingPoint|null)=>value?{lat:value.latitude,lng:value.long
  * mientras está abierto; los pasos llegan por Firestore, sin intervalos HTTP.
  */
 export function OrderTracking({qr,onClose}:{qr:string;onClose:()=>void}) {
-  const tracking=useQuery({queryKey:["web-chat-tracking",qr],queryFn:()=>loadChatTracking(qr),retry:false,staleTime:0,refetchInterval:false});
+  const tracking=useQuery({queryKey:["web-chat-tracking",qr],queryFn:()=>loadChatTracking(qr),enabled:query=>!trackingFinished(query.state.data),retry:false,staleTime:0,refetchInterval:false});
   const data=tracking.data;
   const steps=data?.available?trackingSteps(data):[];
   const note=data?.available?courierNote(data,tracking.dataUpdatedAt):"";

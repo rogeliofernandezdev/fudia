@@ -30,7 +30,7 @@ export function useQueryEvents(name:string,scope:string,url:string,enabled:boole
       if(query?.state.isInvalidated)refresh(true);
     };
     document.addEventListener("visibilitychange",resume);
-    return ()=>{close();if(timer)clearTimeout(timer);document.removeEventListener("visibilitychange",resume)};
+    return ()=>{close();setConnected(false);if(timer)clearTimeout(timer);document.removeEventListener("visibilitychange",resume)};
   },[client,name,scope,url,enabled]);
   return enabled&&connected;
 }

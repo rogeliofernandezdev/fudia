@@ -11,6 +11,7 @@ import (
 	"time"
 
 	reportapp "github.com/foods-platform/foods-backend/internal/modules/reporting/application"
+	reportpg "github.com/foods-platform/foods-backend/internal/modules/reporting/infrastructure/postgres"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -109,6 +110,12 @@ func TestOperationsMetricsEndpointWithDatabase(t *testing.T) {
 	wanted := []string{"fudia_db_up 1", "fudia_ready 1", "fudia_operational_metrics_up 1",
 		"fudia_db_pool_canceled_acquires_total", "fudia_db_pool_acquire_duration_seconds_total", "fudia_db_pool_acquires_total",
 		"fudia_fiscal_rejected_recent_count", "fudia_delivery_stalled_count"}
+	wanted = append(wanted, `fudia_live_projection_pending_count{queue="firestore"}`, `fudia_live_projection_oldest_age_seconds{queue="firestore"}`)
+	for _, channel := range []string{"firestore", "concierge"} {
+		for _, family := range []string{"fudia_async_signal_pending_count", "fudia_async_signal_oldest_age_seconds", "fudia_async_signal_retrying_count", "fudia_async_signal_stalled_count"} {
+			wanted = append(wanted, family+`{queue="`+channel+`"}`)
+		}
+	}
 	for _, queue := range []string{"customer", "delivery", "fiscal", "mailing"} {
 		for _, family := range []string{"fudia_outbox_pending_count", "fudia_outbox_dead_count", "fudia_outbox_oldest_age_seconds", "fudia_outbox_retrying_count",
 			"fudia_outbox_published_recent_count", "fudia_outbox_published_after_retry_recent_count", "fudia_outbox_publish_latency_avg_seconds", "fudia_outbox_publish_latency_max_seconds"} {
@@ -128,5 +135,25 @@ func TestOperationsMetricsEndpointWithDatabase(t *testing.T) {
 	terminate()
 	if out = scrape(); !strings.Contains(out, "fudia_ready 0") || !strings.Contains(out, "fudia_db_up 1") {
 		t.Fatalf("terminating instance must report not ready:\n%s", out)
+	}
+}
+
+func TestLiveSignalBacklogReachesOperationalAlerts(t *testing.T) {
+	db, _ := liveFixture(t)
+	ctx := context.Background()
+	var id string
+	err := db.QueryRow(ctx, `INSERT INTO async_signals(channel,scope,created_at,attempts,last_error_code)
+		VALUES('firestore','diagnostic-test',now()-interval '3 minutes',5,'enqueue_failed') RETURNING id::text`).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(ctx, `DELETE FROM async_signals WHERE id=$1`, id) })
+	reports := reportapp.NewOperationalReports(reportpg.New(db))
+	snapshot, err := (operationalConditions{db: db, reports: reports}).Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.LiveSignalStalled < 1 || snapshot.LiveSignalOldestAgeSeconds < 179 {
+		t.Fatalf("live backlog not available to alert evaluator: %+v", snapshot)
 	}
 }

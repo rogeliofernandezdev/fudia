@@ -190,6 +190,50 @@ func TestAlertsHealthySnapshotStaysSilent(t *testing.T) {
 	}
 }
 
+func TestLiveSignalDelayAndRepeatedFailuresAlertAndResolve(t *testing.T) {
+	for _, snapshot := range []ConditionsSnapshot{{LiveSignalOldestAgeSeconds: 121}, {LiveSignalStalled: 1}} {
+		notify := &fakeNotifier{}
+		source := &fakeSource{snapshot: snapshot}
+		alerts, _ := newTestAlerts(notify, source)
+		for range 2 {
+			if err := alerts.Evaluate(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(notify.calls) != 1 || notify.calls[0].Condition != conditionLiveStall || notify.calls[0].Resolved {
+			t.Fatalf("expected one live backlog alert: %+v", notify.calls)
+		}
+		source.snapshot = ConditionsSnapshot{}
+		if err := alerts.Evaluate(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if len(notify.calls) != 2 || !notify.calls[1].Resolved {
+			t.Fatal("recovery must resolve the alert once")
+		}
+	}
+}
+
+func TestProjectionDelayAlertsIndependentlyOfAcceptedSignals(t *testing.T) {
+	notify := &fakeNotifier{}
+	source := &fakeSource{snapshot: ConditionsSnapshot{LiveProjectionOldestAgeSeconds: 180}}
+	alerts, _ := newTestAlerts(notify, source)
+	for range 2 {
+		if err := alerts.Evaluate(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(notify.calls) != 1 || notify.calls[0].Condition != "Publicación Firestore retrasada" {
+		t.Fatalf("expected one downstream alert: %+v", notify.calls)
+	}
+	source.snapshot = ConditionsSnapshot{}
+	if err := alerts.Evaluate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(notify.calls) != 2 || !notify.calls[1].Resolved {
+		t.Fatal("projection recovery must resolve once")
+	}
+}
+
 func TestAlertsFailedEnqueueKeepsStateForRetry(t *testing.T) {
 	notify := &fakeNotifier{fail: true}
 	alerts, states := newTestAlerts(notify, &fakeSource{snapshot: ConditionsSnapshot{OutboxDead: 1}})

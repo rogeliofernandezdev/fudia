@@ -28,9 +28,42 @@ type Model struct {
 	PartnerID       string
 	Ready           bool
 	RefreshAfter    time.Time
+	DirtyRevision   int64
 }
 
 type Registry struct{ DB *pgxpool.Pool }
+
+// Scheduler only requeues stale authorized sources; it never reads screen data.
+func (r *Registry) RequeueStalled(ctx context.Context) error {
+	_, err := r.DB.Exec(ctx, `SELECT repair_stalled_live_models()`)
+	return err
+}
+
+// Acknowledge only after Firestore accepted the complete batch. A change that
+// committed during remote I/O must retain its dirty marker for the next task.
+func (r *Registry) Acknowledge(ctx context.Context, models []Model) error {
+	if len(models) == 0 {
+		return nil
+	}
+	type receipt struct {
+		ID      string `json:"id"`
+		Dirty   int64  `json:"dirty"`
+		Version int64  `json:"version"`
+	}
+	receipts := make([]receipt, 0, len(models))
+	for _, model := range models {
+		receipts = append(receipts, receipt{model.ID, model.DirtyRevision, model.Version})
+	}
+	data, err := json.Marshal(receipts)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Exec(ctx, `UPDATE live_read_models p SET
+	  published_revision=GREATEST(p.published_revision,a.version),last_published_at=now(),
+	  dirty_since=CASE WHEN p.dirty_revision=a.dirty THEN NULL ELSE p.dirty_since END
+	  FROM jsonb_to_recordset($1::jsonb) AS a(id uuid,dirty bigint,version bigint) WHERE p.id=a.id`, data)
+	return err
+}
 
 func CourierUID(s requestscope.Scope, source string) string {
 	digest := sha256.Sum256([]byte("courier:" + source + ":" + s.OrganizationID + ":" + s.LocationID))

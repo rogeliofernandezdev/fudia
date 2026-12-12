@@ -40,6 +40,7 @@ type OrderAttention struct {
 
 type Order struct {
 	ID      string `json:"id"`
+	Version string `json:"version"`
 	Code    string `json:"code"`
 	Channel string `json:"channel"`
 	// Origin es "counter" para la venta por mostrador y "standard" en otro caso.
@@ -155,13 +156,14 @@ type OrderInput struct {
 	DeliveryDistanceKm *float64 `json:"-"`
 }
 type OrderUpdateInput struct {
-	CustomerName  string           `json:"customerName"`
-	CustomerPhone string           `json:"customerPhone"`
-	Address       string           `json:"address"`
-	Reference     string           `json:"reference"`
-	Notes         string           `json:"notes"`
-	DeliveryFee   float64          `json:"deliveryFee"`
-	Items         []OrderItemInput `json:"items"`
+	ExpectedVersion string           `json:"expectedVersion,omitempty"`
+	CustomerName    string           `json:"customerName"`
+	CustomerPhone   string           `json:"customerPhone"`
+	Address         string           `json:"address"`
+	Reference       string           `json:"reference"`
+	Notes           string           `json:"notes"`
+	DeliveryFee     float64          `json:"deliveryFee"`
+	Items           []OrderItemInput `json:"items"`
 }
 type OrderItemModifierInput struct {
 	GroupID  string `json:"groupId"`
@@ -349,12 +351,12 @@ type FloorTable struct {
 	Reservation         *FloorReservation `json:"reservation,omitempty"`
 	UpcomingReservation *FloorReservation `json:"upcomingReservation,omitempty"`
 	OccupiedSince       string            `json:"occupiedSince,omitempty"`
-	ID            string            `json:"id"`
-	Name          string            `json:"name"`
-	Zone          string            `json:"zone"`
-	Seats         int               `json:"seats"`
-	Order         *Order            `json:"order"`
-	PaidText      string            `json:"-"`
+	ID                  string            `json:"id"`
+	Name                string            `json:"name"`
+	Zone                string            `json:"zone"`
+	Seats               int               `json:"seats"`
+	Order               *Order            `json:"order"`
+	PaidText            string            `json:"-"`
 }
 
 type FloorReservation struct {

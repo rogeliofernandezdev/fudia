@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- Imágenes de presentación provenientes del catálogo del restaurante. */
 import "../../styles/salon-comanda.css";
 import {useState,useEffect,useRef,useCallback} from "react";
-import {Button,ConfirmDialog,Dialog,FormField,Icon,Input,NumberStepper,Select,Textarea,ModalHeader,ModalFooter} from "@/design-system";
+import {Button,ConfirmDialog,Dialog,FormField,Icon,InlineNotice,Input,NumberStepper,Select,Textarea,ModalHeader,ModalFooter} from "@/design-system";
 import {Tooltip} from "@/design-system/tooltip";
 import {useMoney,useSession} from "@/providers";
 import {useQuery} from "@tanstack/react-query";
@@ -27,7 +27,7 @@ const sameDraft=(a:Draft,b:Draft)=>JSON.stringify([a.lines,a.notes,a.customerNam
  * (mesa o cliente). Agregar desde la carta no abre el resumen ni el teclado en móvil: el contador de la
  * barra inferior confirma la acción. Cerrar con cambios pide confirmar el descarte.
  */
-export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel="Salón",onBack,onResponseClose}:{initial:Draft;mode:"create"|"edit"|"append";allTables:FloorTable[];busy:boolean;close:(draft:Draft)=>void;save:(v:Draft,sendToKitchen:boolean)=>void|Promise<void>;notify:(n:{tone:"danger"|"success";title:string;message:string})=>void;channelLabel?:string;onBack?:(draft:Draft)=>void;onResponseClose?:()=>void}){
+export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel="Salón",onBack,onResponseClose,externalChange=false}:{initial:Draft;mode:"create"|"edit"|"append";allTables:FloorTable[];busy:boolean;close:(draft:Draft)=>void;save:(v:Draft,sendToKitchen:boolean)=>void|Promise<void>;notify:(n:{tone:"danger"|"success";title:string;message:string})=>void;channelLabel?:string;onBack?:(draft:Draft)=>void;onResponseClose?:()=>void;externalChange?:boolean}){
   const money=useMoney();
   const {location,organization,can}=useSession();
   const canCreateShortcut=Boolean(can?.("orders.manage")||can?.("menu.manage"));
@@ -243,6 +243,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
           </header>
 
           <div className="cmd-summary-scroll">
+            {externalChange&&<InlineNotice tone="warning" title="El pedido cambió en otro dispositivo">Conservamos tus productos sin guardar. Al confirmar se validarán con la información actual.</InlineNotice>}
             {salon&&(!v.tableId||!editing)&&<div className="cmd-fields">
               {!v.tableId&&<FormField label="Mesa" error={validationError==="Selecciona la mesa del pedido."?validationError:undefined}>
                 <Select disabled={busy} value={v.tableId} onChange={e=>{setV({...v,tableId:e.target.value});setValidationError("")}}>

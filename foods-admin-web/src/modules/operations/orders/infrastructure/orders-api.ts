@@ -21,7 +21,7 @@ export type OrdersQuery={
   attention?:boolean;
 };
 
-export function listOrders(query:OrdersQuery,signal?:AbortSignal){
+export function ordersPath(query:OrdersQuery){
   const params=new URLSearchParams({
     q:query.q,
     page:String(query.page),
@@ -30,7 +30,11 @@ export function listOrders(query:OrdersQuery,signal?:AbortSignal){
   if(query.channel)params.set("channel",query.channel);
   if(query.status)params.set("status",query.status);
   if(query.attention)params.set("attention","true");
-  return apiFetch<OrdersResponse>(`orders?${params.toString()}`,{signal});
+  return `orders?${params.toString()}`;
+}
+
+export function listOrders(query:OrdersQuery,signal?:AbortSignal){
+  return apiFetch<OrdersResponse>(ordersPath(query),{signal});
 }
 
 export function getOrder(id:string){

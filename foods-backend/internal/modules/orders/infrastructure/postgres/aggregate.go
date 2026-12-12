@@ -15,7 +15,7 @@ COALESCE((SELECT d.status FROM delivery_dispatches d WHERE d.order_id=orders.id 
 COALESCE((SELECT p.name FROM delivery_dispatches d JOIN delivery_partners p ON p.id=COALESCE(d.accepted_partner_id,(
   SELECT f.partner_id FROM delivery_dispatch_offers f WHERE f.dispatch_id=d.id AND f.status='pending' ORDER BY f.created_at DESC LIMIT 1))
   WHERE d.order_id=orders.id AND d.organization_id=orders.organization_id),''),
-COALESCE((SELECT d.partner_fee::text FROM delivery_dispatches d WHERE d.order_id=orders.id AND d.organization_id=orders.organization_id AND d.fee_released),'')`
+COALESCE((SELECT d.partner_fee::text FROM delivery_dispatches d WHERE d.order_id=orders.id AND d.organization_id=orders.organization_id AND d.fee_released),''),revision::text`
 const netPaidSQL = `
 	COALESCE((
 	  SELECT sum(
@@ -30,6 +30,7 @@ const netPaidSQL = `
 func scanOrder(row pgx.Row, extra ...any) (domain.Order, error) {
 	var o domain.Order
 	columns := []any{&o.ID, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone, &o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee, &o.Total, &o.CreatedAt, &o.UpdatedAt, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt, &o.DeliveryLatitude, &o.DeliveryLongitude, &o.DeliveryDistanceKm, &o.DeliveryDispatchStatus, &o.DeliveryPartnerName, &o.DeliveryPartnerFee}
+	columns = append(columns, &o.Version)
 	err := row.Scan(append(columns, extra...)...)
 	o.Origin = domain.Origin(o.Channel)
 	o.Channel = domain.NormalizeChannel(o.Channel)

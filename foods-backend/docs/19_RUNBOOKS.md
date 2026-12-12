@@ -1,5 +1,23 @@
 # Runbooks de operación
 
+## Sincronización retrasada (2026-12-12)
+
+`live_signals_stalled` se evalúa con las métricas `fudia_async_signal_*`:
+señal más antigua mayor de 120 s o al menos cinco fallos de encolado. Revisar
+primero si funcionan Scheduler, las colas Tasks y los destinos OIDC. Consultar
+los metadatos `created_at`, `attempts`, `next_attempt_at`, `last_error_code` de
+`async_signals` mediante acceso operativo autorizado; no volcar `payload`,
+sesiones ni capacidades a logs. Se conservan las señales y el reintento se
+ejecuta por los mecanismos existentes, sin sondear desde los navegadores.
+
+Si la bandeja SQL está vacía y la pantalla sigue atrasada, comprobar edad y
+fallos de la cola Tasks y los endpoints de publicación: el ACK de encolado no
+significa que un navegador recibió el cambio. Resolver IAM/red/configuración
+y permitir los reintentos; no borrar señales ni recrear comandos de negocio.
+El evaluador emite una resolución al desaparecer la condición. Sin transporte
+y destinatarios de correo configurados se informa `mailing_alerts_unconfigured`;
+no afirmar que se enviaron alertas externas por observar solo la métrica.
+
 Procedimientos por alerta de `operations/alerts.rules.yml`. Complementan la
 sección «Operación y recuperación» de
 [17_PRODUCTION_HARDENING.md](17_PRODUCTION_HARDENING.md), que sigue siendo la
@@ -244,3 +262,47 @@ También `FudiaCertificateExpiringCritical` (**P1** a 3 días). Requiere el job
 `fudia-blackbox` (blackbox_exporter, módulo `http_2xx` sobre la URL pública).
 Con certificados administrados de Google, revisar el estado del mapeo de
 dominio y los registros DNS; con certificado propio, renovarlo e instalarlo.
+
+## Revisiones de pedido y edición concurrente (2026-12-12)
+
+Aplicar migraciones 190–192 antes de publicar el API compatible, luego frontend.
+`orders.revision` se asigna/incrementa en PostgreSQL; OpenAPI lo expone como
+`Order.version`, cadena decimal. El sobre de la fuente Firestore conserva su
+revisión independiente. Una respuesta HTTP atrasada no debe sustituir un pedido
+de mayor versión. La edición con `expectedVersion` obsoleta devuelve
+`409 order_changed` bajo el bloqueo existente, sin reemplazar líneas. El campo
+es opcional para clientes antiguos y no altera su hash idempotente cuando se omite.
+
+Rollback: publicar primero frontend y API que no lean `orders.revision`; después
+retirar 191 si corresponde. Su down elimina solo columna y trigger de revisión,
+sin eliminar pedidos, líneas ni pagos. Al reaplicar se asignan revisiones nuevas;
+no mantener clientes nuevos activos mientras se retira esa columna. El ensayo
+transaccional local comparó todos los campos de negocio antes/después del down/up
+y finalizó en ROLLBACK. Evidencia y límites de aceptación:
+`../../docs/12_REALTIME_ACCEPTANCE.md`. Ningún rollback habilita SSE ni polling.
+
+
+## Entrega de proyecciones después de Cloud Tasks (2026-12-12)
+
+La migración 192 conserva `dirty_since` y `dirty_revision` en cada fuente activa.
+La aceptación de Tasks no borra esa marca: solo un commit Firestore confirmado
+permite el ACK, condicionado a la revisión observada. Una revisión anterior no
+puede ocultar una mutación nueva. Una revocación de acceso confirmada vence la
+fuente, evitando alertar por un suscriptor que ya no está autorizado.
+
+`fudia_live_projection_pending_count` y
+`fudia_live_projection_oldest_age_seconds` distinguen este tramo de la bandeja
+`async_signals`. La condición `live_projection_stalled` alerta por más de 120 s,
+aunque Tasks haya aceptado y retirado la señal. El Scheduler existente
+`POST /internal/live/reconcile` reencola hasta 100 fuentes con una espera
+persistida de 60 s entre reparaciones. No añade polling ni relecturas del cliente.
+
+Ante la alerta, revisar IAM de Firestore, respuestas de `/internal/live/publish`
+y edad de fuentes sin publicar. Restaurar el publicador y usar el reconcile
+protegido existente; no borrar bandejas para ocultar el atraso. El ensayo local
+inyectó 180 s después del ACK de Tasks y verificó reparación y render sin GET.
+
+Rollback de 192: retirar primero el API que usa estos campos y después ejecutar
+su down. Elimina diagnóstico, índices y funciones de reparación, conserva
+fuentes/payloads, pedidos y pagos. Down/up transaccional aprobado terminando en
+ROLLBACK. Conservar 190/191 si el código activo todavía las necesita.

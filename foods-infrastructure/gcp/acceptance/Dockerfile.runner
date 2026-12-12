@@ -1,0 +1,12 @@
+FROM alpine:3.22
+RUN apk add --no-cache nodejs npm chromium font-noto ca-certificates tzdata
+ENV FOODS_BROWSER_PATH=/usr/bin/chromium-browser
+WORKDIR /workspace/foods-admin-web
+COPY foods-admin-web/package.json foods-admin-web/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund && npm rebuild esbuild
+COPY foods-admin-web ./
+COPY --chmod=500 acceptance-runtime /app/acceptance-runtime
+COPY --chmod=500 cloud-api.test /app/cloud-api.test
+WORKDIR /workspace/foods-backend/cmd/api
+ENTRYPOINT ["/app/acceptance-runtime"]
+CMD ["/app/cloud-api.test","-test.run=^TestOrderModalTwoUsersWithRealFirestore$","-test.v","-test.timeout=4m"]

@@ -8,6 +8,7 @@ import {courierSteps,dialablePhone,outcomeFeedback,stageMeta} from "../domain/pa
 import type {CourierAction} from "../domain/types";
 import {courierEventsUrl,courierLinkEnded,loadCourierView,sendCourierAction} from "../infrastructure/panel-api";
 import {useQueryEvents} from "@/shared/live/use-query-events";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useCourierLocation,type LocationStatus} from "./use-courier-location";
 import {useStoredFlag} from "@/shared/hooks/use-stored-flag";
 import {OrderDetails} from "./order-details";
@@ -66,7 +67,7 @@ export function CourierPanel({token}:{token:string}){
       const feedback=outcomeFeedback(result.outcome,order?.orderCode??"",action);
       notify({tone:feedback.tone==="warning"?"info":feedback.tone,title:feedback.title,message:feedback.message});
       if(result.outcome==="delivered"){setFinished(true);return}
-      void client.invalidateQueries({queryKey});
+      void refreshQueriesAfterWrite(client,[queryKey]);
     },
     onError:error=>{setConfirming(null);notify({tone:"danger",title:"No se pudo registrar",message:error.message})},
   });

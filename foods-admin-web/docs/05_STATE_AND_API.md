@@ -2,6 +2,20 @@
 
 # Estado e integración
 
+## Recuperación de respuestas interrumpidas (2026-12-12)
+
+Los clientes administrativos y de Plataforma conservan el diario idempotente
+hasta consumir y decodificar el resultado, no solo al recibir cabeceras 2xx.
+Una respuesta cortada, JSON incompleto o cuerpo vacío conserva la clave para
+recuperar el resultado confirmado tras recargar. Un 204 explícito se confirma
+sin cuerpo. Las respuestas definitivas válidas siguen liberando el intento.
+
+El motorizado usa `refreshQueriesAfterWrite` cuando la acción devuelve solo
+`outcome`: invalida Query y el DTO en memoria, cancela lecturas anteriores y
+realiza una lectura autoritativa por fuente activa. Sus lecturas HTTP capturan
+`liveReadToken` para que una respuesta iniciada antes de la escritura no reponga
+la copia vieja. Se conservan la pausa oculta y la reconexión sin relecturas.
+
 ## Reloj común de Reservas y Salón (2026-12-08)
 
 La zona horaria del local convierte la cita; no sincroniza la hora actual del
@@ -1244,3 +1258,21 @@ Los cambios por horario de Salón y Asistencias tampoco consultan desde un
 temporizador: backend programa su publicación por Firestore. Las escrituras
 de asistencia usan el helper de respuesta parcial para una única lectura
 autoritativa de cada fuente activa.
+
+### Revisión agregada y ciclo de vida (2026-12-12)
+
+`Order.version` ordena resultados del mismo pedido entre HTTP y Firestore;
+la versión del sobre sigue ordenando la fuente. Los helpers compartidos conservan
+la revisión mayor y cercan lecturas anteriores. Una comanda completa actualiza
+el detalle y las filas presentes cuya pertenencia/orden/contador no cambió.
+Páginas filtradas inestables y el snapshot de Salón mantienen su lectura puntual;
+no se fabrican contadores ni reservas. La edición envía `expectedVersion` y
+conserva su borrador ante un cambio remoto, que se avisa sin resetear el formulario.
+El modal padre permanece montado e inerte mientras está abierta Comanda.
+
+El seguimiento del chat se deshabilita al terminar o no existir pedido disponible;
+la conversación usa una fuente independiente. Reabrir explícitamente permite
+consultar otro pedido del QR. Conectar o renovar credenciales no consulta pantallas.
+Caja, Cocina, Salón y central muestran el estado del canal con el componente
+compartido, distinguiendo offline, reconexión, fallo de consulta y acceso denegado.
+Un bootstrap 401/403/410 detiene reintentos; no se añade una sonda HTTP de salud.

@@ -7,8 +7,9 @@ import {IconAdjustmentsHorizontal,IconBuildingStore,IconCalendarCheck,IconCalend
 import {Button,Input,ModalBody,ModalFooter,ModalHeader,Skeleton} from "@/design-system";
 import {Dialog} from "@/design-system/dialog";
 import {plainText} from "@/shared/format/plain-text";
-import type {ChatAction,ChatInput,ChatMessage,ChatProduct,ProductOptions} from "../domain/types";
-import {chatMenuEventsUrl,loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
+import type {ChatAction,ChatInput,ChatMessage,ChatProduct,ChatTracking,ProductOptions} from "../domain/types";
+import {chatMenuEventsUrl,clearChatTracking,loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
+import {trackingFinished} from "../domain/tracking";
 import {useQueryEvents} from "@/shared/live/use-query-events";
 import {OrderTracking} from "./order-tracking";
 import {ReservationCard} from "./reservation-card";
@@ -114,6 +115,14 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const showBillShortcut=state?.mode==="table"&&state.canRequestBill===true&&state.cart.items.length===0&&!disabled;
   const showLocationShortcut=state?.mode==="delivery"&&orderSummary?.fulfillment==="delivery"&&!state?.trackable;
   const hasShortcuts=showOrderShortcuts||Boolean(state?.trackable)||showBillShortcut||showLocationShortcut||Boolean(reservationPreview);
+  const toggleTracking=()=>{
+    const opening=!showTracking||showCart;
+    const key=["web-chat-tracking",qr];
+    if(opening&&trackingFinished(client.getQueryData<ChatTracking>(key))){
+      clearChatTracking(qr);client.removeQueries({queryKey:key,exact:true});
+    }
+    following.current=true;setShowTracking(opening);setShowCart(false);setShowMenu(false);
+  };
   // La foto del plato sale de la carta ya cargada: el carrito solo trae nombres e importes.
   const photos=new Map(menu.data?.items.map(item=>[item.productId,item.imageUrl]));
   // Unidades de cada plato ya en el pedido (suma sus variantes): la tarjeta de la carta las muestra sobre la foto.
@@ -239,7 +248,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
     {!state.active&&<p className="restaurant-chat-alert" role="alert">El canal cambió. Vuelve a escanear el QR para continuar.</p>}
     {locationError&&<p className="restaurant-chat-alert" role="alert">{locationError}</p>}
     {failed&&<div className="restaurant-chat-alert" role="alert"><span>No se pudo enviar. Puedes reintentar el mismo mensaje sin duplicarlo.</span><button type="button" disabled={send.isPending} onClick={()=>send.mutate(failed)}>Reintentar envío</button></div>}
-    {hasShortcuts&&<nav className="restaurant-chat-shortcuts" aria-label="Acciones del chat">{showOrderShortcuts&&<><button type="button" aria-expanded={showMenu&&!showCart} onClick={()=>{following.current=true;setShowMenu(!showMenu||showCart);setShowCart(false);setShowTracking(false)}}><IconToolsKitchen2 size={16}/>Carta</button><button type="button" aria-expanded={showCart} onClick={()=>{following.current=true;setShowCart(!showCart);setShowMenu(false);setShowTracking(false)}}><IconShoppingBag size={16}/>Mi pedido{quantity>0&&<span>{quantity}</span>}</button></>}{state.trackable&&<button type="button" aria-expanded={showTracking&&!showCart} onClick={()=>{following.current=true;setShowTracking(!showTracking||showCart);setShowCart(false);setShowMenu(false)}}><IconRoute size={16}/>Seguir pedido</button>}{showBillShortcut&&<button type="button" onClick={()=>act({name:"request_bill"})}><IconReceipt size={16}/>Pedir cuenta</button>}{/* Con el pedido registrado la entrega ya está fija: «Seguir pedido» toma el lugar de «Ubicación». */}{showLocationShortcut&&<button type="button" disabled={disabled} aria-label={locating?"Obteniendo tu ubicación":"Compartir ubicación"} onClick={shareLocation}><IconMapPin size={16}/>{locating?"Ubicando…":"Ubicación"}</button>}{reservationPreview&&<button type="button" aria-expanded={showReservation} onClick={()=>{following.current=true;shownReservation.current=null;setDismissedReservation(showReservation?reservationPreview.confirmationRef:null);setShowMenu(false);setShowCart(false);setShowTracking(false)}}><IconCalendarCheck size={16}/>Mi reserva</button>}</nav>}
+    {hasShortcuts&&<nav className="restaurant-chat-shortcuts" aria-label="Acciones del chat">{showOrderShortcuts&&<><button type="button" aria-expanded={showMenu&&!showCart} onClick={()=>{following.current=true;setShowMenu(!showMenu||showCart);setShowCart(false);setShowTracking(false)}}><IconToolsKitchen2 size={16}/>Carta</button><button type="button" aria-expanded={showCart} onClick={()=>{following.current=true;setShowCart(!showCart);setShowMenu(false);setShowTracking(false)}}><IconShoppingBag size={16}/>Mi pedido{quantity>0&&<span>{quantity}</span>}</button></>}{state.trackable&&<button type="button" aria-expanded={showTracking&&!showCart} onClick={toggleTracking}><IconRoute size={16}/>Seguir pedido</button>}{showBillShortcut&&<button type="button" onClick={()=>act({name:"request_bill"})}><IconReceipt size={16}/>Pedir cuenta</button>}{/* Con el pedido registrado la entrega ya está fija: «Seguir pedido» toma el lugar de «Ubicación». */}{showLocationShortcut&&<button type="button" disabled={disabled} aria-label={locating?"Obteniendo tu ubicación":"Compartir ubicación"} onClick={shareLocation}><IconMapPin size={16}/>{locating?"Ubicando…":"Ubicación"}</button>}{reservationPreview&&<button type="button" aria-expanded={showReservation} onClick={()=>{following.current=true;shownReservation.current=null;setDismissedReservation(showReservation?reservationPreview.confirmationRef:null);setShowMenu(false);setShowCart(false);setShowTracking(false)}}><IconCalendarCheck size={16}/>Mi reserva</button>}</nav>}
     <form className="restaurant-chat-composer" onSubmit={event=>{event.preventDefault();sendText()}}>
       <Input ref={composer} aria-label="Escribe un mensaje" placeholder="Escribe un mensaje" value={text} onChange={event=>setText(event.target.value)} maxLength={2000} disabled={!state.active} autoComplete="off"/>
       <button type="submit" className="restaurant-chat-send" aria-label="Enviar mensaje" disabled={disabled||!text.trim()}><IconSend2 size={24}/></button>

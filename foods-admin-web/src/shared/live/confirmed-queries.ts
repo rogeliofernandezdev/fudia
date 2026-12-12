@@ -1,11 +1,11 @@
 import type {Query,QueryClient,QueryKey} from "@tanstack/react-query";
-import {confirmLiveResponse,invalidateLiveQueryResponses} from "./live-responses";
+import {confirmLiveResponse,invalidateLiveQueryResponses,preferEntityVersion} from "./live-responses";
 
 /** A confirmed complete response updates the view without another HTTP read. */
 export function cacheConfirmedQuery<T>(client:QueryClient,queryKey:QueryKey,source:string,data:T){
  void client.cancelQueries({queryKey,exact:true});
- confirmLiveResponse(source,data);
- client.setQueryData(queryKey,data);
+ const selected=confirmLiveResponse(source,preferEntityVersion(data,client.getQueryData<T>(queryKey) as T));
+ client.setQueryData(queryKey,selected);
 }
 
 /** After a partial write, read each affected active query once from the API.

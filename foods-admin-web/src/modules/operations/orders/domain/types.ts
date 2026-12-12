@@ -23,6 +23,7 @@ export type OrderItem={
 
 export type Order={
   id:string;
+  version?:string;
   code:string;
   channel:string;
   /** "counter" en la venta por mostrador (se atiende como Recojo en local). */

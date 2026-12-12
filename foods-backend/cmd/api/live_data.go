@@ -185,6 +185,10 @@ func registerLiveTasks(mux *http.ServeMux, l *liveData, signals *asyncsignals.Di
 		w.WriteHeader(204)
 	}))
 	mux.HandleFunc("POST /internal/live/reconcile", auth(func(w http.ResponseWriter, r *http.Request) {
+		if err := l.registry.RequeueStalled(r.Context()); err != nil {
+			shared.Fail(w, 503, "live_projection_repair_unavailable", "La recuperación de datos en vivo requiere otro intento.")
+			return
+		}
 		if err := deadlines.dispatch(r.Context()); err != nil {
 			shared.Fail(w, 503, "reservation_schedule_unavailable", "La programación requiere otro intento.")
 			return

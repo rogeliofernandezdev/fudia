@@ -190,6 +190,15 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 	if !domain.CanManageOrderService(s.UserID, channel, waiterID) {
 		return result, orderFailure(apperror.Forbidden, "order_assigned_to_another_waiter", "Esta mesa está siendo atendida por otro mozo. Solo puedes consultar su detalle.")
 	}
+	if in.ExpectedVersion != "" {
+		current, readErr := a.repo.Record(tx.Context(), s, id)
+		if readErr != nil {
+			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar la versión de la comanda.")
+		}
+		if current.Version != in.ExpectedVersion {
+			return result, orderFailure(apperror.Conflict, "order_changed", "El pedido cambió en otro dispositivo. Conserva tus cambios y revisa la comanda actual antes de volver a guardarla.")
+		}
+	}
 	if !domain.EditableOrderStatus(currentStatus) {
 		return result, orderFailure(apperror.Conflict, "order_not_editable", "Solo se puede editar un pedido en estado Nuevo o Confirmado.")
 	}

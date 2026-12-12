@@ -21,6 +21,16 @@ func (r *Repository) OperationalMetrics(ctx context.Context) ([]application.Oper
  AND o.paid_amount=0 AND o.completed_at IS NULL AND o.status IN ('confirmado','preparando','listo')
  WHEN 'ready' THEN f.status='accepted' AND f.round=d.round AND d.accepted_partner_id=f.partner_id AND d.status='accepted' AND o.status='listo'
  ELSE true END
+ ), signals AS (
+ SELECT c.channel queue,count(s.id) pending,
+ COALESCE(EXTRACT(epoch FROM now()-min(s.created_at)),0) age,
+ count(s.id) FILTER(WHERE s.attempts>0) retrying,
+ count(s.id) FILTER(WHERE s.attempts>=5) stalled
+ FROM (SELECT unnest(ARRAY['firestore','concierge']) channel) c
+ LEFT JOIN async_signals s USING(channel) GROUP BY c.channel
+ ), projections AS (
+ SELECT count(*) pending,COALESCE(EXTRACT(epoch FROM now()-min(dirty_since)),0) age
+ FROM live_read_models WHERE expires_at>now() AND dirty_since IS NOT NULL
  ), queues AS (SELECT unnest(ARRAY['customer','delivery']) queue), totals AS (
  SELECT q.queue,count(n.queue) FILTER(WHERE n.attempts<5 AND n.created_at>now()-interval '2 hours') pending,
  count(n.queue) FILTER(WHERE n.attempts>=5 OR n.created_at<=now()-interval '2 hours') dead,
@@ -63,6 +73,12 @@ func (r *Repository) OperationalMetrics(ctx context.Context) ([]application.Oper
  SELECT 'fudia_outbox_pending_count',queue,pending::float8 FROM totals
  UNION ALL SELECT 'fudia_outbox_dead_count',queue,dead::float8 FROM totals
  UNION ALL SELECT 'fudia_outbox_oldest_age_seconds',queue,age::float8 FROM totals
+ UNION ALL SELECT 'fudia_async_signal_pending_count',queue,pending::float8 FROM signals
+ UNION ALL SELECT 'fudia_async_signal_oldest_age_seconds',queue,age::float8 FROM signals
+ UNION ALL SELECT 'fudia_async_signal_retrying_count',queue,retrying::float8 FROM signals
+ UNION ALL SELECT 'fudia_async_signal_stalled_count',queue,stalled::float8 FROM signals
+  UNION ALL SELECT 'fudia_live_projection_pending_count','firestore',pending::float8 FROM projections
+  UNION ALL SELECT 'fudia_live_projection_oldest_age_seconds','firestore',age::float8 FROM projections
  UNION ALL SELECT 'fudia_outbox_pending_count','fiscal',pending::float8 FROM fiscal
  UNION ALL SELECT 'fudia_outbox_dead_count','fiscal',dead::float8 FROM fiscal
  UNION ALL SELECT 'fudia_outbox_oldest_age_seconds','fiscal',age::float8 FROM fiscal

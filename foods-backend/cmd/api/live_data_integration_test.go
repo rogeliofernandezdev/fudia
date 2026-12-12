@@ -36,9 +36,11 @@ func liveFixture(t *testing.T) (*pgxpool.Pool, requestscope.Scope) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ConnConfig.Host != "127.0.0.1" || !strings.Contains(cfg.ConnConfig.Database, "_test") {
+	cloudAcceptance := os.Getenv("FUDIA_ACCEPTANCE_CLOUD") == "1212" && cfg.ConnConfig.Database == "foods_acceptance_1212" && cfg.ConnConfig.Host == "10.60.1.2"
+	if !cloudAcceptance && (cfg.ConnConfig.Host != "127.0.0.1" || !strings.Contains(cfg.ConnConfig.Database, "_test")) {
 		t.Fatal("live integration tests require an isolated localhost test database")
 	}
+	cfg.MaxConns = 2
 	db, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)

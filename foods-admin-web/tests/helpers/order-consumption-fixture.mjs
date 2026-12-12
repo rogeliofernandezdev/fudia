@@ -37,7 +37,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
  }}],logLevel:"warning"});
  const script=bundle.outputFiles.find(f=>f.path.endsWith(".js")).text;
  const css=readdirSync(resolve(root,".next/static/css")).filter(f=>f.endsWith(".css")).map(f=>readFileSync(resolve(root,".next/static/css",f),"utf8")).join("\n")+"\n"+(bundle.outputFiles.find(f=>f.path.endsWith(".css"))?.text??"");
- let order=structuredClone(exampleOrder),version=1,failNext=false;
+ let order={...structuredClone(exampleOrder),version:"1"},version=1,failNext=false;
  const requests=[];
  const floor=()=>({items:[{id:order.tableId,name:order.tableName,zone:"Salón",seats:4,order}]});
  const packet=()=>({source:`/v1/admin/orders/${order.id}`,version:String(++version),status:200,topics:["orders","kitchen"],payload:JSON.stringify(order)});
@@ -46,15 +46,26 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   if(url.pathname==="/fixture.js"){res.setHeader("Content-Type","text/javascript");res.end(script);return}
   if(url.pathname.endsWith(".woff2")){res.end(readFileSync(resolve(root,".next/static/media",url.pathname.split("/").at(-1))));return}
   if(url.pathname.startsWith("/api/")){
-   requests.push({method:req.method,path:url.pathname,query:url.search});
+   const recorded={method:req.method,path:url.pathname,query:url.search};requests.push(recorded);
    res.setHeader("Content-Type","application/json");
+   if(url.pathname===`/api/admin/orders/${order.id}/status`&&req.method==="PATCH"){
+    let raw="";for await(const chunk of req)raw+=chunk;
+    const status=JSON.parse(raw).status;
+    order={...order,version:String(Number(order.version)+1),status,serviceItems:order.serviceItems.map(item=>({...item,status}))};
+    res.end(JSON.stringify(order));return;
+   }
+   if(url.pathname===`/api/admin/orders/${order.id}/bill/close`&&req.method==="POST"){
+    order={...order,version:String(Number(order.version)+1),billClosedAt:new Date().toISOString(),accountState:"awaiting_payment"};
+    res.end(JSON.stringify(order));return;
+   }
    if(url.pathname===`/api/admin/orders/${order.id}/items`&&req.method==="POST"){
     let raw="";for await(const chunk of req)raw+=chunk;
     const input=JSON.parse(raw);
+    recorded.requestKey=input.requestKey;
     if(failNext){failNext=false;res.writeHead(503);res.end(JSON.stringify({message:"Fallo de prueba al enviar a cocina"}));return}
     const items=input.items.map((item,index)=>({...item,id:`new-${order.items.length+index}`,name:product.name,qty:String(item.qty),unitPrice:product.price,itemType:"product"}));
     const total=String(Number(order.total)+items.reduce((sum,item)=>sum+Number(item.qty)*Number(item.unitPrice),0));
-    order={...order,items:[...order.items,...items],subtotal:total,total,remainingAmount:total,updatedAt:new Date().toISOString(),serviceItems:[...order.serviceItems,...items.map(item=>({id:`service-${item.id}`,orderItemId:item.id,productId:item.productId,name:item.name,qty:item.qty,destination:"kitchen",destinationLabel:"Cocina",status:"pendiente",statusLabel:"Pendiente"}))]};
+    order={...order,version:String(Number(order.version)+1),items:[...order.items,...items],subtotal:total,total,remainingAmount:total,updatedAt:new Date().toISOString(),serviceItems:[...order.serviceItems,...items.map(item=>({id:`service-${item.id}`,orderItemId:item.id,productId:item.productId,name:item.name,qty:item.qty,destination:"kitchen",destinationLabel:"Cocina",status:"pendiente",statusLabel:"Pendiente"}))]};
     res.end(JSON.stringify(order));return;
    }
    if(url.pathname===`/api/admin/orders/${order.id}`){
@@ -69,5 +80,5 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   res.setHeader("Content-Type","text/html; charset=utf-8");res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}main{padding:16px}</style></head><body><main id="root"></main><script src="/fixture.js"></script></body></html>`);
  });
  await new Promise(done=>server.listen(0,"127.0.0.1",done));
- return {origin:`http://127.0.0.1:${server.address().port}`,requests,packet,fail(){failNext=true},reset(){order=structuredClone(exampleOrder);version=1;requests.length=0},close:()=>new Promise(done=>server.close(done))};
+ return {origin:`http://127.0.0.1:${server.address().port}`,requests,packet,ready(){order={...order,version:String(Number(order.version)+1),status:"listo",serviceItems:order.serviceItems.map(item=>({...item,status:"listo"}))};return packet()},fail(){failNext=true},external(){order={...order,version:String(Number(order.version)+1),notes:"Cambio de otro mozo"};return packet()},reset(){order={...structuredClone(exampleOrder),version:"1"};version=1;failNext=false;requests.length=0},close:()=>new Promise(done=>server.close(done))};
 }

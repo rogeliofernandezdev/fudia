@@ -22,7 +22,7 @@ import {WhatsAppChannelEditor} from './src/modules/platform/presentation/whatsap
 import {LiveUpdates} from './src/shared/live/live-updates';import {liveRefetchInterval} from './src/shared/live/live-state';
 import {bindLiveQueries,applyLiveResponse,setLiveResponseConnection} from './src/shared/live/live-responses';
 import {refreshQueriesAfterWrite} from './src/shared/live/confirmed-queries';
-const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:20000,refetchOnWindowFocus:false,refetchInterval:liveRefetchInterval}}});bindLiveQueries(client);setLiveResponseConnection('${uid}',true);
+const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:20000,refetchOnWindowFocus:false,refetchOnReconnect:false,refetchInterval:liveRefetchInterval}}});bindLiveQueries(client);setLiveResponseConnection('${uid}',true);
 window.modalFixture={client,sinks:new Set(),refresh:keys=>refreshQueriesAfterWrite(client,keys),deliver:packets=>{const topics=new Set();for(const packet of packets)applyLiveResponse('${uid}',packet.id,packet.data).forEach(topic=>topics.add(topic));window.modalFixture.live.events.change(JSON.stringify({topics:[...topics]}))}};
 const page=location.pathname;const body=page==='/partner'?<PartnerPanel/>:page==='/whatsapp'?<WhatsAppChannelEditor initial={{countryCode:'PE',displayName:'Canal inicial',provider:'WHATSMEOW',phoneNumber:'',active:false}} countries={[{code:'PE',name:'Perú',defaultCurrency:'PEN',callingCode:'+51'}]} usedCountries={[]} providers={[{value:'WHATSMEOW',label:'WhatsApp vinculado'}]} pending={false} onClose={()=>{}} onSave={draft=>window.modalFixture.saved=draft}/>: page==='/customers'?<CustomersManager/>:page==='/cash'?<CashPage/>:page==='/sales'?<SalesPage/>:page==='/pos'?<POSPage/>:page==='/purchases'?<PurchasesPage/>:<PayNotificationsPanel dateTime={value=>value}/>;
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><LiveUpdates/>{body}</QueryClientProvider>);
@@ -50,7 +50,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
  let customer,shift,order,payment,receipt,purchase,checkoutPaid=false,version=0;const models=new Map(),requests=[],unhandled=[];
  function reset(){
   models.clear();requests.length=0;unhandled.length=0;checkoutPaid=false;
-  partnerName='Central sintética';pairing={provider:'WHATSMEOW',countryCode:'PE',sessionRef:linkRef,state:'pairing',phoneNumber:'',qrCode:'synthetic-private-qr',expiresAt:new Date(Date.now()+600000).toISOString(),revision:1};
+  partnerName='Central sintética';partnerOrders=[];pairing={provider:'WHATSMEOW',countryCode:'PE',sessionRef:linkRef,state:'pairing',phoneNumber:'',qrCode:'synthetic-private-qr',expiresAt:new Date(Date.now()+600000).toISOString(),revision:1};
   customer={id:"customer",code:"",customerType:"person",displayName:"Ana Prado",documentType:"DNI",documentNumber:"12345678",phone:"999123456",email:"",preferredChannel:"none",preferences:"",notes:"",marketingConsent:false,vipOverride:false,visitCount:1,totalSpent:"30",lastPurchaseAt:null,active:true,segment:"new",addresses:[]};
   shift={...cashReportFixture().shift,status:"open",closedAt:null,closingExpectedAmount:null,closingCountedAmount:null,varianceAmount:null,closingNote:"",openedById:"cashier",expectedAmount:"450.00"};
   order={...structuredClone(exampleOrder),id:"order",status:"entregado",billClosedAt:"2026-12-11T12:00:00Z",paidAmount:"10",remainingAmount:"20",serviceItems:exampleOrder.serviceItems.map(item=>({...item,status:"entregado",statusLabel:"Entregado"}))};
@@ -66,11 +66,12 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
  const linkRef='871e4e24-d031-42fc-82bc-1b7961dcf2cc';
  const linkSource='/api/platform/whatsapp-link-sessions/'+linkRef;
  let partnerName='Central sintética';
+ let partnerOrders=[];
  let pairing={provider:'WHATSMEOW',countryCode:'PE',sessionRef:linkRef,state:'pairing',phoneNumber:'',qrCode:'synthetic-private-qr',expiresAt:new Date(Date.now()+600000).toISOString(),revision:1};
  reset();
  function dto(source){
   const path=new URL(source,"http://localhost").pathname;
-  if(path==='/api/delivery-partner/panel')return {partnerName,active:true,orders:[],failedDeliveries:[]};
+  if(path==='/api/delivery-partner/panel')return {partnerName,active:true,orders:partnerOrders,failedDeliveries:[]};
   if(path==='/api/delivery-partner/session')return {operator:{name:'Operador sintético',email:'operador@example.invalid',mustChangePassword:false},partner:{name:partnerName,active:true}};
   if(path==='/api/platform/whatsapp-channels/link'||path===linkSource)return pairing;
   if(path==="/api/admin/customers")return {items:[customer],total:1,channelOptions:[],segmentOptions:[],customerTypeOptions:[],documentTypeOptions:[{value:"DNI",label:"DNI"}]};
@@ -117,6 +118,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
  return {origin:`http://127.0.0.1:${server.address().port}`,requests,unhandled,reset,close:()=>new Promise(done=>server.close(done)),change(kind){
   const topics={customer:["customers"],cash:["cash"],order:["payments","orders"],checkout:["payments","orders"],payment:["pay"],purchase:["purchases"],purchaseAgain:["purchases"],partner:["delivery-partner"],qr:["whatsapp-link"],linked:["whatsapp-link"]}[kind];
   if(kind==='partner')partnerName='Central actualizada por Firestore';
+  if(kind==='partner-order')partnerOrders=[{token:'b'.repeat(32),stage:'offer',orderCode:'PED-PRUEBA',orderStatus:'listo',paymentConfirmed:true,organizationName:'Restaurante de prueba',locationName:'Local de prueba',locationAddress:'',locationLatitude:null,locationLongitude:null,customerName:'Cliente de prueba',customerPhone:'',address:'Dirección de prueba',reference:'',latitude:null,longitude:null,distanceKm:null,notes:'',items:[{name:'Lomo saltado',quantity:1}],currencySymbol:'S/',subtotal:'25',deliveryFee:'5',total:'30',expiresInSeconds:300,createdAt:new Date().toISOString(),courierName:'',courierToken:'',pickupWaitSeconds:0,pickupAlert:'',pickupAlertAcknowledged:false,failAvailableInSeconds:0}];
   if(kind==='qr')pairing={...pairing,qrCode:'updated-private-qr',revision:2};
   if(kind==='linked')pairing={...pairing,state:'connected',phoneNumber:'+51999999999',qrCode:'',expiresAt:'',revision:3};
   if(kind==="customer")customer={...customer,displayName:customer.displayName==="Ana actualizada"?"Ana actualizada otra vez":"Ana actualizada"};

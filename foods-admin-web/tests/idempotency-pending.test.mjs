@@ -214,3 +214,34 @@ test("platformFetch aplica el mismo diario a los cobros SaaS",async()=>{
  await recordSubscriptionPayment(payment,undefined,"dialog-3");
  assert.equal(sent[2].headers["Idempotency-Key"],"dialog-3","el éxito libera el diario");
 });
+
+for(const client of ["admin","platform"])for(const cut of ["stream","json","empty"]){
+ test(`${client}: respuesta 200 cortada (${cut}) recupera el mismo cobro tras recargar`,async()=>{
+  const storage=fakeSessionStorage(),sent=[];
+  const committed=new Map();let broken=true,effects=0;
+  const fetch=async(url,init)=>{
+   const key=init.headers["Idempotency-Key"];sent.push(key);
+   if(!committed.has(key)){effects++;committed.set(key,{id:"payment",amount:"50"})}
+   const text=async()=>{
+    if(broken){broken=false;if(cut==="stream")throw new TypeError("response interrupted");return cut==="empty"?"":'{"id":"payment"'}
+    return JSON.stringify(committed.get(key));
+   };
+   return{status:200,ok:true,headers:new Headers(),text};
+  };
+  const resolve=name=>name==="@/shared/session/expire-session"?{expireBrowserSession(){}}:
+   name==="@/shared/api/idempotency"?compile("shared/api/idempotency.ts",{sessionStorage:storage}):
+   name==="@/shared/api/client"?{ApiClientError:class extends Error{},apiFetch:async()=>({})}:
+   name==="../domain/concierge-usage"?{}:require(name);
+  const payment={amount:"50",currency:"PEN",status:"paid",provider:"manual",externalReference:"",paidAt:""};
+  // New module instance simulates losing all component/module memory on reload.
+  const request=key=>client==="admin"
+   ?compile("shared/api/client.ts",{fetch},resolve).authenticatedFetch("/api/admin/payments",{method:"POST",headers:{"Idempotency-Key":key},body:payload(50)})
+   :compile("modules/platform/infrastructure/platform-api.ts",{fetch},resolve).recordSubscriptionPayment(payment,undefined,key);
+  await assert.rejects(request("original-attempt"));
+  assert.equal(Object.keys(journalOf(storage)).length,1,"el cuerpo no confirmado conserva el intento");
+  assert.equal((await request("key-after-reload")).id,"payment");
+  assert.deepEqual(sent,["original-attempt","original-attempt"]);
+  assert.equal(effects,1,"no crea un segundo pago al recuperar la respuesta");
+  assert.equal(Object.keys(journalOf(storage)).length,0);
+ });
+}

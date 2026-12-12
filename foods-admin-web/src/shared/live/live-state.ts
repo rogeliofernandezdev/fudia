@@ -31,9 +31,18 @@ declare module "@tanstack/react-query" {
 }
 
 let connected=false;
+const connectionListeners=new Set<()=>void>();
+const accessErrors=new Map<string,"expired"|"forbidden">();
+export const liveAccessError=(channel:string)=>accessErrors.get(channel);
+export function setLiveAccessError(channel:string,error?:"expired"|"forbidden"){
+ if(accessErrors.get(channel)===error)return;
+ if(error)accessErrors.set(channel,error);else accessErrors.delete(channel);
+ connectionListeners.forEach(listener=>listener());
+}
 
 export function isLiveConnected(){return connected}
-export function setLiveConnected(value:boolean){connected=value}
+export function subscribeLiveConnection(listener:()=>void){connectionListeners.add(listener);return()=>{connectionListeners.delete(listener)}}
+export function setLiveConnected(value:boolean){if(connected===value)return;connected=value;connectionListeners.forEach(listener=>listener())}
 
 function topicsOf(query:Query):readonly LiveTopic[]{
   const live=query.meta?.live;

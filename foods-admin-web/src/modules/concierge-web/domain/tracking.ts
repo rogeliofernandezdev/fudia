@@ -48,6 +48,8 @@ export const TRACKING_LIVE_POLL_MS=30_000;
 export const TRACKING_POLL_MS=5_000;
 
 const FINISHED=new Set(["entregado","cancelado"]);
+/** A terminal/unavailable history can stay visible without an active follow-up. */
+export function trackingFinished(tracking:ChatTracking|undefined){return tracking!==undefined&&(!tracking.available||FINISHED.has(tracking.status))}
 const COURIER_MOVING=new Set(["accepted","picked_up"]);
 
 /**

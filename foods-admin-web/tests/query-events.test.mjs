@@ -26,7 +26,7 @@ function fixture({age=1000,throttle=0,hidden=false}={}){
 test("avisos por enlace: conectar no duplica datos recientes; un cambio reutiliza la lectura en curso",()=>{
   const f=fixture();f.options.onConnected(true);assert.equal(f.calls.length,0);
   f.options.events.change();assert.equal(f.calls.length,1);assert.equal(f.calls[0].opts.cancelRefetch,false);
-  f.cleanup();assert.equal(f.states.at(-1),"closed");
+  f.cleanup();assert.ok(f.states.includes("closed"));assert.equal(f.states.at(-1),false,"el estado conectado también se limpia");
 });
 
 test("un dato antiguo tampoco se relee al conectar, desconectar o volver a una pestaña sin cambios",()=>{

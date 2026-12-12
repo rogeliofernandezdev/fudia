@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,37 +13,87 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/foods-platform/foods-backend/internal/modules/identity/infrastructure/credentials"
+	reportapp "github.com/foods-platform/foods-backend/internal/modules/reporting/application"
+	reportpg "github.com/foods-platform/foods-backend/internal/modules/reporting/infrastructure/postgres"
 	"github.com/foods-platform/foods-backend/internal/platform/asyncsignals"
 	"github.com/foods-platform/foods-backend/internal/platform/livestate"
 	"github.com/foods-platform/foods-backend/internal/platform/realtime"
 	"golang.org/x/oauth2"
 )
 
-// Explicitly opt-in: real Firebase transport, an isolated localhost PostgreSQL,
-// and two real application sessions. The queue is drained locally with the
-// production dispatcher/projector; no tasks target the deployed business API.
+// Explicitly opt-in: real Firebase transport and isolated PostgreSQL. Local
+// mode drains the production projector in process. The 1212 cloud mode only
+// permits the named temporary database/API and uses its real Cloud Tasks.
 func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	if os.Getenv("FUDIA_CROSS_DEVICE_FIRESTORE") != "1" {
 		t.Skip("explicit real-Firestore browser test required")
 	}
 	project, identity, key, token := os.Getenv("FUDIA_TEST_FIREBASE_PROJECT"), os.Getenv("FUDIA_TEST_FIREBASE_IDENTITY"), os.Getenv("FUDIA_TEST_FIREBASE_KEY"), os.Getenv("FUDIA_TEST_GOOGLE_TOKEN")
-	if project == "" || identity == "" || key == "" || token == "" {
+	emulated := os.Getenv("FUDIA_FIREBASE_EMULATOR") == "1"
+	cloud := os.Getenv("FUDIA_ACCEPTANCE_CLOUD") == "1212"
+	remoteURL := os.Getenv("FUDIA_ACCEPTANCE_API_URL")
+	if cloud && (emulated || remoteURL != "https://fudia-acceptance-api-1212-64178523363.us-central1.run.app") {
+		t.Fatal("cloud acceptance target rejected")
+	}
+	if emulated {
+		// Fixed demo project and loopback ports: this mode cannot sign with IAM
+		// or publish to a cloud project's documents, even with ADC present.
+		project, identity, key, token = "demo-fudia-live", "emulator@example.invalid", "emulator-only", "owner"
+	}
+	if project == "" || identity == "" || key == "" || (!cloud && token == "") {
 		t.Fatal("real Firebase test configuration is incomplete")
 	}
 	db, platform := liveFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	for _, name := range []string{"FUDIA_CONCIERGE_URL", "FUDIA_CONCIERGE_API_KEY", "CONCIERGE_CLOUD_TASKS_QUEUE"} {
-		t.Setenv(name, "")
+		if !cloud {
+			t.Setenv(name, "")
+		}
 	}
 	t.Setenv("MAILING_ENABLED", "false")
 	firebase := &livestate.Firebase{HTTP: oauth2.NewClient(ctx, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})), Project: project, Identity: identity, APIKey: key}
+	if cloud {
+		var err error
+		firebase, err = livestate.NewFirebase(ctx, project, identity, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	transport := firebase.HTTP.Transport
+	var holdProjection atomic.Bool
+	var testOrganization string
+	if emulated {
+		transport = http.DefaultTransport
+	}
 	firebase.HTTP.Transport = liveHTTP(func(r *http.Request) (*http.Response, error) {
+		if holdProjection.Load() && r.URL.Host == "firestore.googleapis.com" && strings.HasSuffix(r.URL.Path, ":commit") {
+			body, readErr := io.ReadAll(r.Body)
+			if readErr != nil {
+				return nil, readErr
+			}
+			r.Body = io.NopCloser(bytes.NewReader(body))
+			if bytes.Contains(body, []byte("/liveUsers/")) {
+				return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+			}
+		}
+		if emulated {
+			switch r.URL.Host {
+			case "iamcredentials.googleapis.com":
+				return jsonHTTP(map[string]string{"signedBlob": "ZW11bGF0b3Itb25seQ=="}), nil
+			case "firestore.googleapis.com":
+				r = r.Clone(r.Context())
+				r.URL.Scheme, r.URL.Host = "http", "127.0.0.1:18080"
+				r.Header.Set("Authorization", "Bearer owner")
+			default:
+				t.Fatalf("unexpected remote dependency in emulator mode: %s", r.URL.Host)
+			}
+		}
 		response, err := transport.RoundTrip(r)
 		if err == nil && response.StatusCode >= 400 {
 			t.Logf("Firebase dependency %s%s: %d", r.URL.Host, r.URL.Path, response.StatusCode)
@@ -60,6 +111,9 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	preflightResponse.Body.Close()
 	if preflightResponse.StatusCode != 200 {
 		t.Fatalf("test principal cannot sign Firebase session tokens: HTTP %d; iam.serviceAccounts.signBlob required", preflightResponse.StatusCode)
+	}
+	if emulated {
+		t.Log("Real Firestore/Auth emulators; IAM signature is synthetic, no cloud certification")
 	}
 	live := &liveData{registry: &livestate.Registry{DB: db}, firebase: firebase}
 	live.projector = &livestate.Projector{Registry: live.registry, Firebase: firebase}
@@ -93,7 +147,7 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 			case <-ctx.Done():
 				return
 			case <-wake:
-				if err := dispatcher.Dispatch(ctx); err != nil {
+				if err := dispatcher.Dispatch(ctx); err != nil && !holdProjection.Load() {
 					select {
 					case workerErrors <- err:
 					default:
@@ -104,6 +158,49 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	}()
 	t.Cleanup(func() { cancel(); <-workerDone })
 	handler := live.registry.Capture(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if emulated && strings.HasPrefix(r.URL.Path, "/test/") {
+			if r.Method != "POST" || r.Header.Get("X-Fudia-Acceptance") != "loopback" || testOrganization == "" {
+				w.WriteHeader(403)
+				return
+			}
+			if r.URL.Path == "/test/hold-projections" {
+				holdProjection.Store(true)
+				w.WriteHeader(204)
+				return
+			}
+			if r.URL.Path == "/test/repair-projections" {
+				// Simulate Tasks already having ACKed a wakeup, followed by an
+				// extreme downstream delay. Only this isolated company is touched.
+				_, err := db.Exec(r.Context(), `UPDATE live_read_models SET dirty_since=now()-interval '3 minutes' WHERE organization_id=$1 AND dirty_since IS NOT NULL`, testOrganization)
+				if err == nil {
+					_, err = db.Exec(r.Context(), `DELETE FROM async_signals WHERE channel='firestore' AND (payload->>'organization'=$1 OR payload->>'initial' IN(SELECT id::text FROM live_read_models WHERE organization_id=$1::uuid))`, testOrganization)
+				}
+				reports := reportapp.NewOperationalReports(reportpg.New(db))
+				snapshot, snapErr := (operationalConditions{db: db, reports: reports}).Snapshot(r.Context())
+				if err == nil {
+					err = snapErr
+				}
+				if err == nil && snapshot.LiveProjectionOldestAgeSeconds < 179 {
+					err = fmt.Errorf("projection lag not detected: %+v", snapshot)
+				}
+				if err == nil {
+					err = live.registry.RequeueStalled(r.Context())
+				}
+				holdProjection.Store(false)
+				if err == nil {
+					err = dispatcher.Dispatch(r.Context())
+				}
+				if err != nil {
+					t.Errorf("projection repair: %v", err)
+					w.WriteHeader(500)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"detectedAgeSeconds": snapshot.LiveProjectionOldestAgeSeconds, "requeued": true})
+				return
+			}
+			w.WriteHeader(404)
+			return
+		}
 		mux.ServeHTTP(w, r)
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			queue(r.Context())
@@ -111,13 +208,21 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	}), queue)
 	server := httptest.NewServer(handler)
 	defer server.Close()
+	apiURL := server.URL
+	if cloud {
+		apiURL = remoteURL
+	}
 	request := func(method, path, cookie string, body any) (map[string]any, string) {
 		t.Helper()
 		data, err := json.Marshal(body)
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, _ := http.NewRequestWithContext(ctx, method, server.URL+path, bytes.NewReader(data))
+		var requestBody io.Reader
+		if method != http.MethodGet && method != http.MethodHead {
+			requestBody = bytes.NewReader(data)
+		}
+		r, _ := http.NewRequestWithContext(ctx, method, apiURL+path, requestBody)
 		r.Header.Set("Content-Type", "application/json")
 		if cookie != "" {
 			r.Header.Set("Cookie", cookie)
@@ -166,6 +271,18 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if cloud {
+		_, err = db.Exec(ctx, `WITH configured AS (
+		 UPDATE platform_whatsapp_channels SET provider='FUDIA_WEB',phone_number='',
+		 provider_key='acceptance-web-1212',routing_key=gen_random_uuid()::text,
+		 active=true,needs_reconciliation=false,revision=revision+1
+		 WHERE country_code='PE' AND superseded_by IS NULL RETURNING *
+		) INSERT INTO platform_whatsapp_routes(routing_key,country_code,provider,provider_key,phone_number)
+		 SELECT routing_key,country_code,provider,provider_key,phone_number FROM configured`)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	platformCookie := "foods_session=" + platformToken
 	plans, _ := request("GET", "/v1/platform/plans", platformCookie, nil)
 	plan := ""
@@ -190,6 +307,7 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 		"locationName": "Local de prueba", "locationCode": "TEST", "address": "Dirección de prueba", "adminName": "Administrador de prueba", "adminEmail": adminEmail, "adminPassword": password,
 	})
 	organizationID, locationID := company["organizationId"].(string), company["locationId"].(string)
+	testOrganization = organizationID
 	_, adminCookie := request("POST", "/v1/auth/login", "", map[string]string{"email": adminEmail, "password": password})
 	request("PATCH", "/v1/admin/restaurant-setup", adminCookie, map[string]string{"serviceMode": "mixed"})
 	categories, _ := request("GET", "/v1/admin/categories", adminCookie, nil)
@@ -202,6 +320,10 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	zones, _ := request("GET", "/v1/admin/zones?status=active&page=1&pageSize=100", adminCookie, nil)
 	zone := zones["items"].([]any)[0].(map[string]any)["name"]
 	table, _ := request("POST", "/v1/admin/tables", adminCookie, map[string]any{"name": "Prueba en vivo", "seats": 2, "zone": zone, "active": true})
+	chatTable := table
+	if cloud {
+		chatTable, _ = request("POST", "/v1/admin/tables", adminCookie, map[string]any{"name": "Mesa chat de prueba", "seats": 2, "zone": zone, "active": true})
+	}
 	request("POST", "/v1/admin/restaurant-setup/complete", adminCookie, nil)
 	userCookie := func(role, name string) string {
 		t.Helper()
@@ -222,6 +344,25 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	}
 	waiterCookie, cashierCookie := userCookie("waiter", "Mozo de prueba"), userCookie("cashier", "Cajero de prueba")
 	order, _ := request("POST", "/v1/admin/orders", waiterCookie, map[string]any{"channel": "salon", "tableId": table["id"], "sendToKitchen": true, "items": []any{map[string]any{"productId": products[0]["id"], "qty": 1, "note": "", "selections": []any{}, "modifiers": []any{}}}})
+	var adminID, shiftID string
+	if err := db.QueryRow(ctx, `SELECT id::text FROM users WHERE email=$1`, adminEmail).Scan(&adminID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `WITH r AS (INSERT INTO cash_registers(organization_id,location_id,name,created_by) VALUES($1,$2,'Caja de aceptación',$3) RETURNING id)
+		INSERT INTO cash_shifts(organization_id,location_id,cash_register_id,opened_by,business_date) SELECT $1,$2,id,$3,current_date FROM r RETURNING id::text`, organizationID, locationID, adminID).Scan(&shiftID); err != nil {
+		t.Fatal(err)
+	}
+	paymentOrders := []map[string]string{}
+	for n := range 20 {
+		var id, code string
+		if err := db.QueryRow(ctx, `INSERT INTO orders(organization_id,location_id,channel,status,customer_name,subtotal,total,created_by) VALUES($1,$2,'recojo','listo',$3,40,40,$4) RETURNING id::text,code`, organizationID, locationID, fmt.Sprintf("Cliente de aceptación %02d", n+1), adminID).Scan(&id, &code); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO order_items(organization_id,order_id,product_id,name,qty,unit_price) VALUES($1,$2,$3,'Consumo de prueba',1,40)`, organizationID, id, products[0]["id"]); err != nil {
+			t.Fatal(err)
+		}
+		paymentOrders = append(paymentOrders, map[string]string{"id": id, "code": code})
+	}
 
 	// Cleanup touches only UIDs registered in this isolated database/company.
 	t.Cleanup(func() {
@@ -261,9 +402,15 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 			}
 		}
 	})
-	seed, _ := json.Marshal(map[string]any{"apiUrl": server.URL, "cashierCookie": cashierCookie, "waiterCookie": waiterCookie, "orderId": order["id"], "newProduct": "Producto nuevo de prueba"})
+	seed, _ := json.Marshal(map[string]any{"apiUrl": apiURL, "cashierCookie": cashierCookie, "waiterCookie": waiterCookie, "adminCookie": adminCookie, "shiftId": shiftID, "paymentOrders": paymentOrders, "orderId": order["id"], "newProduct": "Producto nuevo de prueba", "chatQr": chatTable["qrToken"]})
 	webRoot, _ := filepath.Abs(filepath.Join("..", "..", "..", "foods-admin-web"))
-	command := exec.CommandContext(ctx, "node", "tests/helpers/order-two-users-firestore-browser.mjs")
+	browserCtx := ctx
+	if cloud {
+		var end context.CancelFunc
+		browserCtx, end = context.WithTimeout(ctx, 165*time.Second)
+		defer end()
+	}
+	command := exec.CommandContext(browserCtx, "node", "tests/helpers/order-two-users-firestore-browser.mjs")
 	command.Dir = webRoot
 	command.Env = []string{}
 	for _, env := range os.Environ() {
@@ -278,6 +425,16 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 		t.Errorf("two-user browser: %v\n%s", err, output.String())
 	} else {
 		t.Log(output.String())
+	}
+	var payments, paidOrders int
+	var amount string
+	if err := db.QueryRow(ctx, `SELECT count(*),count(DISTINCT order_id),COALESCE(sum(amount),0)::text FROM payments WHERE organization_id=$1`, organizationID).Scan(&payments, &paidOrders, &amount); err != nil {
+		t.Fatal(err)
+	}
+	if payments != 20 || paidOrders != 20 || amount != "800.00" {
+		t.Errorf("twenty independent payments, including lost response replay: rows=%d orders=%d amount=%s", payments, paidOrders, amount)
+	} else {
+		t.Log("SQL proof: twenty payment rows, twenty distinct orders, total 800.00; lost-response retry did not add a row")
 	}
 	select {
 	case err := <-workerErrors:

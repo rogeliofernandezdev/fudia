@@ -49,7 +49,7 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		FROM matched m WHERE p.id=m.id AND m.refresh_after<=now() RETURNING p.id,p.refresh_after
 	) SELECT m.id::text,m.uid,m.source,COALESCE(m.organization_id::text,''),COALESCE(m.location_id::text,''),
 		COALESCE(m.user_id::text,m.principal_id::text,''),m.session_hash,m.topics,m.payload,m.status,nextval('async_signal_revision_seq'),m.principal_kind,COALESCE(m.partner_id::text,''),
-		c.id IS NOT NULL,COALESCE(c.refresh_after,m.refresh_after)
+		c.id IS NOT NULL,COALESCE(c.refresh_after,m.refresh_after),m.dirty_revision
 	FROM matched m LEFT JOIN claimed c ON c.id=m.id ORDER BY m.id`, string(data), cursor)
 	if err != nil {
 		return err
@@ -57,7 +57,7 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 	models := []Model{}
 	for rows.Next() {
 		var m Model
-		if err := rows.Scan(&m.ID, &m.UID, &m.Source, &m.Scope.OrganizationID, &m.Scope.LocationID, &m.Scope.UserID, &m.SessionHash, &m.Topics, &m.Payload, &m.Status, &m.Version, &m.Kind, &m.PartnerID, &m.Ready, &m.RefreshAfter); err != nil {
+		if err := rows.Scan(&m.ID, &m.UID, &m.Source, &m.Scope.OrganizationID, &m.Scope.LocationID, &m.Scope.UserID, &m.SessionHash, &m.Topics, &m.Payload, &m.Status, &m.Version, &m.Kind, &m.PartnerID, &m.Ready, &m.RefreshAfter, &m.DirtyRevision); err != nil {
 			rows.Close()
 			return err
 		}
@@ -113,6 +113,9 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 				return revoke
 			}
 			revoked[m.UID] = true
+			if _, expireErr := p.Registry.DB.Exec(ctx, `UPDATE live_read_models SET expires_at=LEAST(expires_at,now()) WHERE uid=$1`, m.UID); expireErr != nil {
+				return expireErr
+			}
 			continue
 		}
 		request, err := http.NewRequestWithContext(authorized, http.MethodGet, m.Source, nil)
@@ -144,6 +147,9 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 			if err := p.Firebase.Publish(ctx, publish); err != nil {
 				return err
 			}
+			if err := p.Registry.Acknowledge(ctx, publish); err != nil {
+				return err
+			}
 			publish = nil
 			size = 0
 		}
@@ -151,6 +157,9 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		size += len(m.Payload)
 	}
 	if err := p.Firebase.Publish(ctx, publish); err != nil {
+		return err
+	}
+	if err := p.Registry.Acknowledge(ctx, publish); err != nil {
 		return err
 	}
 	if len(models) == 5 {

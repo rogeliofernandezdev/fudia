@@ -39,7 +39,7 @@ func orderRowValues(lat, lng, km any) []any {
 		"order-1", "D-001", "delivery", "nuevo", "", "Ana", "999888777", "Av. Arequipa 123", "Frente al parque",
 		"", "", "", "40.00", "5.00", "45.00", "2026-10-16T12:00:00-05:00", "2026-10-16T12:00:00-05:00", "",
 		"", "", []string{}, "",
-		lat, lng, km, "", "", "",
+		lat, lng, km, "", "", "", "9",
 	}
 }
 
@@ -55,6 +55,9 @@ func TestScanOrderMapsDeliveryPoint(t *testing.T) {
 	o, err := scanOrder(fakeOrderRow{values: orderRowValues(-12.046374, -77.042793, 2.35)})
 	if err != nil {
 		t.Fatalf("scanOrder: %v", err)
+	}
+	if o.Version != "9" {
+		t.Fatalf("version=%s", o.Version)
 	}
 	if o.DeliveryLatitude == nil || *o.DeliveryLatitude != -12.046374 {
 		t.Fatalf("latitude = %v", o.DeliveryLatitude)

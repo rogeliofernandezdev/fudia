@@ -1,5 +1,16 @@
 # Pruebas
 
+## Fallos compartidos de sincronización (2026-12-12)
+
+`idempotency-pending.test.mjs` corta el stream, trunca JSON y devuelve cuerpo
+vacío después de cabeceras 200, tanto en cobros operativos como de Plataforma.
+Simula recargar módulos conservando sessionStorage y verifica una sola operación
+en el servidor simulado y recuperación con la clave original.
+`delivery-sync.test.mjs` usa QueryClient/QueryObserver y memoria reales: una
+respuesta parcial hace exactamente una lectura autoritativa; una lectura HTTP
+anterior no reemplaza el resultado confirmado. No certifican por sí solas una
+pasarela externa ni una conexión Firebase desplegada.
+
 ## Regresión de agregar consumo (2026-12-11)
 
 `order-consumption-cache.test.mjs` comprueba que la respuesta confirmada actualiza
@@ -1080,3 +1091,50 @@ Las pruebas backend external_live_integration_test.go exigen
 FUDIA_LIVE_INTEGRATION=1 y DATABASE_URL localhost con nombre que incluya _test.
 Verifican aislamiento entre centrales, revocación, propiedad del QR, callbacks
 fuera de orden y renovación técnica sin señales nuevas. Nunca usar datos reales.
+
+### Aceptación de sincronización v2 (2026-12-12)
+
+La evidencia de esta tarea y los criterios pendientes se registran en
+`../docs/12_REALTIME_ACCEPTANCE.md` desde la raíz del frontend. Las pruebas
+optativas usan Chrome mediante `FOODS_BROWSER_PATH` y transporte sintético;
+no acreditan reglas Firebase ni despliegue real.
+
+- `FUDIA_ORDER_BROWSER=1`: identidad del padre, cero GET del detalle, borrador
+  preservado y reintento idempotente (`order-consumption-browser.test.mjs`).
+- `FUDIA_WAITER_BROWSER=1`: entrega/cierre/cobro sin cerrar el modal, mismo archivo.
+- `FUDIA_PARTNER_EMPTY_BROWSER=1`: llegada a central vacía sin GET ni listener
+  por pedido (`external-live-browser.test.mjs`).
+- `FUDIA_CONNECTION_BROWSER=1`: red nativa y fallo API independientes del canal
+  (`connection-status-browser.test.mjs`).
+- `FUDIA_LIVE_AUTH_BROWSER=1`: denegación definitiva sin bucle de credenciales
+  (`live-auth-browser.test.mjs`).
+- `FUDIA_LIVE_STRICT_BROWSER=1`: montaje doble real, veinte renders/cambios,
+  un listener y cleanup completo (`live-strict-browser.test.mjs`). El emisor
+  sintético no registra veinte pagos SQL.
+- `chat-tracking-lifecycle.test.mjs`, `order-consumption-cache.test.mjs` y
+  `delivery-sync.test.mjs`: Query real, revisión agregada, retiro de fuentes y
+  una lectura por respuesta parcial. No necesitan navegador.
+
+No ejecutar fixtures que leen `.next/static/css` simultáneamente con el build.
+No confundir avances del reloj virtual con el soak local de 60 minutos.
+
+### Ampliación local con SDK y PostgreSQL reales (2026-12-12)
+
+`foods-backend/cmd/api/order_modal_firestore_browser_test.go` conserva su modo
+cloud optativo y admite `FUDIA_FIREBASE_EMULATOR=1`: proyecto demo y puertos
+loopback fijos, IAM sintético y Firebase SDK real contra los emuladores.
+Requiere base PostgreSQL aislada y `FUDIA_LIVE_INTEGRATION=1` junto con
+`FUDIA_CROSS_DEVICE_FIRESTORE=1`. Ejecutar desde backend:
+`go test ./cmd/api -run '^TestOrderModalTwoUsersWithRealFirestore$' -count=1 -v`.
+El helper Node consume únicamente el seed del proceso Go; no ejecutar con
+credenciales o URL de un restaurante real. Los puertos son Auth 19099 y
+Firestore 18080, con las reglas de `foods-infrastructure/firestore/firebase.json`.
+
+La ampliación prueba veinte pagos SQL, tres pestañas/dos identidades,
+actualización por DTO, filtros/contador, respuesta cortada después del COMMIT,
+doble reintento y red oscilante. No sustituye Cloud Tasks desplegado ni IAM.
+También aprobaron `FUDIA_SESSION_SCOPE_BROWSER=1` para el recorrido del shell
+al cambiar empresa/local/logout con identidades sintéticas, y
+`FUDIA_KITCHEN_CONNECTION_BROWSER=1` para la secuencia exacta de red de Cocina.
+No se repitieron suites generales ya aprobadas. El ensayo local de 60 minutos
+fue excluido expresamente por el usuario; el cloud de 150 s sigue pendiente.

@@ -19,12 +19,11 @@ async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
  const attemptScope=`platform ${method} ${target}`;
  if(journaled)headers["Idempotency-Key"]=beginPendingOperation(attemptScope,typeof init?.body==="string"?init.body:"",headers["Idempotency-Key"]);
  const response=await fetch(target,{...init,headers});
- if(journaled)settlePendingOperation(attemptScope,headers["Idempotency-Key"],response.status);
  if(response.status===401)expireBrowserSession();
- if(response.status===204)return undefined as T;
+ if(response.status===204){if(journaled)settlePendingOperation(attemptScope,headers["Idempotency-Key"],response.status);return undefined as T}
  const raw=await response.text();
  let body:({message?:string;code?:string;correlationId?:string}&Record<string,unknown>);
- try{body=raw?JSON.parse(raw):{}}catch{
+ try{body=JSON.parse(raw)}catch{
   throw new ApiClientError(
    "No pudimos interpretar la respuesta del servidor.",
    "invalid_server_response",
@@ -32,6 +31,9 @@ async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
    response.headers.get("X-Request-ID")??undefined,
   );
  }
+ // Only a consumed, valid response settles the attempt; headers alone can
+ // arrive before a network failure cuts a confirmed payment's result.
+ if(journaled)settlePendingOperation(attemptScope,headers["Idempotency-Key"],response.status);
  if(!response.ok)throw new ApiClientError(
   body.message??"No pudimos completar la operación.",
   body.code??"unknown_error",

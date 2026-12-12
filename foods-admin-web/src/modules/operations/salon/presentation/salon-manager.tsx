@@ -12,7 +12,7 @@ import {ReservationPreNotice} from "./reservation-pre-notice";
 import {ReservationWait} from "./reservation-wait";
 import {serverClockTime} from "@/shared/time/server-clock";
 import {liveReceivedAt} from "@/shared/live/live-responses";
-import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {useMutation,useQuery,useQueryClient,type QueryKey} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,IconTile,PageHeader,SearchField,Skeleton,Status} from "@/design-system";
 import {ComandaView} from "../../orders/presentation/comanda-view";
 import type {Draft,Order} from "../domain/types";
@@ -27,6 +27,7 @@ import {canManageOrderService} from "../../orders/domain/order-actions";
 import {addOrderConsumption,transferOrderTable} from "../../orders/infrastructure/service-api";
 import {cacheConfirmedOrder} from "../../orders/infrastructure/order-cache";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
+import {LiveConnectionStatus} from "@/shared/live/live-connection-status";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "../../orders/presentation/order-detail-dialog";
 import {TransferTableDialog} from "../../orders/presentation/transfer-table-dialog";
 import {useOrderDeepLink} from "../../orders/presentation/use-order-deep-link";
@@ -36,6 +37,7 @@ import {isEditableOrder,statusMeta} from "../../orders/presentation/order-meta";
 const tableOrder=new Intl.Collator("es",{numeric:true,sensitivity:"base"});
 const emptyDraft=(tableId=""):Draft=>({channel:"salon",customerName:"",customerPhone:"",address:"",reference:"",tableId,notes:"",deliveryFee:"0",lines:[]});
 const draftFromOrder=(o:Order):Draft=>({
+  expectedVersion:o.version,
   channel:o.channel||"salon",
   customerName:o.customerName||"",
   customerPhone:o.customerPhone||"",
@@ -119,7 +121,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments"]},
   });
 
-  const invalidate=useCallback((confirmed?:Pick<Order,"id">)=>refreshQueriesAfterWrite(qc,["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>[key]),confirmed?[["order",confirmed.id]]:[]),[qc]);
+  const invalidate=useCallback((confirmed?:Pick<Order,"id">,pages:readonly QueryKey[]=[])=>refreshQueriesAfterWrite(qc,["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>[key]),confirmed?[["order",confirmed.id],...pages]:[]),[qc]);
 
   const advance=useMutation({
     mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendSalonOrder(v.id,intents.keyFor(`send:${v.id}`)):updateSalonOrderStatus(v.id,v.status,intents.keyFor(`status:${v.id}:${v.status}`)),
@@ -147,14 +149,14 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     mutationFn:({id,v}:{id:string;v:Draft})=>additionKey?addOrderConsumption(id,v,additionKey):updateSalonOrder(id,v,editKey??newOperationKey()),
     onSuccess:o=>{
       const added=Boolean(additionKey);
-      cacheConfirmedOrder(qc,o);
+      const pages=cacheConfirmedOrder(qc,o);
       setDraft(null);
       setEditingOrderId(null);
       setAdditionKey(null);
       setEditKey(null);
-      setDetailId(added?o.id:null);
+      setDetailId(o.id);
       if(!added)notify({tone:"success",title:"Comanda actualizada",message:`Pedido ${o.code} guardado correctamente.`});
-      void invalidate(o);
+      void invalidate(o,pages);
     },
     onError:e=>{
       void qc.invalidateQueries({queryKey:["salon-floor"]});
@@ -198,14 +200,13 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const openTotal=tables.reduce((sum,t)=>sum+Number(t.order?.total??0),0);
   const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null);setCreateKey(null);setEditKey(null)};
   const openNewDraft=(tableId:string)=>{const table=tables.find(t=>t.id===tableId);if(table?.reservation&&table.reservation.status!=="seated")return;setEditingOrderId(null);setAdditionKey(null);setCreateKey(newOperationKey());setDraft({...emptyDraft(tableId),customerName:table?.reservation?.customerName??""})};
-  const addProducts=(o:Order)=>{setAdditionKey(crypto.randomUUID());setEditingOrderId(o.id);setDraft({...emptyDraft(o.tableId),customerName:o.customerName});setDetailId(null)};
+  const addProducts=(o:Order)=>{setAdditionKey(crypto.randomUUID());setEditingOrderId(o.id);setDraft({...emptyDraft(o.tableId),customerName:o.customerName,expectedVersion:o.version})};
   const editOrder=(o:Order)=>{
     if(!canManage||!canManageOrderService(o,user?.id))return;
     if(!isEditableOrder(o))return;
     setEditingOrderId(o.id);
     setEditKey(newOperationKey());
     setDraft(draftFromOrder(o));
-    setDetailId(null);
   };
   const openTransfer=(o:Order)=>{setTransferKey(newOperationKey());setTransferTarget(o)};
 
@@ -216,7 +217,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
 
   return(
     <>
-      <PageHeader title="Salón" description="Consulta el estado de las mesas y gestiona las comandas activas desde un solo lugar."/>
+      <PageHeader title="Salón" description="Consulta el estado de las mesas y gestiona las comandas activas desde un solo lugar." action={<LiveConnectionStatus apiError={floor.isError}/>}/>
 
       {/* Resumen como tablero de app: cuatro tarjetas iguales con IconTile vivid, cifra y rótulo alineados a la izquierda; la cifra remonta al cambiar. */}
       <dl className="salon-overview-stats" aria-label="Resumen del salón">
@@ -320,22 +321,9 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
         </div>
       )}
 
-      {/* Nueva / edición de comanda */}
-      {draft&&(
-        <ComandaView
-          initial={draft}
-          mode={additionKey?"append":editingOrderId?"edit":"create"}
-          allTables={tables}
-          busy={editingOrderId?update.isPending:create.isPending}
-          close={closeDraft}
-          save={async(v,sendToKitchen)=>{try{if(editingOrderId)await update.mutateAsync({id:editingOrderId,v});else await create.mutateAsync({draft:v,sendToKitchen,key:createKey??newOperationKey()})}catch{/* El error mantiene la comanda abierta para corregir o reintentar. */}}}
-          notify={notify}
-        />
-      )}
-
       {/* Detalle del pedido */}
       {detailId&&(
-        <div className="modal-backdrop modal-overlay-in">
+        <div className="modal-backdrop modal-overlay-in" inert={Boolean(draft)} aria-hidden={draft?true:undefined}>
           <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
             {loading?<OrderDetailSkeleton variant="table" close={closeDetail} preview={tables.find(table=>table.order?.id===detailId)?.order??undefined}/>:(
               <OrderDetailContent
@@ -356,6 +344,20 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             )}
           </Dialog>
         </div>
+      )}
+
+      {/* La comanda hija conserva el detalle montado y su consulta activa. */}
+      {draft&&(
+        <ComandaView
+          initial={draft}
+          externalChange={Boolean(draft.expectedVersion&&detail.data?.version&&draft.expectedVersion!==detail.data.version)}
+          mode={additionKey?"append":editingOrderId?"edit":"create"}
+          allTables={tables}
+          busy={editingOrderId?update.isPending:create.isPending}
+          close={closeDraft}
+          save={async(v,sendToKitchen)=>{try{if(editingOrderId)await update.mutateAsync({id:editingOrderId,v});else await create.mutateAsync({draft:v,sendToKitchen,key:createKey??newOperationKey()})}catch{/* El error mantiene la comanda abierta para corregir o reintentar. */}}}
+          notify={notify}
+        />
       )}
 
       {transferTarget&&(

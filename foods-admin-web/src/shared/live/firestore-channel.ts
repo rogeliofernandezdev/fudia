@@ -3,6 +3,7 @@ import {getAuth,initializeAuth,inMemoryPersistence,signInWithCustomToken,signOut
 import {doc,getFirestore,initializeFirestore,memoryLocalCache,onSnapshot,terminate,type Unsubscribe} from "firebase/firestore";
 import type {LiveChannelOptions} from "./live-channel-options";
 import {applyLiveResponse,decodeLiveResponse,liveSources,onLiveSources,seedLiveResponse,setLiveResponseConnection} from "./live-responses";
+import {setLiveAccessError} from "./live-state";
 
 type Bootstrap={uid:string;token:string;config:FirebaseOptions;renewAfterMs:number;sources?:Parameters<typeof seedLiveResponse>[1][]};
 type Packet={kind:"sources";tab:string;uid:string;ids:string[]}|{kind:"ready";uid:string;connected:boolean}|{kind:"data";uid:string;id:string;data:Record<string,unknown>}|{kind:"request"};
@@ -23,12 +24,13 @@ export function openFirestoreChannel(url:string,options:LiveChannelOptions):()=>
     broker.close=startBroker(url,sinks,value=>{current.connected=value});brokers.set(url,broker);
   }
   broker.sinks.add(options);
-  if(broker.connected)queueMicrotask(()=>options.onConnected(true));
   const current=broker;
+  if(broker.connected)queueMicrotask(()=>{if(current.sinks.has(options))options.onConnected(current.connected)});
   return()=>{current.sinks.delete(options);if(!current.sinks.size){current.close();brokers.delete(url)}};
 }
 
 function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
+  setLiveAccessError(url);
   const prefix=url.slice(0,url.lastIndexOf("/events"));
   const ownsSource=(source:string)=>source.startsWith(prefix)||(prefix==="/api/admin"&&source.startsWith("/api/platform/"));
   const tab=crypto.randomUUID();
@@ -36,7 +38,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
   const controller=new AbortController();
   const owners=new Map<string,{ids:string[];seen:number}>();
   const latest=new Map<string,Record<string,unknown>>();
-  let uid="",leader=false,stopped=false,connected=false,acquiring=false;
+  let uid="",leader=false,stopped=false,connected=false,acquiring=false,accessDenied=false;
   let release:(()=>void)|undefined;
   let reset:(()=>void)|undefined;
   let refresh:(()=>void)|undefined;
@@ -45,7 +47,14 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
   const topics=new Set<string>();
   const queueTopics=(incoming:string[])=>{
     incoming.forEach(topic=>topics.add(topic));
-    if(topics.size&&!flush)flush=setTimeout(()=>{flush=undefined;const value=JSON.stringify({topics:[...topics]});topics.clear();sinks.forEach(sink=>sink.events.change?.(value))},200);
+    if(connected&&topics.size&&!flush)flush=setTimeout(()=>{
+      flush=undefined;
+      // A DTO can arrive immediately before Firestore reports disconnection.
+      // Keep its notice until memory reads are available again, rather than
+      // starting a paused Query fetch that would become HTTP on reconnect.
+      if(!connected||stopped)return;
+      const value=JSON.stringify({topics:[...topics]});topics.clear();sinks.forEach(sink=>sink.events.change?.(value));
+    },200);
   };
   let seeded=false;
   const mark=(value:boolean,broadcast=true)=>{
@@ -53,12 +62,14 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
     connected=value;status(value);setLiveResponseConnection(uid,value);sinks.forEach(sink=>sink.onConnected(value));
     if(broadcast){channel?.postMessage({kind:"ready",uid,connected:value} satisfies Packet);if(value){for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
     if(value&&seeded){seeded=false;queueTopics(["delivery"])}
+    else if(value)queueTopics([]);
   };
   const receiveData=(owner:string,id:string,data:Record<string,unknown>)=>{
     if(owner!==uid)return;
     queueTopics(applyLiveResponse(owner,id,data));
   };
   const announce=()=>{
+    if(accessDenied)return;
     const expected=liveSources().filter(source=>ownsSource(source.source)).map(source=>source.uid);
     if(leader&&uid&&expected.length&&!expected.includes(uid)){mark(false);schedule();return}
     if(!uid){if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);return}
@@ -108,7 +119,13 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
         const ids=[...new Set([...owners.values()].flatMap(owner=>owner.ids).concat(local.map(source=>source.id)))];
         if(ids.length>100)throw new Error("live_sources_limit");
         const response=await fetch(url,{headers:{Accept:"application/json","X-Fudia-Live-Sources":ids.join(",")},cache:"no-store",signal:AbortSignal.any([controller.signal,lifetime.signal,AbortSignal.timeout(25_000)])});
-        if(!response.ok)throw new Error(`live_${response.status}`);
+        if(!response.ok){
+          if([401,403,410].includes(response.status)){
+            accessDenied=true;setLiveAccessError(url,response.status===403?"forbidden":"expired");
+            mark(false);release?.();
+          }
+          throw new Error(`live_${response.status}`);
+        }
         const result=await response.json() as Bootstrap;renewed=new Set(ids);result.sources?.forEach(source=>renewed.add(source.id));return result;
       };
       const initial=await bootstrap();
@@ -154,12 +171,12 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
     finally{close();leader=false;release=undefined;reset=undefined}
   }
   function schedule(){
-    if(stopped||retry)return;
+    if(stopped||retry||accessDenied)return;
     release?.();
     retry=setTimeout(()=>{retry=undefined;acquire()},5_000+Math.random()*2500);
   }
   function acquire(){
-    if(stopped||acquiring)return;
+    if(stopped||acquiring||accessDenied)return;
     acquiring=true;
     if(navigator.locks&&channel)void navigator.locks.request(`fudia-live:${url}`,{signal:controller.signal},async()=>{if(!stopped)await own()}).catch(()=>{}).finally(()=>{acquiring=false});
     else void own().finally(()=>{acquiring=false});

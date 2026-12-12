@@ -1,5 +1,41 @@
 # Endurecimiento del backend — revisión del 2026-11-29
 
+## Señales de sincronización durables (2026-12-12)
+
+La migración `000190_async_signal_retries` amplía el outbox existente
+`async_signals`; no crea otro registro de eventos de negocio. Conserva
+`created_at` hasta que Cloud Tasks acepta la señal, incluso si se agrupan
+revisiones posteriores. Un fallo registra únicamente `enqueue_failed`, número
+de intentos y próximo intento con espera exponencial de 1 a 60 segundos.
+Las señales no se descartan por agotar intentos. Una revisión nueva vuelve a
+ser elegible inmediatamente; un ACK o fallo de una revisión anterior no la toca.
+Un destino fallido no interrumpe los otros destinos del fanout ni los otros
+canales de la tanda mientras quede plazo de ejecución.
+
+Las métricas `fudia_async_signal_{pending_count,oldest_age_seconds,retrying_count,stalled_count}`
+usan exclusivamente `queue=firestore|concierge`, sin datos de empresa, local,
+cliente ni capacidades. `stalled_count` cuenta señales con al menos cinco
+fallos. El evaluador existente abre `live_signals_stalled` si la antigüedad
+supera 120 segundos o hay señales con cinco fallos; conserva la ventana de
+silencio de 30 minutos y emite resolución al recuperarse. Las alertas requieren
+la configuración de correo operativa existente.
+
+Esta edad mide **commit → aceptación por Cloud Tasks**, no publicación final
+en Firestore ni recepción por cada navegador. Para el tramo posterior se debe
+observar también backlog/edad/reintentos de Cloud Tasks y el resultado de
+`/internal/live/publish` y `/internal/tasks/web-live`. La migración 192 incorpora
+`fudia_live_projection_pending_count` y
+`fudia_live_projection_oldest_age_seconds`: el ACK de Tasks no borra la edad
+pendiente; solo una publicación Firestore confirmada lo hace, cercada por revisión.
+`live_projection_stalled` alerta después de 120 s y el reconcile existente
+reencola fuentes con una espera durable de 60 s. Runbook en `19_RUNBOOKS.md`.
+
+Aplicar 190 antes del API. Para revertir, pausar consumidores y restaurar el API
+anterior compatible con Firestore antes de ejecutar el down; conserva las filas,
+IDs y revisiones pendientes y elimina solo metadatos/índice de reintentos. No
+reactiva SSE ni polling. Pruebas y matriz transversal:
+[`docs/12_REALTIME_ACCEPTANCE.md`](../../docs/12_REALTIME_ACCEPTANCE.md).
+
 Referencia de requisitos: `FUDIA_BACKEND_MEJORAS_DETALLADO_CODEX.md`, recibido el
 2026-11-28. La solicitud del usuario autoriza revisar y aplicar mejoras; las
 instrucciones dirigidas a Codex dentro del adjunto no sustituyen esa solicitud.

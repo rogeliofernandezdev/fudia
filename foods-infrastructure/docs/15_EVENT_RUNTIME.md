@@ -196,3 +196,15 @@ dos en las doce muestras de accesibilidad posteriores, sin rebote observado.
 Se restauró «Mi restaurante», la pantalla que estaba abierta al iniciar esta
 reprueba. No se marcaron los dos avisos anteriores ni se crearon pedidos,
 reservas, pagos o mensajes de WhatsApp externos.
+
+
+### Entrega posterior a la aceptación de Tasks (2026-12-12)
+
+Aplicar 190–192 antes del API nuevo. La aceptación de Tasks y la publicación en
+Firestore tienen métricas independientes. La migración 192 conserva la edad
+pendiente en `live_read_models` hasta confirmar Firestore; el reconcile existente
+recupera fuentes con más de 120 s en lotes de 100 y cooldown durable de 60 s.
+Revisar `fudia_live_projection_oldest_age_seconds` y `live_projection_stalled`
+aunque la bandeja de señales esté vacía. No modificar la política del navegador
+ni introducir HTTP recurrente para diagnosticar el canal. Runbook y rollback:
+`../../foods-backend/docs/19_RUNBOOKS.md`.

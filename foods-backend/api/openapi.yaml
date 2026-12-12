@@ -5142,6 +5142,7 @@ components:
       type: object
       required: [items]
       properties:
+        expectedVersion: { type: string, pattern: '^[0-9]+$', description: "Revisión recibida al abrir la comanda. Si ya cambió, responde 409 order_changed sin reemplazar productos. Opcional para compatibilidad." }
         customerName: { type: string }
         customerPhone: { type: string }
         address: { type: string }
@@ -5169,6 +5170,7 @@ components:
       required: [id, code, channel, status, customerName, customerPhone, address, reference, tableId, tableName, waiterId, waiterName, collectedByNames, notes, subtotal, deliveryFee, total, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
+        version: { type: string, pattern: '^[0-9]+$', readOnly: true, description: "Revisión monotónica del pedido generada por PostgreSQL. Comparar por pedido, sin convertir a Number. Una respuesta HTTP antigua no reemplaza una revisión posterior de Firestore." }
         code: { type: string }
         channel: { type: string, enum: [salon, mostrador, recojo, delivery, whatsapp] }
         origin: { type: string, enum: [standard, counter], readOnly: true, description: "counter: venta por mostrador; standard: cualquier otro pedido." }

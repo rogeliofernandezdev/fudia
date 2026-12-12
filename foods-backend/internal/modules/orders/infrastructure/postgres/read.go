@@ -144,7 +144,7 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 		  o.id,COALESCE(o.code,''),COALESCE(o.channel,''),COALESCE(o.status,''),COALESCE(o.customer_id::text,''),COALESCE(o.customer_name,''),COALESCE(o.customer_phone,''),COALESCE(o.address,''),COALESCE(o.reference,''),COALESCE(o.table_id::text,''),'',COALESCE(o.notes,''),COALESCE(o.subtotal::text,'0'),COALESCE(o.delivery_fee::text,'0'),COALESCE(o.total::text,'0'),COALESCE(to_char(o.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),COALESCE(to_char(o.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(item_totals.item_count,0),COALESCE(payment_totals.paid,0)::text,COALESCE(to_char(o.completed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(o.waiter_id::text,''),COALESCE(waiter.full_name,''),COALESCE(payment_totals.collectors,'{}'::text[]),COALESCE(to_char(o.bill_closed_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
-		  reservation.id::text,COALESCE(reservation.customer_name,''),COALESCE(reservation.status,''),
+		  COALESCE(o.revision::text,''),reservation.id::text,COALESCE(reservation.customer_name,''),COALESCE(reservation.status,''),
 		  COALESCE(to_char(reservation.starts_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(to_char(reservation.starts_at+make_interval(mins=>reservation.duration_minutes),'YYYY-MM-DD"T"HH24:MI:SSOF'),''),
 		  COALESCE(reservation.tolerance_minutes,0),
@@ -255,7 +255,7 @@ func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, erro
 			&oid, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone,
 			&o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee,
 			&o.Total, &o.CreatedAt, &o.UpdatedAt, &o.ItemCount, &paidText, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt,
-			&reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt, &reservation.ToleranceMinutes,
+			&o.Version, &reservationID, &reservation.CustomerName, &reservation.Status, &reservation.StartsAt, &reservation.EndsAt, &reservation.ToleranceMinutes,
 			&upcomingID, &upcoming.CustomerName, &upcoming.Status, &upcoming.StartsAt, &upcoming.EndsAt, &upcoming.ToleranceMinutes,
 		); err != nil {
 			return out, err

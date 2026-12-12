@@ -4,6 +4,7 @@ import {Dialog} from "@/design-system/dialog";
 import "./cash.css";
 import {useState,type ReactNode} from "react";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
+import {LiveConnectionStatus} from "@/shared/live/live-connection-status";
 import {cacheConfirmedCashShift} from "../infrastructure/cash-cache";
 import {useRouter} from "next/navigation";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
@@ -250,6 +251,7 @@ export function CashPage({initialTab="registers"}:{initialTab?:CashTab}={}){
   return <div className="cash-page">
     <PageHeader
       title="Caja y turnos"
+      action={<LiveConnectionStatus apiError={registers.isError}/>}
       description="Controla las cajas del local, sus turnos y el efectivo esperado en tiempo real."
     />
 

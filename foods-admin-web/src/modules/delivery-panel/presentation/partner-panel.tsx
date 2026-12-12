@@ -2,6 +2,7 @@
 
 import {useEffect,useId,useState,type ReactNode} from "react";
 import {useQueryEvents} from "@/shared/live/use-query-events";
+import {LiveConnectionStatus} from "@/shared/live/live-connection-status";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useRouter} from "next/navigation";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
@@ -166,7 +167,7 @@ export function PartnerPanel(){
   const panel=useQuery({queryKey,queryFn:loadPartnerPanel,retry:false,staleTime:0,refetchOnWindowFocus:false,refetchInterval:false,meta:{live:["delivery-partner"],liveThrottle:1000,liveWhileHidden:true}});
   // La identidad del operador recibe también los cambios por Firestore.
   const session=useQuery({queryKey:["delivery-partner-session"],queryFn:loadPartnerSession,retry:false,staleTime:60_000,refetchOnWindowFocus:false,refetchInterval:false,meta:{live:["delivery-partner"],liveWhileHidden:true}});
-  useQueryEvents("delivery-partner-panel","","/api/delivery-partner/events",panel.isSuccess);
+  const panelLive=useQueryEvents("delivery-partner-panel","","/api/delivery-partner/events",panel.isSuccess);
   useQueryEvents("delivery-partner-session","","/api/delivery-partner/events",session.isSuccess);
   const [leaving,setLeaving]=useState(false);
   // Sesión vencida, cerrada en otro dispositivo o con contraseña temporal: vuelve al acceso.
@@ -234,14 +235,13 @@ export function PartnerPanel(){
   </div></main>;
 
   const data=panel.data;
-  const live=!data.active?{label:"Pausado",tone:"paused"}:panel.isError?{label:"Reconectando…",tone:"offline"}:{label:"Conectado",tone:"active"};
   const target=confirming?.order;
   const changeName=courierNameValue(nextCourier);
   return <main className="partner-panel-stage is-dispatch-app"><DispatchAppHeader partnerName={data.partnerName} operatorName={operatorName} onLogout={()=>void logout()} leaving={leaving} sound={soundToggle}
-    status={<span className={`partner-panel-live is-${live.tone}`}><i aria-hidden="true"/>{live.label}</span>}/><div className="partner-panel-content is-dispatch">
+    status={<LiveConnectionStatus channel="/api/delivery-partner/events" connected={panelLive} apiError={panel.isError}/>}/><div className="partner-panel-content is-dispatch">
     <div className="partner-panel-body">
       {!data.active&&<p className="partner-panel-banner" role="status"><Icon name="info" size={18}/>Tu cuenta está pausada: no recibirás pedidos nuevos. Puedes terminar los que ya tienes.</p>}
-      {panel.isError&&<p className="partner-panel-banner is-danger" role="alert"><Icon name="alert" size={18}/>Sin conexión con Fudia. Los pedidos pueden estar desactualizados; reintentando…</p>}
+      {panel.isError&&<p className="partner-panel-banner is-danger" role="alert"><Icon name="alert" size={18}/>No pudimos actualizar los pedidos. Se muestra la última información recibida.</p>}
       <DispatchWorkspace orders={orders} receivedAt={panel.dataUpdatedAt} renderOrder={card}/>
       {failed.length>0&&<section className="panel partner-panel-section" aria-labelledby="partner-panel-failed">
         <header><h2 id="partner-panel-failed">Entregas fallidas</h2><span className="partner-panel-count" data-empty={failed.length===0||undefined}>{failed.length}</span></header>

@@ -1,0 +1,4 @@
+FROM foods-acceptance-api1212-base
+COPY --chown=app:app --chmod=500 acceptance-runtime /app/acceptance-runtime
+ENTRYPOINT ["/app/acceptance-runtime"]
+CMD ["/app/foods-api"]

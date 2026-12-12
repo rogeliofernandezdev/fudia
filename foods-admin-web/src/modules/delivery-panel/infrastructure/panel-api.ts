@@ -1,5 +1,5 @@
 import type {CourierAction,CourierAssignment,CourierPosition,CourierView,PanelAction,PanelActionResult,PartnerPanel,PartnerSession} from "../domain/types";
-import {clearLiveScope,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
+import {clearLiveScope,liveReadToken,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
 
 // El panel de la central exige la sesión del operador: viaja en una cookie
 // HttpOnly que el BFF del mismo origen reenvía a foods-backend. El enlace del
@@ -13,6 +13,7 @@ export class PanelRequestError extends Error{
 }
 
 async function call<T>(url:string,init?:RequestInit):Promise<T>{
+  const readToken=!init?.method?liveReadToken(url):undefined;
   if(!init?.method){const cached=readLiveResponse(url);if(cached){const data=cached.payload as {message?:string;code?:string};if(cached.status>=400)throw new PanelRequestError(data.message??"Este enlace ya no está disponible.",cached.status,data.code??"");return cached.payload as T}}
   const request:RequestInit={cache:"no-store",...init};
   if(!init?.method&&(url.startsWith("/api/public/delivery-courier/")||url.startsWith(partnerBase))){const headers=new Headers(init?.headers);headers.set("X-Fudia-Live","1");request.headers=headers}
@@ -20,7 +21,7 @@ async function call<T>(url:string,init?:RequestInit):Promise<T>{
   if(response.status===204)return undefined as T;
   const data=await response.json().catch(()=>null) as {message?:string;code?:string}|null;
   if(!response.ok)throw new PanelRequestError(data?.message??"No pudimos conectar con el servicio de reparto.",response.status,data?.code??"");
-  if(!init?.method){const current=rememberLiveResponse(url,response.headers,data,response.status);if(current){const value=current.payload as {message?:string;code?:string};if(current.status>=400)throw new PanelRequestError(value.message??"Este enlace ya no está disponible.",current.status,value.code??"");return current.payload as T}}
+  if(!init?.method){const current=rememberLiveResponse(url,response.headers,data,response.status,readToken);if(current){const value=current.payload as {message?:string;code?:string};if(current.status>=400)throw new PanelRequestError(value.message??"Este enlace ya no está disponible.",current.status,value.code??"");return current.payload as T}}
   return data as T;
 }
 const post=(body:unknown):RequestInit=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});

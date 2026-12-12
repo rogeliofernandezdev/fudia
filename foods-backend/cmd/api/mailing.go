@@ -56,6 +56,16 @@ func (c operationalConditions) Snapshot(ctx context.Context) (mailingapp.Conditi
 	snapshot := mailingapp.ConditionsSnapshot{}
 	for _, metric := range values {
 		switch metric.Name {
+		case "fudia_live_projection_oldest_age_seconds":
+			if metric.Value > snapshot.LiveProjectionOldestAgeSeconds {
+				snapshot.LiveProjectionOldestAgeSeconds = metric.Value
+			}
+		case "fudia_async_signal_stalled_count":
+			snapshot.LiveSignalStalled += int(metric.Value)
+		case "fudia_async_signal_oldest_age_seconds":
+			if metric.Value > snapshot.LiveSignalOldestAgeSeconds {
+				snapshot.LiveSignalOldestAgeSeconds = metric.Value
+			}
 		case "fudia_outbox_dead_count":
 			snapshot.OutboxDead += int(metric.Value)
 			if metric.Queue == "fiscal" {

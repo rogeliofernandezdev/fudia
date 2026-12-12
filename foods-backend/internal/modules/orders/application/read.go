@@ -103,6 +103,7 @@ func (a *Orders) Get(ctx context.Context, s scope, id string) (domain.Order, err
 			o.ItemCount += int(q)
 		}
 	}
+	o.OperationalStatus = domain.OperationalOrderStatus(o.Status)
 	if err = domain.ApplyPaymentSummary(&o, paid); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
 	}
