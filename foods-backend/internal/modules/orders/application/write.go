@@ -7,7 +7,6 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
-	"strconv"
 	"strings"
 )
 
@@ -282,18 +281,9 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 		return result, costErr
 	}
 
-	o, err := a.repo.Record(tx.Context(), s, id)
+	o, err := a.Get(tx.Context(), s, id)
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el pedido actualizado.")
-	}
-	o.Items, err = a.repo.Items(tx.Context(), s, o.ID, "")
-	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar los productos actualizados.")
-	}
-	for _, it := range o.Items {
-		if qty, parseErr := strconv.ParseFloat(it.Qty, 64); parseErr == nil {
-			o.ItemCount += int(qty)
-		}
+		return result, err
 	}
 	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
@@ -463,12 +453,9 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 	if _, err = a.CompleteDeliveredAccount(tx.Context(), s, id); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos finalizar la cuenta del pedido.")
 	}
-	o, err := a.repo.Record(tx.Context(), s, id)
+	o, err := a.Get(tx.Context(), s, id)
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el pedido actualizado.")
-	}
-	if err = a.paymentSummary(tx.Context(), s, &o); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
+		return result, err
 	}
 	if in.Status == "en_camino" {
 		if err = a.noticeOnTheWay(tx.Context(), s, o); err != nil {

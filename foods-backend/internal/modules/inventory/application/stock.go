@@ -31,7 +31,7 @@ type StockFilter struct {
 	Page, Size int
 }
 type ModuleEntitlement interface {
-	ModuleEntitled(ctx context.Context, org, key string) (bool, error)
+	ActiveModules(ctx context.Context, org string) (map[string]bool, error)
 }
 type Stock struct {
 	repo         StockRepository

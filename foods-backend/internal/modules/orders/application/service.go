@@ -18,13 +18,17 @@ func (a *Orders) lockService(ctx context.Context, s scope, id string) (domain.Or
 	if err != nil {
 		return o, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos consultar la atención.")
 	}
+	return o, validateServiceOrder(s, o)
+}
+
+func validateServiceOrder(s scope, o domain.Order) error {
 	if !domain.CanManageOrderService(s.UserID, o.Channel, o.WaiterID) {
-		return o, orderFailure(apperror.Forbidden, "order_assigned_to_another_waiter", "Esta mesa está siendo atendida por otro mozo. Solo puedes consultar su detalle.")
+		return orderFailure(apperror.Forbidden, "order_assigned_to_another_waiter", "Esta mesa está siendo atendida por otro mozo. Solo puedes consultar su detalle.")
 	}
 	if o.CompletedAt != "" || o.Status == "cancelado" {
-		return o, orderFailure(apperror.Conflict, "order_closed", "Esta atención ya está finalizada.")
+		return orderFailure(apperror.Conflict, "order_closed", "Esta atención ya está finalizada.")
 	}
-	return o, nil
+	return nil
 }
 func (a *Orders) ensureRound(ctx context.Context, s scope, id, status string) error {
 	exists, err := a.repo.HasKitchenRounds(ctx, s, id)
@@ -144,22 +148,21 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 	if tx.Replay {
 		return tx.Result, nil
 	}
-	o, err := a.lockService(tx.Context(), s, id)
+	state, err := a.repo.LockAppendState(tx.Context(), s, id, in)
+	if errors.Is(err, ErrNotFound) {
+		return result, orderFailure(apperror.NotFound, "order_not_found", "El pedido no existe en este local.")
+	}
 	if err != nil {
+		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar el envío.")
+	}
+	o := state.Order
+	if err = validateServiceOrder(s, o); err != nil {
 		return result, err
 	}
 	if o.Channel != "salon" || o.Status == "nuevo" {
 		return result, orderFailure(apperror.Conflict, "order_not_appendable", "Registra primero el pedido de mesa.")
 	}
-	var exists bool
-	if err = func() error {
-		var err error
-		exists, err = a.repo.AppendAlreadyExists(tx.Context(), s, o, in)
-		return err
-	}(); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar el envío.")
-	}
-	if exists {
+	if state.AlreadyApplied {
 		result, err = a.Get(tx.Context(), s, o.ID)
 		if err != nil {
 			return result, err
@@ -172,33 +175,28 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 	if o.BillClosedAt != "" {
 		return result, orderFailure(apperror.Conflict, "order_bill_closed", "La cuenta está por cobrar. No se pueden agregar productos después de cerrarla.")
 	}
-	var paid bool
-	if err = func() error { var err error; paid, err = a.repo.AccountPaid(tx.Context(), s, o); return err }(); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar el saldo.")
-	}
-	if paid {
+	if state.Paid {
 		return result, orderFailure(apperror.Conflict, "paid_order_not_editable", "La cuenta ya está pagada. El nuevo consumo necesita una nueva atención.")
 	}
-	if err = a.ensureRound(tx.Context(), s, o.ID, o.Status); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos conservar las comandas anteriores.")
+	if !state.HasRounds {
+		round, _, roundErr := a.repo.CreateKitchenRound(tx.Context(), s, o.ID, domain.NormalizedKitchenRoundStatus(o.Status), "order")
+		if roundErr == nil {
+			_, roundErr = a.repo.AssignOrphanItems(tx.Context(), s, o.ID, round)
+		}
+		if roundErr != nil {
+			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos conservar las comandas anteriores.")
+		}
 	}
-	roundID, _, err := a.repo.CreateKitchenRound(tx.Context(), s, o.ID, "confirmado", "order")
+	roundID, err := a.repo.CreateAppendRound(tx.Context(), s, o.ID, in)
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar la nueva comanda.")
-	}
-	// La ronda recién creada está en el alcance de la sesión; si no se marca, se revierte.
-	if identified, err := a.repo.IdentifyRound(tx.Context(), s, roundID, in); err != nil || identified != 1 {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos identificar el envío.")
 	}
 	items, added, prepErr := a.prepareItems(tx.Context(), s, "", in.Items)
 	if prepErr != nil {
 		return result, prepErr
 	}
 	// New lines must enter Pending even when the previous domain.Order was Delivered.
-	if _, err = a.repo.ReopenForAppend(tx.Context(), s, o); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos abrir la comanda.")
-	}
-	if err = a.repo.InsertItems(tx.Context(), s, o.ID, roundID, items); err != nil {
+	if err = a.repo.InsertAppendItems(tx.Context(), s, o.ID, roundID, items); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos agregar los productos.")
 	}
 	if quantityErr := a.stock.ApplyOrderQuantityDelta(tx.Context(), s, o.ID, domain.PreparedQuantityUsage(items), "sale"); quantityErr != nil {
@@ -214,12 +212,10 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, o.ID); costErr != nil {
 		return result, costErr
 	}
-	_, err = a.repo.AddOrderTotal(tx.Context(), s, o, added)
+	var paid float64
+	result, paid, err = a.repo.AppendDetail(tx.Context(), s, o.ID, added)
 	if err == nil {
-		err = a.repo.SyncServiceStatus(tx.Context(), s, o.ID)
-	}
-	if err == nil {
-		result, err = a.Get(tx.Context(), s, o.ID)
+		result, err = completeOrderDetail(result, paid)
 		if err == nil {
 			err = tx.CommitResult(ctx, result)
 		}
@@ -228,11 +224,19 @@ func (a *Orders) AppendItems(ctx context.Context, s scope, id string, in AppendI
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos confirmar los productos adicionales.")
 	}
 	_ = a.audit.Record(ctx, s, "order.items.added", "order", o.ID)
-	return a.Get(ctx, s, o.ID)
+	// Return the complete snapshot already committed for idempotent replay.
+	// A second read adds latency and could report failure after a successful write.
+	return result, nil
 
 }
 
 type AppendInput struct {
 	Items      []domain.OrderItemInput `json:"items"`
 	RequestKey string                  `json:"requestKey"`
+}
+
+// AppendState is read after locking the order, in one ordered database batch.
+type AppendState struct {
+	Order                           domain.Order
+	AlreadyApplied, Paid, HasRounds bool
 }

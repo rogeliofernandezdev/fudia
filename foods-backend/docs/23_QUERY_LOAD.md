@@ -103,6 +103,42 @@ el consumidor, evitando una reconstrucción por cada fila modificada.
 Las escrituras propias actualizan el DTO completo o fuerzan una única lectura
 si la respuesta es parcial; no dependen del siguiente aviso para ver el cambio.
 
+Agregar consumo, editar la comanda, enviar lo guardado a cocina y cambiar el
+estado (incluida la cancelación) devuelven el pedido completo leído dentro de
+la transacción mediante el mismo batch de `Detail` y guardado para el reintento
+idempotente. Incluye productos, selecciones, modificadores, preparación,
+versión, cantidades, importes cobrados/pendientes y referencias de pago.
+Después del commit no vuelve a consultar
+el detalle: la primera respuesta y sus reintentos conservan la misma instantánea.
+El frontend actualiza el detalle desde esa respuesta, sin otro GET ni esperar
+la publicación Firestore.
+
+En la ruta de agregar consumo, inventario consulta los módulos activos una sola
+vez dentro de la transacción, compartiendo esa decisión entre consumo por
+cantidad, recetas y captura de costos. No se comparte entre transacciones,
+empresas, locales o usuarios, y los errores no se guardan. La nueva comanda
+inserta secuencia e identificador de reintento en una sola sentencia, bajo el
+bloqueo del pedido.
+
+`TestAppendConsumptionQueryBudget` usa PostgreSQL desechable y el adaptador real
+de suscripciones de producción. Para un producto preparado sin control de
+cantidad, con módulos de inventario/recetas activos, el envío baja de 35 a 27
+sentencias y de 29 a 15 viajes al servidor; las lecturas de módulos bajan de
+seis a una y las de recetas de dos a una. El bloqueo y las validaciones viajan
+en un batch ordenado; la reapertura y las líneas en otro; totales, estado y
+detalle canónico en otro. Se conserva el orden de bloqueos y lecturas posterior
+a cada escritura. `FUDIA_LATENCY_PROFILE=1` simula 150 ms por viaje (un batch
+cuenta una vez): 4,46 s antes y 2,37 s después. Es una comparación aislada, no la
+latencia del restaurante. La traza real local previa registró 5,69 s, de los
+cuales 5,54 s correspondían a llamadas SQL a través del túnel remoto; esa
+medida incluye espera de red y no representa solo CPU de PostgreSQL.
+
+`TestOrderWritesReturnCompleteDetail` contrasta las respuestas HTTP reales de
+edición, envío, entrega y cancelación con el GET canónico sobre PostgreSQL
+desechable. La entrega incluye un pago real y su referencia. Cada reintento
+debe devolver exactamente la respuesta original, aunque el pedido haya cambiado
+después, sin volver a ejecutar la escritura.
+
 ## Eliminación del polling en Firestore (2026-12-11)
 
 El navegador no relee datos por intervalos ni al perder el canal Firestore.

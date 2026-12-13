@@ -69,12 +69,9 @@ func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Ord
 	if err = a.repo.AssignAttendant(tx.Context(), s, id, s.UserID); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar quién atiende.")
 	}
-	o, err := a.repo.Record(tx.Context(), s, id)
+	o, err := a.Get(tx.Context(), s, id)
 	if err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el pedido actualizado.")
-	}
-	if err = a.paymentSummary(tx.Context(), s, &o); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
+		return result, err
 	}
 
 	if a.notices != nil {

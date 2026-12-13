@@ -3129,7 +3129,7 @@ paths:
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrderUpdateInput" } } } }
       responses:
-        "200": { description: Comanda actualizada, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "200": { description: "Pedido completo actualizado, equivalente al GET de detalle: productos, preparación y resumen de cobro. La misma instantánea se conserva en los reintentos idempotentes.", content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { description: Permiso insuficiente o mesa asignada a otro mozo, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: Pedido no encontrado en la empresa y local }
@@ -3187,7 +3187,7 @@ paths:
       description: "Exige orders.manage y, para una mesa asignada, ser su mozo; otro usuario recibe 403 order_assigned_to_another_waiter. Entregado registra la entrega aunque haya saldo. La mesa se libera automáticamente con cuenta cerrada, entrega y pago completos. Cancelar revierte cantidades solo sin pagos, preparación iniciada ni productos entregados; una Entrega directa lista pero sin servir es cancelable. Pedidos históricos sin detalle de servicio conservan la restricción a Nuevo/Confirmado. Un delivery con central de Delivery Fudia asignada no se cancela una vez listo o en camino (409 delivery_in_progress_not_cancellable). En camino exige saldo en cero: todo delivery se cobra en caja antes de salir (409 payment_required_before_dispatch, 2026-11-25). Cocina y Caja mantienen sus permisos independientes."
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [confirmado, preparando, listo, en_camino, entregado, cancelado] } } } } } }
-      responses: { "200": { description: Estado actualizado, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "404": { description: No encontrado }, "409": { description: Transición no permitida }, "403": { $ref: "#/components/responses/Forbidden" } }
+      responses: { "200": { description: "Pedido completo con el estado actualizado, equivalente al GET de detalle: productos, preparación y resumen de cobro. Incluye cancelaciones y conserva la misma instantánea para reintentos idempotentes.", content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "404": { description: No encontrado }, "409": { description: Transición no permitida }, "403": { $ref: "#/components/responses/Forbidden" } }
   /v1/admin/orders/{id}/send:
     parameters: [{ $ref: "#/components/parameters/EntityId" }]
     post:
@@ -3196,7 +3196,7 @@ paths:
       summary: Enviar comanda
       description: "Pasa a Cocina/Barra lo guardado sin enviar: un pedido Nuevo o las rondas que el cliente pidió por Fudia Concierge (ítems con status nuevo, «Sin enviar»; Cocina no los ve). La hora del ticket empieza al enviarlo. Quien envía queda como responsable (waiterId) si el pedido aún no tiene uno; en una mesa asignada solo su mozo puede enviar (403 order_assigned_to_another_waiter). Cada WhatsApp que pidió lo enviado recibe el aviso order_sent («en preparación»). Exige orders.manage. Sin nada por enviar responde 409 nothing_to_send."
       security: [{ sessionCookie: [] }]
-      responses: { "200": { description: Comanda enviada, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "404": { description: No encontrado }, "409": { description: "nothing_to_send u order_closed" }, "403": { $ref: "#/components/responses/Forbidden" } }
+      responses: { "200": { description: "Pedido completo con la comanda enviada, equivalente al GET de detalle: productos, preparación y resumen de cobro. La misma instantánea se conserva en los reintentos idempotentes.", content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "404": { description: No encontrado }, "409": { description: "nothing_to_send u order_closed" }, "403": { $ref: "#/components/responses/Forbidden" } }
   /v1/admin/delivery/orders:
     get:
       operationId: listLocationDeliveryOrders

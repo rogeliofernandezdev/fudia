@@ -154,7 +154,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
       setEditingOrderId(null);
       setAdditionKey(null);
       setEditKey(null);
-      setDetailId(o.id);
+      setDetailId(added?o.id:null);
       if(!added)notify({tone:"success",title:"Comanda actualizada",message:`Pedido ${o.code} guardado correctamente.`});
       void invalidate(o,pages);
     },
@@ -198,7 +198,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
   const occupiedCount=tables.filter(t=>t.order||t.reservation?.status==="seated").length;
   const freeCount=tables.filter(t=>!t.order&&!t.reservation).length;
   const openTotal=tables.reduce((sum,t)=>sum+Number(t.order?.total??0),0);
-  const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null);setCreateKey(null);setEditKey(null)};
+  const closeDraft=()=>{setDraft(null);setEditingOrderId(null);setAdditionKey(null);setCreateKey(null);setEditKey(null);setDetailId(null)};
   const openNewDraft=(tableId:string)=>{const table=tables.find(t=>t.id===tableId);if(table?.reservation&&table.reservation.status!=="seated")return;setEditingOrderId(null);setAdditionKey(null);setCreateKey(newOperationKey());setDraft({...emptyDraft(tableId),customerName:table?.reservation?.customerName??""})};
   const addProducts=(o:Order)=>{setAdditionKey(crypto.randomUUID());setEditingOrderId(o.id);setDraft({...emptyDraft(o.tableId),customerName:o.customerName,expectedVersion:o.version})};
   const editOrder=(o:Order)=>{
@@ -323,7 +323,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
 
       {/* Detalle del pedido */}
       {detailId&&(
-        <div className="modal-backdrop modal-overlay-in" inert={Boolean(draft)} aria-hidden={draft?true:undefined}>
+        <div className="modal-backdrop modal-overlay-in" hidden={Boolean(draft)} inert={Boolean(draft)} aria-hidden={draft?true:undefined}>
           <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
             {loading?<OrderDetailSkeleton variant="table" close={closeDetail} preview={tables.find(table=>table.order?.id===detailId)?.order??undefined}/>:(
               <OrderDetailContent

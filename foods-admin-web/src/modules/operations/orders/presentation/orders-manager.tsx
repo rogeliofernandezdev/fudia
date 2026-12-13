@@ -103,13 +103,13 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
   <Pagination page={page} size={size} total={list.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>
  </section>
  {creating&&canManage&&<ManualOrderDialog channels={list.data?.manualChannelOptions??channelOptions} currencySymbol={settings.currencySymbol} quoteDelivery={quoteDelivery} busy={create.isPending} onClose={()=>{if(!create.isPending)setCreating(false)}} onSave={async draft=>{try{await create.mutateAsync({draft,key:createKey})}catch{/* Feedback conserva el error y el formulario permanece abierto. */}}}/>}
- {detailId&&<div className="modal-backdrop modal-overlay-in" inert={Boolean(adding)} aria-hidden={adding?true:undefined}>
+ {detailId&&<div className="modal-backdrop modal-overlay-in" hidden={Boolean(adding)} inert={Boolean(adding)} aria-hidden={adding?true:undefined}>
   <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
    {loading?<OrderDetailSkeleton variant="order" close={closeDetail} preview={list.data?.items.find(item=>item.id===detailId)}/>
    :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} transfer={openTransfer} cancel={o=>setCancelTarget(o)}/>}
   </Dialog>
  </div>}
- {adding&&<ComandaView mode="append" initial={adding.draft} externalChange={Boolean(adding.order.version&&detail.data?.version&&adding.order.version!==detail.data.version)} allTables={[{id:adding.order.tableId,name:adding.order.tableName,zone:"",seats:0,order:null}]} busy={append.isPending} close={()=>setAdding(null)} save={draft=>append.mutateAsync(draft).then(()=>{}).catch(()=>{})} notify={notify}/>}
+ {adding&&<ComandaView mode="append" initial={adding.draft} externalChange={Boolean(adding.order.version&&detail.data?.version&&adding.order.version!==detail.data.version)} allTables={[{id:adding.order.tableId,name:adding.order.tableName,zone:"",seats:0,order:null}]} busy={append.isPending} close={()=>{setAdding(null);setDetailId(null)}} save={draft=>append.mutateAsync(draft).then(()=>{}).catch(()=>{})} notify={notify}/>}
  {transferTarget&&<TransferTableDialog order={transferTarget} busy={transfer.isPending} onClose={()=>{if(!transfer.isPending){setTransferTarget(null);setTransferKey("")}}} onConfirm={tableId=>transfer.mutate({orderId:transferTarget.id,tableId,key:transferKey||newOperationKey()})}/>}
  <ConfirmDialog open={Boolean(cancelTarget)} title="Cancelar pedido" description={`${cancelTarget?.tableName||cancelTarget?.customerName||"El pedido seleccionado"} quedará cancelado y no podrá reactivarse.`} tone="danger" confirmLabel="Cancelar pedido" pending={cancel.isPending} onCancel={()=>setCancelTarget(null)} onConfirm={()=>cancelTarget&&cancel.mutate(cancelTarget)}/></div>;
 }

@@ -1,5 +1,8 @@
 # Pruebas
 
+Auditoría del comportamiento tras Firestore, regresiones corregidas y alcance
+de las pruebas del 2026-12-13: [informe de interacción](12_FIRESTORE_BEHAVIOR_AUDIT.md).
+
 ## Fallos compartidos de sincronización (2026-12-12)
 
 `idempotency-pending.test.mjs` corta el stream, trunca JSON y devuelve cuerpo
@@ -25,6 +28,12 @@ elegir un plato → «Agregar y enviar a cocina» → detalle actualizado a 1440
 390 px. Comprueba producto, nuevo total, ausencia de desborde y errores JavaScript,
 un solo POST y solo el GET inicial del detalle, aun sin publicar el nuevo DTO por
 Firestore. `FOODS_BROWSER_PATH` permite usar un Chromium ya instalado.
+
+La regresión de superposición (2026-12-13) verifica que el detalle y su fondo
+estén realmente ocultos al abrir Comanda, con un único diálogo accesible.
+Cerrar la comanda vacía vuelve al listado o plano sin reabrir el detalle.
+Se comprueba en Salón y Pedidos a 1440 y 390 px. Agregar consumo conserva el
+retorno al detalle actualizado; guardar una edición de Salón vuelve al plano.
 
 ## Desfase de relojes entre Reservas y Salón (2026-12-08)
 

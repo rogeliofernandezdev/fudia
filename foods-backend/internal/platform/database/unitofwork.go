@@ -64,5 +64,5 @@ func (u *UnitOfWork) Begin(ctx context.Context, o unitofwork.Options) (unitofwor
 	if err != nil {
 		return nil, err
 	}
-	return &transaction{WithTransaction(ctx, u.pool, tx), tx}, nil
+	return &transaction{WithTransaction(unitofwork.WithMemo(ctx), u.pool, tx), tx}, nil
 }

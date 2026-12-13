@@ -116,10 +116,21 @@ type modifierRow struct {
 // InsertItems envía todas las líneas en un único pgx.Batch (una ida y vuelta),
 // en el mismo orden en que llegaron.
 func (r *Orders) InsertItems(ctx context.Context, s scope, orderID, roundID string, items []domain.PreparedOrderItem) error {
+	return r.insertItems(ctx, s, orderID, roundID, items, false)
+}
+
+func (r *Orders) InsertAppendItems(ctx context.Context, s scope, orderID, roundID string, items []domain.PreparedOrderItem) error {
+	return r.insertItems(ctx, s, orderID, roundID, items, true)
+}
+
+func (r *Orders) insertItems(ctx context.Context, s scope, orderID, roundID string, items []domain.PreparedOrderItem, reopen bool) error {
 	if len(items) == 0 {
 		return nil
 	}
 	batch := &pgx.Batch{}
+	if reopen {
+		batch.Queue(`UPDATE orders SET status='confirmado' WHERE id=$1 AND organization_id=$2 AND location_id=$3`, orderID, s.OrganizationID, s.LocationID)
+	}
 	for _, it := range items {
 		selections := make([]selectionRow, len(it.Selections))
 		targets := make([]serviceTarget, 0, len(it.Selections)+1)
@@ -169,15 +180,18 @@ func (r *Orders) insertServiceItem(ctx context.Context, s scope, orderID, itemID
  WHERE o.id=$2 AND o.organization_id=$1`, s.OrganizationID, orderID, itemID, productID, name, qty)
 	return err
 }
-func (r *Orders) SyncServiceStatus(ctx context.Context, s scope, id string) error {
-	_, err := r.db(ctx).Exec(ctx, `UPDATE orders o SET status=CASE
+
+const syncServiceStatusSQL = `UPDATE orders o SET status=CASE
  WHEN EXISTS(SELECT 1 FROM order_service_items i WHERE i.order_id=o.id AND i.organization_id=o.organization_id AND i.status='preparando') THEN 'preparando'
  WHEN EXISTS(SELECT 1 FROM order_service_items i WHERE i.order_id=o.id AND i.organization_id=o.organization_id AND i.status='confirmado') THEN 'confirmado'
  WHEN EXISTS(SELECT 1 FROM order_service_items i WHERE i.order_id=o.id AND i.organization_id=o.organization_id AND i.status='nuevo') THEN 'nuevo'
  WHEN EXISTS(SELECT 1 FROM order_service_items i WHERE i.order_id=o.id AND i.organization_id=o.organization_id AND i.status='listo') THEN 'listo'
  ELSE 'entregado' END,updated_at=now()
  WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3 AND o.completed_at IS NULL AND o.status NOT IN ('cancelado','en_camino')
- AND EXISTS(SELECT 1 FROM order_service_items i WHERE i.order_id=o.id AND i.organization_id=o.organization_id)`, id, s.OrganizationID, s.LocationID)
+ AND EXISTS(SELECT 1 FROM order_service_items i WHERE i.order_id=o.id AND i.organization_id=o.organization_id)`
+
+func (r *Orders) SyncServiceStatus(ctx context.Context, s scope, id string) error {
+	_, err := r.db(ctx).Exec(ctx, syncServiceStatusSQL, id, s.OrganizationID, s.LocationID)
 	return err
 }
 func (r *Orders) CompleteDeliveredAccount(ctx context.Context, s scope, orderID string) (bool, error) {

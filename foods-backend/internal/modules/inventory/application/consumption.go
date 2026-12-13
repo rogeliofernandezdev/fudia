@@ -4,9 +4,11 @@ import (
 	"context"
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // StockWrites agrupa lo que el consumo de un pedido guarda al final, en una sola
@@ -59,7 +61,7 @@ func (a *Stock) ApplyOrderQuantityDelta(ctx context.Context, s scope, orderID st
 		if enabled, err := a.recipesEnabled(ctx, s); err != nil {
 			return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos validar las recetas de los productos.")
 		} else if enabled {
-			activeRecipes, err := a.repo.ActiveRecipes(ctx, s, productIDs)
+			activeRecipes, err := a.activeConsumptionRecipes(ctx, s, productIDs)
 			if err != nil {
 				return stockFailure(apperror.Unavailable, "quantity_unavailable", "No pudimos validar el modo de preparación de los productos.")
 			}
@@ -291,22 +293,29 @@ func orderMovementNote(movementType string) string {
 		return "Salida automática por venta"
 	}
 }
+
+type recipeAccessKey struct {
+	stock *Stock
+	scope scope
+}
+
 func (a *Stock) recipesEnabled(ctx context.Context, s scope) (bool, error) {
-	if a.access != nil {
-		recipes, err := a.access.ModuleEntitled(ctx, s.OrganizationID, "recetas")
+	// Quantity consumption, recipe consumption and cost capture share this
+	// immutable decision in the same transaction, never across requests/tenants.
+	return unitofwork.Memoize(ctx, recipeAccessKey{a, s}, func() (bool, error) {
+		if a.access != nil {
+			modules, err := a.access.ActiveModules(ctx, s.OrganizationID)
+			if err != nil {
+				return false, err
+			}
+			return modules["recetas"] && modules["inventario"], nil
+		}
+		recipes, inventory, err := a.repo.RecipeModules(ctx, s)
 		if err != nil {
 			return false, err
 		}
-		if !recipes {
-			return false, nil
-		}
-		return a.access.ModuleEntitled(ctx, s.OrganizationID, "inventario")
-	}
-	recipes, inventory, err := a.repo.RecipeModules(ctx, s)
-	if err != nil {
-		return false, err
-	}
-	return recipes && inventory, nil
+		return recipes && inventory, nil
+	})
 }
 func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[string]float64) (map[string]float64, error) {
 	enabled, err := a.recipesEnabled(ctx, s)
@@ -322,7 +331,7 @@ func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[st
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	active, err := a.repo.ActiveRecipes(ctx, s, ids)
+	active, err := a.activeConsumptionRecipes(ctx, s, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -357,6 +366,20 @@ func (a *Stock) DesiredRecipeUsage(ctx context.Context, s scope, products map[st
 		out[id] = domain.RoundStockQuantity(quantity)
 	}
 	return out, nil
+}
+
+type consumptionRecipesKey struct {
+	stock    *Stock
+	scope    scope
+	products string
+}
+
+// Quantity and ingredient consumption read the same immutable recipe snapshot
+// after locking their products. Reuse only an identical set in this transaction.
+func (a *Stock) activeConsumptionRecipes(ctx context.Context, s scope, ids []string) (map[string]domain.ActiveRecipe, error) {
+	return unitofwork.Memoize(ctx, consumptionRecipesKey{a, s, strings.Join(ids, ",")}, func() (map[string]domain.ActiveRecipe, error) {
+		return a.repo.ActiveRecipes(ctx, s, ids)
+	})
 }
 func (a *Stock) NetRecipeUsage(ctx context.Context, s scope, orderID string) (map[string]float64, error) {
 	return a.repo.NetRecipeUsage(ctx, s, orderID)

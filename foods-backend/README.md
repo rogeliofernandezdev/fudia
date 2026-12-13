@@ -26,8 +26,8 @@ Imágenes GCP: carga directa firmada, sin bytes en el API; el proyecto independi
 
 ## Base de datos local
 
-El proceso exige `DATABASE_URL` con `sslmode=require`. Copiar `.env.example` a un
-archivo local ignorado por Git o inyectar el secreto desde el entorno. Aplicar
+El proceso exige `DATABASE_URL`. Copiar `.env.example` a un archivo local
+ignorado por Git o inyectar el secreto desde el entorno. Aplicar
 `migrations/000001_foundation.up.sql` con una herramienta PostgreSQL autorizada
 antes de iniciar el API. El frontend nunca se conecta directamente a PostgreSQL.
 
@@ -35,8 +35,48 @@ Desde `foods-backend`, ejecutar `go run ./cmd/migrate`. El comando lee `.env`,
 registra versiones en `schema_migrations` y aplica cada migración una sola vez
 dentro de una transacción.
 
+Para usar la base de `gcp-dev`, PostgreSQL está en la VM privada existente
+`fudia-data-dev`. Abrir el túnel desde Windows y mantenerlo activo:
+
+```powershell
+./scripts/dev-db-tunnel.ps1
+```
+
+El script usa Google Cloud CLI (`gcloud`), IAP y SSH; escucha exclusivamente en
+`127.0.0.1:15432`. Reutiliza la configuración de la VM del repositorio y solicita
+una clave SSH con vencimiento de 24 horas. No crea recursos ni modifica IAM.
+Tras reiniciar el equipo, volver a ejecutar el script antes de iniciar el API.
+
+La conexión local debe usar ese host/puerto, las credenciales vigentes y
+`sslmode=verify-full` con la CA de PostgreSQL obtenida de Secret Manager. El
+certificado de la VM incluye `127.0.0.1` y `localhost`; no desactivar la
+validación TLS. Conservar `DATABASE_MAX_CONNS=4` para el presupuesto de la VM.
+La configuración local queda en `.env`; credenciales, CA y respaldos locales
+no se versionan. Este túnel no ejecuta migraciones ni inicia el API.
+
 Rutas iniciales: `/health`, `/v1/auth/login`, `/v1/admin/dashboard` y
 `/v1/admin/products`. El alcance de organización y local se deriva de la sesión.
+
+## Canal en vivo local
+
+Configurar también las referencias Firestore y Cloud Tasks de `.env.example`,
+con los valores del entorno de desarrollo autorizado descrito en
+[15_EVENT_RUNTIME.md](../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
+El API local comparte ese entorno y sus controles de acceso; no crear claves
+de cuentas de servicio ni habilitar SSE o polling como respaldo.
+
+Google Cloud CLI y el API usan credenciales independientes. Aunque
+`gcloud auth list` muestre una sesión activa, las bibliotecas Go usan Application
+Default Credentials (ADC). Para usar la misma cuenta autorizada, ejecutar
+`gcloud auth application-default login --account=CUENTA_AUTORIZADA` y completar
+el inicio de sesión de Google. No versionar ni copiar su archivo de credenciales.
+La cuenta debe tener acceso a Firestore, a la firma IAM del runtime y a las colas
+configuradas. Reiniciar el API tras cambiar credenciales o configuración.
+
+`GET /api/admin/events` inicia o renueva el canal y entrega su acceso temporal;
+no es una lectura recurrente de pedidos. Si el API no tiene Firestore
+configurado, devuelve 503 y el cliente reintenta ese inicio: revisar primero
+la configuración y los permisos ADC. La reconexión no relee las pantallas.
 
 
 ## Fudia Concierge

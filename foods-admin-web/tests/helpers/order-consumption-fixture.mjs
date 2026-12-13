@@ -69,6 +69,12 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
     res.end(JSON.stringify(order));return;
    }
    if(url.pathname===`/api/admin/orders/${order.id}`){
+    if(req.method==='PATCH'){
+     let raw='';for await(const chunk of req)raw+=chunk;
+     const input=JSON.parse(raw),items=input.items.map((item,index)=>({...item,id:item.id??`edited-${index}`,name:product.name,qty:String(item.qty),unitPrice:String(item.unitPrice)}));
+     const total=String(items.reduce((sum,item)=>sum+Number(item.qty)*Number(item.unitPrice),0));
+     order={...order,version:String(Number(order.version)+1),items,subtotal:total,total,remainingAmount:total};
+    }
     res.setHeader("X-Fudia-Live-UID",uid);res.setHeader("X-Fudia-Live-Source",sourceId);res.setHeader("X-Fudia-Live-Version",String(version));res.end(JSON.stringify(order));return;
    }
    if(url.pathname==="/api/admin/orders/floor"){res.end(JSON.stringify(floor()));return}
@@ -80,5 +86,5 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   res.setHeader("Content-Type","text/html; charset=utf-8");res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}main{padding:16px}</style></head><body><main id="root"></main><script src="/fixture.js"></script></body></html>`);
  });
  await new Promise(done=>server.listen(0,"127.0.0.1",done));
- return {origin:`http://127.0.0.1:${server.address().port}`,requests,packet,ready(){order={...order,version:String(Number(order.version)+1),status:"listo",serviceItems:order.serviceItems.map(item=>({...item,status:"listo"}))};return packet()},fail(){failNext=true},external(){order={...order,version:String(Number(order.version)+1),notes:"Cambio de otro mozo"};return packet()},reset(){order={...structuredClone(exampleOrder),version:"1"};version=1;failNext=false;requests.length=0},close:()=>new Promise(done=>server.close(done))};
+ return {origin:`http://127.0.0.1:${server.address().port}`,requests,packet,editable(){order={...order,status:'nuevo',items:[],serviceItems:[]}},ready(){order={...order,version:String(Number(order.version)+1),status:"listo",serviceItems:order.serviceItems.map(item=>({...item,status:"listo"}))};return packet()},fail(){failNext=true},external(){order={...order,version:String(Number(order.version)+1),notes:"Cambio de otro mozo"};return packet()},reset(){order={...structuredClone(exampleOrder),version:"1"};version=1;failNext=false;requests.length=0},close:()=>new Promise(done=>server.close(done))};
 }

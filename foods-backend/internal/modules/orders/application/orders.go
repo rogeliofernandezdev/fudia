@@ -109,6 +109,9 @@ func orderFailure(kind apperror.Kind, code, message string) error {
 }
 
 type OrderRepository interface {
+	LockAppendState(context.Context, scope, string, AppendInput) (AppendState, error)
+	InsertAppendItems(context.Context, scope, string, string, []domain.PreparedOrderItem) error
+	AppendDetail(context.Context, scope, string, float64) (domain.Order, float64, error)
 	CreateQROrder(ctx context.Context, s scope, tableID string, in QROrderInput, subtotal float64, customerID string) (domain.Order, error)
 	// RegisterConciergeCustomer prerregistra al comensal de WhatsApp por su número en la empresa del pedido.
 	RegisterConciergeCustomer(ctx context.Context, s scope, phone string, name string) (string, error)
@@ -168,6 +171,7 @@ type OrderRepository interface {
 	TableOccupiedByOther(ctx context.Context, s scope, tableID, excludeOrderID string) (bool, error)
 	TransferOrderTable(ctx context.Context, s scope, orderID, fromTableID, toTableID, fromName, toName string) error
 	CreateKitchenRound(context.Context, scope, string, string, string) (string, int, error)
+	CreateAppendRound(context.Context, scope, string, AppendInput) (string, error)
 	AssignOrphanItems(context.Context, scope, string, string) (int64, error)
 	UndeliveredItems(context.Context, scope, string) (bool, error)
 	CloseBill(ctx context.Context, s scope, o domain.Order) (int64, error)

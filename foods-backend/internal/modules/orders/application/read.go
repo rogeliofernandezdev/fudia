@@ -98,14 +98,18 @@ func (a *Orders) Get(ctx context.Context, s scope, id string) (domain.Order, err
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el pedido.")
 	}
+	return completeOrderDetail(o, paid)
+}
+
+func completeOrderDetail(o domain.Order, paid float64) (domain.Order, error) {
 	for _, it := range o.Items {
 		if q, parseErr := strconv.ParseFloat(it.Qty, 64); parseErr == nil {
 			o.ItemCount += int(q)
 		}
 	}
 	o.OperationalStatus = domain.OperationalOrderStatus(o.Status)
-	if err = domain.ApplyPaymentSummary(&o, paid); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
+	if err := domain.ApplyPaymentSummary(&o, paid); err != nil {
+		return domain.Order{}, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos cargar el estado de cobro del pedido.")
 	}
 	return o, nil
 }

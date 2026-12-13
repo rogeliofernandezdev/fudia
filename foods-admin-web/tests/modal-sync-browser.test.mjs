@@ -97,7 +97,8 @@ test("los formularios abiertos conservan importes y cantidades y validan los lí
      const input=page.getByRole("textbox",{name:/Efectivo contado|Total contado|Monto contado/});await input.fill("455");
      const before=fixture.requests.length;
      await page.evaluate(packets=>window.modalFixture.deliver(packets),fixture.change("cash"));
-     await expect(page.getByRole("dialog")).toContainText("Tu conteo se conserva");await expect(input).toHaveValue("455");
+     // The report batches live updates for 5 s; include its render margin.
+     await expect(page.getByRole("dialog")).toContainText("Tu conteo se conserva",{timeout:10000});await expect(input).toHaveValue("455");
      assert.equal(fixture.requests.length,before);
     }
     assert.deepEqual(errors,[]);assert.deepEqual(fixture.unhandled,[]);

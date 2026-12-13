@@ -18,6 +18,18 @@ test("agregar consumo vuelve al detalle con los productos confirmados sin espera
    await page.evaluate(()=>{window.orderFixture.parent=document.querySelector('.order-detail')});
    await detail.getByRole("button",{name:"Agregar productos",exact:true}).click();
    assert.equal(await page.evaluate(()=>window.orderFixture.parent.isConnected),true,"el modal padre permanece montado detrás de la comanda");
+   await expect(page.locator('.order-detail')).toBeHidden();
+   await expect(page.locator('.modal-backdrop')).toBeHidden();
+   await expect(page.getByRole('dialog')).toHaveCount(1);
+   await expect(page.locator('.cmd-shell')).toBeVisible();
+   // Preserve the previous exit: closing an empty comanda returns to the list/floor.
+   await page.locator('.cmd-shell').getByRole('button',{name:'Cerrar comanda y volver al salón',exact:true}).click();
+   await expect(page.getByRole('dialog')).toHaveCount(0);
+   if(route==='/orders')await page.getByRole('button',{name:'Ver detalle de 04',exact:true}).click();
+   else await page.getByRole('button',{name:/Mesa 04,/}).click();
+   await page.evaluate(()=>{window.orderFixture.parent=document.querySelector('.order-detail')});
+   await detail.getByRole('button',{name:'Agregar productos',exact:true}).click();
+   await expect(page.locator('.order-detail')).toBeHidden();
    await page.getByRole("button",{name:`Agregar Lomo saltado de prueba`,exact:true}).click();
    if(width===390)await page.getByRole("button",{name:/Ver comanda:/}).click();
    const sent=page.waitForResponse(response=>response.url().endsWith("/items")&&response.request().method()==="POST");
@@ -65,6 +77,32 @@ test("mozo confirma entrega y cierra cuenta en el mismo modal sin GET de detalle
     assert.equal(fixture.requests.filter(r=>r.method==='PATCH').length,1);
     assert.equal(fixture.requests.filter(r=>r.path.endsWith('/bill/close')&&r.method==='POST').length,1);
     console.log(JSON.stringify({scenario:4,route,sameModal:true,detailReadsAfterWrites:0}));
+   }finally{await page.close()}
+  }
+ }finally{await browser?.close();await fixture.close()}
+});
+
+test('editar una comanda conserva la salida al plano al cancelar y guardar',{skip:process.env.FUDIA_ORDER_BROWSER!=='1',timeout:90000},async()=>{
+ const fixture=await orderConsumptionFixture();let browser;
+ try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.FOODS_BROWSER_PATH});
+  for(const width of [1440,390]){
+   fixture.reset();fixture.editable();const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+   try{
+    await page.goto(fixture.origin+'/salon');
+    const table=page.getByRole('button',{name:/Mesa 04,/});
+    await table.click();await page.getByRole('button',{name:'Editar comanda',exact:true}).click();
+    await expect(page.locator('.order-detail')).toBeHidden();
+    await page.getByRole('button',{name:'Cerrar comanda y volver al salón',exact:true}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);await expect(table).toBeVisible();
+    await table.click();await page.getByRole('button',{name:'Editar comanda',exact:true}).click();
+    await page.getByRole('button',{name:'Agregar Lomo saltado de prueba',exact:true}).click();
+    if(width===390)await page.getByRole('button',{name:/Ver comanda:/}).click();
+    await page.getByRole('button',{name:'Guardar',exact:true}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(()=>page.evaluate(()=>window.orderFixture.feedback?.title)).toBe('Comanda actualizada');
+    assert.equal(fixture.requests.filter(request=>request.method==='PATCH').length,1);
+    console.log(`editar ${width}px: cancelar y guardar vuelven al plano`);
    }finally{await page.close()}
   }
  }finally{await browser?.close();await fixture.close()}

@@ -1268,7 +1268,12 @@ el detalle y las filas presentes cuya pertenencia/orden/contador no cambió.
 Páginas filtradas inestables y el snapshot de Salón mantienen su lectura puntual;
 no se fabrican contadores ni reservas. La edición envía `expectedVersion` y
 conserva su borrador ante un cambio remoto, que se avisa sin resetear el formulario.
-El modal padre permanece montado e inerte mientras está abierta Comanda.
+El modal padre permanece montado, oculto e inerte mientras está abierta Comanda.
+Su fondo usa `hidden` y la regla compartida `.modal-backdrop[hidden]` para que
+no tape la tarea completa, cuya capa está por debajo de los modales. Al agregar
+consumo se vuelve al detalle actualizado sin otro GET. Cerrar o descartar la
+comanda vuelve al listado de Pedidos o al plano de Salón, como antes del cambio;
+guardar una edición de Salón también vuelve al plano con su confirmación habitual.
 
 El seguimiento del chat se deshabilita al terminar o no existir pedido disponible;
 la conversación usa una fuente independiente. Reabrir explícitamente permite

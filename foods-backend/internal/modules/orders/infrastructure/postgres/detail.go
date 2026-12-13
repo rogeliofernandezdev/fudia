@@ -9,7 +9,7 @@ import (
 )
 
 // Las lecturas del detalle se encolan en un pgx.Batch: con la base remota cada
-// consulta es una ida y vuelta, y el detalle de Salón se refresca cada 10 s.
+// consulta suelta agrega una ida y vuelta. Firestore distribuye los cambios.
 // Un batch fuera de transacción corre en una transacción implícita, así que las
 // líneas, combos, modificadores y cobros se leen de la misma instantánea.
 
@@ -186,12 +186,31 @@ func (r *Orders) NetPaid(ctx context.Context, s scope, orderID string) (float64,
 // el pedido no pertenece a la empresa y local.
 func (r *Orders) Detail(ctx context.Context, s scope, id string) (domain.Order, float64, error) {
 	batch := &pgx.Batch{}
+	return r.readDetail(ctx, s, id, batch)
+}
+
+// Totals, service status and the canonical response share one ordered batch.
+// Every read sees the preceding writes inside the caller's transaction.
+func (r *Orders) AppendDetail(ctx context.Context, s scope, id string, added float64) (domain.Order, float64, error) {
+	batch := &pgx.Batch{}
+	batch.Queue(`UPDATE orders SET subtotal=subtotal+$4,total=total+$4,updated_at=now() WHERE id=$1 AND organization_id=$2 AND location_id=$3`, id, s.OrganizationID, s.LocationID, added)
+	batch.Queue(syncServiceStatusSQL, id, s.OrganizationID, s.LocationID)
+	return r.readDetail(ctx, s, id, batch)
+}
+
+func (r *Orders) readDetail(ctx context.Context, s scope, id string, batch *pgx.Batch) (domain.Order, float64, error) {
+	writes := batch.Len()
 	batch.Queue(`SELECT `+orderColumns+` FROM orders WHERE id=$1 AND organization_id=$2 AND location_id=$3`, id, s.OrganizationID, s.LocationID)
 	batch.Queue(serviceItemsSQL, s.OrganizationID, id)
 	queueItems(batch, s, id, "")
 	batch.Queue(orderNetPaidSQL, id, s.OrganizationID, s.LocationID)
 	batch.Queue(orderPaymentReferencesSQL, id, s.OrganizationID, s.LocationID)
 	results := r.db(ctx).SendBatch(ctx, batch)
+	for range writes {
+		if _, err := results.Exec(); err != nil {
+			return domain.Order{}, 0, orderError(closeBatch(results, err))
+		}
+	}
 	var paid float64
 	o, err := scanOrder(results.QueryRow())
 	if err == nil {
