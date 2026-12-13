@@ -8,6 +8,8 @@ import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 
 const require=createRequire(import.meta.url);
+const tracking={};
+vm.runInNewContext(ts.transpileModule(readFileSync("src/modules/concierge-web/domain/tracking.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:tracking});
 const source=readFileSync("src/modules/concierge-web/presentation/restaurant-chat.tsx","utf8");
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
 function render(overrides={}){
@@ -15,6 +17,7 @@ function render(overrides={}){
  const queries=[{isSuccess:true},{data:state},{data:{items:[],currencySymbol:"S/"}}];
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
+  if(name==="../domain/tracking")return tracking;
   if(name==="@/shared/live/live-state")return {usesFirestore:()=>false};
   if(name.endsWith("reservation-card"))return {ReservationCard:()=>null};
   if(name.endsWith(".css")||name.endsWith("order-tracking"))return {};
