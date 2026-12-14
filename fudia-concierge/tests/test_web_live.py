@@ -151,9 +151,9 @@ async def test_suspended_chat_renews_scope_and_recovers_notice_without_initial_h
     from src.infrastructure.web_live import PENDING
 
     data = SimpleNamespace(qr="qr", visitor="visitor", capability="cap")
-    request = Request({"type": "http", "path": "/internal/web-chat/state"})
+    request = Request({"type": "http", "path": "/internal/web-chat/state", "headers": []})
     request.state.web_live_request = SimpleNamespace(
-        capability=data.capability, model_dump=lambda **_: vars(data),
+        **vars(data), model_dump=lambda **_: vars(data),
     )
     request.state.web_live_table = SimpleNamespace(organizationId="company-a", locationId="local-a")
     await live.capture(request, JSONResponse({"messages": [], "pending": False}))
