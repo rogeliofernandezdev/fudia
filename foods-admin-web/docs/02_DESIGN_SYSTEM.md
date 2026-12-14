@@ -1397,7 +1397,9 @@ de la grilla, con **como máximo cuatro por fila** (dos en móvil). De arriba ab
   asignar» si falta); si está libre, la capacidad («5 personas»).
 - **Pedido QR por WhatsApp** (canal `whatsapp`): un distintivo redondo
   `navigation-900` con el icono `whatsapp` sobre el plato y, bajo el plato,
-  «Pedido por QR» con el icono en lugar del mozo.
+  «Pedido por QR» con el icono mientras no tenga mozo asignado. Al enviar la
+  comanda a cocina, muestra «Mozo: Nombre Apellido» del responsable registrado
+  por la API; el distintivo sobre el plato conserva el origen QR.
 - **Tiempo ocupada** (opción B, 2026-11-28): reloj `clock` de 14 px y «24 min» en
   la esquina superior derecha del casetón (`salon-table-elapsed`, absoluto a 8 px
   arriba y 10 px a la derecha, 12 px `ink-500`, cifras tabulares). Cuenta desde que

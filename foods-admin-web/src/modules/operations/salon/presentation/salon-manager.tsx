@@ -263,7 +263,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
             const plateSize=plate.length<=3?"is-short":plate.length<=6?"is-medium":"is-long";
             const viaQR=o?.channel==="whatsapp";
             const seats=`${t.seats} ${t.seats===1?"persona":"personas"}`;
-            const tableCaption=!o?seats:viaQR?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>;
+            const tableCaption=!o?seats:viaQR&&!o.waiterName?<><Icon name="whatsapp" size={14}/>Pedido por QR</>:<span title={o.waiterName||undefined}>Mozo: {o.waiterName?o.waiterName.split(/\s+/).slice(0,2).join(" "):"sin asignar"}</span>;
             const nowMs=serverClockTime(serverClock,clock);
             const arrival=awaiting&&reservation?reservationArrival(reservation.startsAt,reservation.toleranceMinutes,nowMs):null;
             const arrivalLimit=arrival&&Number.isFinite(arrival.deadlineMs)?reservationTime(new Date(arrival.deadlineMs).toISOString()):"—";
