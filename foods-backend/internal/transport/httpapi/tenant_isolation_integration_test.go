@@ -56,6 +56,7 @@ var isolationRoutes = map[string]string{
 	"PATCH /v1/admin/third-parties/{id}/status":                                      "thirdparty",
 	"PATCH /v1/admin/third-party-types/{id}":                                         "thirdpartytype",
 	"PATCH /v1/admin/benefits/groups/{id}":                                           "benefitgroup",
+	"PUT /v1/admin/benefits/groups/{id}/members":                                     "benefitgroup",
 	"PATCH /v1/admin/benefits/external/{id}":                                         "thirdparty",
 	"POST /v1/admin/pos/orders/{id}/benefits/preview":                                "order",
 	"POST /v1/admin/pos/orders/{id}/benefits":                                        "order",
