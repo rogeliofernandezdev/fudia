@@ -692,7 +692,7 @@ func (r *Payments) BuildReport(ctx context.Context, s scope, id string) (domain.
 	// EXISTS includes each order line only once, regardless of the number of payments.
 	rows, err = r.db(ctx).Query(ctx, `SELECT i.id::text,o.code,COALESCE(NULLIF(t.name,''),NULLIF(o.customer_name,''),'Venta sin mesa'),i.name,
  concat_ws(' · ',NULLIF(i.note,''),(SELECT string_agg(sel.group_name||': '||sel.option_name,' · ' ORDER BY sel.id) FROM order_item_combo_selections sel WHERE sel.order_item_id=i.id AND sel.organization_id=i.organization_id)),
- i.qty::text,i.unit_price::text,round(i.qty*i.unit_price,2)::text,
+ i.qty::text,i.unit_price::text,round(i.qty*i.unit_price-COALESCE((SELECT sum(bi.amount) FROM order_benefit_items bi JOIN order_benefits b ON b.id=bi.benefit_id AND b.organization_id=bi.organization_id WHERE bi.order_item_id=i.id AND bi.organization_id=i.organization_id AND b.voided_at IS NULL),0),2)::text,
  to_char(i.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),COALESCE(u.full_name,'')
  FROM order_items i JOIN orders o ON o.id=i.order_id AND o.organization_id=i.organization_id
  LEFT JOIN tables t ON t.id=o.table_id AND t.organization_id=o.organization_id
@@ -808,7 +808,12 @@ func (r *Payments) BuildReport(ctx context.Context, s scope, id string) (domain.
 		}
 		out.PersonnelPayments = append(out.PersonnelPayments, p)
 	}
-	return out, billingError(personnelRows.Err())
+	if err = personnelRows.Err(); err != nil {
+		return out, billingError(err)
+	}
+	personnelRows.Close()
+	out.Benefits, err = r.cashBenefits(ctx, s, id)
+	return out, err
 }
 func (r *Payments) StoredReport(ctx context.Context, s scope, id string) ([]byte, error) {
 	var stored []byte

@@ -2624,6 +2624,36 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "409": { description: Sin turno activo, pedido no cobrable o monto superior al saldo }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/payments/with-benefit:
+    post:
+      operationId: createPaymentWithBenefit
+      summary: Confirma el beneficio y el cobro en una misma transacción
+      description: "Si el beneficio cubre toda la cuenta, se envía amount 0 y se devuelve la cuenta cerrada sin crear un pago. Si el cobro falla, no queda guardado el beneficio."
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/PaymentInput' }
+                - type: object
+                  required: [benefit]
+                  properties:
+                    benefit: { $ref: '#/components/schemas/CheckoutBenefitInput' }
+      responses:
+        "201":
+          description: Pago registrado o cuenta cubierta por el beneficio
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { type: object, required: [payment], properties: { payment: { $ref: '#/components/schemas/Payment' } } }
+                  - { type: object, required: [account], properties: { account: { $ref: '#/components/schemas/POSOrderDetail' } } }
+        "400": { $ref: '#/components/responses/BadRequest' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+        "409": { description: Pedido, caja, cálculo del beneficio o monto de cobro desactualizado }
   # Fudia Pay: dispositivos de pago vinculados por QR y notificaciones de pagos
   # de Yape y Plin que Caja revisa y confirma con el flujo de pagos existente;
   # una notificación detectada nunca marca una venta pagada por sí sola.
@@ -3658,6 +3688,249 @@ paths:
         "200": { description: Solicitud ya confirmada }
         "409": { description: Conflicto de payload o existencias insuficientes }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/benefits:
+    get:
+      summary: Espacio de trabajo de beneficios (grupos, beneficiarios, empresas externas, motivos e historial)
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200": { description: Catálogo y configuración de beneficios de la empresa }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/admin/benefits/groups:
+    post:
+      summary: Crear grupo de descuento dinámico
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, percentage, active]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 180 }
+                description: { type: string, maxLength: 500 }
+                percentage: { type: string, description: "Decimal 0 a 100 con hasta 2 decimales" }
+                active: { type: boolean }
+      responses:
+        "200": { description: Grupo creado }
+        "400": { description: Datos inválidos }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Nombre duplicado o conflicto }
+  /v1/admin/benefits/groups/{id}:
+    patch:
+      summary: Actualizar o desactivar grupo de descuento con control de versión
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, percentage, active, version]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 180 }
+                description: { type: string, maxLength: 500 }
+                percentage: { type: string }
+                active: { type: boolean }
+                version: { type: string }
+      responses:
+        "200": { description: Grupo actualizado }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Conflicto de versión o nombre duplicado }
+  /v1/admin/benefits/members:
+    put:
+      summary: Asociar o desvincular personal o empresa externa a un grupo de descuento
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, subjectId, groupId, active]
+              properties:
+                kind: { type: string, enum: [staff, supplier] }
+                subjectId: { type: string, format: uuid }
+                groupId: { type: string, format: uuid }
+                active: { type: boolean }
+      responses:
+        "200": { description: Asociación guardada }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Registro inactivo o ajeno a la empresa }
+  /v1/admin/benefits/external:
+    post:
+      summary: Registrar empresa externa beneficiaria (p. ej. Warigoo)
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 180 }
+                taxId: { type: string, maxLength: 20 }
+                email: { type: string }
+                phone: { type: string }
+      responses:
+        "201": { description: Empresa externa registrada }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Conflicto de identificación }
+  /v1/admin/benefits/external/{id}:
+    patch:
+      summary: Editar o activar/desactivar empresa externa beneficiaria
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 180 }
+                taxId: { type: string, maxLength: 20 }
+                email: { type: string }
+                phone: { type: string }
+                active: { type: boolean }
+      responses:
+        "200": { description: Empresa externa actualizada }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Empresa en uso o conflicto }
+  /v1/admin/pos/orders/{id}/benefits/preview:
+    post:
+      summary: Previsualizar cálculo autoritativo de descuento o cortesía sobre un pedido
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, version]
+              properties:
+                kind: { type: string, enum: [discount, courtesy] }
+                memberId: { type: string, format: uuid }
+                groupVersion: { type: string }
+                version: { type: string }
+                all: { type: boolean }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [orderItemId, qty]
+                    properties:
+                      orderItemId: { type: string, format: uuid }
+                      qty: { type: string }
+                reasonId: { type: string }
+                notes: { type: string, maxLength: 500 }
+                credentialVerified: { type: boolean }
+                shiftId: { type: string, format: uuid, description: 'Caja ya elegida por el administrador, si corresponde.' }
+                supervisor: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string } } }
+      responses:
+        "200":
+          description: Cálculo previo sin registrar beneficios ni cobros
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [amount, total, version, requiresAuthorization, lines, payableItems]
+                properties:
+                  amount: { type: string }
+                  total: { type: string }
+                  version: { type: string }
+                  requiresAuthorization: { type: boolean }
+                  lines: { type: array, items: { type: object } }
+                  payableItems: { type: array, items: { $ref: '#/components/schemas/PayableItem' } }
+                  itemPaymentIssue: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Conflicto de versión, estado o cantidades }
+  /v1/admin/pos/orders/{id}/benefits:
+    post:
+      summary: Aplicar descuento o cortesía a un pedido (con soporte de autorización en vivo de supervisor)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, version]
+              properties:
+                kind: { type: string, enum: [discount, courtesy] }
+                memberId: { type: string, format: uuid }
+                groupVersion: { type: string }
+                version: { type: string }
+                all: { type: boolean }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [orderItemId, qty]
+                    properties:
+                      orderItemId: { type: string, format: uuid }
+                      qty: { type: string }
+                reasonId: { type: string }
+                notes: { type: string, maxLength: 500 }
+                credentialVerified: { type: boolean }
+                shiftId: { type: string, format: uuid, description: 'Caja ya elegida por el administrador. Si hay varias abiertas y se omite, el beneficio se aplica al pedido y queda pendiente de atribución al primer cobro confirmado.' }
+                supervisor:
+                  type: object
+                  properties:
+                    email: { type: string, format: email }
+                    password: { type: string }
+      responses:
+        "200": { description: Detalle actualizado del pedido con beneficios aplicados }
+        "400": { description: Datos del beneficio o credenciales de supervisor inválidos }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Conflicto de versión, concurrencia o verificación pendiente }
+  /v1/admin/pos/orders/{id}/benefits/{benefitId}/void:
+    post:
+      summary: Anular un beneficio aplicado antes de cobros o comprobantes
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: benefitId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, reason]
+              properties:
+                version: { type: string }
+                reason: { type: string, minLength: 4, maxLength: 500 }
+      responses:
+        "200": { description: Beneficio anulado y saldo restaurado }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Pedido con cobros, comprobante o versión desactualizada }
+  /v1/admin/reports/benefits:
+    get:
+      summary: Reporte de beneficios (descuentos, cortesías, costo real y desgloses)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200": { description: Totales, desgloses por grupo/beneficiario/cajero/local/día/productos/motivos y detalle }
+        "403": { $ref: "#/components/responses/Forbidden" }
 components:
   securitySchemes: { googleTaskOIDC: { type: http, scheme: bearer, bearerFormat: JWT, description: "Token OIDC de Google: firma, expiración, audiencia del servicio y cuenta de invocación exacta verificadas en backend. No acepta sesiones ni tokens Firebase." }, operationsKey: { type: apiKey, in: header, name: X-Fudia-Operations-Key, description: "Credencial operativa privada de al menos 32 caracteres." }, sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
   parameters:
@@ -4506,6 +4779,7 @@ components:
       type: object
       required: [productCount, salesNet, refunds, costedSales, recordedCost, grossMargin, marginPercent, uncostedSales, uncostedLines, costedLines, wasteCost, staffCost]
       properties:
+        courtesyCost: { type: string, description: "Costo histórico de cortesías ya incluido en recordedCost; no es un gasto adicional a sumar al margen." }
         salesNet: { type: string }
         refunds: { type: string }
         costedSales: { type: string }
@@ -4767,10 +5041,53 @@ components:
         reference: { type: string }
         createdByName: { type: string }
         createdAt: { type: string, format: date-time }
+    CashReportBenefit:
+      type: object
+      required: [id, orderCode, kind, groupName, beneficiaryName, percentage, amount, knownCost, unknownCostLines, reason, notes, createdBy, authorizedBy, createdAt, voided, voidReason, lines]
+      properties:
+        id: { type: string, format: uuid }
+        orderCode: { type: string }
+        kind: { type: string, enum: [discount, courtesy] }
+        groupName: { type: string }
+        beneficiaryName: { type: string }
+        percentage: { type: string }
+        amount: { type: string }
+        knownCost: { type: string }
+        unknownCostLines: { type: integer, minimum: 0 }
+        reason: { type: string }
+        notes: { type: string }
+        createdBy: { type: string }
+        authorizedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        voided: { type: boolean }
+        voidReason: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [orderItemId, name, qty, unitPrice, amount, cost]
+            properties:
+              orderItemId: { type: string, format: uuid }
+              name: { type: string }
+              qty: { type: string }
+              unitPrice: { type: string }
+              amount: { type: string }
+              cost: { type: [string, 'null'] }
+    CashBenefitReport:
+      type: object
+      description: Beneficios del turno autorizado, incluso cortesías sin pagos. El gasto es costo histórico, no egreso de efectivo. Los anulados se excluyen de totales.
+      required: [discounts, courtesies, knownCourtesyCost, unknownCostLines, entries]
+      properties:
+        discounts: { type: string }
+        courtesies: { type: string }
+        knownCourtesyCost: { type: string }
+        unknownCostLines: { type: integer, minimum: 0 }
+        entries: { type: array, items: { $ref: '#/components/schemas/CashReportBenefit' } }
     CashShiftReport:
       type: object
       required: [version, persisted, generatedAt, organizationName, locationName, timezone, country, currency, currencySymbol, currencyPosition, currencyDecimals, shift, sales, payments, refunds, methods, counts, collectedAmount, refundedAmount, netCollectedAmount]
       properties:
+        benefits: { $ref: '#/components/schemas/CashBenefitReport', description: 'Se omite en snapshots históricos que no registraban el desglose. Su ausencia no significa cero beneficios.' }
         personnelPayments: {type: array, items: {$ref: './attendance.yaml#/schemas/CashPersonnelPayment'}}
         version: { type: integer, const: 1 }
         persisted: { type: boolean }
@@ -4960,6 +5277,21 @@ components:
         qty: { type: string }
         unitPrice: { type: string }
         lineTotal: { type: string, description: "Importe asignado a esta cantidad; conserva el redondeo acumulado de la línea" }
+    CheckoutBenefitInput:
+      type: object
+      required: [kind, version, expectedTotal]
+      properties:
+        kind: { type: string, enum: [discount, courtesy] }
+        version: { type: string }
+        expectedTotal: { type: string, description: 'Total de la vista previa que el usuario revisó, en formato decimal de dos posiciones.' }
+        memberId: { type: string, description: Identificador del beneficiario para descuentos }
+        groupVersion: { type: string }
+        all: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/PaymentItemInput' } }
+        reasonId: { type: string }
+        notes: { type: string, maxLength: 500 }
+        credentialVerified: { type: boolean }
+        supervisor: { type: object, required: [email, password], properties: { email: { type: string, format: email }, password: { type: string } } }
     PayableItem:
       type: object
       required: [orderItemId, name, qty, remainingQty, unitPrice]
@@ -4984,7 +5316,7 @@ components:
     ExpenseCategory: { allOf: [{ $ref: "#/components/schemas/ExpenseCategoryInput" }, { type: object, required: [id, active], properties: { id: { type: string, format: uuid }, active: { type: boolean } } }] }
     ExpenseInput: { type: object, required: [categoryId, description, amount, paymentMethod, businessDate], properties: { categoryId: { type: string, format: uuid }, description: { type: string, minLength: 1, maxLength: 180 }, amount: { type: string, pattern: "^[0-9]{1,12}(\\.[0-9]{1,2})?$" }, paymentMethod: { type: string }, businessDate: { type: string, format: date }, reference: { type: string, maxLength: 120 }, notes: { type: string, maxLength: 500 } } }
     ExpenseVoidInput: { type: object, required: [reason], properties: { reason: { type: string, minLength: 4, maxLength: 240 } } }
-    Expense: { allOf: [{ $ref: "#/components/schemas/ExpenseInput" }, { type: object, required: [id, categoryName, status, createdByName, createdAt, voidedByName, voidReason, cashRegisterName, cashShiftOpen], properties: { id: { type: string, format: uuid }, categoryName: { type: string }, status: { type: string, enum: [active, void] }, createdByName: { type: string }, createdAt: { type: string, format: date-time }, voidedByName: { type: string }, voidedAt: { type: [string, "null"], format: date-time }, voidReason: { type: string }, cashRegisterName: { type: string, description: "Caja de cuyo turno salió el efectivo; vacío si el gasto no pasó por la caja." }, cashShiftOpen: { type: boolean, description: "El turno de origen sigue abierto: anular devuelve el efectivo." } } }] }
+    Expense: { allOf: [{ $ref: "#/components/schemas/ExpenseInput" }, { type: object, required: [id, categoryName, status, createdByName, createdAt, voidedByName, voidReason, cashRegisterName, cashShiftOpen], properties: { sourceType: { type: string, enum: [manual, courtesy], description: "El costo de cortesía es automático, sin pago ni egreso de efectivo; se anula desde el beneficio de origen." }, orderCode: { type: string }, id: { type: string, format: uuid }, categoryName: { type: string }, status: { type: string, enum: [active, void] }, createdByName: { type: string }, createdAt: { type: string, format: date-time }, voidedByName: { type: string }, voidedAt: { type: [string, "null"], format: date-time }, voidReason: { type: string }, cashRegisterName: { type: string, description: "Caja del turno de origen; el gasto por cortesía no representa efectivo." }, cashShiftOpen: { type: boolean, description: "El turno de origen sigue abierto: anular devuelve el efectivo." } } }] }
     CustomerInput: { type: object, required: [customerType, displayName, preferredChannel], properties: { customerType: { type: string, enum: [person, company] }, displayName: { type: string, maxLength: 160 }, documentType: { type: string }, documentNumber: { type: string }, phone: { type: string }, email: { type: string }, preferredChannel: { type: string, enum: [none, whatsapp, phone, email] }, preferences: { type: string }, notes: { type: string }, marketingConsent: { type: boolean }, vipOverride: { type: boolean }, addresses: { type: array, items: { $ref: "#/components/schemas/CustomerAddress" } } } }
     Customer: { allOf: [{ $ref: "#/components/schemas/CustomerInput" }, { type: object, required: [id, code, visitCount, totalSpent, active, segment], properties: { id: { type: string, format: uuid }, code: { type: string }, visitCount: { type: integer, minimum: 0 }, totalSpent: { type: string }, lastPurchaseAt: { type: [string, "null"], format: date-time }, marketingConsentStatus: { type: string, enum: [pending, asked, granted, declined, withdrawn], readOnly: true, description: "Último evento de consentimiento promocional (WhatsApp o Clientes); sin eventos, granted si marketingConsent ya estaba activo." }, marketingConsentUpdatedAt: { type: [string, "null"], format: date-time, readOnly: true }, active: { type: boolean }, segment: { type: string, enum: [new, recurrent, frequent, vip] } } }] }
     RoleInput: { type: object, required: [name, menuAccess, permissions], properties: { name: { type: string }, description: { type: string }, menuAccess: { type: array, minItems: 1, items: { type: string } }, permissions: { type: array, minItems: 1, items: { type: string } } } }

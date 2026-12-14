@@ -8,6 +8,7 @@ package domain
 // MenuRequirements: acciones que necesita cada pantalla del Menú para abrirse y
 // cargar sus datos.
 var MenuRequirements = map[string][]string{
+	"beneficios":     {"benefits.read"},
 	"personal":       {"attendance.self"},
 	"dashboard":      {"dashboard.read"},
 	"ventas":         {"orders.read"},
@@ -39,6 +40,7 @@ var MenuRequirements = map[string][]string{
 
 // PermissionRequirements: una acción que solo funciona junto a otras.
 var PermissionRequirements = map[string][]string{
+	"benefits.manage": {"benefits.read"}, "benefits.associate": {"benefits.read"}, "benefits.discount": {"cash.manage"}, "benefits.courtesy": {"cash.manage", "benefits.authorize"}, "benefits.authorize": {"cash.manage"}, "benefits.void": {"cash.manage"},
 	"attendance.manage": {"attendance.read"}, "attendance.correct": {"attendance.read"}, "attendance.validate": {"attendance.read"}, "personnel.pay": {"cash.manage"}, "personnel.approve": {"cash.read"},
 	"users.read":            {"organizations.read"},
 	"users.manage":          {"users.read", "organizations.read"},

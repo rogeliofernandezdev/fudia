@@ -112,6 +112,7 @@ type CashReportMethod struct {
 	Amount string `json:"amount"`
 }
 type CashShiftReport struct {
+	Benefits           *CashBenefitReport     `json:"benefits,omitempty"`
 	PersonnelPayments  []CashPersonnelPayment `json:"personnelPayments,omitempty"`
 	Tips               *TipReport             `json:"tips,omitempty"`
 	Version            int                    `json:"version"`
@@ -134,6 +135,36 @@ type CashShiftReport struct {
 	CollectedAmount    string                 `json:"collectedAmount"`
 	RefundedAmount     string                 `json:"refundedAmount"`
 	NetCollectedAmount string                 `json:"netCollectedAmount"`
+}
+
+// Commercial concessions and historical preparation costs are not cash movements.
+// Nil preserves the absence of this breakdown in older immutable snapshots.
+type CashBenefitReport struct {
+	Discounts         string              `json:"discounts"`
+	Courtesies        string              `json:"courtesies"`
+	KnownCourtesyCost string              `json:"knownCourtesyCost"`
+	UnknownCostLines  int                 `json:"unknownCostLines"`
+	Entries           []CashReportBenefit `json:"entries"`
+}
+
+type CashReportBenefit struct {
+	ID               string        `json:"id"`
+	OrderCode        string        `json:"orderCode"`
+	Kind             string        `json:"kind"`
+	GroupName        string        `json:"groupName"`
+	BeneficiaryName  string        `json:"beneficiaryName"`
+	Percentage       string        `json:"percentage"`
+	Amount           string        `json:"amount"`
+	KnownCost        string        `json:"knownCost"`
+	UnknownCostLines int           `json:"unknownCostLines"`
+	Reason           string        `json:"reason"`
+	Notes            string        `json:"notes"`
+	CreatedBy        string        `json:"createdBy"`
+	AuthorizedBy     string        `json:"authorizedBy"`
+	CreatedAt        string        `json:"createdAt"`
+	Voided           bool          `json:"voided"`
+	VoidReason       string        `json:"voidReason"`
+	Lines            []BenefitLine `json:"lines"`
 }
 type CashPersonnelPayment struct {
 	EmployeeName string `json:"employeeName"`

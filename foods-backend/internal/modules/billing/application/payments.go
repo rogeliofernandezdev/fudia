@@ -40,6 +40,7 @@ type POSPage struct {
 	PageSize    int    `json:"pageSize"`
 }
 type POSOrderDetail struct {
+	Benefits         []domain.AppliedBenefit      `json:"benefits"`
 	PayableItems     []domain.PayableItem         `json:"payableItems"`
 	ItemPaymentIssue string                       `json:"itemPaymentIssue,omitempty"`
 	HasItemPayments  bool                         `json:"hasItemPayments"`
@@ -63,6 +64,7 @@ type PaymentOrders interface {
 	PaymentOrder(context.Context, scope, string) (ordercontracts.Order, error)
 }
 type Payments struct {
+	benefits   *Benefits
 	tips       *Tips
 	repo       PaymentRepository
 	work       unitofwork.Manager
@@ -124,10 +126,41 @@ type PaymentRepository interface {
 }
 
 func (a *Payments) Create(ctx context.Context, s scope, in domain.PaymentInput) (domain.PaymentView, error) {
-	return a.create(ctx, s, in, nil)
+	return a.create(ctx, s, in, nil, nil)
 }
 
-func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, confirm func(context.Context, string) error) (domain.PaymentView, error) {
+type PaymentWithBenefitResult struct {
+	Payment *domain.PaymentView `json:"payment,omitempty"`
+	Account *POSOrderDetail     `json:"account,omitempty"`
+}
+
+func (a *Payments) CreateWithBenefit(ctx context.Context, s scope, in domain.PaymentWithBenefitInput) (PaymentWithBenefitResult, error) {
+	if a.benefits == nil {
+		return PaymentWithBenefitResult{}, paymentFailure(apperror.Unavailable, "benefits_unavailable", "No pudimos aplicar el beneficio.")
+	}
+	if idempotency.Key(ctx) == "" || in.Benefit.ExpectedTotal == "" || strings.TrimSpace(in.OrderID) == "" {
+		return PaymentWithBenefitResult{}, paymentFailure(apperror.Invalid, "invalid_benefit_payment", "Revisa el beneficio antes de cobrar.")
+	}
+	in.Benefit.ShiftID = ""
+	if in.Amount == 0 && strings.TrimSpace(in.DepositPaymentID) == "" {
+		if in.Benefit.ExpectedTotal != "0.00" || in.Tip != nil || in.Fiscal != nil || len(in.Items) != 0 {
+			return PaymentWithBenefitResult{}, paymentFailure(apperror.Invalid, "invalid_benefit_payment", "Solo puedes cerrar sin cobrar si el beneficio cubre todo el saldo.")
+		}
+		in.Benefit.ShiftID = in.ShiftID
+		out, err := a.benefits.Apply(ctx, s, in.OrderID, in.Benefit)
+		if err != nil {
+			return PaymentWithBenefitResult{}, err
+		}
+		return PaymentWithBenefitResult{Account: &out}, nil
+	}
+	payment, err := a.create(ctx, s, in.PaymentInput, nil, &in.Benefit)
+	if err != nil {
+		return PaymentWithBenefitResult{}, err
+	}
+	return PaymentWithBenefitResult{Payment: &payment}, nil
+}
+
+func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, confirm func(context.Context, string) error, benefit *domain.BenefitInput) (domain.PaymentView, error) {
 	var result domain.PaymentView
 	in.DepositPaymentID = strings.TrimSpace(in.DepositPaymentID)
 	// Con una garantía que cubre todo el saldo, el cobro puede ser de cero.
@@ -144,7 +177,13 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 	if confirm != nil {
 		ctx = idempotency.WithKey(ctx, "")
 	}
-	tx, err := idempotency.Begin[domain.PaymentView](ctx, a.work, s, "billing.payments.create", in)
+	operation := "billing.payments.create"
+	var attempt any = in
+	if benefit != nil {
+		operation = "billing.payments.with-benefit"
+		attempt = domain.PaymentWithBenefitInput{PaymentInput: in, Benefit: benefitIdempotencyInput(*benefit)}
+	}
+	tx, err := idempotency.Begin[domain.PaymentView](ctx, a.work, s, operation, attempt)
 	if err != nil {
 		return result, err
 	}
@@ -164,6 +203,16 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 	shiftID, err := a.collectionPaymentShift(tx.Context(), s, in.ShiftID)
 	if err != nil {
 		return result, err
+	}
+	if benefit != nil {
+		selected := *benefit
+		selected.ShiftID = shiftID
+		if err := a.benefits.insertInTx(tx.Context(), s, in.OrderID, selected); err != nil {
+			return result, err
+		}
+		if err := a.benefits.setTotals(tx.Context(), s, in.OrderID); err != nil {
+			return result, err
+		}
 	}
 
 	var orderCode, status, channel string
@@ -243,6 +292,9 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 		if err = a.tips.RecordPayment(tx.Context(), s, in.OrderID, id, shiftID, in.Tip, methodDef.AffectsCash); err != nil {
 			return result, err
 		}
+	}
+	if err := a.assignPendingBenefitsToShift(tx.Context(), s, in.OrderID, shiftID); err != nil {
+		return result, err
 	}
 	closed, err := a.orders.CompleteDeliveredAccount(tx.Context(), s, in.OrderID)
 	if err != nil {
@@ -480,6 +532,9 @@ func (a *Payments) CreateBatch(ctx context.Context, s scope, in domain.PaymentBa
 			}
 		}
 	}
+	if err := a.assignPendingBenefitsToShift(tx.Context(), s, in.OrderID, shiftID); err != nil {
+		return result, err
+	}
 	closed, err := a.orders.CompleteDeliveredAccount(tx.Context(), s, in.OrderID)
 	if err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar la cuenta del pedido.")
@@ -576,6 +631,13 @@ func (a *Payments) get(ctx context.Context, s scope, id string) (POSOrderDetail,
 	if err != nil {
 		return result, err
 	}
+	benefits := []domain.AppliedBenefit{}
+	if a.benefits != nil {
+		benefits, err = a.benefits.repo.Applied(ctx, s, id)
+		if err != nil {
+			return result, err
+		}
+	}
 	payments, err := a.repo.OrderPayments(ctx, s, o.ID)
 	if err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar los pagos del pedido.")
@@ -586,7 +648,7 @@ func (a *Payments) get(ctx context.Context, s scope, id string) (POSOrderDetail,
 		paid += value
 	}
 	total, _ := strconv.ParseFloat(o.Total, 64)
-	payable, itemIssue := payableOrderItems(o, payments)
+	payable, itemIssue := payableOrderItems(o, payments, benefits)
 	itemized := hasItemPayments(payments)
 	if collectionShift != "" {
 		visible := make([]domain.PaymentView, 0, len(payments))
@@ -604,6 +666,7 @@ func (a *Payments) get(ctx context.Context, s scope, id string) (POSOrderDetail,
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar los datos del restaurante.")
 	}
 	out := POSOrderDetail{
+		Benefits:     benefits,
 		PayableItems: payable, ItemPaymentIssue: itemIssue, HasItemPayments: itemized,
 		ReceiptContext:  identity,
 		Order:           o,
@@ -653,6 +716,11 @@ func (a *Payments) receiptSummary(ctx context.Context, s scope, o ordercontracts
 		return out, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos cargar los datos del cliente.")
 	}
 	out.AmountInWords = einvoicing.AmountInWords(identity.Country, o.Total, identity.Currency)
+	for _, item := range o.Items {
+		if item.FreeQty != "" && item.FreeQty != "0" && item.FreeQty != "0.00" {
+			return out, nil
+		}
+	}
 	if a.taxes == nil || identity.FiscalProfileID == "" {
 		return out, nil
 	}

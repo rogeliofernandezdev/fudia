@@ -26,19 +26,19 @@ func (w methodWork) Begin(context.Context, unitofwork.Options) (unitofwork.Trans
 
 type methodsStub struct {
 	MethodRepository
-	tx          context.Context
-	continuity  bool
-	writes      int
-	active      int
-	catalog     int
-	codes       []string
-	maxOrder    int
-	lastCode    string
-	lastOrder   *int
-	reordered   []string
-	reorderOk   bool
-	countError  error
-	countCalls  int
+	tx         context.Context
+	continuity bool
+	writes     int
+	active     int
+	catalog    int
+	codes      []string
+	maxOrder   int
+	lastCode   string
+	lastOrder  *int
+	reordered  []string
+	reorderOk  bool
+	countError error
+	countCalls int
 }
 
 func (r *methodsStub) CatalogCount(ctx context.Context, org string) (int, error) {

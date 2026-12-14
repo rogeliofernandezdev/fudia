@@ -41,7 +41,7 @@ func toDomainEmployment(e attendance.EmploymentRecord) domain.StaffEmploymentRec
 			WeekdayRates:  rates,
 		})
 	}
-	return domain.StaffEmploymentRecord{
+	return domain.StaffEmploymentRecord{Active: e.Active,
 		ID:       e.ID,
 		Document: e.Document,
 		Name:     e.Name,
@@ -181,14 +181,17 @@ func (a *Administration) Staff(ctx context.Context, s requestscope.Scope, f User
 		}
 	}
 
-	if out.AttendanceEnabled && canReadAttendance {
+	if canReadUsers || canReadAttendance {
 		for _, e := range dir.Employees {
 			if matchedEmp[e.ID] {
 				continue
 			}
 			mapped := toDomainEmployment(e)
 			terms, ok := employmentTermsAt(mapped, dir.Today)
-			active := ok && terms.Active
+			active := e.Active
+			if ok {
+				active = terms.Active
+			}
 			members = append(members, domain.StaffMember{
 				ID:          e.ID,
 				UserID:      e.UserID,
@@ -197,7 +200,7 @@ func (a *Administration) Staff(ctx context.Context, s requestscope.Scope, f User
 				FullName:    e.Name,
 				Active:      active,
 				Assignments: []domain.UserAssignment{},
-				Manageable:  canManageAttendance,
+				Manageable:  canManageAttendance || (len(e.Terms) == 0 && a.hasPermission(ctx, s, "users.manage")),
 				Employment:  &mapped,
 			})
 		}
@@ -250,8 +253,13 @@ func (a *Administration) SaveStaff(ctx context.Context, s requestscope.Scope, id
 	if in.FullName == "" || len(in.FullName) > 180 {
 		return out, failure(apperror.Invalid, "invalid_staff", "Ingresa los nombres y apellidos del integrante.")
 	}
-	if in.Access == nil && in.Employment == nil {
+	if in.Access == nil && in.Employment == nil && in.Person == nil {
 		return out, failure(apperror.Invalid, "invalid_staff", "Activa el acceso a FudIA o las condiciones laborales para registrar al integrante.")
+	}
+	if in.Person != nil {
+		if err := a.requirePermission(ctx, s, "users.manage"); err != nil {
+			return out, err
+		}
 	}
 	if in.Access != nil {
 		if err := a.requirePermission(ctx, s, "users.manage"); err != nil {
@@ -283,7 +291,7 @@ func (a *Administration) SaveStaff(ctx context.Context, s requestscope.Scope, id
 				return out, failure(apperror.Invalid, "invalid_staff", "El identificador del usuario no coincide.")
 			}
 			userID = id
-			if in.Employment != nil && a.staff != nil {
+			if (in.Employment != nil || in.Person != nil) && a.staff != nil {
 				dir, err := a.staff.Directory(tx.Context(), s)
 				if err != nil {
 					return out, failure(apperror.Unavailable, "staff_unavailable", "No pudimos consultar la ficha laboral.")
@@ -368,6 +376,16 @@ func (a *Administration) SaveStaff(ctx context.Context, s requestscope.Scope, id
 		}
 	}
 
+	if in.Person != nil && in.Employment == nil {
+		directory, ok := a.staff.(attendance.BasicDirectory)
+		if !ok {
+			return out, failure(apperror.Unavailable, "staff_unavailable", "No pudimos guardar el integrante.")
+		}
+		savedEmployeeID, err = directory.SavePersonInTx(tx.Context(), s, employeeID, attendance.BasicPerson{Name: in.FullName, Document: in.Person.Document, Contact: in.Person.Contact, UserID: savedUserID, Active: in.Person.Active})
+		if err != nil {
+			return out, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return out, failure(apperror.Unavailable, "staff_unavailable", "No pudimos guardar el integrante.")
 	}
@@ -414,7 +432,9 @@ func (a *Administration) SetStaffActive(ctx context.Context, s requestscope.Scop
 			return failure(apperror.NotFound, "staff_not_found", "El integrante no existe.")
 		}
 		if err = a.requirePermission(ctx, s, "attendance.manage"); err != nil {
-			return err
+			if uErr := a.requirePermission(ctx, s, "users.manage"); uErr != nil {
+				return err
+			}
 		}
 		if err = a.staff.SetEmployeeActiveInTx(tx.Context(), s, id, active); err != nil {
 			return err

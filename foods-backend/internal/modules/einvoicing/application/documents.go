@@ -231,10 +231,18 @@ func sourceLines(order ordercontracts.Order) ([]domain.SourceLine, error) {
 	for _, item := range order.Items {
 		qty, okQty := domain.ParseAmount(item.Qty)
 		price, okPrice := domain.ParseAmount(item.UnitPrice)
-		if !okQty || !okPrice {
+		discount, okDiscount := domain.ParseAmount(item.DiscountAmount)
+		freeQty, okFree := domain.ParseAmount(item.FreeQty)
+		if !okQty || !okPrice || !okDiscount || !okFree || freeQty.Sign() < 0 || freeQty.Cmp(qty) > 0 {
 			return nil, errors.New("invalid order item amount")
 		}
-		lines = append(lines, domain.SourceLine{Description: item.Name, UnitCode: "NIU", Quantity: qty, UnitPrice: price})
+		paidQty := new(big.Rat).Sub(qty, freeQty)
+		if paidQty.Sign() > 0 {
+			lines = append(lines, domain.SourceLine{Description: item.Name, UnitCode: "NIU", Quantity: paidQty, UnitPrice: price, Discount: discount})
+		}
+		if freeQty.Sign() > 0 {
+			lines = append(lines, domain.SourceLine{Description: item.Name, UnitCode: "NIU", Quantity: freeQty, UnitPrice: price, Free: true})
+		}
 	}
 	if fee, ok := domain.ParseAmount(order.DeliveryFee); ok && fee.Sign() > 0 {
 		lines = append(lines, domain.SourceLine{Description: "Delivery", UnitCode: "ZZ", Quantity: big.NewRat(1, 1), UnitPrice: fee})

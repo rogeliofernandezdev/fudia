@@ -27,7 +27,7 @@ export type SaleDetail={
   tipPolicy?:TipPolicy;tip?:TipReceipt;
   receiptContext?:PaymentReceiptContext;
   receiptSummary?:PaymentReceiptSummary;
-  order:Pick<Sale,"id"|"code"|"channel"|"status"|"customerName"|"tableName"|"total"|"createdAt">&{completedAt?:string;waiterName?:string;customerPhone?:string;address?:string;reference?:string;subtotal:string;deliveryFee:string;notes:string;items?:SaleItem[];serviceItems?:ServiceItem[]};
+  order:Pick<Sale,"id"|"code"|"channel"|"status"|"customerName"|"tableName"|"total"|"createdAt">&{completedAt?:string;waiterName?:string;customerPhone?:string;address?:string;reference?:string;subtotal:string;discountTotal?:string;courtesyTotal?:string;deliveryFee:string;notes:string;items?:SaleItem[];serviceItems?:ServiceItem[]};
   paidAmount:string;remainingAmount:string;paymentStatus:"pending"|"partial"|"paid";
   payments:SalePayment[];
   /** Electronic document delivered for the order; absent when charged without one. */

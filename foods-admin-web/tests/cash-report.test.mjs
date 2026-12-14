@@ -18,7 +18,7 @@ test("el informe usa moneda y fecha del snapshot, no la configuración actual",(
  const other=format.cashReportFormat({...cashReportFixture(),currencySymbol:"€",currencyPosition:"after",currencyDecimals:3});assert.equal(other.money("2"),"2.000 €");
 });
 test("el resumen conserva cada producto, cantidades, precio, autor y egreso",()=>{
- const component=compile("modules/operations/cash/presentation/cash-report-content.tsx",name=>name.endsWith("report-format")?format:name==="@/design-system/data-table"?{DataTable:"DataTable"}:require(name));const fixture=cashReportFixture(4),all=nodes(component.CashReportContent({report:fixture}));
+ const component=compile("modules/operations/cash/presentation/cash-report-content.tsx",name=>name.endsWith("report-format")?format:name.endsWith("cash-benefit-report")?{CashBenefitReport:"CashBenefitReport"}:name==="@/design-system/data-table"?{DataTable:"DataTable"}:require(name));const fixture=cashReportFixture(4),all=nodes(component.CashReportContent({report:fixture}));
  const tables=all.filter(item=>typeof item.type==="function"&&item.props.headers);assert.equal(tables[0].props.children.length,4);assert.deepEqual(Array.from(tables[0].props.headers),["Fecha y hora","Pedido / mesa","Producto","Cantidad","Precio unitario","Importe"]);assert.equal(tables[2].props.children.length,1);assert.equal(all.filter(item=>item.type==="details").length,5);
 });
 test("PDF real incluye logo y continúa las filas en múltiples páginas",async()=>{
@@ -27,6 +27,21 @@ test("PDF real incluye logo y continúa las filas en múltiples páginas",async(
  const fixture=cashReportFixture(80);fixture.sales[79].name="PRODUCTO FINAL - Piña y limón";
  const blob=builder.buildCashReportPdf(fixture,logo,palette);assert.equal(blob.type,"application/pdf");const buffer=Buffer.from(await blob.arrayBuffer());assert.equal(buffer.subarray(0,5).toString(),"%PDF-");assert.ok((buffer.toString("latin1").match(/\/Type \/Page\b/g)??[]).length>4);assert.match(buffer.toString("latin1"),/\/Subtype \/Image/);
  if(process.env.CASH_REPORT_QA_DIR){mkdirSync(process.env.CASH_REPORT_QA_DIR,{recursive:true});writeFileSync(`${process.env.CASH_REPORT_QA_DIR}/cash-report-stress.pdf`,buffer);writeFileSync(`${process.env.CASH_REPORT_QA_DIR}/cash-report-sample.pdf`,Buffer.from(await builder.buildCashReportPdf(cashReportFixture(),logo,palette).arrayBuffer()));}
+});
+
+test("cortesía distingue precio comercial y gasto histórico sin modificar el efectivo",async()=>{
+ const fixture=cashReportFixture(1);
+ fixture.benefits={discounts:"0.00",courtesies:"30.00",knownCourtesyCost:"18.00",unknownCostLines:0,entries:[{id:"courtesy",orderCode:"PED-0042",kind:"courtesy",groupName:"",beneficiaryName:"",percentage:"100",amount:"30.00",knownCost:"18.00",unknownCostLines:0,reason:"Invitación de gerencia",notes:"",createdBy:"María López",authorizedBy:"María López",createdAt:fixture.generatedAt,voided:false,voidReason:"",lines:[{orderItemId:"ceviche",name:"Ceviche",qty:"1",unitPrice:"30.00",amount:"30.00",cost:"18.00"}]}]};
+ const before=JSON.stringify(fixture.shift);
+ const view=compile("modules/operations/cash/presentation/cash-benefit-report.tsx",name=>name.endsWith("report-format")?format:name==="@/design-system"?{DataTable:"DataTable"}:require(name));
+ const text=JSON.stringify(view.CashBenefitReport({report:fixture}));
+ assert.match(text,/Gasto por cortesías/);assert.match(text,/18.00/);assert.match(text,/30.00/);assert.match(text,/Ceviche/);
+ assert.match(text,/no se suma al arqueo/);
+ const builder=compile("modules/operations/cash/infrastructure/cash-report-pdf.ts",name=>name.endsWith("report-format")?format:require(name));
+ const logo=new Uint8Array(readFileSync(new URL("../public/assets/images/logo-mark.png",import.meta.url)));
+ const buffer=Buffer.from(await builder.buildCashReportPdf(fixture,logo,palette).arrayBuffer());
+ assert.equal(buffer.subarray(0,5).toString(),"%PDF-");assert.equal(JSON.stringify(fixture.shift),before);
+ if(process.env.CASH_REPORT_QA_DIR){mkdirSync(process.env.CASH_REPORT_QA_DIR,{recursive:true});writeFileSync(`${process.env.CASH_REPORT_QA_DIR}/courtesy-cost.pdf`,buffer);}
 });
 
 test("cerrar exige botón explícito, bloquea doble envío y espera el API",async()=>{

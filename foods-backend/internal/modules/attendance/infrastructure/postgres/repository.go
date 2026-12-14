@@ -216,28 +216,31 @@ func (r *Repository) SaveEmployee(ctx context.Context, s application.Scope, id s
 		if err = json.Unmarshal(data, &old); err != nil {
 			return "", storage(err)
 		}
-		next := in.Terms[0]
-		latest := old.Terms[len(old.Terms)-1]
-		comparison := next
-		comparison.EffectiveFrom = latest.EffectiveFrom
-		if reflect.DeepEqual(comparison, latest) {
-			in.Terms = old.Terms
-		} else {
-			if next.EffectiveFrom < today || next.EffectiveFrom < latest.EffectiveFrom {
-				return "", apperror.New(apperror.Conflict, "attendance_terms_history", "Agrega una vigencia actual o futura para conservar las condiciones anteriores.")
-			}
-			if next.EffectiveFrom == latest.EffectiveFrom {
-				var accrued bool
-				err = r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM attendance_journeys WHERE organization_id=$1 AND employee_id=$2::uuid AND work_date>=$3::date AND starts_at<=clock_timestamp()) OR EXISTS(SELECT 1 FROM attendance_payables WHERE organization_id=$1 AND employee_id=$2::uuid AND period_to>=$3::date)`, s.OrganizationID, id, next.EffectiveFrom).Scan(&accrued)
-				if err != nil {
-					return "", storage(err)
-				}
-				if accrued {
-					return "", apperror.New(apperror.Conflict, "attendance_terms_history", "Esa vigencia ya tiene jornadas devengadas. Elige una fecha posterior.")
-				}
-				in.Terms = append(old.Terms[:len(old.Terms)-1], next)
+		in.BasicActive = old.BasicActive
+		if len(old.Terms) > 0 {
+			next := in.Terms[0]
+			latest := old.Terms[len(old.Terms)-1]
+			comparison := next
+			comparison.EffectiveFrom = latest.EffectiveFrom
+			if reflect.DeepEqual(comparison, latest) {
+				in.Terms = old.Terms
 			} else {
-				in.Terms = append(old.Terms, next)
+				if next.EffectiveFrom < today || next.EffectiveFrom < latest.EffectiveFrom {
+					return "", apperror.New(apperror.Conflict, "attendance_terms_history", "Agrega una vigencia actual o futura para conservar las condiciones anteriores.")
+				}
+				if next.EffectiveFrom == latest.EffectiveFrom {
+					var accrued bool
+					err = r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM attendance_journeys WHERE organization_id=$1 AND employee_id=$2::uuid AND work_date>=$3::date AND starts_at<=clock_timestamp()) OR EXISTS(SELECT 1 FROM attendance_payables WHERE organization_id=$1 AND employee_id=$2::uuid AND period_to>=$3::date)`, s.OrganizationID, id, next.EffectiveFrom).Scan(&accrued)
+					if err != nil {
+						return "", storage(err)
+					}
+					if accrued {
+						return "", apperror.New(apperror.Conflict, "attendance_terms_history", "Esa vigencia ya tiene jornadas devengadas. Elige una fecha posterior.")
+					}
+					in.Terms = append(old.Terms[:len(old.Terms)-1], next)
+				} else {
+					in.Terms = append(old.Terms, next)
+				}
 			}
 		}
 		_, err = r.db(ctx).Exec(ctx, `UPDATE attendance_employees SET document=$3,user_id=NULLIF($4,'')::uuid,data=$5,updated_at=now() WHERE organization_id=$1 AND id=$2::uuid`, s.OrganizationID, id, in.Document, in.UserID, encode(in))

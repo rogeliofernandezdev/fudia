@@ -406,7 +406,7 @@ export interface ProfitabilityRow {
   uncostedLines: number;
 }
 export interface ProfitabilityReport {
-  summary: Omit<ProfitabilityRow, "name" | "categoryName" | "quantity"> & {productCount: number; costedLines: number; wasteCost: string; staffCost: string};
+  summary: Omit<ProfitabilityRow, "name" | "categoryName" | "quantity"> & {productCount: number; costedLines: number; wasteCost: string; staffCost: string; courtesyCost?: string};
   products: ProfitabilityRow[];
   categories: ProfitabilityRow[];
 }

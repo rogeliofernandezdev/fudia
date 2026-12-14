@@ -19,7 +19,7 @@ func hasItemPayments(payments []domain.PaymentView) bool {
 	}
 	return false
 }
-func payableOrderItems(order ordercontracts.Order, payments []domain.PaymentView) ([]domain.PayableItem, string) {
+func payableOrderItems(order ordercontracts.Order, payments []domain.PaymentView, benefitSets ...[]domain.AppliedBenefit) ([]domain.PayableItem, string) {
 	items := make([]domain.PayableItem, 0, len(order.Items))
 	sum := new(big.Rat)
 	fee, ok := new(big.Rat).SetString(order.DeliveryFee)
@@ -37,8 +37,66 @@ func payableOrderItems(order ordercontracts.Order, payments []domain.PaymentView
 			return items, "No pudimos comprobar las cantidades del pedido."
 		}
 		line, _ := new(big.Rat).SetString(new(big.Rat).Mul(qty, price).FloatString(2))
-		sum.Add(sum, line)
-		items = append(items, domain.PayableItem{OrderItemID: item.ID, Name: item.Name, Qty: item.Qty, UnitPrice: item.UnitPrice})
+		payable := domain.PayableItem{OrderItemID: item.ID, Name: item.Name, Qty: item.Qty, UnitPrice: item.UnitPrice}
+		used := new(big.Rat)
+		courtesy := new(big.Rat)
+		adjustment := new(big.Rat)
+		for _, set := range benefitSets {
+			for _, benefit := range set {
+				if benefit.Voided {
+					continue
+				}
+				for _, b := range benefit.Lines {
+					if b.OrderItemID != item.ID {
+						continue
+					}
+					q, ok := new(big.Rat).SetString(b.Qty)
+					if !ok {
+						return nil, "No pudimos validar los beneficios."
+					}
+					amount, ok := new(big.Rat).SetString(b.Amount)
+					if !ok {
+						return nil, "No pudimos validar los beneficios."
+					}
+					used.Add(used, q)
+					adjustment.Add(adjustment, amount)
+					if benefit.Kind == "courtesy" || benefit.Percentage == "100.00" {
+						courtesy.Add(courtesy, q)
+					} else {
+						gross, _ := new(big.Rat).SetString(new(big.Rat).Mul(q, price).FloatString(2))
+						payable.Segments = append(payable.Segments, domain.PaymentPriceSegment{Qty: b.Qty, Amount: new(big.Rat).Sub(gross, amount).FloatString(2)})
+					}
+				}
+			}
+		}
+		if used.Sign() > 0 {
+			regular := new(big.Rat).Sub(qty, used)
+			if regular.Sign() < 0 {
+				return nil, "Los beneficios superan las cantidades del pedido."
+			}
+			if regular.Sign() > 0 {
+				gross, _ := new(big.Rat).SetString(new(big.Rat).Mul(regular, price).FloatString(2))
+				payable.Segments = append(payable.Segments, domain.PaymentPriceSegment{Qty: regular.FloatString(2), Amount: gross.FloatString(2)})
+			}
+			payable.Qty = new(big.Rat).Sub(qty, courtesy).FloatString(2)
+			// The final segment receives the cent remainder of the original line.
+			if len(payable.Segments) > 0 {
+				allocated := new(big.Rat)
+				for _, segment := range payable.Segments[:len(payable.Segments)-1] {
+					value, _ := new(big.Rat).SetString(segment.Amount)
+					allocated.Add(allocated, value)
+				}
+				last := new(big.Rat).Sub(new(big.Rat).Sub(line, adjustment), allocated)
+				if last.Sign() < 0 {
+					return nil, "No pudimos conciliar el redondeo de los beneficios."
+				}
+				payable.Segments[len(payable.Segments)-1].Amount = last.FloatString(2)
+			}
+		}
+		sum.Add(sum, new(big.Rat).Sub(line, adjustment))
+		if payable.Qty != "0.00" {
+			items = append(items, payable)
+		}
 	}
 	total, ok := new(big.Rat).SetString(order.Total)
 	if !ok || len(items) == 0 || sum.Cmp(total) != 0 {
@@ -78,7 +136,14 @@ func (a *Payments) preparePaymentItems(ctx context.Context, s scope, in domain.P
 	if err != nil {
 		return nil, err
 	}
-	available, issue := payableOrderItems(order, history)
+	benefits := []domain.AppliedBenefit{}
+	if a.benefits != nil {
+		benefits, err = a.benefits.repo.Applied(ctx, s, in.OrderID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	available, issue := payableOrderItems(order, history, benefits)
 	if issue != "" {
 		return nil, paymentFailure(apperror.Conflict, "item_payment_unavailable", issue)
 	}

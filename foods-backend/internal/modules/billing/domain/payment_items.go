@@ -18,11 +18,54 @@ type PaymentItem struct {
 	LineTotal   string `json:"lineTotal"`
 }
 type PayableItem struct {
-	OrderItemID  string `json:"orderItemId"`
-	Name         string `json:"name"`
-	Qty          string `json:"qty"`
-	RemainingQty string `json:"remainingQty"`
-	UnitPrice    string `json:"unitPrice"`
+	Segments     []PaymentPriceSegment `json:"segments,omitempty"`
+	OrderItemID  string                `json:"orderItemId"`
+	Name         string                `json:"name"`
+	Qty          string                `json:"qty"`
+	RemainingQty string                `json:"remainingQty"`
+	UnitPrice    string                `json:"unitPrice"`
+}
+
+// Discounted units are allocated before regular units; courtesy units are not payable.
+type PaymentPriceSegment struct {
+	Qty    string `json:"qty"`
+	Amount string `json:"amount"`
+}
+
+func PaymentItemValue(item PayableItem, qty *big.Rat) (*big.Rat, error) {
+	if len(item.Segments) == 0 {
+		price, ok := new(big.Rat).SetString(item.UnitPrice)
+		if !ok {
+			return nil, ErrInvalidPaymentItems
+		}
+		v, _ := new(big.Rat).SetString(new(big.Rat).Mul(qty, price).FloatString(2))
+		return v, nil
+	}
+	left := new(big.Rat).Set(qty)
+	total := new(big.Rat)
+	for _, segment := range item.Segments {
+		q, ok := new(big.Rat).SetString(segment.Qty)
+		if !ok || q.Sign() <= 0 {
+			return nil, ErrInvalidPaymentItems
+		}
+		amount, ok := new(big.Rat).SetString(segment.Amount)
+		if !ok || amount.Sign() < 0 {
+			return nil, ErrInvalidPaymentItems
+		}
+		take := new(big.Rat).Set(left)
+		if take.Cmp(q) > 0 {
+			take.Set(q)
+		}
+		if take.Sign() > 0 {
+			value, _ := new(big.Rat).SetString(new(big.Rat).Quo(new(big.Rat).Mul(amount, take), q).FloatString(2))
+			total.Add(total, value)
+			left.Sub(left, take)
+		}
+	}
+	if left.Sign() != 0 {
+		return nil, ErrInvalidPaymentItems
+	}
+	return total, nil
 }
 
 var ErrUnallocatedPayments = errors.New("payments without product allocation")
@@ -109,11 +152,22 @@ func SelectPaymentItems(available []PayableItem, selected []PaymentItemInput, am
 			return nil, ErrInvalidPaymentItems
 		}
 		before := new(big.Rat).Sub(sold, left)
-		beforeValue, _ := new(big.Rat).SetString(new(big.Rat).Mul(before, price).FloatString(2))
-		afterValue, _ := new(big.Rat).SetString(new(big.Rat).Mul(new(big.Rat).Add(before, qty), price).FloatString(2))
+		beforeValue, err := PaymentItemValue(item, before)
+		if err != nil {
+			return nil, err
+		}
+		afterValue, err := PaymentItemValue(item, new(big.Rat).Add(before, qty))
+		if err != nil {
+			return nil, err
+		}
 		lineTotal := new(big.Rat).Sub(afterValue, beforeValue)
+		precision := 2
+		if len(item.Segments) > 0 {
+			price.Quo(lineTotal, qty)
+			precision = 10
+		}
 		total.Add(total, lineTotal)
-		out = append(out, PaymentItem{OrderItemID: pick.OrderItemID, Name: item.Name, Qty: qty.FloatString(2), UnitPrice: price.FloatString(2), LineTotal: lineTotal.FloatString(2)})
+		out = append(out, PaymentItem{OrderItemID: pick.OrderItemID, Name: item.Name, Qty: qty.FloatString(2), UnitPrice: price.FloatString(precision), LineTotal: lineTotal.FloatString(2)})
 	}
 	paid, ok := new(big.Rat).SetString(amount)
 	if !ok || total.Sign() <= 0 || total.Cmp(paid) != 0 {

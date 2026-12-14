@@ -4881,3 +4881,22 @@ neutral de mayor contraste, con el importe en negrita de 16 px, también en móv
 Cada cobro por productos permite elegir su propio comprobante con el catálogo
 fiscal del API; ticket y nota se eligen en el visor existente. No se repite un
 indicador de pasos ni se agrega otra confirmación antes de Cobrar.
+
+## Beneficios: grupos y empresas externas (2026-12-13)
+
+La administración muestra Grupos, Empresas externas, Historial y Reporte. Historial
+conserva cambios de configuración; Reporte muestra beneficios aplicados.
+Los listados reutilizan DataTable, Status suave y acciones compartidas de fila.
+Activar o desactivar se confirma desde la tabla, sin casillas de estado en los
+formularios de alta o edición.
+
+Los formularios cortos usan ModalForm, ModalBody y ModalFooter. Nombre y porcentaje
+comparten fila en escritorio; descripción opcional ocupa todo el ancho. El
+porcentaje lleva el sufijo % de MoneyInput. En móvil los campos se apilan y las
+acciones Cancelar y Guardar comparten el ancho del pie.
+
+Los gastos automáticos por cortesía se identifican en Caja → Gastos con origen
+explícito y «Sin salida de efectivo». Se corrigen desde el beneficio, sin anulación
+manual del gasto. El cierre y su PDF distinguen valor comercial y gasto histórico
+de preparación, sin modificar el arqueo. Rentabilidad identifica la parte de
+cortesías ya incluida en el costo registrado, sin sumarla dos veces.

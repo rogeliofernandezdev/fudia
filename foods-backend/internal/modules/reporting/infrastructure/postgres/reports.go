@@ -440,7 +440,7 @@ func (r *Repository) CashReport(ctx context.Context, s scope, meta domain.Report
 			  e.business_date::text,
 			  ec.name,
 			  e.description,
-			  COALESCE(pm.name,e.payment_method),
+			  COALESCE(pm.name,e.payment_method,'Sin salida de efectivo'),
 			  COALESCE(u.full_name,''),
 			  round(e.amount,2)::text
 			FROM expenses e

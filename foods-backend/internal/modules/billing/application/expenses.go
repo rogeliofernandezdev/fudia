@@ -76,15 +76,21 @@ func (a *Expenses) List(ctx context.Context, s requestscope.Scope, f ExpenseFilt
 			}
 		}
 	}
-	out, err := a.repo.List(ctx, s, f)
+	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
 	if err != nil {
 		return out, methodFailure(apperror.Unavailable, "expenses_unavailable", "No pudimos cargar los gastos.")
 	}
-	out.PaymentMethodOptions, err = a.methods.Options(ctx, s.OrganizationID, "expenses")
+	defer tx.Rollback(ctx)
+	readCtx := tx.Context()
+	out, err = a.repo.List(readCtx, s, f)
+	if err != nil {
+		return out, methodFailure(apperror.Unavailable, "expenses_unavailable", "No pudimos cargar los gastos.")
+	}
+	out.PaymentMethodOptions, err = a.methods.Options(readCtx, s.OrganizationID, "expenses")
 	if err != nil {
 		return out, methodFailure(apperror.Unavailable, "payment_methods_unavailable", "No pudimos cargar los medios de pago.")
 	}
-	methods, err := a.methods.Operational(ctx, s.OrganizationID, "expenses")
+	methods, err := a.methods.Operational(readCtx, s.OrganizationID, "expenses")
 	if err != nil {
 		return out, methodFailure(apperror.Unavailable, "payment_methods_unavailable", "No pudimos cargar los medios de pago.")
 	}
@@ -94,7 +100,7 @@ func (a *Expenses) List(ctx context.Context, s requestscope.Scope, f ExpenseFilt
 			out.CashPaymentMethods = append(out.CashPaymentMethods, method.Code)
 		}
 	}
-	return out, nil
+	return out, tx.Commit(ctx)
 }
 func (a *Expenses) Categories(ctx context.Context, org string, f MethodFilter) (ExpenseCategoryPage, error) {
 	f.Query = strings.TrimSpace(f.Query)
@@ -204,6 +210,9 @@ func (a *Expenses) Void(ctx context.Context, s requestscope.Scope, id, reason st
 	}
 	if status == "void" {
 		return result, methodFailure(apperror.Conflict, "expense_already_void", "El gasto ya está anulado.")
+	}
+	if shiftStatus == "courtesy" {
+		return result, methodFailure(apperror.Conflict, "expense_managed_by_benefit", "Este gasto se registró por una cortesía. Corrígelo anulando el beneficio desde el pedido, sin generar un reverso de efectivo.")
 	}
 	if shiftStatus != "" && shiftStatus != "open" {
 		return result, methodFailure(apperror.Conflict, "expense_cash_shift_closed", "Este gasto salió del efectivo de un turno ya cerrado; no se puede anular.")

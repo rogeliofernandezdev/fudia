@@ -213,6 +213,7 @@ export function buildReportExportSpec(envelope: ReportEnvelope): ReportExportSpe
       {label: "Devoluciones de productos", value: f.money(r.summary.refunds)},
       {label: "Merma de preparaciones", value: f.money(r.summary.wasteCost)},
       {label: "Consumo del personal", value: f.money(r.summary.staffCost)},
+      ...(r.summary.courtesyCost!==undefined?[{label: "Gasto por cortesías (incluido en costo registrado)", value: f.money(r.summary.courtesyCost)}]:[]),
     ]};
   }
 

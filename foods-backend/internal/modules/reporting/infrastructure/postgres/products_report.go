@@ -15,7 +15,7 @@ const productsReportSQL = `WITH ` + reportWindowBoundsSQL + `,
 lines AS MATERIALIZED (
   SELECT COALESCE(oi.product_id::text,'') AS product_id, oi.name,
     COALESCE(mc.name,'Sin categoría') AS category_name, oi.order_id, oi.qty,
-    oi.qty * oi.unit_price AS revenue
+    oi.qty * oi.unit_price-COALESCE((SELECT sum(bi.amount) FROM order_benefit_items bi JOIN order_benefits b ON b.id=bi.benefit_id AND b.organization_id=bi.organization_id WHERE bi.order_item_id=oi.id AND bi.organization_id=oi.organization_id AND b.voided_at IS NULL),0) AS revenue
   FROM order_items oi JOIN paid_orders po ON po.id=oi.order_id
   LEFT JOIN products pr ON pr.id=oi.product_id AND pr.organization_id=oi.organization_id
   LEFT JOIN menu_categories mc ON mc.id=pr.category_id AND mc.organization_id=pr.organization_id

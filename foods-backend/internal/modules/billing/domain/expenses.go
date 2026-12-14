@@ -11,6 +11,8 @@ type ExpenseCategoryView struct {
 	Active bool   `json:"active"`
 }
 type ExpenseView struct {
+	SourceType    string  `json:"sourceType"`
+	OrderCode     string  `json:"orderCode"`
 	ID            string  `json:"id"`
 	CategoryID    string  `json:"categoryId"`
 	CategoryName  string  `json:"categoryName"`

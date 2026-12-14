@@ -31,6 +31,11 @@ type RefundInput struct {
 	Note   string  `json:"note"`
 }
 
+type PaymentWithBenefitInput struct {
+	PaymentInput
+	Benefit BenefitInput `json:"benefit"`
+}
+
 type PaymentBatchInput struct {
 	Fiscal   *FiscalRequestInput `json:"fiscal,omitempty"`
 	ShiftID  string              `json:"shiftId,omitempty"`

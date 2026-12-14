@@ -82,6 +82,39 @@ func (s *Service) Login(ctx context.Context, email, password string) (domain.Log
 	}
 	return domain.LoginResult{Token: token, UserID: c.UserID, Name: c.Name, PlatformAdmin: c.PlatformAdmin, ExpiresIn: 43200}, nil
 }
+func (s *Service) AuthorizeSupervisor(ctx context.Context, sc requestscope.Scope, email, password, permission string) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" || password == "" {
+		return "", apperror.New(apperror.Invalid, "invalid_supervisor_credentials", "Ingresa el correo y la contraseña del supervisor.")
+	}
+	candidates, err := s.repository.Candidates(ctx, email)
+	if err != nil {
+		return "", unavailable("No pudimos validar las credenciales del supervisor.")
+	}
+	var matched *domain.Candidate
+	for i := range candidates {
+		c := candidates[i]
+		if c.OrganizationID == sc.OrganizationID && s.credentials.Matches(c.Hash, password) {
+			if matched != nil {
+				return "", apperror.New(apperror.Conflict, "ambiguous_account", "Ese correo coincide con más de una cuenta. Solicita al administrador diferenciar el acceso.")
+			}
+			cCopy := c
+			matched = &cCopy
+		}
+	}
+	if matched == nil {
+		return "", apperror.New(apperror.Unauthenticated, "invalid_supervisor_credentials", "Correo o contraseña del supervisor incorrectos.")
+	}
+	supervisorScope := requestscope.Scope{OrganizationID: sc.OrganizationID, LocationID: sc.LocationID, UserID: matched.UserID}
+	allowed, err := s.repository.HasPermission(ctx, supervisorScope, permission)
+	if err != nil {
+		return "", unavailable("No pudimos validar los permisos del supervisor.")
+	}
+	if !allowed {
+		return "", apperror.New(apperror.Forbidden, "supervisor_forbidden", "El supervisor indicado no tiene permiso para autorizar esta operación en este local.")
+	}
+	return matched.UserID, nil
+}
 func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil

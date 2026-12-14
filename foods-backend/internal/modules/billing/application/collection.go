@@ -154,6 +154,10 @@ func (a *Payments) CollectionOptions(ctx context.Context, s scope) (CollectionOp
 	return out, nil
 }
 func (a *Payments) collectionPaymentShift(ctx context.Context, s scope, selected string) (string, error) {
+	return a.resolveCollectionShift(ctx, s, selected, true)
+}
+
+func (a *Payments) resolveCollectionShift(ctx context.Context, s scope, selected string, requireSelection bool) (string, error) {
 	// El administrador de plataforma no pertenece a la empresa: el cobro y su
 	// movimiento de caja deben quedar a nombre de un usuario de ella (2026-11-14).
 	platformAdmin, err := a.repo.IsPlatformAdmin(ctx, s)
@@ -189,6 +193,9 @@ func (a *Payments) collectionPaymentShift(ctx context.Context, s scope, selected
 		if len(options.Shifts) == 1 {
 			selected = options.Shifts[0].ID
 		} else if len(options.Shifts) > 1 {
+			if !requireSelection {
+				return "", nil
+			}
 			return "", paymentFailure(apperror.Conflict, "cash_shift_selection_required", "Elige una de las cajas abiertas para registrar el cobro.")
 		}
 	}

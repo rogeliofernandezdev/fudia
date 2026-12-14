@@ -519,6 +519,7 @@ type ProfitabilityRow struct {
 	UncostedLines int      `json:"uncostedLines"`
 }
 type ProfitabilitySummary struct {
+	CourtesyCost  string   `json:"courtesyCost"`
 	ProductCount  int      `json:"productCount"`
 	SalesNet      string   `json:"salesNet"`
 	Refunds       string   `json:"refunds"`

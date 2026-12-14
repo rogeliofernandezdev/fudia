@@ -26,7 +26,7 @@ func (a *Payments) PayRegister(ctx context.Context, s scope, in billingcontracts
 		ShiftID:   in.ShiftID,
 	}, func(txCtx context.Context, id string) error {
 		return in.Confirm(txCtx, billingcontracts.PayRegisterResult{PaymentID: id})
-	})
+	}, nil)
 	if err != nil {
 		return billingcontracts.PayRegisterResult{}, err
 	}

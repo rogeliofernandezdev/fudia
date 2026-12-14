@@ -19,6 +19,7 @@ import {pageRoutes} from "@/shared/routing/page-routes";
 import type {POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrderDetail,POSOrderSummary} from "../domain/types";
 import {createPayment,getPOSCollectionAccess,getPOSOrder,listPOSOrders,listSalesPaymentMethods,refundPayment} from "../infrastructure/pos-api";
 import {collectionShift} from "../domain/collection-shift";
+import {CheckoutBenefits,type BenefitDraft} from "@/modules/benefits";
 import {PaymentForm} from "./pos-dialogs";
 import {deliveredDocument,FiscalStatus,ticketNoticeFor,useCheckoutOptions} from "@/modules/einvoicing";
 import {PayCollectionRegistration} from "@/modules/payment-devices";
@@ -100,12 +101,17 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       setPaymentOrderId(null);
       setSelectedCash(null);
       refresh();
+      if(variables.draft?.benefit)void refreshQueriesAfterWrite(qc,[["benefit-report"],["expenses"],["expense-categories"],["report"]]);
+      if("order" in item){
+        notify({tone:"success",title:"Cuenta cerrada",message:"El beneficio cubrió todo el saldo de la cuenta."});
+        return;
+      }
       const fiscal=item.fiscalDocument;
       // With a document the printout replaces the payment ticket: it waits briefly for the tax authority, then prints.
       if(fiscal){setFiscalTarget({documentId:fiscal.id,orderId:variables.orderId,paymentId:item.id,wait:true});return;}
       notify({tone:"success",title:"Cobro registrado",message:"El pago quedó asociado al turno activo.",onClose:()=>setTicketTarget({orderId:variables.orderId,paymentId:item.id})});
     },
-    onError:error=>{void current.refetch();void paymentOrder.refetch();void qc.invalidateQueries({queryKey:["session-context"]});notify({tone:"danger",title:"No se pudo registrar el cobro",message:error.message});},
+    onError:(error,variables)=>{void current.refetch();void paymentOrder.refetch();void qc.invalidateQueries({queryKey:["session-context"]});if(!variables?.draft.benefit)notify({tone:"danger",title:"No se pudo registrar el cobro",message:error.message});},
   });
 
   const refund=useMutation({
@@ -199,7 +205,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
     </section>
 
     {paymentOrderId&&paymentOrder.data&&<PayCollectionRegistration order={{id:paymentOrderId,code:paymentOrder.data.order.code,pending:paymentOrder.data.remainingAmount,...(shift?{shiftId:shift.id}:{})}}/>}
-    {paymentOrderId&&<POSPaymentEntry
+    {paymentOrderId&&<POSPaymentEntry key={paymentOrderId}
       loading={/* Solo la apertura espera una lectura actual; luego se conserva el formulario. */paymentOrder.isPending||(!paymentOrder.isFetchedAfterMount&&paymentOrder.isFetching)}
       error={paymentOrder.error?.message}
       data={paymentOrder.data}
@@ -208,6 +214,8 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       shiftName={shift?shift.cashRegisterName:null}
       shiftOptions={shiftOptions}
       selectedShiftId={shift?.id??""}
+      paymentError={pay.variables?.draft.benefit?pay.error?.message:undefined}
+      clearPaymentError={()=>pay.reset()}
       selectShift={id=>setSelectedCash({scope:cashScope,id})}
       methodsLoading={methods.isLoading}
       methodsError={methods.error?.message}
@@ -250,12 +258,14 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
   </div>;
 }
 
-function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,shiftOptions=[],selectedShiftId="",selectShift,methodsLoading,methodsError,methods,retryMethods,canCollect,busy,formatMoney,close,retryOrder,retryShift,save}:{loading:boolean;error?:string;data?:POSOrderDetail;shiftLoading:boolean;shiftError?:string;shiftName:string|null;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;methodsLoading:boolean;methodsError?:string;methods?:PaymentMethodOption[];retryMethods:()=>void;canCollect:boolean;busy:boolean;formatMoney:(value:number)=>string;close:()=>void;retryOrder:()=>void;retryShift:()=>void;save:(draft:PaymentDraft,operationKey:string)=>void}){
+function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,shiftOptions=[],selectedShiftId="",paymentError,clearPaymentError,selectShift,methodsLoading,methodsError,methods,retryMethods,canCollect,busy,formatMoney,close,retryOrder,retryShift,save}:{loading:boolean;error?:string;data?:POSOrderDetail;shiftLoading:boolean;shiftError?:string;shiftName:string|null;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;paymentError?:string;clearPaymentError?:()=>void;selectShift?:(id:string)=>void;methodsLoading:boolean;methodsError?:string;methods?:PaymentMethodOption[];retryMethods:()=>void;canCollect:boolean;busy:boolean;formatMoney:(value:number)=>string;close:()=>void;retryOrder:()=>void;retryShift:()=>void;save:(draft:PaymentDraft,operationKey:string)=>void}){
   const fiscal=useCheckoutOptions();
   const currency=useCurrency();
   // Clave del intento de cobro: estable mientras el formulario está abierto, de modo
   // que un reintento tras timeout recupera el cobro confirmado en lugar de duplicarlo.
   const[operationKey]=useState(()=>newOperationKey());
+  const[confirmedBenefitBalance,setConfirmedBenefitBalance]=useState<string>();
+  const[benefitDraft,setBenefitDraft]=useState<BenefitDraft>();
   const{location}=useSession();
   const formatTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   let state:{title:string;text:string;icon?:IconName;retry?:()=>void;cash?:boolean}|undefined;
@@ -266,12 +276,26 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
   else if(methodsError)state={title:"No pudimos cargar los medios de pago",text:methodsError,retry:retryMethods};
   else if(!loading&&!shiftLoading&&!methodsLoading&&(fiscal.isFetchedAfterMount||fiscal.isError)){
     if(!data)state={title:"Pedido no disponible",text:"No pudimos encontrar este pedido en el local activo.",retry:retryOrder};
+    else if(data.order.courtesyClosedAt)state={title:"Cuenta cerrada por cortesía",text:"La cuenta quedó cubierta al 100 % sin cobro en caja.",icon:"circleCheck"};
     else if(data.paymentStatus==="paid"||Number(data.remainingAmount)<=0)state={title:"El pedido ya está pagado",text:"No tiene saldo pendiente de cobro.",icon:"circleCheck"};
     else if(data.order.completedAt||data.order.status==="cancelado")state={title:"El pedido está cerrado",text:"No se pueden registrar nuevos cobros.",icon:"lock"};
     else if(!canChargeAccount(data.order))state=tableAccount(data.order)?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
     else if(!shiftName&&!shiftOptions.length)state={title:"Necesitas un turno de caja",text:"Abre un turno o únete a una caja para registrar el cobro.",icon:"register",cash:true};
     else if(!methods?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
-    else form=<PaymentForm key={data.order.id} payableItems={data.payableItems} itemPaymentIssue={data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={methods} order={{...data.order,paidAmount:data.paidAmount,remainingAmount:data.remainingAmount,paymentStatus:data.paymentStatus}} shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close} save={draft=>save(draft,operationKey)} tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
+    else {
+      const benefitNeedsReview=Boolean(benefitDraft&&(benefitDraft.input.version!==data.order.version||Number(data.paidAmount)>0||data.fiscalDocument));
+      const preview=benefitNeedsReview?undefined:benefitDraft?.preview;
+      const setBenefit=(draft:BenefitDraft|undefined)=>{setBenefitDraft(draft);clearPaymentError?.()};
+      form=<PaymentForm
+        benefits={<CheckoutBenefits data={data} draft={benefitDraft} needsReview={benefitNeedsReview} onDraftChange={setBenefit} onVoided={next=>{setBenefit(undefined);setConfirmedBenefitBalance(next.remainingAmount)}}/>}
+        sourceBalance={data.remainingAmount} confirmedBenefitBalance={confirmedBenefitBalance}
+        benefitCoversAccount={preview?.total==="0.00"} benefitNeedsReview={benefitNeedsReview} paymentError={paymentError}
+        key={data.order.id} payableItems={preview?preview.payableItems:data.payableItems} itemPaymentIssue={preview?preview.itemPaymentIssue:data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={methods}
+        order={{...data.order,total:preview?.total??data.order.total,paidAmount:data.paidAmount,remainingAmount:preview?.total??data.remainingAmount,paymentStatus:data.paymentStatus}}
+        shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close}
+        save={draft=>save(preview&&benefitDraft?{...draft,benefit:benefitDraft.input}:draft,operationKey)}
+        tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
+    }
   }
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className={"crud-modal pos-payment-modal modal-panel-in"+(state?"":" pos-checkout-modal")} role="dialog" aria-modal="true" aria-labelledby="pos-payment-entry-title" aria-busy={busy||(!state&&!form)}>
 

@@ -16,6 +16,7 @@ const serviceFlowExports={};
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/modules/operations/orders/domain/service-flow.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:serviceFlowExports});
 const detail={order:{waiterId:"waiter",billClosedAt:"2026-10-07T13:00:00Z",id:"order-1",code:"PED-001",channel:"salon",status:"entregado",tableName:"Mesa 04",customerName:"",total:"40",createdAt:"2026-10-07T12:00:00Z",items:[]},paidAmount:"10",remainingAmount:"30",paymentStatus:"partial",payments:[]};
 const primitives=Object.fromEntries(["Button","MoneyInput","FormDisclosure","InlineNotice","IconTile","EmptyState","ErrorState","FormField","Icon","Input","PageHeader","Pagination","RowActionButton","SearchField","Select","Status","Textarea","ModalHeader","ModalForm","ModalBody","ModalFooter","ModalWorkspace","ModalItemList","DetailHero","DetailContact","DetailFacts","DetailTimeline","Tabs","Skeleton"].map(name=>[name,name]));
+const paymentFormHooks={useState:value=>[typeof value==="function"?value():value,()=>{}],useRef:current=>({current}),useEffect:()=>{}};
 function nodes(tree){const result=[];function visit(node){if(!node||typeof node!=="object")return;if(Array.isArray(node)){node.forEach(visit);return}result.push(node);visit(node.props?.children);visit(node.props?.action);visit(node.props?.summary);visit(node.props?.status);visit(node.props?.steps?.map?.(step=>step.aside))}visit(tree);return result}
 function compile(file,resolve,extra=""){
  const exports={};
@@ -209,13 +210,14 @@ test("el formulario de pago tiene Cobrar y envía solo al confirmar",()=>{
    if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:String};
    if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
    if(name==="react-hook-form")return{useForm:options=>{defaults=options.defaultValues;return{register:()=>({}),handleSubmit:save=>()=>save(defaults),formState:{errors:{}}}},useWatch:({name})=>({method:"cash",amount:"30.00"})[name]??""};
-   if(name==="react")return{...require(name),useState:value=>[typeof value==="function"?value():value,()=>{}]};
+   if(name==="react")return{...require(name),...paymentFormHooks};
    if(name==="@/modules/einvoicing")return{CheckoutFiscalSection:"CheckoutFiscalSection",blankFiscalDraft:()=>({documentType:"none",customerDocumentType:"",customerDocumentNumber:"",customerName:"",customerAddress:""}),fiscalRequest:()=>undefined,validateFiscalDraft:()=>({})};
    if(name.endsWith("pos-schema"))return compile("../domain/pos-schema.ts",name=>name.endsWith("tips/domain/calculation")?tipCalculation:require(name));
    if(name.startsWith("../"))return{};
    return require(name);
   });
-  const tree=PaymentForm({order:{...detail.order,paidAmount:detail.paidAmount,remainingAmount:detail.remainingAmount,paymentStatus:detail.paymentStatus},methods:catalog,shiftName:"Caja principal",currency:{symbol:"S/",position:"before"},busy,formatMoney:String,close:()=>{},save:()=>saved++});
+  const props={order:{...detail.order,paidAmount:detail.paidAmount,remainingAmount:detail.remainingAmount,paymentStatus:detail.paymentStatus},methods:catalog,shiftName:"Caja principal",currency:{symbol:"S/",position:"before"},busy,formatMoney:String,close:()=>{},save:()=>saved++};
+  const tree=PaymentForm(props);
   const all=nodes(tree),submit=all.find(node=>node.type==="Button"&&node.props.type==="submit"),form=all.find(node=>node.type==="ModalForm");
   assert.ok(submit);
   assert.equal(submit.props.children,busy?"Cobrando…":"Cobrar","el importe ya está en el visor: el botón no lo repite");
@@ -226,7 +228,21 @@ test("el formulario de pago tiene Cobrar y envía solo al confirmar",()=>{
   assert.equal(tree.props.children[1].type,"ModalFooter","el footer es hermano del cuerpo, no parte del scroll");
   assert.equal(defaults.amount,"30.00");
   assert.equal(saved,0);
-  if(!busy){form.props.onSubmit();assert.equal(saved,1)}
+  if(!busy){
+   const shifts=[{id:"shift-1",cashRegisterName:"Caja principal",openedByName:"Ana"},{id:"shift-2",cashRegisterName:"Caja auxiliar",openedByName:"Rosa"}];
+   const unselected=PaymentForm({...props,shiftOptions:shifts});
+   const shiftSelect=nodes(unselected).find(node=>node.type==="FormField"&&node.props.label==="Caja para este cobro");
+   assert.equal(shiftSelect.props.error,undefined);
+   assert.equal(nodes(unselected).find(node=>node.type==="Button"&&node.props.type==="submit").props.disabled,false);
+   let prevented=false,focused=false;
+   shiftSelect.props.children.props.ref.current={focus:()=>{focused=true}};
+   unselected.props.onSubmit({preventDefault:()=>{prevented=true}});
+   assert.equal(prevented,true);
+   assert.equal(focused,true);
+   assert.equal(saved,0);
+   form.props.onSubmit();
+   assert.equal(saved,1);
+  }
  }
 });
 
@@ -353,7 +369,7 @@ test("el cobro usa el catálogo de medios de pago y la nota de caja sigue a Impa
    if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:String};
    if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
    if(name==="react-hook-form")return{useForm:options=>{defaults=options.defaultValues;return{register:()=>({}),handleSubmit:save=>()=>save(defaults),formState:{errors:{}}}},useWatch:()=>watched};
-   if(name==="react")return{...require(name),useState:value=>[typeof value==="function"?value():value,()=>{}]};
+   if(name==="react")return{...require(name),...paymentFormHooks};
    if(name==="@/modules/einvoicing")return{CheckoutFiscalSection:"CheckoutFiscalSection",blankFiscalDraft:()=>({documentType:"none",customerDocumentType:"",customerDocumentNumber:"",customerName:"",customerAddress:""}),fiscalRequest:()=>undefined,validateFiscalDraft:()=>({})};
    if(name.endsWith("pos-schema"))return compile("../domain/pos-schema.ts",name=>name.endsWith("tips/domain/calculation")?tipCalculation:require(name));
    if(name.startsWith("../"))return{};
@@ -440,7 +456,7 @@ test("cobro en dos paneles: el visor muestra falta o vuelto y el pago parcial qu
    if(name==="@/shared/i18n/regional-format")return{formatRegionalNumber:String};
    if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"test-operation-key",idempotencyHeader:key=>({"Idempotency-Key":key})};
    if(name==="react-hook-form")return{useForm:()=>({register:()=>({}),setValue:()=>{},handleSubmit:()=>()=>{},formState:{errors:{}}}),useWatch:({name})=>({method:"cash",amount:"30.00",receivedAmount:received})[name]??""};
-   if(name==="react")return{...require(name),useState:value=>[typeof value==="function"?value():value,()=>{}]};
+   if(name==="react")return{...require(name),...paymentFormHooks};
    if(name==="@/modules/einvoicing")return{CheckoutFiscalSection:"CheckoutFiscalSection",blankFiscalDraft:()=>({}),fiscalRequest:()=>undefined,validateFiscalDraft:()=>({})};
    if(name.endsWith("pos-schema"))return compile("../domain/pos-schema.ts",name=>name.endsWith("tips/domain/calculation")?tipCalculation:require(name));
    if(name.startsWith("../"))return{};

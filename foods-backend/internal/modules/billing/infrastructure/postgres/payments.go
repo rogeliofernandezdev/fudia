@@ -298,7 +298,7 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 	case "unpaid":
 		filter = " AND o.paid_amount < o.total"
 	case "pending":
-		filter = " AND o.paid_amount <= 0.00001"
+		filter = " AND o.paid_amount <= 0.00001 AND o.total > 0.00001"
 	case "partial":
 		filter = " AND o.paid_amount > 0.00001 AND o.paid_amount < o.total"
 	case "paid":
@@ -322,7 +322,7 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 		  WHERE lp.order_id=o.id AND lp.organization_id=o.organization_id AND lp.location_id=o.location_id
 		) last_payment ON true
 	`
-	const paidAtSQL = `COALESCE(last_payment.paid_at,o.created_at)`
+	const paidAtSQL = `COALESCE(last_payment.paid_at,o.courtesy_closed_at,o.created_at)`
 	inRange := func(column string) string {
 		return `($4='' OR ` + column + ` >= (NULLIF($4,'')::date::timestamp AT TIME ZONE ` + posLocationTimezoneSQL + `))
 		AND ($5='' OR ` + column + ` < ((NULLIF($5,'')::date + interval '1 day') AT TIME ZONE ` + posLocationTimezoneSQL + `))`
@@ -361,8 +361,8 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 		       o.paid_amount::text,
 		       GREATEST(o.total-o.paid_amount,0)::text,
 		       CASE
-		         WHEN o.paid_amount <= 0.00001 THEN 'pending'
 		         WHEN o.paid_amount >= o.total THEN 'paid'
+		         WHEN o.paid_amount <= 0.00001 THEN 'pending'
 		         ELSE 'partial'
 		       END,
 		       to_char(o.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),

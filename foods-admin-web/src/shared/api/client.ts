@@ -30,11 +30,11 @@ export function missingPermissionLabel(error:unknown){
   return /«([^»]+)»/.exec(error.message)?.[1]??"";
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  return authenticatedFetch<T>(`/api/admin/${path}`, init);
+export async function apiFetch<T>(path: string, init?: RequestInit, journalBody?: string): Promise<T> {
+  return authenticatedFetch<T>(`/api/admin/${path}`, init, journalBody);
 }
 
-export async function authenticatedFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function authenticatedFetch<T>(path: string, init?: RequestInit, journalBody?: string): Promise<T> {
   const method = init?.method ?? "GET";
   const readToken=method==="GET"?liveReadToken(path):undefined;
   if(method==="GET"&&!init?.cache){
@@ -51,7 +51,7 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit): P
   const journaled = Boolean(headers["Idempotency-Key"]) && method !== "GET" && method !== "HEAD" && (init?.body === undefined || init?.body === null || typeof init.body === "string");
   const attemptScope = `${method} ${path}`;
   if (journaled) {
-    headers["Idempotency-Key"] = beginPendingOperation(attemptScope, typeof init?.body === "string" ? init.body : "", headers["Idempotency-Key"]);
+    headers["Idempotency-Key"] = beginPendingOperation(attemptScope, journalBody ?? (typeof init?.body === "string" ? init.body : ""), headers["Idempotency-Key"]);
   }
   // Un error de red, timeout o abort lanza aquí y conserva la entrada del diario.
   const response = await fetch(path, {

@@ -82,6 +82,9 @@ func buildInvoice(d ports.Document) *etree.Document {
 	text(root, "cbc:IssueDate", d.IssueDate)
 	text(root, "cbc:InvoiceTypeCode", d.FiscalCode).CreateAttr("listID", operationType)
 	text(root, "cbc:Note", pe.AmountInWords(d.Breakdown.Total, d.Currency)).CreateAttr("languageLocaleID", "1000")
+	if d.Breakdown.Total == "0.00" && d.Breakdown.FreeTotal != "" {
+		text(root, "cbc:Note", "TRANSFERENCIA GRATUITA DE UN BIEN Y/O SERVICIO PRESTADO GRATUITAMENTE").CreateAttr("languageLocaleID", "1002")
+	}
 	text(root, "cbc:DocumentCurrencyCode", d.Currency)
 
 	signature := child(root, "cac:Signature")
@@ -122,7 +125,16 @@ func buildInvoice(d ports.Document) *etree.Document {
 	rate := totalRate(d)
 	taxTotal := child(root, "cac:TaxTotal")
 	amount(taxTotal, "cbc:TaxAmount", d.Currency, d.Breakdown.TaxTotal)
-	taxSubtotal(taxTotal, d.Currency, d.Breakdown.NetTotal, d.Breakdown.TaxTotal, "")
+	if netVal, ok := new(big.Rat).SetString(d.Breakdown.NetTotal); !ok || netVal.Sign() > 0 || d.Breakdown.FreeTotal == "" {
+		taxSubtotal(taxTotal, d.Currency, d.Breakdown.NetTotal, d.Breakdown.TaxTotal, "")
+	}
+	if d.Breakdown.FreeTotal != "" {
+		freeTax := d.Breakdown.FreeTaxTotal
+		if freeTax == "" {
+			freeTax = "0.00"
+		}
+		freeTaxSubtotal(taxTotal, d.Currency, d.Breakdown.FreeTotal, freeTax, "")
+	}
 
 	totals := child(root, "cac:LegalMonetaryTotal")
 	amount(totals, "cbc:LineExtensionAmount", d.Currency, d.Breakdown.NetTotal)
@@ -135,15 +147,55 @@ func buildInvoice(d ports.Document) *etree.Document {
 		text(line, "cbc:InvoicedQuantity", quantityText(l.Quantity)).CreateAttr("unitCode", ifEmpty(l.UnitCode, "NIU"))
 		amount(line, "cbc:LineExtensionAmount", d.Currency, l.NetAmount)
 		alt := child(child(line, "cac:PricingReference"), "cac:AlternativeConditionPrice")
+		if l.Free {
+			amount(alt, "cbc:PriceAmount", d.Currency, unitValue(l.NetAmount, l.Quantity))
+			text(alt, "cbc:PriceTypeCode", "02")
+			lineTax := child(line, "cac:TaxTotal")
+			amount(lineTax, "cbc:TaxAmount", d.Currency, l.TaxAmount)
+			freeTaxSubtotal(lineTax, d.Currency, l.NetAmount, l.TaxAmount, rate)
+			text(child(line, "cac:Item"), "cbc:Description", l.Description)
+			amount(child(line, "cac:Price"), "cbc:PriceAmount", d.Currency, "0.00")
+			continue
+		}
 		amount(alt, "cbc:PriceAmount", d.Currency, l.UnitPrice)
 		text(alt, "cbc:PriceTypeCode", "01")
+		priceBase := l.NetAmount
+		if discount, ok := new(big.Rat).SetString(l.DiscountAmount); ok && discount.Sign() > 0 {
+			base, _ := new(big.Rat).SetString(l.NetAmount)
+			base.Add(base, discount)
+			priceBase = base.FloatString(2)
+			allowance := child(line, "cac:AllowanceCharge")
+			text(allowance, "cbc:ChargeIndicator", "false")
+			text(allowance, "cbc:AllowanceChargeReasonCode", "00")
+			amount(allowance, "cbc:Amount", d.Currency, l.DiscountAmount)
+			amount(allowance, "cbc:BaseAmount", d.Currency, priceBase)
+		}
 		lineTax := child(line, "cac:TaxTotal")
 		amount(lineTax, "cbc:TaxAmount", d.Currency, l.TaxAmount)
 		taxSubtotal(lineTax, d.Currency, l.NetAmount, l.TaxAmount, rate)
 		text(child(line, "cac:Item"), "cbc:Description", l.Description)
-		amount(child(line, "cac:Price"), "cbc:PriceAmount", d.Currency, unitValue(l.NetAmount, l.Quantity))
+		amount(child(line, "cac:Price"), "cbc:PriceAmount", d.Currency, unitValue(priceBase, l.Quantity))
 	}
 	return doc
+}
+
+func freeTaxSubtotal(parent *etree.Element, currency, taxable, tax, rate string) {
+	subtotal := child(parent, "cac:TaxSubtotal")
+	amount(subtotal, "cbc:TaxableAmount", currency, taxable)
+	amount(subtotal, "cbc:TaxAmount", currency, tax)
+	category := child(subtotal, "cac:TaxCategory")
+	if rate != "" {
+		text(category, "cbc:Percent", rate)
+		affectation := "15"
+		if rate == "0" {
+			affectation = "37"
+		}
+		text(category, "cbc:TaxExemptionReasonCode", affectation)
+	}
+	scheme := child(category, "cac:TaxScheme")
+	text(scheme, "cbc:ID", "9996")
+	text(scheme, "cbc:Name", "GRA")
+	text(scheme, "cbc:TaxTypeCode", "FRE")
 }
 
 func taxSubtotal(parent *etree.Element, currency, taxable, tax, rate string) {

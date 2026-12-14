@@ -16,6 +16,7 @@ type StaffEmploymentTerms struct {
 }
 
 type StaffEmploymentRecord struct {
+	Active   bool                   `json:"active"`
 	ID       string                 `json:"id"`
 	Document string                 `json:"document"`
 	Name     string                 `json:"name"`
@@ -70,11 +71,17 @@ type StaffEmploymentInput struct {
 }
 
 type StaffInput struct {
+	Person     *StaffPersonInput     `json:"person,omitempty"`
 	FullName   string                `json:"fullName"`
 	UserID     string                `json:"userId,omitempty"`
 	EmployeeID string                `json:"employeeId,omitempty"`
 	Access     *StaffAccessInput     `json:"access,omitempty"`
 	Employment *StaffEmploymentInput `json:"employment,omitempty"`
+}
+type StaffPersonInput struct {
+	Document string `json:"document"`
+	Contact  string `json:"contact"`
+	Active   bool   `json:"active"`
 }
 
 type StaffSaveResult struct {

@@ -7,10 +7,29 @@ import (
 
 func profitFixture(t *testing.T) *reportsFixture {
 	f := newReportsFixture(t)
-	f.exec(t, `ALTER TABLE order_items ADD COLUMN id uuid DEFAULT gen_random_uuid(), ADD COLUMN created_at timestamptz DEFAULT '2026-10-01T12:00:00Z';
+	f.exec(t, `ALTER TABLE order_items ADD COLUMN created_at timestamptz DEFAULT '2026-10-01T12:00:00Z';
  CREATE TEMP TABLE order_item_cost_snapshots(order_item_id uuid,organization_id uuid,location_id uuid,category_name text,total_cost numeric);
  CREATE TEMP TABLE kitchen_batches(organization_id uuid,location_id uuid,status text,closed_at timestamptz,waste_portions int,staff_portions int,unit_cost numeric);`)
 	return f
+}
+
+func TestProfitabilityCourtesyExpenseUsesHistoricalCostOnlyOnce(t *testing.T) {
+	f := profitFixture(t)
+	order := f.order(t, "mostrador", "0", "0")
+	cost := "18"
+	f.profitLine(t, order, "Ceviche", "30", &cost)
+	f.exec(t, `UPDATE orders SET courtesy_closed_at='2026-11-01T08:00:00Z' WHERE id=$1`, order)
+	benefit := f.id(t, `INSERT INTO order_benefits(organization_id,location_id,order_id,kind) VALUES($1,$2,$3,'courtesy') RETURNING id::text`, f.s.OrganizationID, f.s.LocationID, order)
+	f.exec(t, `INSERT INTO order_benefit_items SELECT $1,$2,id,30,18 FROM order_items WHERE order_id=$3`, benefit, f.s.OrganizationID, order)
+	meta := reportTestMeta()
+	meta.CurrencyDecimals = 2
+	report, err := f.repo.ProfitabilityReport(f.ctx, f.s, meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Summary.SalesNet != "0.00" || report.Summary.RecordedCost != "18.00" || report.Summary.CourtesyCost != "18.00" || report.Summary.GrossMargin == nil || *report.Summary.GrossMargin != "-18.00" {
+		t.Fatalf("courtesy cost counted incorrectly: %+v", report.Summary)
+	}
 }
 
 func (f *reportsFixture) profitLine(t *testing.T, order, name, price string, cost *string) {

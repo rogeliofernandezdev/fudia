@@ -36,6 +36,8 @@ export function paymentTicketRows(detail:SaleDetail,paymentId?:string,mode:"paym
  // Delivery is one more line, as in the document breakdown.
  if(Number(detail.order.deliveryFee)>0)text(`${quantity(1)} x Delivery`,{right:money(detail.order.deliveryFee)});
  rule();
+ if(Number(detail.order.discountTotal)>0)text("Descuento",{right:`-${money(detail.order.discountTotal??0)}`});
+ if(Number(detail.order.courtesyTotal)>0)text("Cortesía",{right:`-${money(detail.order.courtesyTotal??0)}`});
  text("TOTAL",{right:money(detail.order.total),bold:true,size:12});
  const policy=detail.tipPolicy,channel=detail.order.channel==="mostrador"?"recojo":detail.order.channel;
  if(mode==="prebill"&&!Number(detail.tip?.amount??0)&&policy&&policy.mode!=="disabled"&&policy.showSuggestion&&policy.channels.includes(channel)){

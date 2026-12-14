@@ -21,12 +21,21 @@ type EmploymentTerms struct {
 }
 
 type EmploymentRecord struct {
+	Active   bool              `json:"active"`
 	ID       string            `json:"id"`
 	Document string            `json:"document"`
 	Name     string            `json:"name"`
 	Contact  string            `json:"contact"`
 	UserID   string            `json:"userId"`
 	Terms    []EmploymentTerms `json:"terms"`
+}
+
+type BasicPerson struct {
+	Name, Document, Contact, UserID string
+	Active                          bool
+}
+type BasicDirectory interface {
+	SavePersonInTx(context.Context, requestscope.Scope, string, BasicPerson) (string, error)
 }
 
 type DirectorySnapshot struct {

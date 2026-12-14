@@ -2,12 +2,13 @@
 import type {TipPolicy,TipReceipt} from "../../tips";
 import type {FiscalDocumentRef,FiscalRequest} from "@/modules/einvoicing";
 import type {ServiceItem} from "../../orders";
+import type {AppliedBenefit,BenefitInput} from "@/modules/benefits";
 export type PaymentMethod=string;
 /** Medio activo y habilitado para ventas, en el orden del catálogo. */
 export type PaymentMethodOption={code:string;name:string;affectsCash:boolean};
 export type PaymentItemInput={orderItemId:string;qty:string};
 export type PaymentItem=PaymentItemInput&{name:string;unitPrice:string;lineTotal:string};
-export type PayableItem=PaymentItemInput&{name:string;unitPrice:string;remainingQty:string};
+export type PayableItem=PaymentItemInput&{name:string;unitPrice:string;remainingQty:string;segments?:{qty:string;amount:string}[]};
 export type PaymentStatus="pending"|"partial"|"paid";
 
 export type POSOrderSummary={
@@ -46,6 +47,7 @@ export type POSOrderItem={
 };
 
 export type POSOrder={
+ version?:string;subtotal?:string;discountTotal?:string;courtesyTotal?:string;courtesyClosedAt?:string;
   waiterId?:string;
   waiterName?:string;
   id:string;
@@ -87,6 +89,7 @@ export type Payment={
 };
 
 export type POSOrderDetail={
+ benefits?:AppliedBenefit[];
  payableItems?:PayableItem[];
  itemPaymentIssue?:string;
  hasItemPayments?:boolean;
@@ -116,6 +119,7 @@ export type POSCollectionShift={id:string;cashRegisterName:string;openedByName:s
 export type POSCollectionAccess={shift:POSCollectionShift|null;assignedShift?:POSCollectionShift|null;shifts?:POSCollectionShift[];canChooseShift?:boolean};
 
 export type PaymentDraft={
+ benefit?:BenefitInput;
  items?:PaymentItemInput[];
  shiftId?:string;
  /** Electronic document for the payment that settles the account. */

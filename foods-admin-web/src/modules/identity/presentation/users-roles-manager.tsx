@@ -8,6 +8,8 @@ import {useMemo,useState} from "react";
 import {useFieldArray,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,EmptyState,ErrorState,FormDisclosure,FormField,FormSection,Icon,IconButton,IconTile,InlineNotice,Input,ModalBody,ModalFooter,ModalForm,ModalHeader,MoneyInput,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Tag,Textarea} from "@/design-system";
+import {BasicPersonDialog} from "./basic-person-dialog";
+import {BeneficiaryAssignment} from "@/modules/benefits";
 import {RoleActionTree,permissionSectionTone} from "./role-action-tree";
 import {filterPermissionSections,permissionSections} from "./permission-navigation";
 import {effectivePermissions,requiredPermissions} from "../domain/role-requirements";
@@ -116,13 +118,15 @@ export function UsersRolesManager(){
   const debouncedQ=useDebouncedValue(q);
   const[page,setPage]=useState(1);
   const[size,setSize]=useState(10);
+  const[basicPerson,setBasicPerson]=useState<StaffMember|null|undefined>(undefined);
+  const[benefitPerson,setBenefitPerson]=useState<StaffMember|null>(null);
   const[staffDraft,setStaffDraft]=useState<StaffDraft|null>(null);
   const[editingActive,setEditingActive]=useState<boolean|undefined>(undefined);
   const[roleDraft,setRoleDraft]=useState<RoleDraft|null>(null);
   const[staffTarget,setStaffTarget]=useState<StaffMember|null>(null);
   const[roleTarget,setRoleTarget]=useState<Role|null>(null);
 
-  const staff=useQuery({queryKey:["staff",organization?.id,debouncedQ,page,size],queryFn:()=>listStaff(debouncedQ,page,size)});
+  const staff=useQuery({queryKey:["staff",organization?.id,debouncedQ,page,size],queryFn:()=>listStaff(debouncedQ,page,size),meta:{live:["access","attendance"]}});
   const planScope=[session.organization?.id,session.user?.platformAdmin,session.modules];
   const roles=useQuery({queryKey:["roles",...planScope],queryFn:listRoles,enabled:canReadRoles});
   const locations=useQuery({queryKey:["locations","user-options",organization?.id],queryFn:listLocations});
@@ -267,6 +271,7 @@ export function UsersRolesManager(){
   }
 
   const editStaff=(m:StaffMember)=>{
+    if(!m.hasAccess&&m.employeeId&&!m.employment?.terms.length){setBasicPerson(m);return}
     const terms=currentTermsAt(m.employment,today);
     const first=scopeLocations[0];
     const fallbackAssignments=m.assignments.length?m.assignments.map(a=>({roleId:a.roleId,locationId:a.locationId})):[{roleId:first?.assignableRoleIds[0]??"",locationId:first?.id??""}];
@@ -306,16 +311,18 @@ export function UsersRolesManager(){
     if(u.hasAccess){
       return (canManage&&!u.platformAdmin&&u.manageable!==false)||(attendanceEnabled&&canManageAttendance&&!u.platformAdmin);
     }
-    return attendanceEnabled&&canManageAttendance&&!u.platformAdmin;
+    return !u.platformAdmin&&((attendanceEnabled&&canManageAttendance)||(canManage&&Boolean(u.employeeId)&&!u.employment?.terms.length));
   };
 
   const canToggleMember=(u:StaffMember)=>{
-    return u.hasAccess?(canManage&&!u.platformAdmin&&u.manageable!==false):(attendanceEnabled&&canManageAttendance&&!u.platformAdmin);
+    if(u.hasAccess)return canManage&&!u.platformAdmin&&u.manageable!==false;
+    return !u.platformAdmin&&((attendanceEnabled&&canManageAttendance)||(canManage&&Boolean(u.employeeId)&&!u.employment?.terms.length));
   };
 
   const activationBlocked=(m:StaffMember)=>Boolean(!m.active&&m.hasAccess&&accessBlocked);
 
   const staffActions=(m:StaffMember)=><>
+    {m.employeeId&&session.can("benefits.associate")&&<RowActionButton action="manage-benefit" onClick={()=>setBenefitPerson(m)}/>}
     {canEditMember(m)&&<RowActionButton action="edit" onClick={()=>editStaff(m)}/>}
     {canToggleMember(m)&&<RowActionButton action={m.active?"deactivate":"activate"} stateLabel={`Estado de ${m.fullName}`} disabled={activationBlocked(m)} title={activationBlocked(m)?capacity.reason||undefined:undefined} onClick={()=>{if(!activationBlocked(m))setStaffTarget(m)}}/>}
   </>;
@@ -344,7 +351,7 @@ export function UsersRolesManager(){
 
   return <>
     <PageHeader title="Personal y roles" description={tab==="users"&&capacity.reason?capacity.reason:"Administra tu equipo, accesos, roles y condiciones laborales."}/>
-    <TabsBar action={<>{(tab==="users"?canCreateStaff:canManage)&&<Button icon="plus" disabled={tab==="users"&&createStaffBlocked} title={tab==="users"&&createStaffBlocked?capacity.reason||undefined:undefined} onClick={create}>{tab==="users"?"Nuevo integrante":"Nuevo rol"}</Button>}{tab==="users"&&canManage&&capacity.canRead&&capacity.subscription.isError&&<Button kind="secondary" icon="refresh" onClick={()=>capacity.subscription.refetch()}>Reintentar</Button>}</>}>
+    <TabsBar action={<>{tab==="users"&&canManage&&<Button kind="secondary" onClick={()=>setBasicPerson(null)}>Registrar sin acceso ni asistencia</Button>}{(tab==="users"?canCreateStaff:canManage)&&<Button icon="plus" disabled={tab==="users"&&createStaffBlocked} title={tab==="users"&&createStaffBlocked?capacity.reason||undefined:undefined} onClick={create}>{tab==="users"?"Nuevo integrante":"Nuevo rol"}</Button>}{tab==="users"&&canManage&&capacity.canRead&&capacity.subscription.isError&&<Button kind="secondary" icon="refresh" onClick={()=>capacity.subscription.refetch()}>Reintentar</Button>}</>}>
       <Tabs label="Personal y roles" value={tab} onChange={setTab} items={[{value:"users",label:"Personal",icon:"users",count:staff.data?.total??0},...(canReadRoles?[{value:"roles" as const,label:"Roles",icon:"lock" as const,count:roles.data?.total??0}]:[])]}/>
     </TabsBar>
 
@@ -363,7 +370,7 @@ export function UsersRolesManager(){
               <td>{renderAccess(m)}</td>
               {attendanceEnabled&&<td>{renderEmployment(m)}</td>}
               <td><Status active={m.active}>{m.active?"Activo":"Inactivo"}</Status></td>
-              <td><div className="table-actions">{staffActions(m)}</div></td>
+              <td><div className="table-actions staff-table-actions">{staffActions(m)}</div></td>
             </tr>)}
           </tbody>
         </DataTable>
@@ -383,6 +390,8 @@ export function UsersRolesManager(){
       <Pagination page={page} size={size} total={staff.data?.total??0} onPage={setPage} onSize={v=>{setSize(v);setPage(1)}}/>
     </section>:<RolesTable items={roleItems} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} loading={roles.isLoading} error={roles.error?.message} retry={()=>void roles.refetch()} canManage={canManage} create={create} edit={setRoleDraft} changeStatus={setRoleTarget}/>}
 
+    {basicPerson!==undefined&&<BasicPersonDialog initial={basicPerson} close={()=>setBasicPerson(undefined)}/>}
+    {benefitPerson&&<BeneficiaryAssignment subjectId={benefitPerson.employeeId!} name={benefitPerson.fullName} close={()=>setBenefitPerson(null)}/>}
     {staffDraft&&(roles.isLoading||locations.isLoading||(canManage&&scope.isLoading)?<RemoteModalSkeleton className="access-modal" label="Cargando datos del integrante" title={staffDraft.id?"Editar integrante":"Nuevo integrante"} close={closeStaffDialog}/>:canManage&&scope.isError?<UserScopeError title={staffDraft.id?"Editar integrante":"Nuevo integrante"} message={scope.error.message} retry={()=>void scope.refetch()} close={closeStaffDialog}/>:<StaffDialog value={staffDraft} active={editingActive} roles={roleItems.filter(r=>r.active)} locations={accessLocations} allLocations={activeLocations} scope={scopeLocations} attendanceEnabled={attendanceEnabled} canManageUsers={canManage} canManageAttendance={canManageAttendance} accessBlocked={accessBlocked} accessBlockedReason={capacity.reason} today={today} modes={modeCatalog} weekdays={weekdayCatalog} documentTypes={documentTypeCatalog} busy={saveStaff.isPending} close={closeStaffDialog} save={v=>saveStaff.mutate(v)}/>)}
 
     {roleDraft&&(permissions.isLoading?<RemoteModalSkeleton className="role-editor-modal" label="Cargando permisos del rol" rows={8} title={roleDraft.name?.trim()||"Nuevo rol"} close={()=>setRoleDraft(null)}/>:<RoleDialog value={roleDraft} menuGroups={permissions.data?.menuGroups??[]} groups={permissions.data?.groups??[]} busy={saveRole.isPending} close={()=>setRoleDraft(null)} save={v=>saveRole.mutate(v)}/>)}

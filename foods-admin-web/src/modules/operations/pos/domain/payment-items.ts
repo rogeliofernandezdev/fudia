@@ -39,6 +39,7 @@ export function selectPaymentGroup(group:PayableItemGroup,quantities:Record<stri
 /** Mirrors the server's incremental cent rounding, including fractional quantities. */
 export function paymentItemAmount(item:PayableItem,qty:number){
  const price=Number(item.unitPrice),before=Number(item.qty)-Number(item.remainingQty);
+ if(item.segments?.length){const value=(quantity:number)=>{let left=quantity,cents=0;for(const segment of item.segments!){const q=Number(segment.qty),take=Math.min(Math.max(0,left),q);cents+=Math.round(Number(segment.amount)*take/q*100+1e-7);left-=take}return cents};return (value(before+qty)-value(before))/100}
  return (Math.round((before+qty)*price*100+1e-7)-Math.round(before*price*100+1e-7))/100;
 }
 export function paymentItemsDraft(items:PayableItem[],quantities:Record<string,string>){

@@ -7,6 +7,7 @@
 
 .access-panel .data-table tbody td{padding-block:var(--space-2-5)}
 .access-panel .data-table tbody td:first-child small{margin-top:var(--space-0-5)}
+.table-actions.staff-table-actions{justify-content:flex-end}
 .assignment-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1-5)}
 .assignment-chip{display:inline-flex;align-items:center;gap:var(--space-1-5);max-width:100%;padding:var(--space-1) var(--space-2-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);background:var(--cloud-50);font-size:var(--font-size-label);line-height:var(--line-height-snug)}
 .assignment-role{color:var(--ink-800);font-weight:var(--weight-semibold)}

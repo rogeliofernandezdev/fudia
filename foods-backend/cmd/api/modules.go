@@ -184,6 +184,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	fiscalDocuments, einvoicingHandler := newEInvoicing(db, work, audit, orders, taxes, access)
 	payments := billingapp.NewPayments(paymentsRepo, work, audit, methods, orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscalDocuments).WithDeposits(paymentsRepo).WithTaxes(taxes)
 	customers := customerapp.New(customerpg.New(db))
+	benefits := billingapp.NewBenefits(billingpg.NewBenefits(paymentsRepo), payments, orders, work, identityService).WithSupplierDirectory(purchaseapp.New(purchasepg.New(db), database.NewUnitOfWork(db), auditpg.New(db), nil))
 
 	// Fudia Pay: dispositivos de pago vinculados por QR y notificaciones de
 	// pagos de Yape y Plin que Caja revisa y confirma.
@@ -227,6 +228,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 		ConciergeUsage:    conciergehttp.NewUsage(conciergeapp.NewUsage(conciergepg.NewUsage(db), conciergepg.New(db), work, audit).WithTableGuard(concierge).WithOrigins(conciergepg.NewUsage(db), platform)),
 		MenuCatalog:       menuhttp.NewCatalog(menu),
 		Payments:          billinghttp.NewPayments(payments),
+		Benefits:          billinghttp.NewBenefits(benefits),
 		PayDetect:         paydetecthttp.New(payDevices, payDetector, payNotifications).WithWaker(paydetectapp.NewWaker(payRepo, payPush)),
 		Cash:              billinghttp.NewCash(billingapp.NewCash(paymentsRepo, work).WithTips(tips)),
 		PaymentMethods:    billinghttp.NewMethods(methods),

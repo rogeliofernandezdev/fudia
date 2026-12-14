@@ -70,6 +70,8 @@ export function salesNoteRows(detail:SaleDetail,paymentId?:string,withLogo=false
   text(`${summary.taxName.toUpperCase()} ${percent}%:`,{right:money(summary.taxAmount)});
  }
  if(order.channel==="delivery"||Number(order.deliveryFee)>0)text("COSTO DELIVERY:",{right:money(order.deliveryFee||0)});
+ if(Number(order.discountTotal)>0)text("DESCUENTO:",{right:`-${money(order.discountTotal??0)}`});
+ if(Number(order.courtesyTotal)>0)text("CORTESÍA:",{right:`-${money(order.courtesyTotal??0)}`});
  text("IMPORTE A PAGAR:",{right:money(order.total)});
  if(summary?.amountInWords){rows.push({text:" ",size});text(`SON: ${summary.amountInWords}`);}
 

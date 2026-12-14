@@ -76,6 +76,8 @@ type TaxComponent struct {
 // SourceLine is a charged line. Prices are what the customer paid, so the
 // tax is always broken down from them.
 type SourceLine struct {
+	Discount    *big.Rat
+	Free        bool
 	Description string
 	// UnitCode follows UN/ECE rec 20: NIU for goods, ZZ for services.
 	UnitCode  string
@@ -84,14 +86,16 @@ type SourceLine struct {
 }
 
 type Line struct {
-	No          int    `json:"no"`
-	Description string `json:"description"`
-	UnitCode    string `json:"unitCode"`
-	Quantity    string `json:"quantity"`
-	UnitPrice   string `json:"unitPrice"`
-	NetAmount   string `json:"netAmount"`
-	TaxAmount   string `json:"taxAmount"`
-	Total       string `json:"total"`
+	DiscountAmount string `json:"discountAmount,omitempty"`
+	Free           bool   `json:"free,omitempty"`
+	No             int    `json:"no"`
+	Description    string `json:"description"`
+	UnitCode       string `json:"unitCode"`
+	Quantity       string `json:"quantity"`
+	UnitPrice      string `json:"unitPrice"`
+	NetAmount      string `json:"netAmount"`
+	TaxAmount      string `json:"taxAmount"`
+	Total          string `json:"total"`
 }
 type TaxAmount struct {
 	Code   string `json:"code"`
@@ -100,11 +104,13 @@ type TaxAmount struct {
 	Amount string `json:"amount"`
 }
 type Breakdown struct {
-	Lines    []Line      `json:"lines"`
-	Taxes    []TaxAmount `json:"taxes"`
-	NetTotal string      `json:"netTotal"`
-	TaxTotal string      `json:"taxTotal"`
-	Total    string      `json:"total"`
+	Lines        []Line      `json:"lines"`
+	Taxes        []TaxAmount `json:"taxes"`
+	NetTotal     string      `json:"netTotal"`
+	TaxTotal     string      `json:"taxTotal"`
+	Total        string      `json:"total"`
+	FreeTotal    string      `json:"freeTotal,omitempty"`
+	FreeTaxTotal string      `json:"freeTaxTotal,omitempty"`
 }
 
 var (
@@ -153,8 +159,20 @@ func Compute(source []SourceLine, components []TaxComponent, charged *big.Rat) (
 
 	totals := make([]*big.Rat, len(source))
 	sum := new(big.Rat)
+	lastOnerous := -1
 	for i, line := range source {
+		if line.Free {
+			totals[i] = Round2(new(big.Rat).Mul(line.Quantity, line.UnitPrice))
+			continue
+		}
+		lastOnerous = i
 		totals[i] = Round2(new(big.Rat).Mul(line.Quantity, line.UnitPrice))
+		if line.Discount != nil {
+			if line.Discount.Sign() < 0 || line.Discount.Cmp(totals[i]) > 0 {
+				return out, ErrTotalMismatch
+			}
+			totals[i].Sub(totals[i], line.Discount)
+		}
 		sum.Add(sum, totals[i])
 	}
 	if charged != nil {
@@ -162,22 +180,49 @@ func Compute(source []SourceLine, components []TaxComponent, charged *big.Rat) (
 		if new(big.Rat).Abs(diff).Cmp(maxRoundingMismatch) > 0 {
 			return out, ErrTotalMismatch
 		}
-		last := len(totals) - 1
-		totals[last] = new(big.Rat).Add(totals[last], diff)
-		if totals[last].Sign() < 0 {
-			return out, ErrTotalMismatch
+		if diff.Sign() != 0 {
+			if lastOnerous < 0 {
+				return out, ErrTotalMismatch
+			}
+			totals[lastOnerous] = new(big.Rat).Add(totals[lastOnerous], diff)
+			if totals[lastOnerous].Sign() < 0 {
+				return out, ErrTotalMismatch
+			}
 		}
 	}
 
 	net, tax, total := new(big.Rat), new(big.Rat), new(big.Rat)
+	freeNet, freeTax := new(big.Rat), new(big.Rat)
 	for i, line := range source {
 		lineNet := Round2(new(big.Rat).Quo(totals[i], divisor))
 		lineTax := new(big.Rat).Sub(totals[i], lineNet)
+		if line.Free {
+			freeNet.Add(freeNet, lineNet)
+			freeTax.Add(freeTax, lineTax)
+			out.Lines = append(out.Lines, Line{
+				Free:        true,
+				No:          i + 1,
+				Description: line.Description,
+				UnitCode:    unitCode(line.UnitCode),
+				Quantity:    line.Quantity.FloatString(2),
+				UnitPrice:   Money(line.UnitPrice),
+				NetAmount:   Money(lineNet),
+				TaxAmount:   Money(lineTax),
+				Total:       "0.00",
+			})
+			continue
+		}
+		discount := ""
+		if line.Discount != nil && line.Discount.Sign() > 0 {
+			grossNet := Round2(new(big.Rat).Quo(new(big.Rat).Add(totals[i], line.Discount), divisor))
+			discount = Money(new(big.Rat).Sub(grossNet, lineNet))
+		}
 		net.Add(net, lineNet)
 		tax.Add(tax, lineTax)
 		total.Add(total, totals[i])
 		out.Lines = append(out.Lines, Line{
-			No: i + 1, Description: line.Description, UnitCode: unitCode(line.UnitCode), Quantity: line.Quantity.FloatString(2), UnitPrice: Money(line.UnitPrice),
+			DiscountAmount: discount,
+			No:             i + 1, Description: line.Description, UnitCode: unitCode(line.UnitCode), Quantity: line.Quantity.FloatString(2), UnitPrice: Money(line.UnitPrice),
 			NetAmount: Money(lineNet), TaxAmount: Money(lineTax), Total: Money(totals[i]),
 		})
 	}
@@ -194,6 +239,10 @@ func Compute(source []SourceLine, components []TaxComponent, charged *big.Rat) (
 		out.Taxes = append(out.Taxes, TaxAmount{Code: c.Code, Name: c.Name, Rate: rates[i].FloatString(6), Amount: Money(amount)})
 	}
 	out.NetTotal, out.TaxTotal, out.Total = Money(net), Money(tax), Money(total)
+	if freeNet.Sign() > 0 || freeTax.Sign() > 0 {
+		out.FreeTotal = Money(freeNet)
+		out.FreeTaxTotal = Money(freeTax)
+	}
 	return out, nil
 }
 

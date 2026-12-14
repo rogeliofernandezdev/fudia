@@ -49,6 +49,7 @@ export function ProfitabilityReportView({report, meta}: {report: ProfitabilityRe
     </section>
 
     <div className="report-split-grid">
+      {s.courtesyCost!==undefined&&<StatCard icon="star" tone="neutral" label="Gasto por cortesías" value={f.money(s.courtesyCost)} meta="Costo histórico ya incluido en el costo registrado; no se suma otra vez"/>}
       <StatCard icon="undo" tone="neutral" label="Devoluciones de productos" value={f.money(s.refunds)} meta="Reducen las ventas en la fecha de devolución"/>
       <StatCard icon="stock" tone="neutral" label="Merma de preparaciones" value={f.money(s.wasteCost)} meta={`Consumo del personal: ${f.money(s.staffCost)} · lotes cerrados en el periodo`}/>
     </div>

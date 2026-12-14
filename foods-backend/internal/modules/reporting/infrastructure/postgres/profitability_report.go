@@ -27,6 +27,7 @@ const profitabilityReportSQL = `WITH ` + reportWindowBoundsSQL + `,
    JOIN orders o ON o.id=i.order_id AND o.organization_id=i.organization_id AND o.location_id=$2
    CROSS JOIN bounds b
    WHERE i.organization_id=$1 AND i.created_at>=b.start_at AND i.created_at<b.end_at
+ UNION SELECT o.id FROM orders o CROSS JOIN bounds b WHERE o.organization_id=$1 AND o.location_id=$2 AND o.courtesy_closed_at>=b.start_at AND o.courtesy_closed_at<b.end_at
  ), events AS MATERIALIZED (
    SELECT o.id,o.total,o.delivery_fee,
      st.settled_at>=b.start_at AND st.settled_at<b.end_at AS sold,
@@ -50,10 +51,10 @@ const profitabilityReportSQL = `WITH ` + reportWindowBoundsSQL + `,
        SELECT created_at,kind,sum(amount) OVER (ORDER BY created_at,kind,id ROWS UNBOUNDED PRECEDING) AS paid
        FROM ledger
      )
-     SELECT CASE WHEN COALESCE((SELECT sum(amount) FROM ledger WHERE created_at<birth.born_at),0)>=o.total
+     SELECT COALESCE(o.courtesy_closed_at,CASE WHEN COALESCE((SELECT sum(amount) FROM ledger WHERE created_at<birth.born_at),0)>=o.total
        THEN birth.born_at
        ELSE (SELECT min(created_at) FROM balances WHERE kind=0 AND paid>=o.total AND created_at>=birth.born_at)
-       END AS settled_at
+       END) AS settled_at
    ) st ON st.settled_at<b.end_at
    LEFT JOIN LATERAL (
      SELECT sum(f.amount) AS amount FROM payment_refunds f
@@ -61,27 +62,28 @@ const profitabilityReportSQL = `WITH ` + reportWindowBoundsSQL + `,
      WHERE f.organization_id=$1 AND f.location_id=$2 AND p.order_id=o.id
        AND f.created_at>=b.start_at AND f.created_at<b.end_at AND f.created_at>=st.settled_at
    ) r ON true
-   WHERE o.total>0 AND o.status<>'cancelado'
+   WHERE (o.total>0 OR o.courtesy_closed_at IS NOT NULL) AND o.status<>'cancelado'
      AND (st.settled_at>=b.start_at OR COALESCE(r.amount,0)>0)
      AND ($5='' OR ` + reportServiceChannelSQL + `=$5)
  ), base_lines AS MATERIALIZED (
    SELECT i.product_id,i.name,i.qty,i.item_type,e.total,e.delivery_fee,e.sold,e.refunded,
      COALESCE(c.category_name,mc.name,'Sin categoría') AS category_name,c.total_cost,
-     i.qty*i.unit_price AS line_value,
-     sum(i.qty*i.unit_price) OVER (PARTITION BY i.order_id) AS line_total
+     i.qty*i.unit_price-COALESCE(adj.amount,0) AS line_value,
+     sum(i.qty*i.unit_price-COALESCE(adj.amount,0)) OVER (PARTITION BY i.order_id) AS line_total
    FROM events e JOIN order_items i ON i.order_id=e.id AND i.organization_id=$1
+   LEFT JOIN (SELECT bi.order_item_id,sum(bi.amount) AS amount FROM order_benefit_items bi JOIN order_benefits ob ON ob.id=bi.benefit_id AND ob.organization_id=bi.organization_id WHERE ob.organization_id=$1 AND ob.location_id=$2 AND ob.voided_at IS NULL GROUP BY bi.order_item_id) adj ON adj.order_item_id=i.id
    LEFT JOIN order_item_cost_snapshots c ON c.order_item_id=i.id AND c.organization_id=$1 AND c.location_id=$2
    LEFT JOIN products p ON p.id=i.product_id AND p.organization_id=$1
    LEFT JOIN menu_categories mc ON mc.id=p.category_id AND mc.organization_id=$1
  ), lines AS MATERIALIZED (
    SELECT product_id,name,category_name,
      CASE WHEN sold THEN qty ELSE 0 END AS qty,
-     CASE WHEN sold THEN 1 ELSE 0 END * line_value/NULLIF(line_total,0)*(total-delivery_fee)
-       - refunded * line_value/NULLIF(line_total,0)*(total-delivery_fee)/total AS net,
-     refunded * line_value/NULLIF(line_total,0)*(total-delivery_fee)/total AS refunds,
+     COALESCE(CASE WHEN sold THEN 1 ELSE 0 END * line_value/NULLIF(line_total,0)*(total-delivery_fee),0)
+       - COALESCE(refunded * line_value/NULLIF(line_total,0)*(total-delivery_fee)/NULLIF(total,0),0) AS net,
+     refunded * line_value/NULLIF(line_total,0)*(total-delivery_fee)/NULLIF(total,0) AS refunds,
      total_cost IS NOT NULL AS costed,
      CASE WHEN sold THEN total_cost ELSE 0 END AS cost
-   FROM base_lines WHERE item_type IN ('product','combo') AND line_total>0
+   FROM base_lines WHERE item_type IN ('product','combo') AND line_total>=0
  ), aggregates AS (
    SELECT grouping(product_id,name,category_name) AS level,product_id,name,category_name,
      sum(qty) AS qty,sum(net) AS net,sum(refunds) AS refunds,
@@ -105,6 +107,9 @@ const profitabilityReportSQL = `WITH ` + reportWindowBoundsSQL + `,
  SELECT
    (SELECT payload FROM payloads WHERE level=7) || jsonb_build_object(
      'productCount',(SELECT count(*) FROM payloads WHERE level=0),
+     'courtesyCost',round(COALESCE((SELECT sum(bi.cost) FROM events e
+       JOIN order_benefits ob ON ob.order_id=e.id AND ob.organization_id=$1 AND ob.location_id=$2 AND ob.kind='courtesy' AND ob.voided_at IS NULL
+       JOIN order_benefit_items bi ON bi.benefit_id=ob.id AND bi.organization_id=$1 WHERE e.sold),0),$6)::text,
      'wasteCost',round(COALESCE((SELECT sum(k.waste_portions*k.unit_cost) FROM kitchen_batches k CROSS JOIN bounds b
        WHERE k.organization_id=$1 AND k.location_id=$2 AND k.status='closed' AND k.closed_at>=b.start_at AND k.closed_at<b.end_at),0),$6)::text,
      'staffCost',round(COALESCE((SELECT sum(k.staff_portions*k.unit_cost) FROM kitchen_batches k CROSS JOIN bounds b

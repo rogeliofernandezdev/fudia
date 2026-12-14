@@ -94,12 +94,14 @@ func newReportsFixture(t testing.TB) *reportsFixture {
 	CREATE TEMP TABLE roles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,permissions text[],system_key text,active boolean DEFAULT true);
 	CREATE TEMP TABLE user_roles(user_id uuid,role_id uuid,location_id uuid);
 	CREATE TEMP TABLE organization_modules(organization_id uuid,module_key text,active boolean);
-	CREATE TEMP TABLE orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,code text DEFAULT '',channel text,total numeric(18,4),delivery_fee numeric DEFAULT 0,customer_id uuid,waiter_id uuid,created_by uuid,status text DEFAULT 'entregado',paid_amount numeric);
+	CREATE TEMP TABLE orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,code text DEFAULT '',channel text,total numeric(18,4),delivery_fee numeric DEFAULT 0,customer_id uuid,waiter_id uuid,created_by uuid,status text DEFAULT 'entregado',paid_amount numeric,courtesy_closed_at timestamptz);
 	CREATE TEMP TABLE payments(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,order_id uuid,amount numeric(18,4),method text,created_at timestamptz);
 	CREATE TEMP TABLE payment_refunds(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,payment_id uuid,amount numeric(18,4),created_at timestamptz);
 	CREATE TEMP TABLE payment_tips(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,order_id uuid,amount numeric(18,4),method text,created_at timestamptz);
 	CREATE TEMP TABLE payment_methods(organization_id uuid,code text,name text,affects_cash boolean);
-	CREATE TEMP TABLE order_items(organization_id uuid,order_id uuid,product_id uuid,name text,qty numeric(18,4),unit_price numeric(18,4),item_type text DEFAULT 'product');
+	CREATE TEMP TABLE order_items(organization_id uuid,order_id uuid,product_id uuid,name text,qty numeric(18,4),unit_price numeric(18,4),item_type text DEFAULT 'product',id uuid DEFAULT gen_random_uuid());
+	CREATE TEMP TABLE order_benefits(id uuid DEFAULT gen_random_uuid(),organization_id uuid,location_id uuid,order_id uuid,kind text,voided_at timestamptz);
+	CREATE TEMP TABLE order_benefit_items(benefit_id uuid,organization_id uuid,order_item_id uuid,amount numeric,cost numeric);
 	CREATE TEMP TABLE products(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,category_id uuid);
 	CREATE TEMP TABLE menu_categories(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),organization_id uuid,name text);
 	CREATE INDEX ON payments(organization_id,location_id,created_at);

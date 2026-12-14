@@ -34,6 +34,7 @@ export const pageRoutes={
   settings:"/settings",
   organizationSettings:"/settings/organization",
   taxSettings:"/settings/tax",
+  benefits:"/settings/benefits",
   paymentMethods:"/settings/payment-methods",
   usersSettings:"/settings/users",
   billingSettings:"/settings/billing",

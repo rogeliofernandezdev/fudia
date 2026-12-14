@@ -1,0 +1,2 @@
+ALTER TABLE order_benefits DROP CONSTRAINT order_benefits_pending_cash_shift_check;
+ALTER TABLE order_benefits DROP COLUMN cash_shift_pending;

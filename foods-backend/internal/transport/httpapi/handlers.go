@@ -7,6 +7,16 @@ import (
 
 // Handlers injects the extracted verticals. Only cmd/api composes production adapters.
 type Handlers struct {
+	Benefits interface {
+		Workspace(http.ResponseWriter, *http.Request)
+		Group(http.ResponseWriter, *http.Request)
+		Member(http.ResponseWriter, *http.Request)
+		Preview(http.ResponseWriter, *http.Request)
+		Apply(http.ResponseWriter, *http.Request)
+		Void(http.ResponseWriter, *http.Request)
+		Report(http.ResponseWriter, *http.Request)
+		External(http.ResponseWriter, *http.Request)
+	}
 	Attendance interface {
 		Workspace(http.ResponseWriter, *http.Request)
 		Schedules(http.ResponseWriter, *http.Request)
@@ -261,6 +271,7 @@ type OrdersHandler interface {
 	AppendOrderItems(http.ResponseWriter, *http.Request)
 }
 type PaymentsHandler interface {
+	CreatePaymentWithBenefit(http.ResponseWriter, *http.Request)
 	RequireCollection(http.Handler) http.Handler
 	RequireCollectionRead(http.Handler) http.Handler
 	CollectionAccess(http.ResponseWriter, *http.Request)

@@ -67,6 +67,7 @@ export type StaffDraft={
   previousTerms?:StaffEmploymentTerms[];
 };
 export type StaffPayload={
+  person?:{document:string;contact:string;active:boolean};
   fullName:string;
   userId?:string;
   employeeId?:string;

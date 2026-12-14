@@ -76,14 +76,15 @@ func directoryCatalogs() map[string][]contracts.Option {
 func (a *Service) Directory(ctx context.Context, s Scope) (contracts.DirectorySnapshot, error) {
 	out := contracts.DirectorySnapshot{Employees: []contracts.EmploymentRecord{}, Catalogs: map[string][]contracts.Option{}}
 	on, err := a.access.ModuleEntitled(ctx, s.OrganizationID, "personal")
-	if err != nil || !on {
+	if err != nil {
 		return out, err
 	}
-	out.Enabled = true
+	out.Enabled = on
 	out.Catalogs = directoryCatalogs()
 	canRead := a.permitted(ctx, s, "attendance.read")
 	canManage := a.permitted(ctx, s, "attendance.manage")
-	if !canRead && !canManage {
+	canReadPeople := a.permitted(ctx, s, "users.read") || a.permitted(ctx, s, "users.manage")
+	if !canRead && !canManage && !canReadPeople {
 		return out, nil
 	}
 	reader, ok := a.repo.(DirectoryRepository)
@@ -96,19 +97,27 @@ func (a *Service) Directory(ctx context.Context, s Scope) (contracts.DirectorySn
 	}
 	out.Today = today
 	for _, e := range employees {
-		if !canManage {
+		if !canManage && !canReadPeople {
 			t, _ := e.At(today)
 			if t.LocationID != s.LocationID {
 				continue
 			}
 		}
-		out.Employees = append(out.Employees, contracts.EmploymentRecord{
+		active := true
+		if e.BasicActive != nil {
+			active = *e.BasicActive
+		}
+		terms := toContractTerms(e.Terms)
+		if !canRead && !canManage {
+			terms = nil
+		}
+		out.Employees = append(out.Employees, contracts.EmploymentRecord{Active: active,
 			ID:       e.ID,
 			Document: e.Document,
 			Name:     e.Name,
 			Contact:  e.Contact,
 			UserID:   e.UserID,
-			Terms:    toContractTerms(e.Terms),
+			Terms:    terms,
 		})
 	}
 	return out, nil
@@ -165,8 +174,12 @@ func (a *Service) SaveEmployeeInTx(ctx context.Context, s Scope, id string, rec 
 // SetEmployeeActiveInTx actualiza el estado activo del colaborador respetando
 // el historial de vigencias y el permiso en sus locales.
 func (a *Service) SetEmployeeActiveInTx(ctx context.Context, s Scope, id string, active bool) error {
-	if err := a.guard(ctx, s, "attendance.manage"); err != nil {
-		return err
+	// A basic directory entry has no employment or attendance configuration.
+	// Managing its identity must remain possible with users.manage alone.
+	if a.auth.Authorize(ctx, s, "users.manage") != nil {
+		if err := a.guard(ctx, s, "attendance.manage"); err != nil {
+			return err
+		}
 	}
 	if err := a.repo.LockEmployee(ctx, s, id); err != nil {
 		return err
@@ -186,8 +199,31 @@ func (a *Service) SetEmployeeActiveInTx(ctx context.Context, s Scope, id string,
 			break
 		}
 	}
-	if target == nil || len(target.Terms) == 0 {
+	if target == nil {
 		return NotFound()
+	}
+	if len(target.Terms) == 0 {
+		currentActive := target.BasicActive == nil || *target.BasicActive
+		if currentActive == active {
+			return nil
+		}
+		saver, ok := a.repo.(interface {
+			SavePerson(context.Context, Scope, string, contracts.BasicPerson) (string, error)
+		})
+		if !ok {
+			return NotFound()
+		}
+		_, err = saver.SavePerson(ctx, s, id, contracts.BasicPerson{
+			Name:     target.Name,
+			Document: target.Document,
+			Contact:  target.Contact,
+			UserID:   target.UserID,
+			Active:   active,
+		})
+		return err
+	}
+	if err := a.guard(ctx, s, "attendance.manage"); err != nil {
+		return err
 	}
 	for _, old := range target.Terms {
 		if err = a.auth.AuthorizeLocation(ctx, s, old.LocationID, "attendance.manage"); err != nil {

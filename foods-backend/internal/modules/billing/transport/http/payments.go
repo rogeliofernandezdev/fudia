@@ -44,6 +44,17 @@ func (h *Payments) CreatePayment(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.Create(r.Context(), billingScope(r), in)
 	billingResponse(w, 201, out, err)
 }
+func (h *Payments) CreatePaymentWithBenefit(w http.ResponseWriter, r *http.Request) {
+	var in domain.PaymentWithBenefitInput
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&in) != nil {
+		shared.Fail(w, 400, "invalid_benefit_payment", "Revisa los datos del cobro y del beneficio.")
+		return
+	}
+	out, err := h.service.CreateWithBenefit(r.Context(), billingScope(r), in)
+	billingResponse(w, 201, out, err)
+}
 func (h *Payments) RefundPayment(w http.ResponseWriter, r *http.Request) {
 	var in domain.RefundInput
 	if json.NewDecoder(r.Body).Decode(&in) != nil {

@@ -13,7 +13,14 @@ import (
 // Un batch fuera de transacción corre en una transacción implícita, así que las
 // líneas, combos, modificadores y cobros se leen de la misma instantánea.
 
-const itemsSQL = `SELECT id,COALESCE(product_id::text,''),name,qty::text,unit_price::text,note,item_type FROM order_items WHERE order_id=$1 AND organization_id=$2 AND ($3='' OR kitchen_round_id::text=$3) ORDER BY created_at,id`
+const itemsSQL = `SELECT i.id,COALESCE(i.product_id::text,''),i.name,i.qty::text,i.unit_price::text,i.note,i.item_type,COALESCE(b.discount,0)::text,COALESCE(b.free_qty,0)::text
+ FROM order_items i LEFT JOIN (
+ SELECT bi.order_item_id,sum(bi.amount) FILTER(WHERE ob.kind='discount') AS discount,
+ sum(bi.qty) FILTER(WHERE ob.kind='courtesy' OR ob.percentage=100) AS free_qty
+ FROM order_benefit_items bi JOIN order_benefits ob ON ob.id=bi.benefit_id AND ob.organization_id=bi.organization_id
+ WHERE ob.order_id=$1 AND ob.organization_id=$2 AND ob.voided_at IS NULL GROUP BY bi.order_item_id
+ ) b ON b.order_item_id=i.id
+ WHERE i.order_id=$1 AND i.organization_id=$2 AND ($3='' OR i.kitchen_round_id::text=$3) ORDER BY i.created_at,i.id`
 
 const itemSelectionsSQL = `
 	SELECT s.order_item_id::text,s.group_id::text,s.group_name,s.option_product_id::text,s.option_name,s.surcharge::text
@@ -69,7 +76,7 @@ func readItems(results pgx.BatchResults) ([]domain.OrderItem, error) {
 	}
 	for rows.Next() {
 		var it domain.OrderItem
-		if err := rows.Scan(&it.ID, &it.ProductID, &it.Name, &it.Qty, &it.UnitPrice, &it.Note, &it.ItemType); err != nil {
+		if err := rows.Scan(&it.ID, &it.ProductID, &it.Name, &it.Qty, &it.UnitPrice, &it.Note, &it.ItemType, &it.DiscountAmount, &it.FreeQty); err != nil {
 			rows.Close()
 			return nil, err
 		}

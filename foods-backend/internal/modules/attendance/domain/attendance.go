@@ -22,12 +22,13 @@ type Terms struct {
 	WeekdayRates  map[int]int64 `json:"weekdayRates"`
 }
 type Employee struct {
-	ID       string  `json:"id"`
-	Document string  `json:"document"`
-	Name     string  `json:"name"`
-	Contact  string  `json:"contact"`
-	UserID   string  `json:"userId"`
-	Terms    []Terms `json:"terms"`
+	BasicActive *bool   `json:"active,omitempty"`
+	ID          string  `json:"id"`
+	Document    string  `json:"document"`
+	Name        string  `json:"name"`
+	Contact     string  `json:"contact"`
+	UserID      string  `json:"userId"`
+	Terms       []Terms `json:"terms"`
 }
 
 func (e Employee) At(date string) (Terms, bool) {

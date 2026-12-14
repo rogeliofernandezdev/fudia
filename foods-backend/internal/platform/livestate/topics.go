@@ -40,7 +40,11 @@ func Topics(path string) []string {
 	}
 	first := strings.Split(path, "/")[0]
 	switch first {
-	case "context", "me", "available-locations", "my-locations":
+	case "benefits":
+		return []string{"catalog", "attendance", "purchases", "access"}
+	case "staff":
+ return []string{"access","attendance"}
+ case "context", "me", "available-locations", "my-locations":
 		return []string{"access"}
 	case "locations":
 		return []string{"access", "salon", "reservations"}

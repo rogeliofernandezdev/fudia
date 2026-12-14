@@ -4,6 +4,18 @@ import "net/http"
 
 func (a *API) Routes() *http.ServeMux {
 	m := http.NewServeMux()
+	if h := a.handlers.Benefits; h != nil {
+		m.Handle("GET /v1/admin/benefits", a.auth(http.HandlerFunc(h.Workspace)))
+		m.Handle("POST /v1/admin/benefits/groups", a.auth(http.HandlerFunc(h.Group)))
+		m.Handle("PATCH /v1/admin/benefits/groups/{id}", a.auth(http.HandlerFunc(h.Group)))
+		m.Handle("PUT /v1/admin/benefits/members", a.auth(http.HandlerFunc(h.Member)))
+		m.Handle("POST /v1/admin/benefits/external", a.auth(http.HandlerFunc(h.External)))
+		m.Handle("PATCH /v1/admin/benefits/external/{id}", a.auth(http.HandlerFunc(h.External)))
+		m.Handle("POST /v1/admin/pos/orders/{id}/benefits/preview", a.auth(http.HandlerFunc(h.Preview)))
+		m.Handle("POST /v1/admin/pos/orders/{id}/benefits", a.auth(http.HandlerFunc(h.Apply)))
+		m.Handle("POST /v1/admin/pos/orders/{id}/benefits/{benefitId}/void", a.auth(http.HandlerFunc(h.Void)))
+		m.Handle("GET /v1/admin/reports/benefits", a.auth(http.HandlerFunc(h.Report)))
+	}
 	if h := a.handlers.Attendance; h != nil {
 		m.Handle("GET /v1/admin/attendance", a.auth(http.HandlerFunc(h.Workspace)))
 		m.Handle("POST /v1/admin/attendance/employees", a.auth(a.requirePermission("attendance.manage", http.HandlerFunc(h.Employee))))
@@ -321,6 +333,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("GET /v1/admin/pos/orders", a.auth(a.handlers.Payments.RequireCollectionRead(http.HandlerFunc(a.listPOSOrders))))
 	m.Handle("GET /v1/admin/pos/orders/{id}", a.auth(a.handlers.Payments.RequireCollectionRead(http.HandlerFunc(a.getPOSOrder))))
 	m.Handle("POST /v1/admin/payments", a.auth(a.handlers.Payments.RequireCollection(http.HandlerFunc(a.createPayment))))
+	m.Handle("POST /v1/admin/payments/with-benefit", a.auth(a.handlers.Payments.RequireCollection(http.HandlerFunc(a.handlers.Payments.CreatePaymentWithBenefit))))
 	m.Handle("POST /v1/admin/payments/{id}/refund", a.auth(a.requirePermission("cash.manage", http.HandlerFunc(a.refundPayment))))
 	m.Handle("GET /v1/operations/inventory", a.auth(a.requirePermission("inventory.read", http.HandlerFunc(a.listInventory))))
 	m.Handle("GET /v1/operations/products", a.auth(a.requirePermission("menu.read", http.HandlerFunc(a.listProducts))))

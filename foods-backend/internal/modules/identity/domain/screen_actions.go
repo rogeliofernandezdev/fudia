@@ -16,12 +16,13 @@ type ScreenAction struct {
 // dashboard, pero solo se muestra en Caja y turnos).
 // Al proteger una pantalla con un permiso nuevo, se agrega aquí.
 var ScreenActions = map[string][]ScreenAction{
+	"beneficios":     {{"benefits.read", "Consultar grupos de descuento"}, {"benefits.manage", "Administrar grupos de descuento"}, {"benefits.associate", "Asociar beneficiarios"}, {"benefits.report", "Consultar reportes de beneficios"}},
 	"personal":       {{"attendance.self", "Consultar y marcar mi asistencia"}, {"attendance.read", "Consultar asistencias y reportes del local"}, {"attendance.manage", "Gestionar colaboradores, políticas y horarios"}, {"attendance.correct", "Corregir y justificar incidencias"}, {"attendance.validate", "Validar jornadas y remuneraciones"}},
 	"dashboard":      {{"dashboard.read", "Ver el dashboard"}},
 	"ventas":         {{"orders.read", "Ver ventas y reimprimir comprobantes"}},
 	"informes":       {{"dashboard.read", "Ver y exportar informes"}},
 	"comprobantes":   {{"orders.read", "Ver y descargar comprobantes"}, {"orders.manage", "Reenviar comprobantes a SUNAT"}},
-	"pos":            {{"orders.read", "Ver pedidos por cobrar"}, {"cash.manage", "Cobrar, devolver y cerrar pedidos"}},
+	"pos":            {{"orders.read", "Ver pedidos por cobrar"}, {"cash.manage", "Cobrar, devolver y cerrar pedidos"}, {"benefits.discount", "Aplicar descuentos"}, {"benefits.courtesy", "Aplicar cortesías"}, {"benefits.authorize", "Autorizar cortesías y descuentos del 100 %"}, {"benefits.void", "Anular beneficios"}},
 	"pedidos":        {{"orders.read", "Ver pedidos y su detalle"}, {"menu.read", "Ver la carta al tomar pedidos"}, {"orders.manage", "Crear, editar, cancelar y avanzar pedidos"}, {"cash.manage", "Cobrar el saldo de un pedido"}},
 	"salon":          {{"orders.read", "Ver el plano del salón"}, {"menu.read", "Ver la carta al tomar pedidos"}, {"orders.manage", "Abrir mesas, agregar productos y cerrar cuentas"}},
 	"cocina":         {{"orders.read", "Ver las comandas"}, {"kitchen.manage", "Iniciar y marcar listo en Cocina"}, {"bar.manage", "Iniciar y marcar listo en Barra"}},

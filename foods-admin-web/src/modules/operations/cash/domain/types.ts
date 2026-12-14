@@ -1,8 +1,12 @@
 import type {TipReport,TipClosingDraft} from "../../tips";
+import type {BenefitLine} from "@/modules/benefits";
+export type CashReportBenefit={id:string;orderCode:string;kind:"discount"|"courtesy";groupName:string;beneficiaryName:string;percentage:string;amount:string;knownCost:string;unknownCostLines:number;reason:string;notes:string;createdBy:string;authorizedBy:string;createdAt:string;voided:boolean;voidReason:string;lines:BenefitLine[]};
+export type CashBenefitReport={discounts:string;courtesies:string;knownCourtesyCost:string;unknownCostLines:number;entries:CashReportBenefit[]};
 export type CashShiftStatus="open"|"closed";
 export type CashReportSale={id:string;orderCode:string;customer:string;name:string;details:string;quantity:string;unitPrice:string;total:string;createdAt:string;waiterName:string};
 export type CashReportPayment={id:string;orderCode:string;methodName:string;amount:string;reference:string;createdByName:string;createdAt:string};
 export type CashShiftReport={
+ benefits?:CashBenefitReport;
  personnelPayments?:{employeeName:string;concept:string;method:string;amount:string;actor:string;at:string;affectsCash:boolean}[];
  version:1;persisted:boolean;generatedAt:string;organizationName:string;locationName:string;
  timezone:string;country:string;currency:string;currencySymbol:string;currencyPosition:"before"|"after";currencyDecimals:number;

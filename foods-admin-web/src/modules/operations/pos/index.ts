@@ -9,3 +9,4 @@ export {getPOSCollectionAccess,listSalesPaymentMethods,refundPayment} from "./in
 export {collectionShift} from "./domain/collection-shift";
 export {RefundDialog} from "./presentation/pos-dialogs";
 export {PaymentMethodPicker} from "./presentation/payment-method-picker";
+export type {PayableItem,POSOrderDetail} from "./domain/types";

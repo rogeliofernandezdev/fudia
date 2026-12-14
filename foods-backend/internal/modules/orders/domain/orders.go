@@ -8,13 +8,15 @@ type OrderItemSelection struct {
 	Surcharge string `json:"surcharge"`
 }
 type OrderItem struct {
-	ID        string `json:"id"`
-	ProductID string `json:"productId"`
-	Name      string `json:"name"`
-	Qty       string `json:"qty"`
-	UnitPrice string `json:"unitPrice"`
-	Note      string `json:"note"`
-	ItemType  string `json:"itemType"`
+	DiscountAmount string `json:"discountAmount,omitempty"`
+	FreeQty        string `json:"freeQty,omitempty"`
+	ID             string `json:"id"`
+	ProductID      string `json:"productId"`
+	Name           string `json:"name"`
+	Qty            string `json:"qty"`
+	UnitPrice      string `json:"unitPrice"`
+	Note           string `json:"note"`
+	ItemType       string `json:"itemType"`
 	// Status es el estado del plato en su estación; solo lo llenan las comandas de Cocina y Barra.
 	Status string `json:"status,omitempty"`
 	// PrepMinutes es el tiempo de preparación del producto y PreparingSince la hora
@@ -39,10 +41,13 @@ type OrderAttention struct {
 }
 
 type Order struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-	Code    string `json:"code"`
-	Channel string `json:"channel"`
+	DiscountTotal    string `json:"discountTotal"`
+	CourtesyTotal    string `json:"courtesyTotal"`
+	CourtesyClosedAt string `json:"courtesyClosedAt,omitempty"`
+	ID               string `json:"id"`
+	Version          string `json:"version"`
+	Code             string `json:"code"`
+	Channel          string `json:"channel"`
 	// Origin es "counter" para la venta por mostrador y "standard" en otro caso.
 	Origin string `json:"origin"`
 	Status string `json:"status"`
@@ -293,11 +298,11 @@ func NormalizedKitchenRoundStatus(status string) string {
 	}
 }
 func PaymentStatus(total, paid float64) string {
-	if paid <= 0.00001 {
-		return "pending"
-	}
 	if paid+0.00001 >= total {
 		return "paid"
+	}
+	if paid <= 0.00001 {
+		return "pending"
 	}
 	return "partial"
 }

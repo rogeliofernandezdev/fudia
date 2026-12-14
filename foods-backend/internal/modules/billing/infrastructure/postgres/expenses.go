@@ -20,18 +20,20 @@ func (r *Expenses) db(ctx context.Context) database.Executor {
 var _ application.ExpenseRepository = (*Expenses)(nil)
 
 const expenseColumns = `
-	e.id::text,e.category_id::text,c.name,e.description,e.amount::text,e.payment_method,
+	e.id::text,e.category_id::text,c.name,e.description,e.amount::text,COALESCE(e.payment_method,''),
 	e.business_date::text,e.reference,e.notes,e.status,created.full_name,
 	to_char(e.created_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 	COALESCE(voided.full_name,''),
 	CASE WHEN e.voided_at IS NULL THEN NULL ELSE to_char(e.voided_at,'YYYY-MM-DD"T"HH24:MI:SSOF') END,
 	e.void_reason,
 	COALESCE(reg.name,''),
-	COALESCE(cs.status='open',false)
+	(e.benefit_id IS NULL AND COALESCE(cs.status='open',false)),CASE WHEN e.benefit_id IS NOT NULL THEN 'courtesy' ELSE 'manual' END,COALESCE(bo.code,'')
 `
 
 // expenseJoins agrega la caja del turno de origen de un gasto en efectivo.
-const expenseJoins = ` LEFT JOIN cash_shifts cs ON cs.id=e.cash_shift_id AND cs.organization_id=e.organization_id AND cs.location_id=e.location_id
+const expenseJoins = ` LEFT JOIN order_benefits b ON b.id=e.benefit_id AND b.organization_id=e.organization_id AND b.location_id=e.location_id
+ LEFT JOIN orders bo ON bo.id=b.order_id AND bo.organization_id=e.organization_id AND bo.location_id=e.location_id
+ LEFT JOIN cash_shifts cs ON cs.id=COALESCE(e.cash_shift_id,b.cash_shift_id) AND cs.organization_id=e.organization_id AND cs.location_id=e.location_id
 	LEFT JOIN cash_registers reg ON reg.id=cs.cash_register_id AND reg.organization_id=cs.organization_id `
 
 func scanExpense(row pgx.Row) (domain.ExpenseView, error) {
@@ -40,7 +42,7 @@ func scanExpense(row pgx.Row) (domain.ExpenseView, error) {
 		&item.ID, &item.CategoryID, &item.CategoryName, &item.Description, &item.Amount,
 		&item.PaymentMethod, &item.BusinessDate, &item.Reference, &item.Notes, &item.Status,
 		&item.CreatedByName, &item.CreatedAt, &item.VoidedByName, &item.VoidedAt, &item.VoidReason,
-		&item.CashRegisterName, &item.CashShiftOpen,
+		&item.CashRegisterName, &item.CashShiftOpen, &item.SourceType, &item.OrderCode,
 	)
 	return item, err
 }
@@ -96,12 +98,13 @@ func (r *Expenses) Create(ctx context.Context, s requestscope.Scope, in domain.E
 	`, s.OrganizationID, s.LocationID, in.CategoryID, in.BusinessDate, in.Description, in.Amount, in.PaymentMethod, in.Reference, in.Notes, s.UserID).Scan(&id)
 	return id, err
 }
+
 // Status devuelve el estado del gasto y, si salió de un turno de caja, el estado
 // de ese turno ("" cuando no pasó por la caja).
 func (r *Expenses) Status(ctx context.Context, s requestscope.Scope, id string) (string, string, error) {
 	var status, shiftStatus string
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT e.status,COALESCE(cs.status,'')
+		SELECT e.status,CASE WHEN e.benefit_id IS NOT NULL THEN 'courtesy' ELSE COALESCE(cs.status,'') END
 		FROM expenses e
 		LEFT JOIN cash_shifts cs ON cs.id=e.cash_shift_id AND cs.organization_id=e.organization_id AND cs.location_id=e.location_id
 		WHERE e.id=$1 AND e.organization_id=$2 AND e.location_id=$3`, id, s.OrganizationID, s.LocationID).Scan(&status, &shiftStatus)
@@ -121,7 +124,7 @@ func (r *Expenses) Void(ctx context.Context, s requestscope.Scope, id, reason st
 		  FOR UPDATE OF cs
 		), voided AS (
 		  UPDATE expenses SET status='void',voided_by=$4,voided_at=now(),void_reason=$5,updated_at=now()
-		  WHERE id=$1 AND organization_id=$2 AND location_id=$3 AND status='active'
+		  WHERE id=$1 AND organization_id=$2 AND location_id=$3 AND status='active' AND benefit_id IS NULL
 		    AND (cash_shift_id IS NULL OR EXISTS (SELECT 1 FROM shift))
 		  RETURNING id,cash_shift_id,amount,description
 		), refund AS (

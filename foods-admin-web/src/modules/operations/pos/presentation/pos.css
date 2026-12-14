@@ -84,23 +84,25 @@
 
 /* Cobro en dos paneles: a la izquierda el visor oscuro con importe y resultado; a la derecha la captura. */
 .pos-payment-body.pos-checkout{grid-template-columns:var(--size-300) minmax(0,1fr);grid-auto-rows:auto;align-content:stretch;gap:0;padding:0;overflow:hidden}
-.pos-checkout-summary{display:flex;flex-direction:column;min-height:0;padding:var(--space-6) var(--space-5);border-right:var(--stroke-1) solid var(--line);background:var(--surface)}
+.pos-checkout-summary{display:flex;flex-direction:column;min-height:0;padding:var(--space-6) var(--space-5);border-right:var(--stroke-1) solid var(--line);background:var(--surface);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 /* Resumen tipográfico (variante E, 2026-12-05): el saldo manda por tamaño y el resto se lee como filas de recibo de Dinely (dn-stat-mini). */
-.pos-checkout-due{display:grid;justify-items:end;gap:var(--space-2);text-align:right;padding-bottom:var(--space-4);border-bottom:var(--stroke-1) solid var(--line)}
-.pos-checkout-due>span{color:var(--ink-300);font-size:var(--font-size-label);font-weight:var(--weight-bold);letter-spacing:var(--letter-spacing-caps);line-height:var(--line-height-snug);text-transform:uppercase}
+.pos-checkout-due{display:grid;justify-items:start;gap:var(--space-1-5);text-align:left;padding-bottom:var(--space-5);border-bottom:var(--stroke-1) solid var(--line)}
+.pos-checkout-due>span{color:var(--ink-400);font-size:var(--font-size-label);font-weight:var(--weight-bold);letter-spacing:var(--letter-spacing-caps);line-height:var(--line-height-snug);text-transform:uppercase}
 .pos-checkout-due>strong{color:var(--ink-950);font-family:var(--font-display);font-size:var(--font-size-4xl);font-weight:var(--weight-heavy);line-height:var(--line-height-none);letter-spacing:var(--letter-spacing-tight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pos-checkout-due>small{color:var(--ink-400);font-size:var(--font-size-label);line-height:var(--line-height-snug);font-variant-numeric:tabular-nums}
 .pos-checkout-pending{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:var(--space-1);width:100%;margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--cloud-100);color:var(--ink-700);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);line-height:var(--line-height-snug);text-align:center}
 .pos-checkout-pending>b{color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:820px){.pos-checkout-pending-items{display:none}}
-.pos-checkout-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-width:0;min-height:var(--size-48);margin:0;padding:var(--space-2) 0;border-bottom:var(--stroke-1) solid var(--line);font-size:var(--font-size-sm)}
-.pos-checkout-row>span{flex:none;color:var(--ink-400)}
-.pos-checkout-row>b{display:flex;align-items:center;gap:var(--space-2);min-width:0;color:var(--ink-700);font-weight:var(--weight-bold)}
+.pos-checkout-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-width:0;min-height:var(--size-52);margin:0;padding:var(--space-3) 0;border-bottom:var(--stroke-1) solid var(--line);font-size:var(--font-size-sm)}
+.pos-checkout-row:last-child{border-bottom:0}
+.pos-checkout-row>span{flex:none;color:var(--ink-400);font-weight:var(--weight-medium)}
+.pos-checkout-row>b{display:flex;align-items:center;gap:var(--space-2);min-width:0;color:var(--ink-800);font-weight:var(--weight-semibold)}
 .pos-checkout-row>b>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pos-checkout-result>strong{color:var(--ink-300);font-family:var(--font-display);font-size:var(--font-size-md);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pos-checkout-result.ready>strong{color:var(--brand-700)}
 .pos-checkout-result.short>strong{color:var(--warning-600)}
 .pos-checkout-avatar{display:grid;flex:none;place-items:center;width:var(--size-26);height:var(--size-26);border-radius:50%;background:var(--primary-100);color:var(--primary-600);font-size:var(--font-size-badge);font-weight:var(--weight-bold)}
+.pos-checkout-benefits:not(:empty){border-bottom:var(--stroke-1) solid var(--line)}
 .pos-checkout-main{display:grid;align-content:start;gap:var(--space-6);min-height:0;padding:var(--space-6);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .pos-checkout-group{display:grid;gap:var(--space-2);min-width:0}
 .pos-checkout-label{margin:0;color:var(--ink-950);font-size:var(--font-size-sm);font-weight:var(--weight-semibold)}
@@ -231,11 +233,13 @@
  .pos-checkout-result{grid-column:2;grid-row:1;display:grid;justify-items:end;align-content:end;gap:var(--space-1);min-height:0;padding:0 0 var(--space-2-5) var(--space-3);border-bottom:0}
  .pos-checkout-result>span{color:var(--ink-300);font-size:var(--font-size-label);font-weight:var(--weight-bold);letter-spacing:var(--letter-spacing-caps);text-transform:uppercase}
  .pos-checkout-result>strong{font-size:var(--font-size-lg)}
- .pos-checkout-shift,.pos-checkout-person{grid-row:2;min-height:0;padding:var(--space-2-5) 0 0;border-top:var(--stroke-1) solid var(--line);border-bottom:0}
+ .pos-checkout-shift,.pos-checkout-person{grid-row:3;min-height:0;padding:var(--space-2-5) 0 0;border-top:var(--stroke-1) solid var(--line);border-bottom:0}
  .pos-checkout-person{grid-column:1}
  .pos-checkout-summary:not(:has(>.pos-checkout-shift))>.pos-checkout-person{grid-column:1/-1}
  .pos-checkout-shift{grid-column:2;justify-content:flex-end;padding-left:var(--space-3)}
  .pos-checkout-shift>span,.pos-checkout-person>span{position:absolute;width:var(--size-1);height:var(--size-1);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .pos-checkout-benefits{grid-column:1/-1;grid-row:2}
+ .pos-checkout-benefits:not(:empty){border-top:var(--stroke-1) solid var(--line);border-bottom:0}
  .pos-checkout-main{gap:var(--space-5);padding:var(--space-4)}
  .pos-methods,.pos-payment-loading-methods,.pos-payment-loading-tender{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pos-method{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-2-5);min-height:var(--size-56);padding:var(--space-2) var(--space-3);text-align:left}

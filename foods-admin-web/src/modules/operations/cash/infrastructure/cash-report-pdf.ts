@@ -29,6 +29,17 @@ export function buildCashReportPdf(report:CashShiftReport,logo:Uint8Array,palett
  section("Datos del turno",["Caja","Encargado","Apertura","Cierre / responsable"],[[s.cashRegisterName,s.openedByName,f.date(s.openedAt),`${s.closedAt?f.date(s.closedAt):"Turno abierto"}\n${s.closedByName||"Sin cierre"}`]],"",[65,65,65,70]);
  if(s.openingNote||s.closingNote)section("Observaciones del turno",["Apertura","Cierre"],[[s.openingNote||"Sin observación",s.closingNote||"Sin observación"]],"");
  const hasRefunds=Number(report.refundedAmount)>0;
+ if(report.benefits){const b=report.benefits;
+  section("Descuentos y cortesías - sin movimiento de efectivo",["Descuentos otorgados","Valor comercial de cortesías","Gasto por cortesías - costo conocido"],[[f.money(b.discounts),f.money(b.courtesies),f.money(b.knownCourtesyCost)]],"");
+  section("Costo histórico de preparación",["Criterio del gasto de cortesías"],[[`Este gasto no representa una nueva salida de efectivo ni se suma al arqueo.${b.unknownCostLines>0?` Hay ${b.unknownCostLines} líneas sin costo histórico; el gasto conocido es parcial.`:""}`]],"");
+  section("Detalle de beneficios del turno",["Fecha / pedido","Beneficio / beneficiario","Productos","Registrado / autorizado por","Costo de cortesía","Importe concedido"],b.entries.map(item=>[
+   `${f.date(item.createdAt)}\n${item.orderCode}`,
+   `${item.kind==="courtesy"?"Cortesía":`${item.groupName} (${item.percentage} %)`}\n${item.beneficiaryName||item.reason}${item.notes?`\n${item.notes}`:""}${item.voided?`\nAnulado: ${item.voidReason}`:""}`,
+   item.lines.map(line=>`${f.quantity(line.qty)} x ${line.name}`).join("\n"),
+   `${item.createdBy}${item.authorizedBy&&item.authorizedBy!==item.createdBy?`\nAutorizó: ${item.authorizedBy}`:""}`,
+   item.kind==="courtesy"?`${f.money(item.knownCost)}${item.unknownCostLines>0?" (parcial)":""}`:"-",f.money(item.amount),
+  ]),"No se registraron beneficios en este turno.",[36,55,60,47,32,35]);
+ }else section("Beneficios",["Desglose histórico"],[["Este cierre histórico no incluye el desglose de beneficios."]],"");
  section("Resumen de cobros",["Cobrado en el turno",...(hasRefunds?["Reversos registrados","Cobrado menos reversos"]:[])],[[f.money(report.collectedAmount),...(hasRefunds?[f.money(report.refundedAmount),f.money(report.netCollectedAmount)]:[])]],"");
  section("Arqueo de efectivo",["Fondo inicial","Ingresos de efectivo","Egresos de efectivo","Esperado","Contado","Diferencia"],[[f.money(s.openingAmount),f.money(s.incomeAmount),f.money(s.expenseAmount),f.money(s.closingExpectedAmount??s.expectedAmount),f.money(s.closingCountedAmount),f.money(s.varianceAmount)]],"");
  section("Cobros por medio de pago",["Medio de pago","Importe"],report.methods.map(item=>[item.name,f.money(item.amount)]),"No se registraron cobros.",[185,80]);
