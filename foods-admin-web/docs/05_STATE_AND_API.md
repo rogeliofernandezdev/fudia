@@ -341,7 +341,10 @@ página en 100: desde la receta 101 no aparecían y el total quedaba en 100. Aho
 pagina en el servidor (`['recipes', q, page, size]`, `keepPreviousData`) y la
 búsqueda espera 300 ms (`useDebouncedValue`) en vez de pedir por cada tecla. La
 paginación en el navegador queda solo para listas acotadas: entregas fallidas de
-90 días y los historiales de Plataforma.
+90 días y los historiales de Plataforma. El catálogo de grupos de Beneficios
+reutiliza la colección completa que el workspace ya entrega para resolver las
+asociaciones, sin otra petición. El directorio de empresas beneficiarias conserva
+su búsqueda y paginación en el servidor.
 
 ### Estados y accesibilidad de lo modificado (FE-12, 2026-11-29)
 

@@ -31,6 +31,7 @@ import {
 import { useFeedback, useMoney, useSession } from "@/providers";
 import { newOperationKey } from "@/shared/api/idempotency";
 import { useClientPagination } from "@/shared/hooks/use-client-pagination";
+import { formatRegionalDateTime } from "@/shared/i18n/regional-format";
 import { refreshQueriesAfterWrite } from "@/shared/live/confirmed-queries";
 import {
   getBenefitReport,
@@ -64,8 +65,9 @@ function defaultRange() {
 }
 
 export function BenefitsPage() {
-  const { can } = useSession();
+  const { can, location } = useSession();
   const money = useMoney();
+  const date = (value: string) => formatRegionalDateTime(value, { country: location?.country, timeZone: location?.timezone });
   const qc = useQueryClient();
   const initialDates = defaultRange();
   const [tab, setTab] = useState("groups");
@@ -327,7 +329,7 @@ export function BenefitsPage() {
                               {e.beneficiary || e.reason} · {e.cashier}
                               {e.authorizedBy && e.authorizedBy !== e.cashier ? ` · Autorizó: ${e.authorizedBy}` : ""}
                               {" · "}
-                              {new Date(e.createdAt).toLocaleString("es-PE")}
+                              {date(e.createdAt)}
                               {e.voided ? ` · Anulado` : ""}
                             </p>
                           </article>
@@ -380,7 +382,7 @@ export function BenefitsPage() {
                       } as Record<string, string>)[e.action] ?? "Cambio"}{" "}
                       · {e.name}
                     </strong>
-                    <small>{new Date(e.createdAt).toLocaleString("es-PE")}</small>
+                    <small>{date(e.createdAt)}</small>
                   </div>
                   <p>
                     {e.actor}

@@ -50,6 +50,8 @@ function mount({max=6,usage=6,items=[active,inactive],pending=false,error=false,
     if(name==="@/design-system")return Object.fromEntries(["Dialog","ConfirmDialog","EmptyState","ErrorState","RemoteModalSkeleton","Icon","IconButton","InlineNotice","Button","FormDisclosure","FormField","FormSection","IconTile","Input","ModalHeader","ModalForm","ModalBody","ModalFooter","MoneyInput","PageHeader","Pagination","RowActionButton","SearchField","Select","Status","TableSkeleton","Tabs","TabsBar","Tag","Textarea"].map(key=>[key,key]));
     if(name==="@/design-system/data-table")return {DataTable:"DataTable"};
     if(name==="@/design-system/dialog")return {Dialog:"Dialog"};
+    if(name==="./basic-person-dialog")return {BasicPersonDialog:"BasicPersonDialog"};
+    if(name==="@/modules/benefits")return {BeneficiaryAssignment:"BeneficiaryAssignment"};
     if(name==="react-hook-form"||name.startsWith("../")||name.endsWith(".css"))return {};
     if(name==="./role-action-tree")return{RoleActionTree:"RoleActionTree"};
     if(name==="./permission-navigation")return{permissionSections:()=>[],filterPermissionSections:()=>[]};

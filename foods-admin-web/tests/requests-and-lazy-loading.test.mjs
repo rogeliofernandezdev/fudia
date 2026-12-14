@@ -59,12 +59,15 @@ test("peticiones: Recetas pagina en el servidor y espera a que termine de escrib
 test("peticiones: la paginación en el navegador queda solo para listas acotadas",()=>{
   const users=files.filter(({source})=>/useClientPagination\(/.test(source)).map(({path})=>path).sort();
   assert.deepEqual(users,[
+    // El workspace ya entrega el catálogo completo de grupos para las asociaciones.
+    "modules/benefits/presentation/benefits-page.tsx",
     "modules/delivery/presentation/failed-deliveries.tsx",
     "modules/platform/presentation/platform-concierge-usage.tsx",
     "modules/platform/presentation/platform-subscription-page.tsx",
     "modules/reports/presentation/profitability-report.tsx",
     "modules/reports/presentation/reports-tables.tsx",
   ]);
+  assert.match(read("modules/benefits/presentation/benefits-page.tsx"),/useClientPagination\(groups\)/,"solo se pagina el catálogo de grupos, no el directorio de beneficiarios");
 });
 
 test("Recetas: buscador con nombre accesible y búsqueda vacía distinta de lista vacía (FE-12)",()=>{

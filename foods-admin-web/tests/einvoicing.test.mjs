@@ -54,7 +54,7 @@ test("todos los estados fiscales tienen etiqueta y tono central",()=>{
 
 test("el cobro solo ofrece comprobante en el pago que completa la cuenta y la web no fija catálogos fiscales",()=>{
  const form=read("modules/operations/pos/presentation/pos-dialogs.tsx");
- assert.ok(form.includes("const offerFiscal=Boolean(fiscalOptions?.enabled)&&settles"));
+ assert.ok(form.includes("const offerFiscal=!benefitCoversAccount&&Boolean(fiscalOptions?.enabled)&&settles"));
  assert.ok(form.includes("fiscal:offerFiscal?fiscalRequest(fiscalOptions,fiscal):undefined"));
  for(const path of ["modules/einvoicing/presentation/checkout-fiscal-section.tsx","modules/einvoicing/domain/fiscal.ts"]){
   const source=read(path);
@@ -88,7 +88,7 @@ test("el módulo Facturación es la única activación: sin segundo interruptor 
  const types=read("modules/einvoicing/domain/types.ts");
  assert.ok(types.includes('export type ProfileSettingsInput={provider:string;environment:"test"|"production"};'));
  const form=read("modules/operations/pos/presentation/pos-dialogs.tsx");
- assert.ok(form.includes('{!offerFiscal&&settles&&fiscalIssue&&<InlineNotice tone="warning" title="Boleta y factura no disponibles">{fiscalIssue}</InlineNotice>}'),"el cobro explica qué falta en vez de ocultarlo");
+ assert.ok(form.includes('{!benefitCoversAccount&&!offerFiscal&&settles&&fiscalIssue&&<InlineNotice tone="warning" title="Boleta y factura no disponibles">{fiscalIssue}</InlineNotice>}'),"el cobro explica qué falta salvo que la cortesía cubra la cuenta");
  assert.ok(read("modules/operations/pos/presentation/pos-page.tsx").includes("fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined}"));
 });
 

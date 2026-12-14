@@ -32,7 +32,7 @@
 }
 @media(prefers-reduced-motion:reduce){
   .benefit-trigger-label,.benefit-trigger-end,.benefit-trigger-end svg{transition:none}
-  .benefit-trigger:hover .benefit-trigger-end svg{transform:none}
+  @media(hover:hover) and (pointer:fine){.benefit-trigger:hover .benefit-trigger-end svg{transform:none}}
 }
 .benefit-lines{display:grid;min-width:0;margin:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-control);padding:0;overflow:hidden;background:var(--surface)}
 .benefit-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2);padding:var(--space-2-5) var(--space-3);border-bottom:var(--stroke-1) solid var(--line)}
