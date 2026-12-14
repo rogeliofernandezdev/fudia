@@ -63,7 +63,7 @@ export function DeliveryPartnersAdmin(){
   reorder.mutate(ids);
  };
  const start=()=>{setEditingId(undefined);setDraft({...blank})};
- const edit=(item:DeliveryPartner,next:"data"|"operators"="data")=>{setEditingId(item.id);setTab(next);setDraft({name:item.name,whatsappPhone:item.whatsappPhone})};
+ const edit=(item:DeliveryPartner,next:"data"|"operators"="data")=>{setEditingId(item.id);setTab(next);setDraft({name:item.name,whatsappPhone:item.whatsappPhone,verifiedRuc:item.verifiedRuc})};
  const items=partners.data?.items??[];
  const editing=items.find(item=>item.id===editingId);
  const status=(item:DeliveryPartner)=><Status active={item.active}>{item.active?"Activa":"Inactiva"}</Status>;
@@ -87,6 +87,10 @@ export function DeliveryPartnersAdmin(){
    {editingId&&tab==="operators"?<ModalBody>{editing?<DeliveryPartnerOperators partner={editing}/>:null}</ModalBody>:<ModalForm onSubmit={event=>{event.preventDefault();save.mutate({value:draft,id:editingId})}}>
     <ModalBody><div className="form-sections-flow"><div className="form-grid platform-partner-fields">
      <FormField className="span-2" label="Nombre"><Input value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})} placeholder="Central Norte" minLength={2} maxLength={120} autoFocus required/></FormField>
+     <FormField className="span-2" label="RUC verificado" optional help="Usa el RUC de la razón social para reutilizar su identidad en los restaurantes habilitados.">
+       <Input value={draft.verifiedRuc??""} readOnly={Boolean(items.find(item=>item.id===editingId)?.verifiedRuc)}
+         inputMode="numeric" pattern="[0-9]{11}" maxLength={11} onChange={e=>setDraft({...draft,verifiedRuc:e.target.value.replace(/\D/g,"")})}/>
+     </FormField>
      <FormField className="span-2" label="Teléfono" help="Con código de país. Es su número de contacto; los pedidos llegan a su panel de reparto."><Input value={draft.whatsappPhone} onChange={e=>setDraft({...draft,whatsappPhone:e.target.value})} inputMode="tel" placeholder="51 987 654 321" required/></FormField>
     </div></div></ModalBody>
     <ModalFooter><Button type="button" action="cancel" disabled={save.isPending} onClick={close}>Cancelar</Button><Button type="submit" appearance="strong" disabled={save.isPending} loading={save.isPending}>{save.isPending?"Guardando…":"Guardar"}</Button></ModalFooter>

@@ -62,3 +62,22 @@ ausencia de pagos y egresos ficticios, anulación vinculada, costo desconocido y
 snapshot de cierre. `TestProfitabilityCourtesyExpenseUsesHistoricalCostOnlyOnce`
 comprueba venta 0, costo 18, gasto de cortesía 18 y margen -18.
 Las pruebas requieren una base PostgreSQL desechable con la migración aplicada.
+
+## Selección conjunta de beneficiarios (2026-12-14)
+
+El modal edita un borrador con radiocheck y lo confirma con Guardar. No escribe al
+marcar ni desmarcar. PUT /v1/admin/benefits/groups/{id}/members recibe hasta 500
+cambios canónicos de personal o empresa externa, con el grupo y estado previos
+esperados. Requiere benefits.associate; valida pertenencia, elegibilidad y grupo
+activo para nuevas asignaciones. Una sola sentencia en lote bloquea propietarios
+y asociaciones, comprueba todo y hace los upserts y auditoría. Un error revierte
+la transacción completa. El estado previo también se comprueba al resolver un
+conflicto de inserción concurrente, para evitar sobreescribir una asociación que
+apareció mientras esperaba el bloqueo. La operación es idempotente. La respuesta
+parcial indica updated y la web realiza una sola relectura autoritativa del
+workspace con los helpers de sincronización; no hay polling ni una escritura por
+fila. El endpoint anterior de asociación individual conserva compatibilidad.
+
+TestBenefitMemberBatchIsAtomicScopedAndIdempotent cubre selección mixta, retiro,
+reintentos sin auditoría duplicada, empresas ajenas, beneficiarios inactivos,
+grupo inactivo, conflictos de estado previo y concurrencia sobre la misma identidad.

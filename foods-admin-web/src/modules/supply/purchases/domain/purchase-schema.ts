@@ -29,6 +29,7 @@ export const purchaseOrderSchema=z.object({
 
 export const supplierSchema=z.object({
   id:z.string(),
+  thirdPartyId:z.string().optional(),
   taxId:z.string().trim().max(11,"El RUC no puede superar 11 caracteres."),
   name:z.string().trim().min(1,"Ingresa el nombre del proveedor.").max(180),
   email:z.string().trim().max(180).refine(value=>value===""||/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value),"Ingresa un correo válido."),

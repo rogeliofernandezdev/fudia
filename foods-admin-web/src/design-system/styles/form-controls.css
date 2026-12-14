@@ -52,3 +52,16 @@
 .form-disclosure-toggle.open svg{transform:rotate(90deg)}
 .form-disclosure-toggle small{margin-left:auto;color:var(--ink-400);font-weight:var(--weight-medium)}
 @media (hover:hover) and (pointer:fine){.form-disclosure-toggle:hover{border-color:var(--primary-300);background:var(--surface)}}
+
+/* Consulta dentro del campo: tres puntos, sin ocupar otra fila del formulario. */
+.ds-input-shell.has-loading{width:100%}
+.ds-input-shell.has-loading>.ds-input{flex:1;min-width:0}
+.ds-input-loading{display:inline-flex;flex:none;align-items:center;gap:var(--space-1);color:var(--ink-400);pointer-events:none;visibility:hidden}
+.ds-input-loading[data-active=true]{visibility:visible}
+.ds-input-loading>i{width:var(--size-4);height:var(--size-4);border-radius:var(--radius-pill);background:currentColor;opacity:var(--opacity-disabled)}
+.ds-input-loading[data-active=true]>i{animation:input-lookup-pulse var(--duration-ambient) var(--easing-in-out) infinite}
+.ds-input-loading>i:nth-of-type(2){animation-delay:var(--duration-fast)}
+.ds-input-loading>i:nth-of-type(3){animation-delay:calc(var(--duration-fast) * 2)}
+@keyframes input-lookup-pulse{0%,60%,100%{opacity:var(--opacity-disabled)}30%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ds-input-loading[data-active=true]>i{animation-name:input-lookup-pulse-reduced;animation-duration:var(--duration-ambient-long)}}
+@keyframes input-lookup-pulse-reduced{0%,60%,100%{opacity:var(--opacity-busy)}30%{opacity:1}}

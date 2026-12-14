@@ -7,10 +7,21 @@ import (
 
 // Handlers injects the extracted verticals. Only cmd/api composes production adapters.
 type Handlers struct {
+	ThirdParties interface {
+		List(http.ResponseWriter, *http.Request)
+		Detail(http.ResponseWriter, *http.Request)
+		Save(http.ResponseWriter, *http.Request)
+		Status(http.ResponseWriter, *http.Request)
+		Classifications(http.ResponseWriter, *http.Request)
+		SaveClassification(http.ResponseWriter, *http.Request)
+		Beneficiaries(http.ResponseWriter, *http.Request)
+		SupplierLookup(http.ResponseWriter, *http.Request)
+	}
 	Benefits interface {
 		Workspace(http.ResponseWriter, *http.Request)
 		Group(http.ResponseWriter, *http.Request)
 		Member(http.ResponseWriter, *http.Request)
+		Members(http.ResponseWriter, *http.Request)
 		Preview(http.ResponseWriter, *http.Request)
 		Apply(http.ResponseWriter, *http.Request)
 		Void(http.ResponseWriter, *http.Request)

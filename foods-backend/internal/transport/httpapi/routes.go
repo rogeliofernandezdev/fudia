@@ -4,11 +4,24 @@ import "net/http"
 
 func (a *API) Routes() *http.ServeMux {
 	m := http.NewServeMux()
+	if h := a.handlers.ThirdParties; h != nil {
+		m.Handle("GET /v1/admin/third-parties", a.auth(http.HandlerFunc(h.List)))
+		m.Handle("GET /v1/admin/third-parties/{id}", a.auth(http.HandlerFunc(h.Detail)))
+		m.Handle("POST /v1/admin/third-parties", a.auth(http.HandlerFunc(h.Save)))
+		m.Handle("PATCH /v1/admin/third-parties/{id}", a.auth(http.HandlerFunc(h.Save)))
+		m.Handle("PATCH /v1/admin/third-parties/{id}/status", a.auth(http.HandlerFunc(h.Status)))
+		m.Handle("GET /v1/admin/third-party-types", a.auth(http.HandlerFunc(h.Classifications)))
+		m.Handle("POST /v1/admin/third-party-types", a.auth(http.HandlerFunc(h.SaveClassification)))
+		m.Handle("PATCH /v1/admin/third-party-types/{id}", a.auth(http.HandlerFunc(h.SaveClassification)))
+		m.Handle("GET /v1/admin/benefits/external-companies", a.auth(http.HandlerFunc(h.Beneficiaries)))
+		m.Handle("GET /v1/admin/suppliers/external-company", a.auth(http.HandlerFunc(h.SupplierLookup)))
+	}
 	if h := a.handlers.Benefits; h != nil {
 		m.Handle("GET /v1/admin/benefits", a.auth(http.HandlerFunc(h.Workspace)))
 		m.Handle("POST /v1/admin/benefits/groups", a.auth(http.HandlerFunc(h.Group)))
 		m.Handle("PATCH /v1/admin/benefits/groups/{id}", a.auth(http.HandlerFunc(h.Group)))
 		m.Handle("PUT /v1/admin/benefits/members", a.auth(http.HandlerFunc(h.Member)))
+		m.Handle("PUT /v1/admin/benefits/groups/{id}/members", a.auth(http.HandlerFunc(h.Members)))
 		m.Handle("POST /v1/admin/benefits/external", a.auth(http.HandlerFunc(h.External)))
 		m.Handle("PATCH /v1/admin/benefits/external/{id}", a.auth(http.HandlerFunc(h.External)))
 		m.Handle("POST /v1/admin/pos/orders/{id}/benefits/preview", a.auth(http.HandlerFunc(h.Preview)))
@@ -279,7 +292,7 @@ func (a *API) Routes() *http.ServeMux {
 	m.Handle("POST /v1/admin/inventory/transfers", a.auth(a.requirePermission("inventory.transfer", http.HandlerFunc(a.createInventoryTransfer))))
 	m.Handle("GET /v1/admin/suppliers", a.auth(a.requirePermission("purchases.read", http.HandlerFunc(a.listSuppliers))))
 	m.Handle("POST /v1/admin/suppliers", a.auth(a.requirePermission("purchases.manage", http.HandlerFunc(a.createSupplier))))
-	m.Handle("PATCH /v1/admin/suppliers/{id}", a.auth(a.requirePermission("purchases.manage", http.HandlerFunc(a.updateSupplier))))
+	m.Handle("PATCH /v1/admin/suppliers/{id}", a.auth(a.requirePermission("purchases.manage", a.requirePermission("third_parties.manage", http.HandlerFunc(a.updateSupplier)))))
 	m.Handle("PATCH /v1/admin/suppliers/{id}/status", a.auth(a.requirePermission("purchases.manage", http.HandlerFunc(a.updateSupplierStatus))))
 	m.Handle("GET /v1/admin/purchase-inventory-items", a.auth(a.requirePermission("purchases.read", http.HandlerFunc(a.listPurchaseInventoryItems))))
 	m.Handle("GET /v1/admin/purchase-linkable-products", a.auth(a.requirePermission("purchases.read", http.HandlerFunc(a.listLinkableProducts))))

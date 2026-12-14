@@ -146,3 +146,11 @@ export type BenefitReport = {
   topReasons?: { reason: string; count: number; amount: string; cost: string }[];
   entries: BenefitReportEntry[];
 };
+
+export type BenefitMemberChange = {
+  kind: "staff" | "external";
+  subjectId: string;
+  active: boolean;
+  expectedGroupId: string;
+  expectedActive: boolean;
+};

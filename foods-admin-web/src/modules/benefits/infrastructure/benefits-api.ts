@@ -5,6 +5,7 @@ import type {
   BenefitGroup,
   BenefitInput,
   BenefitMember,
+  BenefitMemberChange,
   BenefitPreview,
   BenefitReport,
   BenefitWorkspace,
@@ -13,7 +14,7 @@ import type {
 export const benefitsSource = "/api/admin/benefits";
 
 export function getBenefits(signal?: AbortSignal) {
-  return apiFetch<BenefitWorkspace>("benefits", { signal });
+  return apiFetch<BenefitWorkspace>("benefits?externalDirectory=paginated", { signal });
 }
 
 export function saveGroup(group: Omit<BenefitGroup, "id"> & { id?: string }, key: string) {
@@ -26,34 +27,11 @@ export function saveGroup(group: Omit<BenefitGroup, "id"> & { id?: string }, key
 }
 
 export function saveMember(
-  input: Pick<BenefitMember, "kind" | "subjectId" | "groupId" | "active">,
+  input: Pick<BenefitMember, "subjectId" | "groupId" | "active"> & { kind: BenefitMember["kind"] | "external" },
   key: string,
 ) {
   return apiFetch<{ id: string }>("benefits/members", {
     method: "PUT",
-    headers: idempotencyHeader(key),
-    body: JSON.stringify(input),
-  });
-}
-
-export function registerExternal(
-  input: { name: string; taxId: string; email: string; phone: string },
-  key: string,
-) {
-  return apiFetch<{ id: string }>("benefits/external", {
-    method: "POST",
-    headers: idempotencyHeader(key),
-    body: JSON.stringify(input),
-  });
-}
-
-export function updateExternal(
-  id: string,
-  input: { name: string; taxId: string; email: string; phone: string; active: boolean },
-  key: string,
-) {
-  return apiFetch<{ id: string }>(`benefits/external/${id}`, {
-    method: "PATCH",
     headers: idempotencyHeader(key),
     body: JSON.stringify(input),
   });
@@ -83,5 +61,11 @@ export function voidBenefit(
 export function getBenefitReport(from: string, to: string, signal?: AbortSignal) {
   return apiFetch<BenefitReport>(`reports/benefits?${new URLSearchParams({ from, to })}`, {
     signal,
+  });
+}
+
+export function saveGroupMembers(groupId: string, changes: BenefitMemberChange[], key: string) {
+  return apiFetch<{ updated: number }>(`benefits/groups/${encodeURIComponent(groupId)}/members`, {
+    method: "PUT", headers: idempotencyHeader(key), body: JSON.stringify({ changes }),
   });
 }

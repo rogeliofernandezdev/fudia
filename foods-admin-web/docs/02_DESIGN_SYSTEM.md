@@ -4884,6 +4884,30 @@ indicador de pasos ni se agrega otra confirmación antes de Cobrar.
 
 ## Beneficios: grupos y empresas externas (2026-12-13)
 
+El modal Beneficiarios usa las pestañas compartidas Personal y Empresas externas,
+con conteos de asociaciones activas. El buscador y la clasificación comparten fila
+en escritorio y se apilan en móvil. Los registros usan RadioCheck de selección
+múltiple: no hay botones +, X ni escrituras al marcar. Las asociaciones guardadas
+inician marcadas en la misma lista de selección; desmarcarlas prepara su retiro.
+Cada beneficiario aparece una sola vez, sin una sección «Asociados actualmente».
+La selección se conserva entre pestañas, búsquedas y
+páginas. ModalForm y el pie fijo muestran Cancelar antes de Guardar; Cancelar
+respeta la confirmación compartida de descarte y nunca escribe. Guardar envía un
+único lote con los estados previos esperados. El backend valida todos los cambios
+y los confirma en una transacción, o revierte todo ante un conflicto. La respuesta
+parcial provoca una sola lectura autoritativa de Beneficios antes de cerrar el
+modal. Los cambios externos conservan el borrador y avisan de cualquier conflicto.
+Las empresas se consultan por páginas de cinco, con skeleton, error y vacío, sin
+una petición por fila ni paginación cuando solo existe una página.
+
+En Cobro › Beneficios solo se ofrecen asociaciones con un grupo de descuento
+activo. Registrar o clasificar una empresa externa no asigna un porcentaje. Si
+no hay empresas elegibles, el selector indica «No hay empresas con descuento
+activo» y señala cómo asociarlas en Configuración › Beneficios › Grupos ›
+Beneficiarios; un rol sin permiso de asociación debe solicitarlo al administrador.
+Cambiar el tipo de beneficiario filtra la consulta ya cargada, sin otro GET.
+
+
 La administración muestra Grupos, Empresas externas, Historial y Reporte. Historial
 conserva cambios de configuración; Reporte muestra beneficios aplicados.
 Los listados reutilizan DataTable, Status suave y acciones compartidas de fila.
@@ -4894,6 +4918,36 @@ Los formularios cortos usan ModalForm, ModalBody y ModalFooter. Nombre y porcent
 comparten fila en escritorio; descripción opcional ocupa todo el ancho. El
 porcentaje lleva el sufijo % de MoneyInput. En móvil los campos se apilan y las
 acciones Cancelar y Guardar comparten el ancho del pie.
+
+«Nueva empresa externa» y «Editar empresa externa» (2026-12-14) toman como
+referencia el modal Beneficios: Modal de 640 px, cabecera blanca y campos
+agrupados por proximidad con 16 px de separación, sin cabeceras de sección
+con iconos de color. Documento fiscal obligatorio a todo el ancho; razón social
+y nombre comercial en dos columnas iguales, al igual que teléfono y correo.
+RUC no lleva «Opcional»: el formulario y la API exigen el documento fiscal.
+No existe «Registro sin documento». La búsqueda es automática al ingresar el
+RUC; Guardar espera la comprobación exacta. La consulta usa tres puntos animados
+dentro del propio campo (Input loading), a la derecha, sin skeleton ni fila
+adicional. El control expone el estado de carga accesible y atenúa el pulso con
+movimiento reducido. El contenedor, el nodo del input y el espacio del indicador
+permanecen montados; iniciar o terminar una búsqueda no cambia el foco, el cursor
+ni la geometría del campo.
+Si existe la empresa, sus datos y
+clasificaciones llenan los campos automáticamente y Guardar actualiza esa misma
+identidad. La respuesta completa alimenta la consulta por ID y el canal en memoria,
+sin una lectura adicional. Si no existe, se completan los campos sin aviso de éxito.
+No hay botón «Usar esta empresa» para coincidencias exactas. Al cambiar el RUC
+autocompletado se inicia un registro nuevo, sin editar accidentalmente la empresa
+anterior; sus campos se limpian. Los cambios externos posteriores conservan el
+borrador del formulario.
+Clasificaciones usa el radiocheck compartido CheckGroup en opciones compactas
+separadas, con bordes y selección naranja del componente común. En escritorio
+reparten el ancho; en móvil se apilan. Se exige al menos una clasificación activa
+al crear, como valida el backend; no lleva la etiqueta «Opcional». Sin opciones,
+se muestra «No hay clasificaciones disponibles.». Se conservan los estados de
+carga, error, coincidencias y reutilización. En móvil solo el cuerpo se desplaza;
+el pie conserva Cancelar antes de Guardar. Guardar lleva check y dice «Guardando…»
+durante la petición.
 
 Los gastos automáticos por cortesía se identifican en Caja → Gastos con origen
 explícito y «Sin salida de efectivo». Se corrigen desde el beneficio, sin anulación

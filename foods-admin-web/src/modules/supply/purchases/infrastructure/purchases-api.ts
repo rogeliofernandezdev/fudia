@@ -70,10 +70,12 @@ export function listSuppliers(input:{q?:string;status?:string;page?:number;pageS
   return apiFetch<SuppliersResponse>(`suppliers?${params.toString()}`);
 }
 
-export function saveSupplier(draft:SupplierDraft){
-  const payload={taxId:draft.taxId.trim(),name:draft.name.trim(),email:draft.email.trim(),phone:draft.phone.trim()};
+export function saveSupplier(draft:SupplierDraft,key:string){
+  const payload=draft.thirdPartyId && !draft.id ? {thirdPartyId:draft.thirdPartyId}
+    : {taxId:draft.taxId.trim(),name:draft.name.trim(),email:draft.email.trim(),phone:draft.phone.trim()};
   return apiFetch<Supplier>(draft.id?`suppliers/${draft.id}`:"suppliers",{
     method:draft.id?"PATCH":"POST",
+    headers:{"Idempotency-Key":key},
     body:JSON.stringify(payload),
   });
 }

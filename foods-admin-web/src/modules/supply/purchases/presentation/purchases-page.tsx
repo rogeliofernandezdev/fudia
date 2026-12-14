@@ -6,12 +6,14 @@ import "./purchases.css";
 import {useRef,useState} from "react";
 import {useFieldArray,useForm,useWatch} from "react-hook-form";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,Input,Modal,ModalBody,ModalCancel,ModalFooter,ModalForm,ModalHeader,MoneyInput,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Tag,Textarea,FormSection} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,FormField,Icon,IconButton,IconTile,Input,InlineNotice,Modal,ModalBody,ModalCancel,ModalFooter,ModalForm,ModalHeader,MoneyInput,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Status,TableSkeleton,Tabs,TabsBar,Tag,Textarea,FormSection} from "@/design-system";
 import {useCurrency,useFeedback,useMoney,useSession,useSettings} from "@/providers";
 import {formatRegionalCalendarDate,formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
+import {lookupSupplierCompany,type ExternalCompany} from "@/modules/external-companies";
+import {newOperationKey} from "@/shared/api/idempotency";
 import {purchaseOrderResolver,supplierResolver} from "../domain/purchase-schema";
 import {purchaseLineTotal,purchaseOrderTotal,requiresWholeQuantity} from "../domain/purchase-totals";
 import {canReviewPurchase,purchaseStatusMeta} from "../domain/purchase-status";
@@ -41,6 +43,7 @@ export function PurchasesPage(){
   const settings=useSettings();
   const money=useMoney();
   const canManage=can("purchases.manage");
+  const canEditSupplier=canManage&&can("third_parties.manage");
   const canApprove=can("purchases.approve");
   const canReceive=can("purchases.receive");
   const reviewAccess={manage:canManage,approve:canApprove,receive:canReceive};
@@ -182,10 +185,10 @@ export function PurchasesPage(){
   });
 
   const supplierSave=useMutation({
-    mutationFn:saveSupplier,
+    mutationFn:({draft,key}:{draft:SupplierDraft;key:string})=>saveSupplier(draft,key),
     onSuccess:()=>{
       setSupplierDraft(null);
-      void qc.invalidateQueries({queryKey:["suppliers"]});
+      void refreshQueriesAfterWrite(qc,[["suppliers"],["external-companies"],["external-company"],["benefit-companies"],["benefits"]]);
       notify({tone:"success",title:"Proveedor guardado",message:"El directorio de proveedores quedó actualizado."});
     },
     onError:error=>notify({tone:"danger",title:"No se pudo guardar el proveedor",message:error.message}),
@@ -195,7 +198,7 @@ export function PurchasesPage(){
     mutationFn:(supplier:Supplier)=>setSupplierActive(supplier.id,!supplier.active),
     onSuccess:()=>{
       setSupplierTarget(null);
-      void qc.invalidateQueries({queryKey:["suppliers"]});
+      void refreshQueriesAfterWrite(qc,[["suppliers"],["external-companies"],["external-company"],["benefit-companies"],["benefits"]]);
       notify({tone:"success",title:"Estado actualizado",message:"El proveedor conserva su historial de compras."});
     },
     onError:error=>notify({tone:"danger",title:"No se pudo actualizar el proveedor",message:error.message}),
@@ -389,7 +392,7 @@ export function PurchasesPage(){
               <td>{supplier.phone||supplier.email||"Sin contacto"}{supplier.phone&&supplier.email&&<small>{supplier.email}</small>}</td>
               <td><Status active={supplier.active}>{supplier.active?"Activo":"Inactivo"}</Status></td>
               <td><div className="table-actions">{canManage&&<>
-                <RowActionButton action="edit" onClick={()=>setSupplierDraft({id:supplier.id,taxId:supplier.taxId,name:supplier.name,email:supplier.email,phone:supplier.phone})}/>
+                {canEditSupplier&&<RowActionButton action="edit" onClick={()=>setSupplierDraft({id:supplier.id,taxId:supplier.taxId,name:supplier.name,email:supplier.email,phone:supplier.phone})}/>}
                 <RowActionButton action={supplier.active?"deactivate":"activate"} stateLabel={`Estado de ${supplier.name}`} onClick={()=>setSupplierTarget(supplier)}/>
               </>}</div></td>
             </tr>)}</tbody>
@@ -398,7 +401,7 @@ export function PurchasesPage(){
           <div className="management-cards purchases-cards">{supplierItems.map(supplier=><article key={supplier.id}>
             <header><span className="row-icon r1"><Icon name="truck"/></span><div><b>{supplier.name}</b><small>{supplier.taxId||"Sin RUC"}</small></div><Status active={supplier.active}>{supplier.active?"Activo":"Inactivo"}</Status></header>
             <dl><div><dt>Teléfono</dt><dd>{supplier.phone||"—"}</dd></div><div><dt>Correo</dt><dd>{supplier.email||"—"}</dd></div></dl>
-            {canManage&&<footer><RowActionButton action="edit" onClick={()=>setSupplierDraft({id:supplier.id,taxId:supplier.taxId,name:supplier.name,email:supplier.email,phone:supplier.phone})}/><RowActionButton action={supplier.active?"deactivate":"activate"} stateLabel={`Estado de ${supplier.name}`} onClick={()=>setSupplierTarget(supplier)}/></footer>}
+            {canManage&&<footer>{canEditSupplier&&<RowActionButton action="edit" onClick={()=>setSupplierDraft({id:supplier.id,taxId:supplier.taxId,name:supplier.name,email:supplier.email,phone:supplier.phone})}/>}<RowActionButton action={supplier.active?"deactivate":"activate"} stateLabel={`Estado de ${supplier.name}`} onClick={()=>setSupplierTarget(supplier)}/></footer>}
           </article>)}</div>
         </>}
         {!suppliers.isLoading&&!suppliers.isError&&<Pagination page={page} size={size} total={suppliers.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/>}
@@ -412,7 +415,7 @@ export function PurchasesPage(){
         :<PurchaseOrderDialog key={orderDraft.id||"new"} initial={orderDraft} reference={detail.data} referenceError={detail.error?.message} retryReference={()=>void detail.refetch()} suppliers={activeSuppliers.data?.items??[]} inventory={inventory.data?.items??[]} currencySymbol={settings.currencySymbol} busy={saveOrder.isPending} close={()=>setOrderDraft(null)} save={draft=>saveOrder.mutate(draft)}/>
     )}
 
-    {supplierDraft&&<SupplierDialog initial={supplierDraft} busy={supplierSave.isPending} close={()=>setSupplierDraft(null)} save={draft=>supplierSave.mutate(draft)}/>}
+    {supplierDraft&&<SupplierDialog initial={supplierDraft} busy={supplierSave.isPending} close={()=>setSupplierDraft(null)} save={(draft,key)=>supplierSave.mutate({draft,key})}/>}
     {detailId&&(detail.isLoading
       ?<RemoteModalSkeleton className="purchase-detail-modal" label="Cargando orden de compra" rows={6} title={detailMode==="view"?"Detalle de orden":"Revisar orden"} close={()=>setDetailId(null)}/>
       :detail.isError
@@ -635,21 +638,39 @@ function PurchaseOrderDialog({initial,suppliers,inventory,currencySymbol,busy,cl
   </>;
 }
 
-function SupplierDialog({initial,busy,close,save}:{initial:SupplierDraft;busy:boolean;close:()=>void;save:(draft:SupplierDraft)=>void}){
+function SupplierDialog({initial,busy,close,save}:{initial:SupplierDraft;busy:boolean;close:()=>void;save:(draft:SupplierDraft,key:string)=>void}){
   const editing=Boolean(initial.id);
-  const{register,handleSubmit,formState:{errors,isDirty}}=useForm<SupplierDraft>({defaultValues:initial,resolver:supplierResolver,mode:"onSubmit",reValidateMode:"onChange"});
+  const [operationKey]=useState(newOperationKey);
+  const{register,control,handleSubmit,reset,formState:{errors,isDirty}}=useForm<SupplierDraft>({defaultValues:initial,resolver:supplierResolver,mode:"onSubmit",reValidateMode:"onChange"});
+  const [company,setCompany]=useState<ExternalCompany|null>(null);
+  const [checkedTaxId,setCheckedTaxId]=useState("");
+  const taxId=useWatch({control,name:"taxId"}).trim();
+  const name=useWatch({control,name:"name"}).trim();
+  const lookup=useMutation({
+    mutationFn:(filter:{q:string}|{country:string;documentType:string;documentNumber:string})=>lookupSupplierCompany(filter),
+    onSuccess:(_,filter)=>setCheckedTaxId("documentNumber" in filter?filter.documentNumber:""),
+  });
+  const lookupMatches=lookup.data && ("q" in (lookup.variables??{}) || checkedTaxId===taxId)?lookup.data.items:[];
+  const mustCheckDocument=!editing&&!company&&Boolean(taxId)&&(checkedTaxId!==taxId||lookupMatches.length>0);
+  const unavailable=Boolean(company&&(!company.active||company.supplierId));
+  const lookupPending=lookup.isPending;
+  function selectCompany(item:ExternalCompany){
+    setCompany(item);
+    reset({...initial,thirdPartyId:item.id,name:item.name,taxId:item.documentType==="RUC"?item.documentNumber:"",email:item.email??"",phone:item.phone??""});
+  }
   return <Modal title={editing?"Editar proveedor":"Nuevo proveedor"} size="md" className="supplier-modal" dirty={isDirty} busy={busy} onClose={close}>
-    <ModalForm onSubmit={handleSubmit(save)} noValidate inert={busy}>
+    <ModalForm onSubmit={handleSubmit((draft)=>{if(!mustCheckDocument&&!unavailable)save(draft,operationKey)})} noValidate inert={busy}>
       <ModalBody className="supplier-body">
         <div className="supplier-sections">
           <FormSection icon="truck" appearance="vivid" title="Datos del proveedor" bare>
             <div className="form-grid supplier-identity-grid">
               <FormField label="Nombre o razón social" icon="edit" error={errors.name?.message}>
-                <Input autoFocus maxLength={180} autoComplete="organization" {...register("name")} placeholder="Ej. Distribuidora Andina"/>
+                <Input autoFocus maxLength={180} autoComplete="organization" readOnly={Boolean(company)} {...register("name")} placeholder="Ej. Distribuidora Andina"/>
               </FormField>
               <FormField label="RUC" optional error={errors.taxId?.message}>
                 <Input
                   className="supplier-ruc-input"
+                  readOnly={Boolean(company)}
                   icon="badge"
                   inputMode="numeric"
                   pattern="[0-9]*"
@@ -666,6 +687,28 @@ function SupplierDialog({initial,busy,close,save}:{initial:SupplierDraft;busy:bo
             </div>
           </FormSection>
 
+          {!editing&&<div className="form-grid">
+            {company?<div className="span-2">
+              <InlineNotice tone={unavailable?"warning":"success"}>
+                {!company.active?"La empresa está inactiva en el maestro."
+                  :company.supplierId?company.supplierStatus==="active"?"La empresa ya tiene un perfil de proveedor."
+                    :"El perfil de proveedor existe. Reactívalo desde el listado de Compras."
+                    :`Se usará la empresa «${company.name}».`}
+              </InlineNotice>
+              <Button kind="secondary" onClick={()=>{setCompany(null);reset(initial);lookup.reset()}}>Cambiar empresa</Button>
+            </div>:<>
+              <div className="span-2"><Button kind="secondary" icon="search" disabled={lookupPending||(!taxId&&name.length<3)}
+                loading={lookupPending} onClick={()=>lookup.mutate(taxId?{country:"PE",documentType:"RUC",documentNumber:taxId}:{q:name})}>
+                Buscar empresa externa
+              </Button></div>
+              {lookup.error&&<div className="span-2"><InlineNotice tone="danger">{lookup.error.message}</InlineNotice></div>}
+              {lookup.isSuccess&&!lookupMatches.length&&<div className="span-2"><InlineNotice tone="success">Puedes registrar un proveedor nuevo.</InlineNotice></div>}
+              {lookupMatches.map(item=><div key={item.id}><Button kind="secondary" onClick={()=>selectCompany(item)}>
+                {item.name} {item.documentNumber&&`· ${item.documentNumber}`}
+              </Button></div>)}
+            </>}
+          </div>}
+
           <section className="purchase-form-section" aria-labelledby="supplier-contact-title">
             <div className="purchase-lines-section-head">
               <h3 className="form-section-title" id="supplier-contact-title">
@@ -675,10 +718,10 @@ function SupplierDialog({initial,busy,close,save}:{initial:SupplierDraft;busy:bo
             </div>
             <div className="form-grid">
               <FormField label="Teléfono" error={errors.phone?.message}>
-                <Input icon="phone" type="tel" inputMode="tel" maxLength={40} autoComplete="tel" {...register("phone")} placeholder="Ej. 987 654 321"/>
+                <Input icon="phone" type="tel" inputMode="tel" maxLength={40} autoComplete="tel" readOnly={Boolean(company)} {...register("phone")} placeholder="Ej. 987 654 321"/>
               </FormField>
               <FormField label="Correo electrónico" error={errors.email?.message}>
-                <Input icon="mail" type="email" inputMode="email" maxLength={180} autoComplete="email" {...register("email")} placeholder="compras@proveedor.com"/>
+                <Input icon="mail" type="email" inputMode="email" maxLength={180} autoComplete="email" readOnly={Boolean(company)} {...register("email")} placeholder="compras@proveedor.com"/>
               </FormField>
             </div>
           </section>
@@ -686,7 +729,9 @@ function SupplierDialog({initial,busy,close,save}:{initial:SupplierDraft;busy:bo
       </ModalBody>
       <ModalFooter>
         <ModalCancel/>
-        <Button type="submit" disabled={busy} loading={busy}>{busy?"Guardando…":"Guardar"}</Button>
+        <Button type="submit" disabled={busy||lookupPending||mustCheckDocument||unavailable} loading={busy}>
+          {company&&!company.supplierId?"Habilitar proveedor":busy?"Guardando…":"Guardar"}
+        </Button>
       </ModalFooter>
     </ModalForm>
   </Modal>;

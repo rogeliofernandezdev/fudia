@@ -17,6 +17,7 @@ import (
 	"time"
 
 	identitydomain "github.com/foods-platform/foods-backend/internal/modules/identity/domain"
+	identityhttp "github.com/foods-platform/foods-backend/internal/modules/identity/transport/http"
 )
 
 // Suite adversarial de aislamiento: dos empresas con dos locales cada una y
@@ -50,6 +51,15 @@ var locationScoped = map[string]bool{
 
 // isolationRoutes classifies every route pattern with path values.
 var isolationRoutes = map[string]string{
+	"GET /v1/admin/third-parties/{id}":                                               "thirdparty",
+	"PATCH /v1/admin/third-parties/{id}":                                             "thirdparty",
+	"PATCH /v1/admin/third-parties/{id}/status":                                      "thirdparty",
+	"PATCH /v1/admin/third-party-types/{id}":                                         "thirdpartytype",
+	"PATCH /v1/admin/benefits/groups/{id}":                                           "benefitgroup",
+	"PATCH /v1/admin/benefits/external/{id}":                                         "thirdparty",
+	"POST /v1/admin/pos/orders/{id}/benefits/preview":                                "order",
+	"POST /v1/admin/pos/orders/{id}/benefits":                                        "order",
+	"POST /v1/admin/pos/orders/{id}/benefits/{benefitId}/void":                       "order",
 	"GET /v1/platform/whatsapp-link-sessions/{ref}":                                  classPlatform,
 	"PATCH /v1/admin/attendance/employees/{id}":                                      "attendanceemployee",
 	"POST /v1/admin/attendance/journeys/{id}/marks":                                  "attendancejourney",
@@ -377,6 +387,9 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	one("category", `INSERT INTO menu_categories(organization_id,name) VALUES($1,$2) RETURNING id`, org, fmt.Sprintf("Categoria %s %d", isolationMarker, nonce))
 	one("product", `INSERT INTO products(organization_id,name,price,sku,category_id) VALUES($1,$2,12.5,$3,$4) RETURNING id`, org, "Plato "+isolationMarker, fmt.Sprintf("SKU-%d", nonce), out["category"])
 	one("customer", `INSERT INTO customers(organization_id,display_name,email,phone) VALUES($1,$2,$3,'+51999888777') RETURNING id`, org, "Cliente "+isolationMarker, fmt.Sprintf("cliente-%d@secreto.test", nonce))
+	one("thirdparty", `INSERT INTO third_parties(organization_id,name) VALUES($1,$2) RETURNING id`, org, "Empresa externa "+isolationMarker)
+	one("benefitgroup", `INSERT INTO benefit_groups(organization_id,name,percentage,created_by,updated_by) VALUES($1,$2,10,$3,$3) RETURNING id`, org, "Grupo "+isolationMarker+fmt.Sprint(nonce), user)
+	one("thirdpartytype", `INSERT INTO third_party_types(organization_id,code,name) VALUES($1,$2,$3) RETURNING id`, org, fmt.Sprintf("TEST_%d", nonce), "Clasificación "+isolationMarker+fmt.Sprint(nonce))
 	one("supplier", `INSERT INTO suppliers(organization_id,name) VALUES($1,$2) RETURNING id`, org, fmt.Sprintf("Proveedor %s %d", isolationMarker, nonce))
 	one("table", `INSERT INTO tables(organization_id,location_id,name,qr_token) VALUES($1,$2,$3,$4) RETURNING id`, org, location, fmt.Sprintf("Mesa %s %d", isolationMarker, nonce%100000), strings.ReplaceAll(randomUUID(), "-", ""))
 	one("zone", `INSERT INTO zones(organization_id,location_id,name) VALUES($1,$2,$3) RETURNING id`, org, location, fmt.Sprintf("Zona %s %d", isolationMarker, nonce))
@@ -388,6 +401,7 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	one("cashregister", `INSERT INTO cash_registers(organization_id,location_id,name,created_by) VALUES($1,$2,$3,$4) RETURNING id`, org, location, "Caja "+isolationMarker, user)
 	one("cashshift", `INSERT INTO cash_shifts(organization_id,location_id,cash_register_id,opened_by,business_date) VALUES($1,$2,$3,$4,current_date) RETURNING id`, org, location, out["cashregister"], user)
 	one("order", `INSERT INTO orders(organization_id,location_id,channel,customer_name,notes,subtotal,total) VALUES($1,$2,'mostrador',$3,$3,25,25) RETURNING id`, org, location, "Comensal "+isolationMarker)
+	one("dispatch", `INSERT INTO delivery_dispatches(organization_id,location_id,order_id,status) VALUES($1,$2,$3,'searching') RETURNING id`, org, location, out["order"])
 	one("reservation", `INSERT INTO reservations(organization_id,location_id,customer_name,customer_phone,notes,guests,starts_at) VALUES($1,$2,$3,'+51911222333',$3,2,now()+interval '1 day') RETURNING id`, org, location, "Reserva "+isolationMarker)
 	one("expensecategory", `INSERT INTO expense_categories(organization_id,name) VALUES($1,$2) RETURNING id`, org, fmt.Sprintf("Gasto %s %d", isolationMarker, nonce))
 	one("expense", `INSERT INTO expenses(organization_id,location_id,amount,business_date,category_id,created_by,description,payment_method) VALUES($1,$2,77.7,current_date,$3,$4,$5,'cash') RETURNING id`, org, location, out["expensecategory"], user, "Pago "+isolationMarker)
@@ -417,6 +431,7 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	t.Cleanup(func() {
 		c := context.Background()
 		for _, q := range []string{
+			`DELETE FROM delivery_dispatches WHERE organization_id=$1`,
 			`DELETE FROM note_shortcuts WHERE organization_id=$1`,
 			`DELETE FROM kitchen_batch_allocations WHERE organization_id=$1`, `DELETE FROM kitchen_batches WHERE organization_id=$1`,
 			`DELETE FROM product_recipes WHERE organization_id=$1`,
@@ -563,6 +578,9 @@ func assertIsolated(t *testing.T, label, method, path string, rec *httptest.Resp
 func TestTenantIsolationAcrossOrganizationsAndLocations(t *testing.T) {
 	pool := integrationPool(t)
 	api := New(pool)
+	// Exercise permission decisions for the entire route inventory in one test.
+	// Dedicated rate-limit tests retain the production limiter.
+	api.handlers.Identity.(*identityhttp.Handler).WithRateLimiter(nil)
 	a := seedIsolationTenant(t, api)
 	b := seedIsolationTenant(t, api)
 	victimB := seedVictimResources(t, api, b, b.s.LocationID)

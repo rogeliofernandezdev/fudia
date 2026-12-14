@@ -13,7 +13,7 @@ import (
 
 func benefitFixture(t *testing.T) *itemPaymentFixture {
 	f := newItemPaymentFixture(t, false)
-	_, err := f.pool.Exec(context.Background(), `UPDATE roles SET permissions=permissions||ARRAY['benefits.read','benefits.manage','benefits.associate','benefits.discount','benefits.courtesy','benefits.authorize','benefits.void','benefits.report','users.read','users.manage','organizations.read']::text[] WHERE organization_id=$1`, f.s.OrganizationID)
+	_, err := f.pool.Exec(context.Background(), `UPDATE roles SET permissions=permissions||ARRAY['benefits.read','benefits.manage','benefits.associate','benefits.discount','benefits.courtesy','benefits.authorize','benefits.void','benefits.report','users.read','users.manage','organizations.read','third_parties.manage','third_parties.read']::text[] WHERE organization_id=$1`, f.s.OrganizationID)
 	if err != nil {
 		t.Fatal(err)
 	}

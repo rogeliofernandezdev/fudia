@@ -42,6 +42,7 @@ type UserInput struct {
 }
 
 var PermissionCatalog = []map[string]any{
+	{"group": "Empresas externas", "items": []map[string]string{{"value": "third_parties.read", "label": "Consultar empresas externas"}, {"value": "third_parties.manage", "label": "Gestionar empresas externas"}, {"value": "third_parties.classify", "label": "Gestionar clasificaciones"}}},
 	{"group": "Beneficios", "items": []map[string]string{{"value": "benefits.read", "label": "Consultar grupos de descuento"}, {"value": "benefits.manage", "label": "Administrar grupos de descuento"}, {"value": "benefits.associate", "label": "Asociar beneficiarios"}, {"value": "benefits.discount", "label": "Aplicar descuentos"}, {"value": "benefits.courtesy", "label": "Aplicar cortesías"}, {"value": "benefits.authorize", "label": "Autorizar cortesías y descuentos del 100 %"}, {"value": "benefits.void", "label": "Anular beneficios"}, {"value": "benefits.report", "label": "Consultar reportes de beneficios"}}},
 	{"group": "Asistencias", "items": []map[string]string{{"value": "attendance.self", "label": "Consultar y marcar mi asistencia"}, {"value": "attendance.read", "label": "Consultar asistencias y reportes del local"}, {"value": "attendance.manage", "label": "Gestionar colaboradores, políticas y horarios"}, {"value": "attendance.correct", "label": "Corregir y justificar incidencias"}, {"value": "attendance.validate", "label": "Validar jornadas y remuneraciones"}, {"value": "personnel.pay", "label": "Pagar personal desde Caja"}, {"value": "personnel.approve", "label": "Aprobar solicitudes de pago de personal"}}},
 	{"group": "Administración", "items": []map[string]string{{"value": "dashboard.read", "label": "Ver resumen operativo"}, {"value": "users.read", "label": "Ver personal y roles"}, {"value": "users.manage", "label": "Administrar personal y roles"}, {"value": "organizations.read", "label": "Ver empresa y locales"}, {"value": "organizations.manage", "label": "Administrar empresa y locales"}, {"value": "subscription.read", "label": "Ver plan y suscripción de la empresa"}}},
@@ -73,7 +74,7 @@ var MenuAccessCatalog = []map[string]any{
 	{"group": "Abastecimiento", "items": []map[string]string{{"value": "inventario", "label": "Inventario"}, {"value": "kardex", "label": "Kardex"}, {"value": "compras", "label": "Compras"}, {"value": "logistica", "label": "Logística"}}},
 	{"group": "Negocio", "items": []map[string]string{{"value": "clientes", "label": "Clientes"}, {"value": "crm", "label": "CRM y fidelización"}, {"value": "puntos", "label": "Plaza puntos"}, {"value": "ofertas", "label": "Ofertas y descuentos"}, {"value": "personal", "label": "Asistencias"}, {"value": "locales", "label": "Locales"}}},
 	{"group": "Inteligencia", "items": []map[string]string{{"value": "bi", "label": "Restaurant BI"}, {"value": "app_manager", "label": "App manager"}}},
-	{"group": "Configuración", "items": []map[string]string{{"value": "mi_restaurante", "label": "Mi restaurante"}, {"value": "fiscal", "label": "Impuestos"}, {"value": "medios_pago", "label": "Medios de pago"}, {"value": "beneficios", "label": "Beneficios"}, {"value": "usuarios", "label": "Personal y roles"}, {"value": "facturacion", "label": "Facturación"}, {"value": "integraciones", "label": "Integraciones"}}},
+	{"group": "Configuración", "items": []map[string]string{{"value": "mi_restaurante", "label": "Mi restaurante"}, {"value": "fiscal", "label": "Impuestos"}, {"value": "medios_pago", "label": "Medios de pago"}, {"value": "beneficios", "label": "Beneficios"}, {"value": "empresas_externas", "label": "Empresas externas"}, {"value": "usuarios", "label": "Personal y roles"}, {"value": "facturacion", "label": "Facturación"}, {"value": "integraciones", "label": "Integraciones"}}},
 }
 
 type MyProfilePlanView struct {
@@ -117,8 +118,9 @@ type EffectiveRoleCatalog struct {
 }
 
 var RolePermissionModules = map[string][]string{
-	"benefits":  {"pos"},
-	"dashboard": {"reportes"}, "users": {"usuarios"},
+	"third_parties": {"locales"},
+	"benefits":      {"pos"},
+	"dashboard":     {"reportes"}, "users": {"usuarios"},
 	"organizations": {"locales", "fiscal", "whatsapp_bot"},
 	"menu":          {"productos", "combos", "recetas"}, "recipes": {"recetas"}, "customers": {"clientes"},
 	"orders": {"pedidos", "pos", "cocina", "reportes"}, "kitchen": {"cocina"}, "bar": {"cocina"},
@@ -139,9 +141,10 @@ var CompanyAdministratorMenuAccess = []string{
 	"dashboard", "ventas", "informes", "comprobantes", "pos", "pedidos", "salon", "mi_restaurante", "medios_pago", "cocina", "mesas", "caja", "reservas", "productos", "disponibilidad", "combos", "recetas", "preparaciones",
 	"inventario", "kardex", "compras", "logistica", "clientes", "locales", "fiscal", "usuarios", "call_center", "carta_qr", "kiosco",
 	"crm", "puntos", "ofertas", "personal", "bi", "app_manager", "facturacion",
-	"integraciones", "beneficios",
+	"integraciones", "beneficios", "empresas_externas",
 }
 var CompanyAdministratorPermissions = []string{
+	"third_parties.read", "third_parties.manage", "third_parties.classify",
 	"benefits.read", "benefits.manage", "benefits.associate", "benefits.discount", "benefits.courtesy", "benefits.authorize", "benefits.void", "benefits.report",
 	"attendance.self", "attendance.read", "attendance.manage", "attendance.correct", "attendance.validate", "personnel.pay", "personnel.approve",
 	"dashboard.read", "users.read", "users.manage", "organizations.read", "organizations.manage", "subscription.read",
@@ -243,6 +246,8 @@ func RoleCatalogForModules(modules map[string]bool) EffectiveRoleCatalog {
 			key = "locales"
 		case "beneficios":
 			return modules["pos"]
+		case "empresas_externas":
+			key = "locales"
 		case "medios_pago":
 			key = "fiscal"
 		}

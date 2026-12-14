@@ -34,25 +34,26 @@ const benefitSubjectSQL = `
   COALESCE((SELECT (t->>'active')::boolean FROM jsonb_array_elements(e.data->'terms') t
    WHERE t->>'effectiveFrom'<=CURRENT_DATE::text ORDER BY t->>'effectiveFrom' DESC LIMIT 1),COALESCE((e.data->>'active')::boolean,true)) AS active
  FROM attendance_employees e WHERE e.organization_id=$1
- UNION ALL SELECT sp.id,'supplier',sp.name,COALESCE(sp.tax_id,''),sp.active FROM suppliers sp WHERE sp.organization_id=$1`
+ UNION ALL SELECT sp.id,'supplier',sp.name,COALESCE(sp.document_number,''),sp.active FROM third_parties sp
+ WHERE sp.organization_id=$1 AND ($3 OR EXISTS(SELECT 1 FROM benefit_memberships m WHERE m.organization_id=$1 AND m.third_party_id=sp.id))`
 
-func (r *Benefits) Workspace(ctx context.Context, s scope, admin bool) (application.BenefitWorkspace, error) {
+func (r *Benefits) Workspace(ctx context.Context, s scope, admin, includeExternalDirectory bool) (application.BenefitWorkspace, error) {
 	var raw []byte
 	err := r.db(ctx).QueryRow(ctx, `WITH subjects AS (`+benefitSubjectSQL+`), members AS (
   SELECT m.id,m.group_id,m.active,sub.kind,sub.subject_id,sub.name,sub.document,g.name AS group_name,g.percentage,g.revision AS group_revision,
    (m.active AND g.active AND sub.active) AS eligible
   FROM benefit_memberships m JOIN benefit_groups g ON g.id=m.group_id AND g.organization_id=m.organization_id
-  JOIN subjects sub ON sub.subject_id=COALESCE(m.employee_id,m.supplier_id) AND sub.kind=CASE WHEN m.employee_id IS NOT NULL THEN 'staff' ELSE 'supplier' END
+  JOIN subjects sub ON sub.subject_id=COALESCE(m.employee_id,m.third_party_id) AND sub.kind=CASE WHEN m.employee_id IS NOT NULL THEN 'staff' ELSE 'supplier' END
   WHERE m.organization_id=$1
  ) SELECT jsonb_build_object(
  'groups',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name,'description',description,'percentage',percentage::text,'active',active,'version',revision::text) ORDER BY name) FROM benefit_groups WHERE organization_id=$1 AND ($2 OR active)),'[]'::jsonb),
  'members',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'kind',kind,'subjectId',subject_id,'name',name,'document',document,'groupId',group_id,'groupName',group_name,'percentage',percentage::text,'active',active,'groupVersion',group_revision::text) ORDER BY name) FROM members WHERE $2 OR eligible),'[]'::jsonb),
- 'subjects',COALESCE((SELECT jsonb_agg(jsonb_build_object('subjectId',subject_id,'kind',kind,'name',name,'document',document,'active',active) ORDER BY name) FROM subjects WHERE $2 AND active),'[]'::jsonb),
- 'externals',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',sp.id,'name',sp.name,'taxId',COALESCE(sp.tax_id,''),'email',COALESCE(sp.email,''),'phone',COALESCE(sp.phone,''),'active',sp.active,'groupId',COALESCE(bm.group_id::text,''),'groupName',COALESCE(bg.name,'')) ORDER BY sp.name) FROM suppliers sp LEFT JOIN benefit_memberships bm ON bm.supplier_id=sp.id AND bm.organization_id=sp.organization_id AND bm.active LEFT JOIN benefit_groups bg ON bg.id=bm.group_id AND bg.organization_id=bm.organization_id WHERE sp.organization_id=$1 AND $2),'[]'::jsonb),
+ 'subjects',COALESCE((SELECT jsonb_agg(jsonb_build_object('subjectId',subject_id,'kind',kind,'name',name,'document',document,'active',active) ORDER BY name) FROM subjects WHERE $2 AND active AND (kind='staff' OR $3)),'[]'::jsonb),
+ 'externals',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',sp.id,'name',sp.name,'taxId',COALESCE(sp.document_number,''),'email',sp.email,'phone',sp.phone,'active',sp.active,'groupId',COALESCE(bm.group_id::text,''),'groupName',COALESCE(bg.name,'')) ORDER BY sp.name) FROM third_parties sp LEFT JOIN benefit_memberships bm ON bm.third_party_id=sp.id AND bm.organization_id=sp.organization_id AND bm.active LEFT JOIN benefit_groups bg ON bg.id=bm.group_id AND bg.organization_id=bm.organization_id WHERE sp.organization_id=$1 AND $2 AND $3),'[]'::jsonb),
  'reasons',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name) FROM benefit_reasons WHERE active),'[]'::jsonb),
  'history',COALESCE((SELECT jsonb_agg(x.data ORDER BY x.at DESC) FROM (
  SELECT ev.created_at AS at,jsonb_build_object('action',ev.action,'name',COALESCE(ev.after_data->>'name',ev.before_data->>'name','Beneficiario'),'actor',u.full_name,'createdAt',ev.created_at,'before',ev.before_data,'after',ev.after_data) AS data
- FROM benefit_events ev JOIN users u ON u.id=ev.created_by WHERE ev.organization_id=$1 AND $2 ORDER BY ev.created_at DESC LIMIT 100) x),'[]'::jsonb))`, s.OrganizationID, admin).Scan(&raw)
+ FROM benefit_events ev JOIN users u ON u.id=ev.created_by WHERE ev.organization_id=$1 AND $2 ORDER BY ev.created_at DESC LIMIT 100) x),'[]'::jsonb))`, s.OrganizationID, admin, includeExternalDirectory).Scan(&raw)
 	var out application.BenefitWorkspace
 	if err == nil {
 		err = json.Unmarshal(raw, &out)
@@ -79,14 +80,20 @@ func (r *Benefits) SaveMember(ctx context.Context, s scope, in domain.BenefitMem
 	var id string
 	// A single upsert updates the one association used by both entry points.
 	column := "employee_id"
-	table := "attendance_employees"
-	if in.Kind == "supplier" {
-		column = "supplier_id"
-		table = "suppliers"
+	owner := `SELECT id FROM attendance_employees WHERE id=$2 AND organization_id=$1 FOR SHARE`
+	if in.Kind == "external" {
+		column = "third_party_id"
+		owner = `SELECT id FROM third_parties WHERE id=$2 AND organization_id=$1 AND (active OR NOT $4) FOR SHARE`
 	}
-	query := `WITH owner AS MATERIALIZED (SELECT id FROM ` + table + ` WHERE id=$2 AND organization_id=$1 FOR SHARE),
+	if in.Kind == "supplier" {
+		column = "third_party_id"
+		// Old clients sent the operational supplier ID. IDs from another tenant never resolve.
+		owner = `SELECT id FROM third_parties WHERE organization_id=$1 AND (active OR NOT $4)
+			AND (id=$2 OR id=(SELECT third_party_id FROM suppliers WHERE organization_id=$1 AND id=$2)) FOR SHARE`
+	}
+	query := `WITH owner AS MATERIALIZED (` + owner + `),
  grp AS MATERIALIZED (SELECT id FROM benefit_groups WHERE id=$3 AND organization_id=$1 AND (active OR NOT $4) FOR SHARE),
- previous AS MATERIALIZED (SELECT to_jsonb(m) AS data FROM benefit_memberships m WHERE m.organization_id=$1 AND m.` + column + `=$2 FOR UPDATE),
+ previous AS MATERIALIZED (SELECT to_jsonb(m) AS data FROM benefit_memberships m WHERE m.organization_id=$1 AND m.` + column + `=(SELECT id FROM owner) FOR UPDATE),
  saved AS (INSERT INTO benefit_memberships(organization_id,` + column + `,group_id,active,updated_by)
  SELECT $1,owner.id,grp.id,$4,$5 FROM owner,grp
  ON CONFLICT(organization_id,` + column + `) DO UPDATE SET group_id=EXCLUDED.group_id,active=EXCLUDED.active,updated_by=$5,updated_at=now() RETURNING *),
@@ -103,9 +110,9 @@ func (r *Benefits) EligibleMember(ctx context.Context, s scope, id string) (doma
  JOIN benefit_groups g ON g.id=m.group_id AND g.organization_id=m.organization_id
  WHERE m.id=$2 AND m.organization_id=$1 AND m.active AND g.active FOR SHARE OF m,g
  ), employee AS MATERIALIZED (SELECT e.id,e.document,e.data FROM attendance_employees e JOIN locked m ON m.employee_id=e.id AND m.organization_id=e.organization_id FOR SHARE OF e),
- supplier AS MATERIALIZED (SELECT sp.id,sp.name,sp.tax_id FROM suppliers sp JOIN locked m ON m.supplier_id=sp.id AND m.organization_id=sp.organization_id WHERE sp.active FOR SHARE OF sp)
+ supplier AS MATERIALIZED (SELECT sp.id,sp.name,sp.document_number FROM third_parties sp JOIN locked m ON m.third_party_id=sp.id AND m.organization_id=sp.organization_id WHERE sp.active FOR SHARE OF sp)
  SELECT m.id::text,CASE WHEN e.id IS NOT NULL THEN 'staff' ELSE 'supplier' END,COALESCE(e.id,sp.id)::text,
- COALESCE(e.data->>'name',sp.name),COALESCE(e.document,sp.tax_id,''),m.group_id::text,m.group_name,m.percentage::text,true,m.group_revision::text
+ COALESCE(e.data->>'name',sp.name),COALESCE(e.document,sp.document_number,''),m.group_id::text,m.group_name,m.percentage::text,true,m.group_revision::text
  FROM locked m LEFT JOIN employee e ON true LEFT JOIN supplier sp ON true
  WHERE (e.id IS NOT NULL AND COALESCE((SELECT (t->>'active')::boolean FROM jsonb_array_elements(e.data->'terms') t WHERE t->>'effectiveFrom'<=CURRENT_DATE::text ORDER BY t->>'effectiveFrom' DESC LIMIT 1),COALESCE((e.data->>'active')::boolean,true))) OR sp.id IS NOT NULL`, s.OrganizationID, id).Scan(&out.ID, &out.Kind, &out.SubjectID, &out.Name, &out.Document, &out.GroupID, &out.GroupName, &out.Percentage, &out.Active, &out.GroupVersion)
 	return out, benefitStorage(err)
@@ -162,8 +169,8 @@ func (r *Benefits) InsertBenefit(ctx context.Context, s scope, id string, in dom
 		return "", err
 	}
 	err = r.db(ctx).QueryRow(ctx, `WITH saved AS (
- INSERT INTO order_benefits(organization_id,location_id,order_id,kind,membership_id,group_id,group_name,beneficiary_name,percentage,amount,reason_id,reason,notes,credential_verified,created_by,authorized_by,cash_shift_id,cash_shift_pending)
- VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,NULLIF($6,'')::uuid,$7,$8,$9,$10,NULLIF($11,''),$12,$13,$14,$15,NULLIF($17,'')::uuid,NULLIF($18,'')::uuid,$18='') RETURNING *),
+ INSERT INTO order_benefits(organization_id,location_id,order_id,kind,membership_id,group_id,group_name,beneficiary_name,percentage,amount,reason_id,reason,notes,credential_verified,created_by,authorized_by,cash_shift_id,cash_shift_pending,third_party_id)
+ VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,NULLIF($6,'')::uuid,$7,$8,$9,$10,NULLIF($11,''),$12,$13,$14,$15,NULLIF($17,'')::uuid,NULLIF($18,'')::uuid,$18='',(SELECT third_party_id FROM benefit_memberships WHERE organization_id=$1 AND id=NULLIF($5,'')::uuid)) RETURNING *),
  lines AS (INSERT INTO order_benefit_items(benefit_id,order_id,organization_id,order_item_id,name,qty,unit_price,amount,cost)
  SELECT saved.id,$3,$1,x."orderItemId",x.name,x.qty,x."unitPrice",x.amount,x.cost FROM saved,jsonb_to_recordset($16::jsonb) AS x("orderItemId" uuid,name text,qty numeric,"unitPrice" numeric,amount numeric,cost numeric) RETURNING cost,name),
  cost AS (SELECT sum(cost) AS amount,string_agg(name,', ' ORDER BY name) AS names,count(*) FILTER(WHERE cost IS NULL) AS missing FROM lines),
@@ -206,7 +213,7 @@ func (r *Benefits) Report(ctx context.Context, s scope, from, to string) (any, e
 	err := r.db(ctx).QueryRow(ctx, `WITH entries AS (
  SELECT b.*,u.full_name AS cashier,COALESCE(au.full_name,'') AS authorized_by_name,COALESCE(vu.full_name,'') AS voided_by_name,
   o.code AS order_code,l.name AS location_name,(b.created_at AT TIME ZONE l.timezone)::date::text AS business_day,
-  CASE WHEN bm.employee_id IS NOT NULL THEN 'staff' WHEN bm.supplier_id IS NOT NULL THEN 'supplier' WHEN bm.customer_id IS NOT NULL THEN 'customer' ELSE '' END AS beneficiary_kind,
+  CASE WHEN bm.employee_id IS NOT NULL THEN 'staff' WHEN b.third_party_id IS NOT NULL OR bm.supplier_id IS NOT NULL THEN 'supplier' WHEN bm.customer_id IS NOT NULL THEN 'customer' ELSE '' END AS beneficiary_kind,
   COALESCE((SELECT sum(i.cost) FROM order_benefit_items i WHERE i.benefit_id=b.id),0) AS known_cost,
   (SELECT count(*) FROM order_benefit_items i WHERE i.benefit_id=b.id AND i.cost IS NULL) AS unknown_cost_lines,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('name',i.name,'qty',i.qty::text,'amount',i.amount::text,'cost',i.cost::text)) FROM order_benefit_items i WHERE i.benefit_id=b.id),'[]'::jsonb) AS items

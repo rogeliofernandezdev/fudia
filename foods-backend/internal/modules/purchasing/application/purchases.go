@@ -6,6 +6,7 @@ import (
 	audit "github.com/foods-platform/foods-backend/internal/modules/audit/application"
 	"github.com/foods-platform/foods-backend/internal/modules/purchasing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
+	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
 	"math"
@@ -77,25 +78,37 @@ type PurchaseRepository interface {
 func (a *Purchasing) SaveSupplier(ctx context.Context, s scope, id string, in domain.SupplierInput, updating bool) (domain.SupplierView, error) {
 	var result domain.SupplierView
 	var invalid string
+	if updating {
+		in.ThirdPartyID = ""
+	}
 	in, invalid = domain.NormalizeSupplier(in)
 	if invalid != "" {
 		return result, purchaseFailure(apperror.Invalid, "invalid_supplier", invalid)
 	}
+	tx, err := idempotency.Begin[domain.SupplierView](ctx, a.work, s, "supplier.save:"+id, in)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	if tx.Replay {
+		return tx.Result, nil
+	}
 	var item domain.SupplierView
-	var err error
 	if updating {
-		err = func() error { var err error; item, err = a.repo.UpdateSupplier(ctx, s, id, in); return err }()
+		item, err = a.repo.UpdateSupplier(tx.Context(), s, id, in)
 	} else {
-		err = func() error { var err error; item, err = a.repo.CreateSupplier(ctx, s, in); return err }()
+		item, err = a.repo.CreateSupplier(tx.Context(), s, in)
 	}
 	if errors.Is(err, ErrNotFound) {
 		return result, purchaseFailure(apperror.NotFound, "supplier_not_found", "El proveedor no existe.")
 	}
 	if err != nil {
-		return result, purchaseFailure(apperror.Conflict, "supplier_conflict", "No pudimos guardar el proveedor. Revisa el RUC y los datos ingresados.")
+		return result, purchaseFailure(apperror.Conflict, "supplier_conflict", "Revisa la identidad y el estado de la empresa. Si ya tiene perfil de proveedor, usa el registro existente.")
 	}
-	_ = a.audit.Record(ctx, s, map[bool]string{true: "supplier.updated", false: "supplier.created"}[updating], "supplier", item.ID)
-	return item, nil
+	if err = a.audit.Record(tx.Context(), s, map[bool]string{true: "supplier.updated", false: "supplier.created"}[updating], "supplier", item.ID); err != nil {
+		return result, err
+	}
+	return item, tx.CommitResult(ctx, item)
 
 }
 func (a *Purchasing) SetSupplierActive(ctx context.Context, s scope, id string, active bool) error {

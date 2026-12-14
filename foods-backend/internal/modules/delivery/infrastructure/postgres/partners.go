@@ -45,18 +45,18 @@ func uniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-const partnerColumns = `id::text,name,whatsapp_phone,active,priority,created_at,updated_at`
+const partnerColumns = `id::text,name,whatsapp_phone,active,priority,created_at,updated_at,COALESCE(verified_ruc,'')`
 
 func scanPartner(row pgx.Row) (domain.Partner, error) {
 	var p domain.Partner
 	var created, updated time.Time
-	err := row.Scan(&p.ID, &p.Name, &p.WhatsAppPhone, &p.Active, &p.Priority, &created, &updated)
+	err := row.Scan(&p.ID, &p.Name, &p.WhatsAppPhone, &p.Active, &p.Priority, &created, &updated, &p.VerifiedRUC)
 	p.CreatedAt, p.UpdatedAt = stamp(created), stamp(updated)
 	return p, err
 }
 
 func (r *Repository) ListPartners(ctx context.Context) ([]domain.Partner, error) {
-	rows, err := r.db(ctx).Query(ctx, `SELECT p.id::text,p.name,p.whatsapp_phone,p.active,p.priority,p.created_at,p.updated_at,
+	rows, err := r.db(ctx).Query(ctx, `SELECT p.id::text,p.name,p.whatsapp_phone,p.active,p.priority,p.created_at,p.updated_at,COALESCE(p.verified_ruc,''),
       ARRAY(SELECT c.area_code FROM delivery_partner_coverage c WHERE c.partner_id=p.id ORDER BY c.area_code),
       ARRAY(SELECT concat_ws(' · ',g.name,pr.name,dp.name)
         FROM delivery_partner_coverage c JOIN geographic_areas g ON g.code=c.area_code
@@ -72,7 +72,7 @@ func (r *Repository) ListPartners(ctx context.Context) ([]domain.Partner, error)
 	for rows.Next() {
 		var p domain.Partner
 		var created, updated time.Time
-		err := rows.Scan(&p.ID, &p.Name, &p.WhatsAppPhone, &p.Active, &p.Priority, &created, &updated, &p.CoverageCodes, &p.CoverageLabels)
+		err := rows.Scan(&p.ID, &p.Name, &p.WhatsAppPhone, &p.Active, &p.Priority, &created, &updated, &p.VerifiedRUC, &p.CoverageCodes, &p.CoverageLabels)
 		p.CreatedAt, p.UpdatedAt = stamp(created), stamp(updated)
 		if err != nil {
 			return nil, err
@@ -85,26 +85,42 @@ func (r *Repository) ListPartners(ctx context.Context) ([]domain.Partner, error)
 func (r *Repository) CreatePartner(ctx context.Context, in domain.PartnerInput) (domain.Partner, error) {
 	active := in.Active == nil || *in.Active
 	p, err := scanPartner(r.db(ctx).QueryRow(ctx, `
-		INSERT INTO delivery_partners(name,whatsapp_phone,active,priority)
-		VALUES ($1,$2,$3,(SELECT COALESCE(max(priority),0)+1 FROM delivery_partners))
-		RETURNING `+partnerColumns, in.Name, in.WhatsAppPhone, active))
-	if uniqueViolation(err) {
-		return p, application.ErrDuplicatePhone
-	}
-	return p, err
+		INSERT INTO delivery_partners(name,whatsapp_phone,active,priority,verified_ruc)
+		VALUES ($1,$2,$3,(SELECT COALESCE(max(priority),0)+1 FROM delivery_partners),NULLIF($4,''))
+		RETURNING `+partnerColumns, in.Name, in.WhatsAppPhone, active, in.VerifiedRUC))
+	return p, partnerWriteError(err)
 }
 
 func (r *Repository) UpdatePartner(ctx context.Context, id string, in domain.PartnerInput) (domain.Partner, error) {
 	p, err := scanPartner(r.db(ctx).QueryRow(ctx, `
-		UPDATE delivery_partners SET name=$2,whatsapp_phone=$3,active=COALESCE($4,active),updated_at=now()
-		WHERE id=$1 RETURNING `+partnerColumns, id, in.Name, in.WhatsAppPhone, in.Active))
+		UPDATE delivery_partners SET name=$2,whatsapp_phone=$3,active=COALESCE($4,active),updated_at=now(),
+			verified_ruc=COALESCE(verified_ruc,NULLIF($5,''))
+		WHERE id=$1 AND ($5::text IS NULL OR verified_ruc IS NULL OR verified_ruc=$5)
+		RETURNING `+partnerColumns, id, in.Name, in.WhatsAppPhone, in.Active, in.VerifiedRUC))
+	if errors.Is(err, pgx.ErrNoRows) && in.VerifiedRUC != nil {
+		var exists bool
+		if check := r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM delivery_partners WHERE id=$1)`, id).Scan(&exists); check != nil {
+			return p, check
+		}
+		if exists {
+			return p, application.ErrVerifiedRUCLocked
+		}
+	}
+	return p, partnerWriteError(err)
+}
+
+func partnerWriteError(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "delivery_partners_verified_ruc_idx" {
+		return application.ErrDuplicateRUC
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return p, application.ErrNotFound
+		return application.ErrNotFound
 	case uniqueViolation(err):
-		return p, application.ErrDuplicatePhone
+		return application.ErrDuplicatePhone
 	}
-	return p, err
+	return err
 }
 
 func (r *Repository) locationExists(ctx context.Context, s scope, locationID string) error {
@@ -217,4 +233,3 @@ func (r *Repository) RotateDeliveryLink(ctx context.Context, s scope, locationID
 	out.UpdatedAt = stamp(updated)
 	return out, err
 }
-

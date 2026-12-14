@@ -16,6 +16,28 @@ export function FormSection({icon,title,tone="primary",appearance="soft",classNa
 
 export type ChoiceOption={value:string;label:string;icon?:IconName};
 
+function ChoiceMark() {
+  return <i className="choice-radio" aria-hidden="true"><Icon name="check" size={14}/></i>;
+}
+
+export function CheckGroup({ options, label, values, onChange, disabled }: {
+  options: ChoiceOption[];
+  label: string;
+  values: string[];
+  onChange: (values: string[]) => void;
+  disabled?: boolean;
+}) {
+  return <div className="choice-group is-radio is-check" role="group" aria-label={label}>
+    {options.map((option) => <label className="choice-option" key={option.value}>
+      <ChoiceMark />
+      <input type="checkbox" checked={values.includes(option.value)} disabled={disabled}
+        onChange={(event) => onChange(event.target.checked
+          ? [...values, option.value] : values.filter((value) => value !== option.value))} />
+      <span>{option.label}</span>
+    </label>)}
+  </div>;
+}
+
 /**
  * Selección única de pocas opciones (hasta 5) como botones: se ven todas a la
  * vez y se eligen con un toque. Es un grupo de radios nativo, compatible con
@@ -26,7 +48,7 @@ export type ChoiceOption={value:string;label:string;icon?:IconName};
 export function ChoiceGroup({options,label,name,value,defaultValue,onChange,onBlur,ref,disabled,initialFocus=false,appearance="button"}:{options:ChoiceOption[];label:string;name:string;value?:string;defaultValue?:string;onChange?:ChangeEventHandler<HTMLInputElement>;onBlur?:FocusEventHandler<HTMLInputElement>;ref?:Ref<HTMLInputElement>;disabled?:boolean;/** Primer foco del modal en la primera opción. */initialFocus?:boolean;appearance?:"button"|"radio"}){
   return <div className={appearance==="radio"?"choice-group is-radio":"choice-group"} role="radiogroup" aria-label={label}>
     {options.map((option,index)=><label className="choice-option" key={option.value}>
-      {appearance==="radio"&&<i className="choice-radio" aria-hidden="true"><Icon name="check" size={14}/></i>}
+      {appearance==="radio"&&<ChoiceMark/>}
       <input type="radio" name={name} value={option.value} ref={ref} onChange={onChange} onBlur={onBlur} disabled={disabled} data-dialog-initial-focus={initialFocus&&index===0||undefined} {...(value!==undefined?{checked:value===option.value}:{defaultChecked:defaultValue===option.value})}/>
       {option.icon&&<Icon name={option.icon} size={16}/>}
       <span>{option.label}</span>

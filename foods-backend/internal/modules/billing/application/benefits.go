@@ -9,7 +9,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
 	identitycontracts "github.com/foods-platform/foods-backend/internal/modules/identity/contracts"
 	orders "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
-	purchasing "github.com/foods-platform/foods-backend/internal/modules/purchasing/contracts"
+	thirdparties "github.com/foods-platform/foods-backend/internal/modules/thirdparties/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/unitofwork"
@@ -32,9 +32,10 @@ type BenefitEvent struct {
 	After     any    `json:"after"`
 }
 type BenefitRepository interface {
-	Workspace(context.Context, scope, bool) (BenefitWorkspace, error)
+	Workspace(context.Context, scope, bool, bool) (BenefitWorkspace, error)
 	SaveGroup(context.Context, scope, string, domain.BenefitGroupInput) (domain.BenefitGroup, error)
 	SaveMember(context.Context, scope, domain.BenefitMemberInput) (string, error)
+	SaveMembers(context.Context, scope, string, []domain.BenefitMemberChange) (int, error)
 	EligibleMember(context.Context, scope, string) (domain.BenefitMember, error)
 	SourceLines(context.Context, scope, string) ([]domain.BenefitSourceLine, error)
 	Applied(context.Context, scope, string) ([]domain.AppliedBenefit, error)
@@ -51,7 +52,7 @@ type BenefitOrderLedger interface {
 	CloseCourtesyInTx(context.Context, scope, string) error
 }
 type Benefits struct {
-	suppliers   purchasing.BeneficiaryDirectory
+	directory   thirdparties.LegacyDirectory
 	supervisors identitycontracts.SupervisorAuthorizer
 	repo        BenefitRepository
 	payments    *Payments
@@ -72,16 +73,16 @@ func (a *Benefits) WithSupervisorAuthorizer(sup identitycontracts.SupervisorAuth
 	a.supervisors = sup
 	return a
 }
-func (a *Benefits) WithSupplierDirectory(directory purchasing.BeneficiaryDirectory) *Benefits {
-	a.suppliers = directory
+func (a *Benefits) WithExternalDirectory(directory thirdparties.LegacyDirectory) *Benefits {
+	a.directory = directory
 	return a
 }
-func (a *Benefits) RegisterExternal(ctx context.Context, s scope, in purchasing.ExternalBeneficiaryInput) (map[string]string, error) {
+func (a *Benefits) RegisterExternal(ctx context.Context, s scope, in thirdparties.LegacyInput) (map[string]string, error) {
 	if err := a.permit(ctx, s, "benefits.associate"); err != nil {
 		return nil, err
 	}
-	if a.suppliers == nil {
-		return nil, benefitError("El directorio de proveedores no está disponible.")
+	if a.directory == nil {
+		return nil, benefitError("El directorio de empresas externas no está disponible.")
 	}
 	tx, err := idempotency.Begin[map[string]string](ctx, a.work, s, "benefits.external", in)
 	if err != nil {
@@ -91,19 +92,19 @@ func (a *Benefits) RegisterExternal(ctx context.Context, s scope, in purchasing.
 	if tx.Replay {
 		return tx.Result, nil
 	}
-	id, err := a.suppliers.RegisterBeneficiaryInTx(tx.Context(), s, in)
+	id, err := a.directory.SaveLegacyInTx(tx.Context(), s, "", in)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]string{"id": id}
 	return out, tx.CommitResult(ctx, out)
 }
-func (a *Benefits) UpdateExternal(ctx context.Context, s scope, id string, in purchasing.ExternalBeneficiaryInput) (map[string]string, error) {
+func (a *Benefits) UpdateExternal(ctx context.Context, s scope, id string, in thirdparties.LegacyInput) (map[string]string, error) {
 	if err := a.permit(ctx, s, "benefits.associate"); err != nil {
 		return nil, err
 	}
-	if a.suppliers == nil {
-		return nil, benefitError("El directorio de proveedores no está disponible.")
+	if a.directory == nil {
+		return nil, benefitError("El directorio de empresas externas no está disponible.")
 	}
 	tx, err := idempotency.Begin[map[string]string](ctx, a.work, s, "benefits.external:"+id, in)
 	if err != nil {
@@ -113,7 +114,7 @@ func (a *Benefits) UpdateExternal(ctx context.Context, s scope, id string, in pu
 	if tx.Replay {
 		return tx.Result, nil
 	}
-	saved, err := a.suppliers.UpdateBeneficiaryInTx(tx.Context(), s, id, in)
+	saved, err := a.directory.SaveLegacyInTx(tx.Context(), s, id, in)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +130,7 @@ func (a *Benefits) permit(ctx context.Context, s scope, p string) error {
 	}
 	return a.auth.Authorize(ctx, s, p)
 }
-func (a *Benefits) Workspace(ctx context.Context, s scope) (BenefitWorkspace, error) {
+func (a *Benefits) Workspace(ctx context.Context, s scope, includeExternalDirectory bool) (BenefitWorkspace, error) {
 	admin := a.permit(ctx, s, "benefits.associate") == nil || a.permit(ctx, s, "benefits.manage") == nil
 	if !admin && a.permit(ctx, s, "benefits.read") != nil && a.permit(ctx, s, "benefits.discount") != nil && a.permit(ctx, s, "benefits.courtesy") != nil {
 		return BenefitWorkspace{}, a.permit(ctx, s, "benefits.read")
@@ -139,7 +140,7 @@ func (a *Benefits) Workspace(ctx context.Context, s scope) (BenefitWorkspace, er
 		return BenefitWorkspace{}, err
 	}
 	defer tx.Rollback(ctx)
-	out, err := a.repo.Workspace(tx.Context(), s, admin)
+	out, err := a.repo.Workspace(tx.Context(), s, admin, includeExternalDirectory)
 	if err != nil {
 		return out, err
 	}
@@ -171,8 +172,8 @@ func (a *Benefits) Member(ctx context.Context, s scope, in domain.BenefitMemberI
 	if err := a.permit(ctx, s, "benefits.associate"); err != nil {
 		return nil, err
 	}
-	if (in.Kind != "staff" && in.Kind != "supplier") || in.SubjectID == "" || in.GroupID == "" {
-		return nil, paymentFailure(apperror.Invalid, "invalid_benefit_member", "Selecciona un integrante o proveedor y su grupo.")
+	if (in.Kind != "staff" && in.Kind != "supplier" && in.Kind != "external") || in.SubjectID == "" || in.GroupID == "" {
+		return nil, paymentFailure(apperror.Invalid, "invalid_benefit_member", "Selecciona un integrante o una empresa externa y su grupo.")
 	}
 	tx, err := idempotency.Begin[map[string]string](ctx, a.work, s, "benefits.member", in)
 	if err != nil {

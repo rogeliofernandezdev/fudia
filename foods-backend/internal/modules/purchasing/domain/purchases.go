@@ -17,10 +17,11 @@ type SupplierView struct {
 	Active bool   `json:"active"`
 }
 type SupplierInput struct {
-	TaxID string `json:"taxId"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	Phone string `json:"phone"`
+	ThirdPartyID string `json:"thirdPartyId,omitempty"`
+	TaxID        string `json:"taxId"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	Phone        string `json:"phone"`
 }
 type PurchaseOrderItemInput struct {
 	InventoryItemID string  `json:"inventoryItemId"`
@@ -135,7 +136,16 @@ type PurchaseReturnInput struct {
 
 var purchaseMoneyPattern = regexp.MustCompile(`^[0-9]+([.][0-9]{1,4})?$`)
 
+var purchaseUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
 func NormalizeSupplier(in SupplierInput) (SupplierInput, string) {
+	in.ThirdPartyID = strings.TrimSpace(in.ThirdPartyID)
+	if in.ThirdPartyID != "" {
+		if !purchaseUUID.MatchString(in.ThirdPartyID) {
+			return in, "Selecciona una empresa externa válida."
+		}
+		return in, ""
+	}
 	in.Name = strings.TrimSpace(in.Name)
 	in.TaxID = strings.TrimSpace(in.TaxID)
 	in.Email = strings.TrimSpace(in.Email)

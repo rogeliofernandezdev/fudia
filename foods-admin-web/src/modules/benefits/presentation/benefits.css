@@ -86,3 +86,13 @@
 .benefits-breakdown-card ul{list-style:none;margin:var(--space-2) 0 0;padding:0;display:grid;gap:var(--space-1-5);font-size:var(--font-size-xs)}
 .benefits-breakdown-card li{display:flex;justify-content:space-between;gap:var(--space-3)}
 @media(max-width:600px){.benefit-modal-tabs{padding-inline:var(--space-4)}.benefits-group{align-items:flex-start;flex-direction:column}.benefits-facts,.benefits-report-controls{grid-template-columns:1fr}.benefits-actions{width:100%}.benefits-actions button{flex:1;min-height:var(--size-44)}}
+
+.beneficiary-members-body{display:grid;grid-auto-rows:max-content;align-content:start;gap:var(--space-5)}
+.beneficiary-members-section{display:grid;min-width:0;gap:var(--space-3)}
+.beneficiary-members-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);align-items:end}
+.beneficiary-members-filters.has-classification{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.beneficiary-members-table td:first-child{white-space:normal;overflow-wrap:anywhere}
+.beneficiary-members-hint{margin:0}
+@media(width<=600px){.beneficiary-members-filters.has-classification{grid-template-columns:minmax(0,1fr)}}
+
+.beneficiary-members-table tbody tr:has(.radio-check input:checked){background:var(--primary-50)}

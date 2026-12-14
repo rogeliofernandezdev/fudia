@@ -42,9 +42,13 @@ func Topics(path string) []string {
 	switch first {
 	case "benefits":
 		return []string{"catalog", "attendance", "purchases", "access"}
+	case "third-parties":
+		return []string{"catalog", "purchases", "delivery", "access"}
+	case "third-party-types":
+		return []string{"catalog", "access"}
 	case "staff":
- return []string{"access","attendance"}
- case "context", "me", "available-locations", "my-locations":
+		return []string{"access", "attendance"}
+	case "context", "me", "available-locations", "my-locations":
 		return []string{"access"}
 	case "locations":
 		return []string{"access", "salon", "reservations"}

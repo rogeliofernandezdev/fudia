@@ -1,0 +1,244 @@
+paths:
+  companies:
+    get:
+      operationId: listThirdParties
+      description: Requiere third_parties.read. El tenant y el país usado en la búsqueda fiscal se derivan del local de sesión. Los perfiles solo se incluyen con permiso sobre su dominio.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/parameters/query'}
+        - {$ref: '#/parameters/status'}
+        - {$ref: '#/parameters/types'}
+        - {$ref: '#/parameters/page'}
+        - {$ref: '#/parameters/pageSize'}
+        - {$ref: '#/parameters/options'}
+        - {$ref: '#/parameters/documentNumber'}
+        - name: documentPrefix
+          in: query
+          description: Inicio del RUC. Devuelve hasta cinco coincidencias del país fiscal del local.
+          schema: {type: string, pattern: '^[0-9]{4,10}$'}
+      responses:
+        '200': {$ref: '#/responses/page'}
+        '400': {description: Filtros inválidos}
+        '403': {description: Permiso insuficiente}
+    post:
+      operationId: createThirdParty
+      description: Requiere third_parties.manage y al menos una clasificación activa. El país y el tipo de documento se derivan del local de sesión. El documento fiscal es obligatorio; no se admite el alta sin documento.
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      requestBody: {$ref: '#/requestBodies/company'}
+      responses:
+        '200': {$ref: '#/responses/company'}
+        '400': {description: Identidad o clasificación inválida}
+        '403': {description: Permiso insuficiente}
+        '409': {description: Documento previamente registrado}
+  company:
+    parameters: [{$ref: '#/parameters/id'}]
+    get:
+      operationId: getThirdParty
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/responses/company'}
+        '403': {description: Permiso insuficiente}
+        '404': {description: Empresa externa fuera del alcance o inexistente}
+    patch:
+      operationId: updateThirdParty
+      description: Requiere third_parties.manage y la versión vigente. El país guardado se conserva y el local de sesión completa registros sin país. Enviar typeIds requiere también third_parties.classify.
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      requestBody: {$ref: '#/requestBodies/company'}
+      responses:
+        '200': {$ref: '#/responses/company'}
+        '400': {description: Identidad o clasificación inválida}
+        '403': {description: Permiso insuficiente}
+        '409': {description: Conflicto de identidad, pertenencia o versión}
+  companyStatus:
+    parameters: [{$ref: '#/parameters/id'}]
+    patch:
+      operationId: updateThirdPartyStatus
+      description: Requiere third_parties.manage. Cambia la elegibilidad para nuevas operaciones y descuentos. Conserva operaciones previas.
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active, version]
+              properties:
+                active: {type: boolean}
+                version: {type: string}
+      responses:
+        '200': {$ref: '#/responses/company'}
+        '403': {description: Permiso insuficiente}
+        '409': {description: Conflicto de pertenencia o versión}
+  types:
+    get:
+      operationId: listThirdPartyTypes
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: Clasificaciones de la empresa con sus asignaciones activas
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/schemas/Classification'}}
+        '403': {description: Permiso insuficiente}
+    post:
+      operationId: createThirdPartyType
+      description: Requiere third_parties.classify. La clasificación agrega metadatos administrativos.
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      requestBody: {$ref: '#/requestBodies/classification'}
+      responses:
+        '200': {$ref: '#/responses/classification'}
+        '400': {description: Datos inválidos}
+        '403': {description: Permiso insuficiente}
+        '409': {description: Nombre previamente registrado}
+  type:
+    parameters: [{$ref: '#/parameters/id'}]
+    patch:
+      operationId: updateThirdPartyType
+      description: Requiere third_parties.classify y la versión vigente. Las clasificaciones de sistema se protegen.
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/parameters/key'}]
+      requestBody: {$ref: '#/requestBodies/classification'}
+      responses:
+        '200': {$ref: '#/responses/classification'}
+        '400': {description: Datos inválidos}
+        '403': {description: Permiso insuficiente}
+        '409': {description: Conflicto de versión, nombre o clasificación protegida}
+  beneficiaries:
+    get:
+      operationId: listExternalBeneficiaryCandidates
+      description: Requiere benefits.associate. Busca identidades activas paginadas sin datos de contacto ni perfiles.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/parameters/query'}
+        - {$ref: '#/parameters/types'}
+        - {$ref: '#/parameters/page'}
+        - {$ref: '#/parameters/pageSize'}
+        - {$ref: '#/parameters/options'}
+      responses:
+        '200': {$ref: '#/responses/page'}
+        '400': {description: Filtros inválidos}
+        '403': {description: Permiso insuficiente}
+  supplierLookup:
+    get:
+      operationId: lookupSupplierExternalCompany
+      description: Requiere purchases.manage. Busca por documento exacto o por nombre con al menos tres caracteres. La escritura requiere seleccionar la identidad explícitamente o registrar los datos de un proveedor nuevo.
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/parameters/query'}
+        - {$ref: '#/parameters/country'}
+        - {$ref: '#/parameters/documentType'}
+        - {$ref: '#/parameters/documentNumber'}
+        - {$ref: '#/parameters/page'}
+        - {$ref: '#/parameters/pageSize'}
+      responses:
+        '200': {$ref: '#/responses/page'}
+        '400': {description: Búsqueda inválida}
+        '403': {description: Permiso insuficiente}
+parameters:
+  id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  key: {name: Idempotency-Key, in: header, schema: {type: string}}
+  query: {name: q, in: query, schema: {type: string, maxLength: 180}}
+  status: {name: status, in: query, schema: {enum: [active, inactive]}}
+  types:
+    name: typeId
+    in: query
+    style: form
+    explode: true
+    schema: {type: array, maxItems: 50, items: {type: string, format: uuid}}
+  page: {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 100000, default: 1}}
+  pageSize: {name: pageSize, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  options: {name: options, in: query, schema: {type: boolean}}
+  country: {name: country, in: query, schema: {type: string, pattern: '^[A-Z]{2}$'}}
+  documentType: {name: documentType, in: query, schema: {enum: [RUC, TAX_ID]}}
+  documentNumber: {name: documentNumber, in: query, schema: {type: string, maxLength: 40}}
+requestBodies:
+  company:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [name, documentNumber]
+          properties:
+            name: {type: string, maxLength: 180}
+            tradeName: {type: string, maxLength: 180}
+            email: {type: string, maxLength: 180}
+            phone: {type: string, maxLength: 40}
+            documentNumber: {type: string, minLength: 1, maxLength: 40}
+            typeIds: {type: array, maxItems: 50, uniqueItems: true, items: {type: string, format: uuid}}
+            version: {type: string}
+            confirmWithoutDocument: {type: boolean, deprecated: true, description: Aceptado por compatibilidad e ignorado. No se requiere confirmación manual.}
+  classification:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [name, active]
+          properties:
+            name: {type: string, maxLength: 80}
+            description: {type: string, maxLength: 500}
+            active: {type: boolean}
+            version: {type: string}
+responses:
+  company:
+    description: Identidad empresarial
+    content: {application/json: {schema: {$ref: '#/schemas/Company'}}}
+  classification:
+    description: Clasificación guardada
+    content: {application/json: {schema: {$ref: '#/schemas/Classification'}}}
+  page:
+    description: Página ordenada por nombre e identificador estable
+    content: {application/json: {schema: {$ref: '#/schemas/Page'}}}
+schemas:
+  Classification:
+    type: object
+    required: [id, name, description, active, system, version]
+    properties:
+      id: {type: string, format: uuid}
+      name: {type: string}
+      description: {type: string}
+      active: {type: boolean}
+      system: {type: boolean}
+      version: {type: string}
+      companyCount: {type: integer}
+  Company:
+    type: object
+    required: [id, name, tradeName, country, documentType, documentNumber, active, version, types]
+    properties:
+      id: {type: string, format: uuid}
+      name: {type: string}
+      tradeName: {type: string}
+      email: {type: string}
+      phone: {type: string}
+      country: {type: string}
+      documentType: {enum: ['', RUC, TAX_ID]}
+      documentNumber: {type: string}
+      active: {type: boolean}
+      version: {type: string}
+      types: {type: array, items: {$ref: '#/schemas/Classification'}}
+      supplierId: {type: string, format: uuid}
+      supplierStatus: {enum: [active, inactive, pending]}
+      deliveryStatus: {enum: [active, inactive, pending]}
+      needsReview: {type: boolean}
+  Page:
+    type: object
+    required: [items, total, types, countries, defaultCountry]
+    properties:
+      items: {type: array, items: {$ref: '#/schemas/Company'}}
+      total: {type: integer}
+      types: {type: array, items: {$ref: '#/schemas/Classification'}}
+      defaultCountry: {type: string}
+      countries:
+        type: array
+        items:
+          type: object
+          required: [code, name, documentType]
+          properties:
+            code: {type: string}
+            name: {type: string}
+            documentType: {enum: [RUC, TAX_ID]}

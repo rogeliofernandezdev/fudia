@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/application"
 	"github.com/foods-platform/foods-backend/internal/modules/billing/domain"
-	purchasing "github.com/foods-platform/foods-backend/internal/modules/purchasing/contracts"
+	thirdparties "github.com/foods-platform/foods-backend/internal/modules/thirdparties/contracts"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
 	"net/http"
 )
@@ -22,7 +22,7 @@ func benefitDecode(w http.ResponseWriter, r *http.Request, in any) bool {
 	return true
 }
 func (h *Benefits) Workspace(w http.ResponseWriter, r *http.Request) {
-	out, err := h.service.Workspace(r.Context(), billingScope(r))
+	out, err := h.service.Workspace(r.Context(), billingScope(r), r.URL.Query().Get("externalDirectory") != "paginated")
 	billingResponse(w, 200, out, err)
 }
 func (h *Benefits) Group(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +39,16 @@ func (h *Benefits) Member(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.service.Member(r.Context(), billingScope(r), in)
+	billingResponse(w, 200, out, err)
+}
+func (h *Benefits) Members(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Changes []domain.BenefitMemberChange `json:"changes"`
+	}
+	if !benefitDecode(w, r, &in) {
+		return
+	}
+	out, err := h.service.Members(r.Context(), billingScope(r), r.PathValue("id"), in.Changes)
 	billingResponse(w, 200, out, err)
 }
 func (h *Benefits) Preview(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +83,7 @@ func (h *Benefits) Report(w http.ResponseWriter, r *http.Request) {
 	billingResponse(w, 200, out, err)
 }
 func (h *Benefits) External(w http.ResponseWriter, r *http.Request) {
-	var in purchasing.ExternalBeneficiaryInput
+	var in thirdparties.LegacyInput
 	if !benefitDecode(w, r, &in) {
 		return
 	}

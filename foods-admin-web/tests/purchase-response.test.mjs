@@ -19,6 +19,8 @@ function mount({status="draft",api,refresh=Promise.resolve()}={}){
  const source=readFileSync(new URL("../src/modules/supply/purchases/presentation/purchases-page.tsx",import.meta.url),"utf8");
  const resolve=name=>{
   if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
+  if(name==="@/modules/external-companies")return{lookupSupplierCompany:async()=>({items:[]})};
+  if(name==="@/shared/api/idempotency")return{newOperationKey:()=>"supplier-intent"};
   if(name.endsWith("/order-cache"))return orderCacheStub;
 
   if(name==="react")return{

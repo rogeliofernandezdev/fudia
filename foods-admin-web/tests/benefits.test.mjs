@@ -44,10 +44,12 @@ test("POS mantiene el beneficio como borrador hasta confirmar el cobro", () => {
   );
 });
 
-test("Configuración de Beneficios gestiona grupos, empresas externas, historial y reportes con desgloses", () => {
+test("Beneficios asocia empresas del maestro y mantiene historial y reportes con desgloses", () => {
   const page = read("src/modules/benefits/presentation/benefits-page.tsx");
   assert.ok(page.includes('label: "Grupos"'));
-  assert.ok(page.includes('label: "Empresas externas"'));
+  const members = read("src/modules/benefits/presentation/group-members-dialog.tsx");
+  assert.ok(members.includes('label: "Empresas externas"'));
+  assert.ok(members.includes("getBenefitCompanies(filters, signal)"));
   assert.ok(page.includes('label: "Historial"'));
   assert.ok(page.includes('label: "Reporte"'));
   assert.ok(page.includes("Descuentos comerciales"));
@@ -58,7 +60,9 @@ test("Configuración de Beneficios gestiona grupos, empresas externas, historial
   assert.ok(page.includes("Por cajero"));
   assert.ok(page.includes("Productos con más cortesías"));
   assert.ok(page.includes("Motivos frecuentes"));
-  assert.ok(page.includes("updateExternal"));
+  const directory = read("src/modules/external-companies/presentation/external-companies-page.tsx");
+  assert.ok(directory.includes('label: "Empresas"'));
+  assert.ok(directory.includes('label: "Clasificaciones"'));
 });
 
 test("Personal ubica el registro sin acceso dentro de TabsBar y protege la edición de usuarios con acceso", () => {

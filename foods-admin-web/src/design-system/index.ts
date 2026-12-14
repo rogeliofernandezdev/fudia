@@ -3,7 +3,7 @@ export {IconTile, type IconTileTone} from "./icon-tile";
 export {DocumentButton} from "./document-button";
 export {StatCard} from "./stat-card";
 export {SummaryTiles, type SummaryTile, type SummaryTileTone} from "./summary-tiles";
-export {FormSection, ChoiceGroup, type ChoiceOption} from "./form-section";
+export {FormSection, ChoiceGroup, CheckGroup, type ChoiceOption} from "./form-section";
 export {DetailHero, DetailContact, DetailFacts, DetailTimeline, type DetailFact, type DetailStep} from "./detail-view";
 export {Logo} from "./logo";
 export {PageHeader, Button, type ButtonKind, type ButtonAction, Spinner, IconButton, RowActionButton, FieldLabel, Input, Select, Textarea, Status, Tag, Pagination} from "./page-header";
@@ -26,3 +26,5 @@ export {RemoteModalSkeleton} from "./remote-modal-skeleton";
 export {FullScreenLoader} from "./full-screen-loader";
 
 export {DataTable} from "./data-table";
+
+export {RadioCheck} from "./radio-check";

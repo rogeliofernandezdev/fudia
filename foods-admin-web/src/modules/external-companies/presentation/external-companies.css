@@ -1,0 +1,91 @@
+.external-companies-filters {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) minmax(9rem, 1fr) minmax(10rem, 1fr);
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-4);
+}
+
+.external-companies-type-filter {
+  position: relative;
+  min-width: 0;
+}
+
+.external-companies-type-filter summary {
+  min-height: var(--size-44);
+  cursor: pointer;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--stroke-1) solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.external-companies-type-filter > .external-companies-options {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  top: 100%;
+  padding: var(--space-2);
+  border: var(--stroke-1) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.external-companies-options {
+  display: grid;
+  max-height: 15rem;
+  overflow: auto;
+}
+
+.external-companies-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
+  min-height: var(--size-44);
+}
+
+.external-companies-tags,
+.external-companies-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
+}
+
+.external-companies-editor {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.external-companies-sections {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.external-company-body {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
+.external-companies-identity-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.external-companies-matches {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+@media (max-width: 700px) {
+  .external-companies-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .external-companies-identity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

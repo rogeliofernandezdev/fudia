@@ -81,11 +81,18 @@ func (r *Repository) StartRound(ctx context.Context, s scope, dispatchID string,
 // Keep the existing supported-country and tenant/location checks.
 const partnerLocationEligibilitySQL = `EXISTS (SELECT 1 FROM organization_fiscal_profiles fp WHERE fp.id=l.fiscal_profile_id AND fp.organization_id=l.organization_id AND fp.country_code='PE')`
 
+// Existing offers and assignments finish under the original operational rules.
+const thirdPartyAllowsNewDeliverySQL = `NOT EXISTS (
+	SELECT 1 FROM third_party_delivery_profiles profile JOIN third_parties identity
+		ON identity.organization_id=profile.organization_id AND identity.id=profile.third_party_id
+	WHERE profile.organization_id=l.organization_id AND profile.partner_id=p.id AND NOT identity.active
+)`
+
 func (r *Repository) HasActivePartners(ctx context.Context, s scope) (bool, error) {
 	var ok bool
 	err := r.db(ctx).QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM delivery_partners p CROSS JOIN locations l
-        WHERE p.active AND l.organization_id=$1 AND l.id=$2 AND `+partnerLocationEligibilitySQL+`)`, s.OrganizationID, s.LocationID).Scan(&ok)
+        WHERE p.active AND l.organization_id=$1 AND l.id=$2 AND `+partnerLocationEligibilitySQL+` AND `+thirdPartyAllowsNewDeliverySQL+`)`, s.OrganizationID, s.LocationID).Scan(&ok)
 	return ok, err
 }
 
@@ -101,7 +108,7 @@ func (r *Repository) OfferAll(ctx context.Context, s scope, dispatchID string, r
 		         (SELECT COALESCE(max(f.priority),0) FROM delivery_dispatch_offers f WHERE f.dispatch_id=$1 AND f.round=$2)
 		           + row_number() OVER (ORDER BY p.priority,p.id) AS priority
 		  FROM delivery_partners p CROSS JOIN locations l
-		  WHERE p.active AND l.organization_id=$3 AND l.id=$4 AND `+partnerLocationEligibilitySQL+`
+		  WHERE p.active AND l.organization_id=$3 AND l.id=$4 AND `+partnerLocationEligibilitySQL+` AND `+thirdPartyAllowsNewDeliverySQL+`
 		    AND NOT EXISTS (SELECT 1 FROM delivery_dispatch_offers f WHERE f.dispatch_id=$1 AND f.round=$2 AND f.partner_id=p.id)
 		    AND (NOT $5 OR NOT EXISTS (SELECT 1 FROM delivery_dispatch_offers f WHERE f.dispatch_id=$1 AND f.partner_id=p.id AND f.released_at IS NOT NULL))
 		), offers AS (

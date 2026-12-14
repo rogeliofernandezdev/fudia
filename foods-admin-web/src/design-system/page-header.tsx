@@ -41,10 +41,11 @@ export function RowActionButton({action,label,stateLabel="Estado activo",classNa
  return <IconButton icon={definition.icon} label={label??definition.label} className={`${definition.tone==="danger"?"danger":""} ${className}`.trim()} {...props}/>;
 }
 export function FieldLabel({children,hint}:{children:React.ReactNode;hint:string}){return <span className="field-label">{children}<i className="field-hint" data-tooltip={hint} tabIndex={0} role="note" aria-label={hint}>i</i></span>}
-/** `icon` muestra un icono al inicio del campo (correo, teléfono, fecha, dirección, documento). */
-export const Input=forwardRef<HTMLInputElement,InputHTMLAttributes<HTMLInputElement>&{icon?:IconName}>(function Input({className="",icon,...props},ref){
- const input=<input ref={ref} className={`ds-input ${className}`.trim()} {...props}/>;
- return icon?<span className="ds-input-shell has-leading-icon"><Icon name={icon} size={16}/>{input}</span>:input;
+/** Icono inicial y estado de consulta integrado, sin cambiar la altura del campo. */
+export const Input=forwardRef<HTMLInputElement,InputHTMLAttributes<HTMLInputElement>&{icon?:IconName;loading?:boolean;loadingLabel?:string}>(function Input({className="",icon,loading,loadingLabel="Buscando…",...props},ref){
+ const input=<input ref={ref} className={["ds-input",className].filter(Boolean).join(" ")} {...props} aria-busy={loading||props["aria-busy"]}/>;
+ const hasLoadingIndicator=loading!==undefined;
+ return icon||hasLoadingIndicator?<span className={["ds-input-shell",icon?"has-leading-icon":"",hasLoadingIndicator?"has-loading":""].filter(Boolean).join(" ")}>{icon&&<Icon name={icon} size={16}/>}{input}{hasLoadingIndicator&&<span className="ds-input-loading" data-active={loading||undefined} role={loading?"status":undefined} aria-label={loading?loadingLabel:undefined} aria-hidden={!loading||undefined}><i aria-hidden="true"/><i aria-hidden="true"/><i aria-hidden="true"/></span>}</span>:input;
 });
 /** `chip` presenta el select como filtro en píldora; se tiñe cuando filtra (opción distinta de la primera). */
 export const Select=forwardRef<HTMLSelectElement,SelectHTMLAttributes<HTMLSelectElement>&{chip?:boolean;icon?:IconName}>(function Select({className="",chip=false,icon,children,...props},ref){

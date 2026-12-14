@@ -67,6 +67,9 @@ import (
 	subscriptionapp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/application"
 	subscriptionpg "github.com/foods-platform/foods-backend/internal/modules/subscriptions/infrastructure/postgres"
 	subscriptionhttp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/transport/http"
+	thirdpartyapp "github.com/foods-platform/foods-backend/internal/modules/thirdparties/application"
+	thirdpartypg "github.com/foods-platform/foods-backend/internal/modules/thirdparties/infrastructure/postgres"
+	thirdpartyhttp "github.com/foods-platform/foods-backend/internal/modules/thirdparties/transport/http"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/foods-platform/foods-backend/internal/platform/secretbox"
@@ -126,7 +129,8 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	fiscal.WithDispatcher(syncDispatcher{fiscal}).WithCipher(keyring).WithWork(database.NewUnitOfWork(db))
 	fiscalSettings := einvoicingapp.NewSettings(einvoicingpg.New(db), database.NewUnitOfWork(db), auditpg.New(db), access, registry).WithCipher(keyring)
 	payments := billingapp.NewPayments(billingpg.NewPayments(db), database.NewUnitOfWork(db), auditpg.New(db), billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db)), orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscal).WithDeposits(billingpg.NewPayments(db))
-	benefits := billingapp.NewBenefits(billingpg.NewBenefits(billingpg.NewPayments(db)), payments, orders, database.NewUnitOfWork(db), identityService).WithSupplierDirectory(purchaseapp.New(purchasepg.New(db), database.NewUnitOfWork(db), auditpg.New(db), nil))
+	thirdParties := thirdpartyapp.New(thirdpartypg.New(db), database.NewUnitOfWork(db), identityService, auditpg.New(db))
+	benefits := billingapp.NewBenefits(billingpg.NewBenefits(billingpg.NewPayments(db)), payments, orders, database.NewUnitOfWork(db), identityService).WithExternalDirectory(thirdParties)
 	reservations := serviceapp.NewReservations(servicepg.NewReservations(db), database.NewUnitOfWork(db), auditpg.New(db)).WithNotices(notices).WithDeposits(payments)
 	platform := platformapp.New(platformpg.New(db), database.NewUnitOfWork(db), orgapp.New(orgpg.New(db), database.NewUnitOfWork(db), subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)), subscriptionapp.New(subscriptionpg.New(db), database.NewUnitOfWork(db), auditpg.New(db)), credentials.Credentials{}, platformdiag.Diagnostics{}, platformdiag.Diagnostics{}).WithTips(tips)
 	concierge := conciergeapp.New(conciergepg.New(db), menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), menufiles.Images{Directory: "./uploads/products"}), orders, auditpg.New(db)).WithCustomers(customerapp.New(customerpg.New(db))).WithNotices(notices).WithDirectory(conciergepg.New(db), platform, database.NewUnitOfWork(db)).WithDeliveryTracking(dispatcher)
@@ -149,6 +153,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 		MenuCatalog:            menuhttp.NewCatalog(menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), menufiles.Images{Directory: "./uploads/products"}).WithRecipeUnits(inventoryapp.NewRecipeUnits(inventorypg.NewStock(db)))),
 		Payments:               billinghttp.NewPayments(payments),
 		Benefits:               billinghttp.NewBenefits(benefits),
+		ThirdParties:           thirdpartyhttp.New(thirdParties),
 		PayDetect:              paydetecthttp.New(paydetectapp.NewPayDevices(paydetectpg.New(db)), paydetectapp.NewDetector(paydetectpg.New(db), database.NewUnitOfWork(db)).WithNotices(notices), paydetectapp.NewNotifications(paydetectpg.New(db)).WithOrderLooker(orderpg.New(db)).WithPaymentRegisterer(payments)),
 		Cash:                   billinghttp.NewCash(billingapp.NewCash(billingpg.NewPayments(db), database.NewUnitOfWork(db)).WithTips(tips)),
 		PaymentMethods:         billinghttp.NewMethods(billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db))),

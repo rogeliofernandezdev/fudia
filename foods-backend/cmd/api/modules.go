@@ -53,6 +53,9 @@ import (
 	subscriptionapp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/application"
 	subscriptionpg "github.com/foods-platform/foods-backend/internal/modules/subscriptions/infrastructure/postgres"
 	subscriptionhttp "github.com/foods-platform/foods-backend/internal/modules/subscriptions/transport/http"
+	thirdpartyapp "github.com/foods-platform/foods-backend/internal/modules/thirdparties/application"
+	thirdpartypg "github.com/foods-platform/foods-backend/internal/modules/thirdparties/infrastructure/postgres"
+	thirdpartyhttp "github.com/foods-platform/foods-backend/internal/modules/thirdparties/transport/http"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
@@ -184,7 +187,8 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	fiscalDocuments, einvoicingHandler := newEInvoicing(db, work, audit, orders, taxes, access)
 	payments := billingapp.NewPayments(paymentsRepo, work, audit, methods, orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscalDocuments).WithDeposits(paymentsRepo).WithTaxes(taxes)
 	customers := customerapp.New(customerpg.New(db))
-	benefits := billingapp.NewBenefits(billingpg.NewBenefits(paymentsRepo), payments, orders, work, identityService).WithSupplierDirectory(purchaseapp.New(purchasepg.New(db), database.NewUnitOfWork(db), auditpg.New(db), nil))
+	thirdParties := thirdpartyapp.New(thirdpartypg.New(db), work, identityService, audit)
+	benefits := billingapp.NewBenefits(billingpg.NewBenefits(paymentsRepo), payments, orders, work, identityService).WithExternalDirectory(thirdParties)
 
 	// Fudia Pay: dispositivos de pago vinculados por QR y notificaciones de
 	// pagos de Yape y Plin que Caja revisa y confirma.
@@ -229,6 +233,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 		MenuCatalog:       menuhttp.NewCatalog(menu),
 		Payments:          billinghttp.NewPayments(payments),
 		Benefits:          billinghttp.NewBenefits(benefits),
+		ThirdParties:      thirdpartyhttp.New(thirdParties),
 		PayDetect:         paydetecthttp.New(payDevices, payDetector, payNotifications).WithWaker(paydetectapp.NewWaker(payRepo, payPush)),
 		Cash:              billinghttp.NewCash(billingapp.NewCash(paymentsRepo, work).WithTips(tips)),
 		PaymentMethods:    billinghttp.NewMethods(methods),

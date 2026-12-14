@@ -120,7 +120,7 @@ async function startDatabase(){
 }
 
 function sql(statement){
-  if(externalDatabase)return run("psql",[databaseUrl,"-v","ON_ERROR_STOP=1","-tAc",statement],{capture:true});
+  if(externalDatabase)return run("psql",["-d",databaseUrl,"-v","ON_ERROR_STOP=1","-t","-A","-c",statement],{capture:true});
   return run("docker",["exec",container,"psql","-U","postgres","-v","ON_ERROR_STOP=1","-tAc",statement],{capture:true});
 }
 

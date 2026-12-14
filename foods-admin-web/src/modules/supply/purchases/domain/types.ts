@@ -120,6 +120,7 @@ export type PurchaseOrderDraft={
 
 export type SupplierDraft={
   id:string;
+  thirdPartyId?:string;
   taxId:string;
   name:string;
   email:string;

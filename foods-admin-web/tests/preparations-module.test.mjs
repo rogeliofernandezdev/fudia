@@ -90,7 +90,8 @@ test("SummaryTiles: tarjeta tintada por tono, icono suave y etiqueta de una lín
 test("ChoiceGroup radio: cuadro con check circular naranja, a todo el ancho y 44 px", () => {
   const tsx = read("src/design-system/form-section.tsx");
   const css = read("src/design-system/styles/form-section.css");
-  assert.ok(tsx.includes('appearance==="radio"&&<i className="choice-radio" aria-hidden="true"><Icon name="check" size={14}/></i>'));
+  assert.ok(tsx.includes('appearance==="radio"&&<ChoiceMark/>'));
+  assert.ok(tsx.includes('<i className="choice-radio" aria-hidden="true"><Icon name="check" size={14}/></i>'));
   assert.match(css, /\.choice-group\.is-radio\{display:grid;grid-auto-columns:minmax\(0,1fr\);grid-auto-flow:column;/, "a todo el ancho");
   assert.match(css, /\.choice-group\.is-radio \.choice-option\{[^}]*min-height:var\(--size-44\)/);
   assert.doesNotMatch(css, /\.choice-group\.is-radio \.choice-option\{[^}]*border:0/, "conserva el cuadro");

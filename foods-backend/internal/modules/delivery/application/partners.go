@@ -17,12 +17,12 @@ import (
 type scope = requestscope.Scope
 
 var (
-	ErrNotFound             = errors.New("delivery record not found")
-	ErrDuplicatePhone       = errors.New("delivery partner phone already registered")
-	ErrOrderMismatch        = errors.New("delivery partner order does not match the registered partners")
+	ErrNotFound       = errors.New("delivery record not found")
+	ErrDuplicatePhone = errors.New("delivery partner phone already registered")
+	ErrOrderMismatch  = errors.New("delivery partner order does not match the registered partners")
 	// ErrOfferTaken: la aceptación perdió contra otra central (el despacho ya no
 	// buscaba central o la oferta ya no estaba pendiente). La transacción se revierte.
-	ErrOfferTaken = errors.New("delivery offer already taken")
+	ErrOfferTaken           = errors.New("delivery offer already taken")
 	uuidPattern             = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	errPartnerNotFound      = failure(apperror.NotFound, "delivery_partner_not_found", "La central no existe.")
 	errLocationNotFound     = failure(apperror.NotFound, "location_not_found", "El local no existe.")
@@ -122,6 +122,11 @@ func (a *Partners) save(ctx context.Context, id string, in domain.PartnerInput) 
 	return out, nil
 }
 
+var (
+	ErrDuplicateRUC      = errors.New("duplicate verified delivery RUC")
+	ErrVerifiedRUCLocked = errors.New("verified delivery RUC locked")
+)
+
 func partnerError(err error) error {
 	switch {
 	case err == nil:
@@ -130,6 +135,10 @@ func partnerError(err error) error {
 		return errPartnerNotFound
 	case errors.Is(err, ErrDuplicatePhone):
 		return failure(apperror.Conflict, "delivery_partner_phone_taken", "Ya existe una central con ese WhatsApp.")
+	case errors.Is(err, ErrDuplicateRUC):
+		return failure(apperror.Conflict, "delivery_partner_ruc_taken", "Ese RUC ya está vinculado a otra central.")
+	case errors.Is(err, ErrVerifiedRUCLocked):
+		return failure(apperror.Conflict, "delivery_partner_ruc_locked", "El RUC verificado requiere revisar los vínculos antes de corregirse.")
 	}
 	return unavailable("delivery_partners_unavailable", "No pudimos guardar la central.", err)
 }

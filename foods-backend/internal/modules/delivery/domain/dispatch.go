@@ -92,6 +92,7 @@ type Partner struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
 	WhatsAppPhone string `json:"whatsappPhone"`
+	VerifiedRUC   string `json:"verifiedRuc,omitempty"`
 	Active        bool   `json:"active"`
 	// Deprecated: historical districts do not limit delivery offers.
 	CoverageCodes  []string `json:"coverageCodes"`
@@ -104,9 +105,10 @@ type Partner struct {
 
 // PartnerInput crea o edita una central.
 type PartnerInput struct {
-	Name          string `json:"name"`
-	WhatsAppPhone string `json:"whatsappPhone"`
-	Active        *bool  `json:"active"`
+	Name          string  `json:"name"`
+	WhatsAppPhone string  `json:"whatsappPhone"`
+	VerifiedRUC   *string `json:"verifiedRuc,omitempty"`
+	Active        *bool   `json:"active"`
 	// Deprecated: ignored for compatibility with older clients.
 	CoverageCodes []string `json:"coverageCodes"`
 }
@@ -251,6 +253,13 @@ func NormalizePartner(in PartnerInput) (PartnerInput, string) {
 	}
 	if !ValidPhone(in.WhatsAppPhone) {
 		return in, "Escribe el WhatsApp con código de país, por ejemplo 51 987654321."
+	}
+	if in.VerifiedRUC != nil {
+		ruc := strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(*in.VerifiedRUC))
+		if ruc != "" && (len(ruc) != 11 || strings.Trim(ruc, "0123456789") != "") {
+			return in, "Ingresa un RUC verificado de 11 dígitos."
+		}
+		in.VerifiedRUC = &ruc
 	}
 	// Deprecated input: districts no longer restrict which partners receive offers.
 	// Ignore old clients' values and preserve historical rows in PostgreSQL.

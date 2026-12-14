@@ -153,7 +153,7 @@ export async function listMailingMessages(input:{status:string;q:string;page:num
 
 export async function listPlatformWhatsAppChannels(){return platformFetch<{items:PlatformWhatsAppChannel[];providerOptions:WhatsAppProviderOption[]}>("whatsapp-channels",{cache:"no-store"});}
 export async function listDeliveryPartners(){return platformFetch<{items:DeliveryPartner[]}>("delivery-partners");}
-export async function saveDeliveryPartner(draft:DeliveryPartnerDraft,id?:string){return platformFetch<DeliveryPartner>(id?`delivery-partners/${encodeURIComponent(id)}`:"delivery-partners",{method:id?"PATCH":"POST",body:JSON.stringify({name:draft.name,whatsappPhone:draft.whatsappPhone,active:draft.active})});}
+export async function saveDeliveryPartner(draft:DeliveryPartnerDraft,id?:string){return platformFetch<DeliveryPartner>(id?`delivery-partners/${encodeURIComponent(id)}`:"delivery-partners",{method:id?"PATCH":"POST",body:JSON.stringify({name:draft.name,whatsappPhone:draft.whatsappPhone,verifiedRuc:draft.verifiedRuc,active:draft.active})});}
 const operatorsPath=(partnerId:string)=>`delivery-partners/${encodeURIComponent(partnerId)}/operators`;
 export async function listDeliveryOperators(partnerId:string){return platformFetch<{items:DeliveryOperator[]}>(operatorsPath(partnerId),{cache:"no-store"});}
 /** Da de alta a un operador; la respuesta trae su contraseña temporal una sola vez. */

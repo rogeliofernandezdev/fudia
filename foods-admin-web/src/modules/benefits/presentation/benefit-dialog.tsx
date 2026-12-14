@@ -332,7 +332,12 @@ export function BenefitDialog({
                         <option value="supplier">Empresa externa</option>
                       </Select>
                     </FormField>
-                    <FormField label="Beneficiario" as="div">
+                    <FormField label="Beneficiario" as="div"
+                      help={kind === "supplier" && members.length === 0
+                        ? can("benefits.associate")
+                          ? "Asocia la empresa en Configuración › Beneficios › Grupos › Beneficiarios."
+                          : "Solicita al administrador que asocie la empresa a un grupo de descuento activo."
+                        : undefined}>
                       <SearchSelect<BenefitMember, false>
                         inputId={beneficiaryInputId}
                         instanceId={beneficiaryInputId}
@@ -356,7 +361,9 @@ export function BenefitDialog({
                         placeholder="Buscar por nombre…"
                         noOptionsMessage={({ inputValue }) => inputValue.trim()
                           ? "No hay coincidencias"
-                          : "No hay beneficiarios disponibles"}
+                          : kind === "supplier"
+                            ? "No hay empresas con descuento activo"
+                            : "No hay personal con descuento activo"}
                         styles={beneficiarySelectStyles}
                         className="react-select-container"
                         classNamePrefix="rs"

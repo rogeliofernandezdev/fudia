@@ -31,21 +31,28 @@ var _ application.PurchaseRepository = (*Purchasing)(nil)
 func (r *Purchasing) UpdateSupplier(ctx context.Context, s scope, id string, in domain.SupplierInput) (domain.SupplierView, error) {
 	var item domain.SupplierView
 	err := r.db(ctx).QueryRow(ctx, `
-			UPDATE suppliers
-			SET tax_id=NULLIF($3,''),name=$4,email=NULLIF($5,''),phone=NULLIF($6,'')
-			WHERE id=$1 AND organization_id=$2
-			RETURNING id,COALESCE(tax_id,''),name,COALESCE(email,''),COALESCE(phone,''),active`,
-		id, s.OrganizationID, in.TaxID, in.Name, in.Email, in.Phone,
+			WITH updated AS (
+				UPDATE third_parties t SET name=$4,email=$5,phone=$6,updated_by=$7,updated_at=now(),version=nextval('async_signal_revision_seq'),
+					country_code=CASE WHEN $3 ~ '^[0-9]{11}$' THEN 'PE' ELSE t.country_code END,
+					document_type=CASE WHEN $3 ~ '^[0-9]{11}$' THEN 'RUC' WHEN t.document_type='RUC' THEN NULL ELSE t.document_type END,
+					document_number=CASE WHEN $3 ~ '^[0-9]{11}$' THEN $3 WHEN t.document_type='RUC' THEN NULL ELSE t.document_number END,
+					document_normalized=CASE WHEN $3 ~ '^[0-9]{11}$' THEN $3 WHEN t.document_type='RUC' THEN NULL ELSE t.document_normalized END,
+					migration_note=CASE WHEN $3 ~ '^[0-9]{11}$' THEN '' ELSE t.migration_note END
+				FROM suppliers s WHERE s.id=$1 AND s.organization_id=$2 AND t.id=s.third_party_id AND t.organization_id=s.organization_id
+				RETURNING t.*,s.id AS supplier_id,s.active AS supplier_active
+			)
+			SELECT supplier_id,coalesce(CASE WHEN document_type='RUC' THEN document_number END,''),name,email,phone,active AND supplier_active FROM updated`,
+		id, s.OrganizationID, in.TaxID, in.Name, in.Email, in.Phone, s.UserID,
 	).Scan(&item.ID, &item.TaxID, &item.Name, &item.Email, &item.Phone, &item.Active)
 	return item, purchaseError(err)
 }
 func (r *Purchasing) CreateSupplier(ctx context.Context, s scope, in domain.SupplierInput) (domain.SupplierView, error) {
 	var item domain.SupplierView
 	err := r.db(ctx).QueryRow(ctx, `
-			INSERT INTO suppliers(organization_id,tax_id,name,email,phone)
-			VALUES($1,NULLIF($2,''),$3,NULLIF($4,''),NULLIF($5,''))
+			INSERT INTO suppliers(organization_id,tax_id,name,email,phone,third_party_id)
+			VALUES($1,NULLIF($2,''),$3,NULLIF($4,''),NULLIF($5,''),NULLIF($6,'')::uuid)
 			RETURNING id,COALESCE(tax_id,''),name,COALESCE(email,''),COALESCE(phone,''),active`,
-		s.OrganizationID, in.TaxID, in.Name, in.Email, in.Phone,
+		s.OrganizationID, in.TaxID, in.Name, in.Email, in.Phone, in.ThirdPartyID,
 	).Scan(&item.ID, &item.TaxID, &item.Name, &item.Email, &item.Phone, &item.Active)
 	return item, purchaseError(err)
 }
@@ -61,15 +68,19 @@ func (r *Purchasing) SupplierHasOpenOrders(ctx context.Context, s scope, id stri
 }
 func (r *Purchasing) SetSupplierActive(ctx context.Context, s scope, id string, in struct{ Active bool }) (int64, error) {
 	tag, err := r.db(ctx).Exec(ctx, `
-		UPDATE suppliers SET active=$3
-		WHERE id=$1 AND organization_id=$2`,
+		UPDATE suppliers s SET active=$3
+		WHERE s.id=$1 AND s.organization_id=$2 AND (NOT $3 OR EXISTS(
+			SELECT 1 FROM third_parties t WHERE t.id=s.third_party_id AND t.organization_id=s.organization_id AND t.active FOR SHARE
+		))`,
 		id, s.OrganizationID, in.Active)
 	return tag.RowsAffected(), purchaseError(err)
 }
 func (r *Purchasing) SupplierActive(ctx context.Context, s scope, in domain.PurchaseOrderInput) (bool, error) {
 	var supplierActive bool
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT active FROM suppliers WHERE id=$1 AND organization_id=$2`,
+		SELECT s.active AND t.active FROM suppliers s
+		JOIN third_parties t ON t.id=s.third_party_id AND t.organization_id=s.organization_id
+		WHERE s.id=$1 AND s.organization_id=$2 FOR SHARE OF s,t`,
 		in.SupplierID, s.OrganizationID).Scan(&supplierActive)
 	return supplierActive, purchaseError(err)
 }
@@ -176,18 +187,18 @@ func (r *Purchasing) Suppliers(ctx context.Context, s scope, f application.Filte
 	out := application.SuppliersPage{Page: f.Page, PageSize: f.Size}
 	q, page, size := strings.TrimSpace(f.Query), f.Page, f.Size
 	status := strings.TrimSpace(f.Status)
-	where := `organization_id=$1
-		AND ($2='' OR name ILIKE '%'||$2||'%' OR COALESCE(tax_id,'') ILIKE '%'||$2||'%')
-		AND ($3='' OR ($3='active' AND active) OR ($3='inactive' AND NOT active))`
+	where := `s.organization_id=$1
+		AND ($2='' OR t.name ILIKE '%'||$2||'%' OR COALESCE(t.document_number,s.tax_id,'') ILIKE '%'||$2||'%')
+		AND ($3='' OR ($3='active' AND s.active AND t.active) OR ($3='inactive' AND NOT(s.active AND t.active)))`
+	from := ` FROM suppliers s JOIN third_parties t ON t.id=s.third_party_id AND t.organization_id=s.organization_id WHERE `
 	var total int
-	if err := r.db(ctx).QueryRow(ctx, `SELECT count(*) FROM suppliers WHERE `+where, s.OrganizationID, q, status).Scan(&total); err != nil {
+	if err := r.db(ctx).QueryRow(ctx, `SELECT count(*)`+from+where, s.OrganizationID, q, status).Scan(&total); err != nil {
 		return out, err
 	}
 	rows, err := r.db(ctx).Query(ctx, `
-		SELECT id,COALESCE(tax_id,''),name,COALESCE(email,''),COALESCE(phone,''),active
-		FROM suppliers
-		WHERE `+where+`
-		ORDER BY active DESC,name
+		SELECT s.id,COALESCE(s.tax_id,''),t.name,t.email,t.phone,s.active AND t.active AS active
+		`+from+where+`
+		ORDER BY active DESC,t.name,s.id
 		LIMIT $4 OFFSET $5`, s.OrganizationID, q, status, size, (page-1)*size)
 	if err != nil {
 		return out, err

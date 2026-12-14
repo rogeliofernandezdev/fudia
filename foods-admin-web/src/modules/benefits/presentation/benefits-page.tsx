@@ -35,23 +35,16 @@ import { refreshQueriesAfterWrite } from "@/shared/live/confirmed-queries";
 import {
   getBenefitReport,
   getBenefits,
-  registerExternal,
   saveGroup,
-  saveMember,
-  updateExternal,
 } from "../infrastructure/benefits-api";
 import type {
   BenefitGroup,
-  BenefitMember,
-  BenefitWorkspace,
-  ExternalBeneficiary,
 } from "../domain/types";
-import { benefitGroupResolver, externalBeneficiaryResolver, type BenefitGroupDraft, type ExternalBeneficiaryDraft } from "../domain/benefit-schema";
+import { GroupMembersDialog } from "./group-members-dialog";
+import { benefitGroupResolver, type BenefitGroupDraft } from "../domain/benefit-schema";
 import "./benefits.css";
 
 const groupColumns = ["Grupo", "Descuento", "Beneficiarios", "Estado", "Acciones"];
-const externalColumns = ["Empresa", "Grupo de descuento", "RUC", "Estado"];
-const externalManageColumns = [...externalColumns, "Acciones"];
 
 function isClientError(error: unknown) {
   return Boolean(
@@ -79,10 +72,7 @@ export function BenefitsPage() {
   const [reportView, setReportView] = useState<"entries" | "summary">("entries");
   const [draft, setDraft] = useState<Partial<BenefitGroup> | null>(null);
   const [groupId, setGroupId] = useState("");
-  const [externalDraft, setExternalDraft] = useState<Partial<ExternalBeneficiary> | null>(null);
-  const [statusTarget, setStatusTarget] = useState<
-    { kind: "group"; item: BenefitGroup } | { kind: "external"; item: ExternalBeneficiary } | null
-  >(null);
+  const [statusTarget, setStatusTarget] = useState<BenefitGroup | null>(null);
   const [statusKey, setStatusKey] = useState(newOperationKey);
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState("all");
@@ -101,14 +91,10 @@ export function BenefitsPage() {
     meta: { live: ["orders", "payments"], liveThrottle: 15000 },
   });
 
-  const refresh = () => void refreshQueriesAfterWrite(qc, [["benefits"]]);
+  const refresh = () => refreshQueriesAfterWrite(qc, [["benefits"]]);
   const groups = workspace.data?.groups ?? [];
-  const externals = workspace.data?.externals ?? [];
   const groupsPage = useClientPagination(groups);
-  const externalsPage = useClientPagination(externals);
   const canManageGroups = can("benefits.manage");
-  const canManageExternals = can("benefits.associate");
-  const companyColumns = canManageExternals ? externalManageColumns : externalColumns;
   const memberCounts = new Map<string, number>();
   for (const member of workspace.data?.members ?? []) {
     if (member.active) memberCounts.set(member.groupId, (memberCounts.get(member.groupId) ?? 0) + 1);
@@ -117,21 +103,11 @@ export function BenefitsPage() {
     retry: false,
     mutationFn: async () => {
       if (!statusTarget) return;
-      const current = statusTarget.kind === "group"
-        ? groups.find((group) => group.id === statusTarget.item.id)
-        : externals.find((external) => external.id === statusTarget.item.id);
-      if (!current || current.active !== statusTarget.item.active) {
+      const current = groups.find((group) => group.id === statusTarget.id);
+      if (!current || current.active !== statusTarget.active) {
         throw new Error("El estado cambió. Cancela y revisa el registro antes de continuar.");
       }
-      if (statusTarget.kind === "group") {
-        const group = current as BenefitGroup;
-        return saveGroup({ ...group, active: !group.active }, statusKey);
-      }
-      const external = current as ExternalBeneficiary;
-      return updateExternal(external.id, {
-        name: external.name, taxId: external.taxId, email: external.email,
-        phone: external.phone, active: !external.active,
-      }, statusKey);
+      return saveGroup({ ...current, active: !current.active }, statusKey);
     },
     onSuccess: () => {
       setStatusTarget(null);
@@ -168,13 +144,6 @@ export function BenefitsPage() {
       >
         Nuevo grupo
       </Button>
-    ) : tab === "externals" && canManageExternals ? (
-      <Button
-        icon="plus"
-        onClick={() => setExternalDraft({ name: "", taxId: "", email: "", phone: "", active: true })}
-      >
-        Nueva empresa
-      </Button>
     ) : null;
 
   return (
@@ -190,14 +159,13 @@ export function BenefitsPage() {
           onChange={setTab}
           items={[
             { value: "groups", label: "Grupos", icon: "users", count: groups.length },
-            { value: "externals", label: "Empresas externas", icon: "building", count: externals.length },
             { value: "history", label: "Historial", icon: "clock" },
             ...(can("benefits.report") ? [{ value: "report", label: "Reporte", icon: "trendingUp" as const }] : []),
           ]}
         />
       </TabsBar>
 
-      <section className={tab === "groups" || tab === "externals" ? "panel" : "panel benefits-panel"}>
+      <section className={tab === "groups" ? "panel" : "panel benefits-panel"}>
         {tab === "report" ? (
           <>
             <div className="benefits-report-controls">
@@ -376,10 +344,10 @@ export function BenefitsPage() {
             <Skeleton className="benefits-loading" />
           ) : (
             <TableSkeleton
-              columns={tab === "groups" ? groupColumns : companyColumns}
+              columns={groupColumns}
               label={tab === "groups" ? "Cargando grupos de descuento" : "Cargando empresas externas"}
               lead={false}
-              actions={tab === "groups" || canManageExternals}
+              actions={tab === "groups"}
             />
           )
         ) : workspace.isError ? (
@@ -424,44 +392,6 @@ export function BenefitsPage() {
               );
             })
           )
-        ) : tab === "externals" ? (
-          !externals.length ? (
-            <EmptyState
-              icon="building"
-              title="Aún no hay empresas externas"
-              text="Registra una empresa para asociarla a un grupo de descuento."
-              action={primaryAction}
-            />
-          ) : (
-            <>
-              <DataTable label="Empresas externas">
-                <thead><tr>{companyColumns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
-                <tbody>
-                  {externalsPage.rows.map((ext) => (
-                    <tr key={ext.id}>
-                      <td className="max-w-(--size-150) whitespace-normal wrap-anywhere md:max-w-(--size-320)">{ext.name}</td>
-                      <td className="max-w-(--size-150) whitespace-normal wrap-anywhere md:max-w-(--size-320)">{ext.groupName || "Sin grupo"}</td>
-                      <td>{ext.taxId || "—"}</td>
-                      <td><Status active={ext.active}>{ext.active ? "Activa" : "Inactiva"}</Status></td>
-                      {canManageExternals && (
-                        <td>
-                          <div className="table-actions">
-                            <RowActionButton action="edit" onClick={() => setExternalDraft(ext)} />
-                            <RowActionButton
-                              action={ext.active ? "deactivate" : "activate"}
-                              stateLabel={`Estado de ${ext.name}`}
-                              onClick={() => requestStatus({ kind: "external", item: ext })}
-                            />
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable>
-              <Pagination {...externalsPage.pagination} />
-            </>
-          )
         ) : !groups.length ? (
           <EmptyState
             icon="users"
@@ -492,7 +422,7 @@ export function BenefitsPage() {
                             <RowActionButton
                               action={group.active ? "deactivate" : "activate"}
                               stateLabel={`Estado de ${group.name}`}
-                              onClick={() => requestStatus({ kind: "group", item: group })}
+                              onClick={() => requestStatus(group)}
                             />
                           </>
                         )}
@@ -516,33 +446,22 @@ export function BenefitsPage() {
         />
       )}
       {groupId && workspace.data && (
-        <GroupMembers
+        <GroupMembersDialog
           groupId={groupId}
           workspace={workspace.data}
           close={() => setGroupId("")}
           saved={refresh}
         />
       )}
-      {externalDraft && (
-        <ExternalEditor
-          initial={externalDraft}
-          current={externals.find((external) => external.id === externalDraft.id)}
-          close={() => setExternalDraft(null)}
-          saved={() => {
-            setExternalDraft(null);
-            refresh();
-          }}
-        />
-      )}
       <ConfirmDialog
         open={Boolean(statusTarget)}
-        title={`${statusTarget?.item.active ? "Desactivar" : "Activar"} ${statusTarget?.kind === "group" ? "grupo de descuento" : "empresa externa"}`}
-        subject={{ name: statusTarget?.item.name ?? "" }}
-        description={statusTarget?.item.active
+        title={`${statusTarget?.active ? "Desactivar" : "Activar"} grupo de descuento`}
+        subject={{ name: statusTarget?.name ?? "" }}
+        description={statusTarget?.active
           ? "Dejará de estar disponible para nuevos descuentos. El historial se conserva."
           : "Volverá a estar disponible para descuentos con un grupo y una asociación activos."}
-        tone={statusTarget?.item.active ? "danger" : "success"}
-        confirmLabel={statusTarget?.item.active ? "Desactivar" : "Activar"}
+        tone={statusTarget?.active ? "danger" : "success"}
+        confirmLabel={statusTarget?.active ? "Desactivar" : "Activar"}
         pending={changeStatus.isPending}
         onCancel={() => setStatusTarget(null)}
         onConfirm={() => changeStatus.mutate()}
@@ -640,231 +559,6 @@ function GroupEditor({
           disabled={save.isPending}
           loading={save.isPending}
         >
-          Guardar
-        </Button>
-      </ModalFooter>
-      </ModalForm>
-    </Modal>
-  );
-}
-
-function GroupMembers({
-  groupId,
-  workspace,
-  close,
-  saved,
-}: {
-  groupId: string;
-  workspace: BenefitWorkspace;
-  close: () => void;
-  saved: () => void;
-}) {
-  const { can } = useSession();
-  const [search, setSearch] = useState("");
-  const [key, setKey] = useState(newOperationKey);
-  const group = workspace.groups.find((g) => g.id === groupId);
-  const groupMembers = workspace.members.filter((m) => m.groupId === groupId);
-  const activeInGroup = new Set(
-    groupMembers.filter((m) => m.active).map((m) => `${m.kind}:${m.subjectId}`),
-  );
-  const options = workspace.subjects.filter(
-    (s) =>
-      !activeInGroup.has(`${s.kind}:${s.subjectId}`) &&
-      `${s.name} ${s.document}`.toLowerCase().includes(search.toLowerCase()),
-  );
-
-  const save = useMutation({
-    retry: false,
-    mutationFn: (input: Pick<BenefitMember, "kind" | "subjectId" | "groupId" | "active">) =>
-      saveMember(input, key),
-    onSuccess: () => {
-      setSearch("");
-      setKey(newOperationKey());
-      saved();
-    },
-    onError: (error) => {
-      if (isClientError(error)) setKey(newOperationKey());
-    },
-  });
-
-  return (
-    <Modal title={`Beneficiarios · ${group?.name ?? ""}`} size="md" onClose={close} busy={save.isPending}>
-      <ModalBody>
-        <div className="benefit-form">
-          {!group?.active && (
-            <InlineNotice tone="warning">
-              Activa este grupo para asociar nuevos beneficiarios.
-            </InlineNotice>
-          )}
-          {can("benefits.associate") && group?.active && (
-            <div className="benefit-picker">
-              <Input
-                icon="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar personal o empresa para asociar…"
-              />
-              {search.trim() && (
-                <div className="benefit-picker-list">
-                  {!options.length ? (
-                    <p className="form-help">Sin coincidencias disponibles.</p>
-                  ) : (
-                    options.slice(0, 5).map((s) => (
-                      <button
-                        type="button"
-                        key={`${s.kind}:${s.subjectId}`}
-                        className="benefit-picker-item"
-                        disabled={save.isPending}
-                        onClick={() =>
-                          save.mutate({
-                            kind: s.kind,
-                            subjectId: s.subjectId,
-                            groupId,
-                            active: true,
-                          })
-                        }
-                      >
-                        <span>
-                          <b>{s.name}</b>
-                          <small>{s.kind === "staff" ? "Personal" : "Empresa externa"}</small>
-                        </span>
-                        <span className="benefit-pct-pill">+ Asociar</span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {groupMembers.map((m) => (
-            <article className="benefits-group" key={m.id}>
-              <div className="benefits-group-copy">
-                <strong>{m.name}</strong>
-                <p>{m.kind === "staff" ? "Personal" : "Empresa externa"}</p>
-              </div>
-              <div className="benefits-actions">
-                <Status active={m.active}>{m.active ? "Activo" : "Inactivo"}</Status>
-                {can("benefits.associate") &&
-                  (m.active ? (
-                    <Button
-                      action="cancel-record"
-                      disabled={save.isPending}
-                      onClick={() =>
-                        save.mutate({ kind: m.kind, subjectId: m.subjectId, groupId, active: false })
-                      }
-                    >
-                      Quitar
-                    </Button>
-                  ) : (
-                    <Button
-                      kind="secondary"
-                      disabled={save.isPending || !group?.active}
-                      onClick={() =>
-                        save.mutate({ kind: m.kind, subjectId: m.subjectId, groupId, active: true })
-                      }
-                    >
-                      Reactivar
-                    </Button>
-                  ))}
-              </div>
-            </article>
-          ))}
-          {!groupMembers.length && (
-            <EmptyState
-              title="Sin beneficiarios"
-              text="Usa el buscador de arriba para asociar personal o empresas."
-            />
-          )}
-          {save.error && <InlineNotice tone="danger">{save.error.message}</InlineNotice>}
-        </div>
-      </ModalBody>
-    </Modal>
-  );
-}
-
-function ExternalEditor({
-  initial,
-  current,
-  close,
-  saved,
-}: {
-  initial: Partial<ExternalBeneficiary>;
-  current?: ExternalBeneficiary;
-  close: () => void;
-  saved: () => void;
-}) {
-  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<ExternalBeneficiaryDraft>({
-    defaultValues: { name: initial.name ?? "", taxId: initial.taxId ?? "", email: initial.email ?? "", phone: initial.phone ?? "" },
-    resolver: externalBeneficiaryResolver,
-    mode: "onSubmit",
-    reValidateMode: "onChange",
-  });
-  const [key, setKey] = useState(newOperationKey);
-  const save = useMutation({
-    retry: false,
-    mutationFn: (values: ExternalBeneficiaryDraft) =>
-      initial.id
-        ? updateExternal(
-            initial.id,
-            {
-              ...values,
-              active: current?.active ?? initial.active ?? true,
-            },
-            key,
-          )
-        : registerExternal(
-            values,
-            key,
-          ),
-    onSuccess: saved,
-    onError: (error) => {
-      if (isClientError(error)) setKey(newOperationKey());
-    },
-  });
-
-  return (
-    <Modal
-      title={initial.id ? "Editar empresa externa" : "Nueva empresa externa"}
-      onClose={close}
-      busy={save.isPending}
-      dirty={isDirty}
-    >
-      <ModalForm onSubmit={handleSubmit((values) => { if (!save.isPending) save.mutate(values); })} noValidate inert={save.isPending}>
-      <ModalBody>
-        <div className="form-grid">
-          <FormField label="Nombre comercial" error={errors.name?.message}>
-            <Input
-              {...register("name")}
-              maxLength={180}
-              placeholder="Ej. Warigoo"
-            />
-          </FormField>
-          <FormField label="RUC" optional error={errors.taxId?.message}>
-            <Input
-              {...register("taxId")}
-              inputMode="numeric"
-              maxLength={11}
-            />
-          </FormField>
-            <FormField label="Teléfono" optional error={errors.phone?.message}>
-              <Input
-                type="tel"
-                {...register("phone")}
-              />
-            </FormField>
-            <FormField label="Correo" optional error={errors.email?.message}>
-              <Input
-                type="email"
-                {...register("email")}
-              />
-            </FormField>
-          {save.error && <div className="span-2"><InlineNotice tone="danger">{save.error.message}</InlineNotice></div>}
-        </div>
-      </ModalBody>
-      <ModalFooter>
-        <ModalCancel />
-        <Button type="submit" icon="check" loading={save.isPending} disabled={save.isPending}>
           Guardar
         </Button>
       </ModalFooter>
