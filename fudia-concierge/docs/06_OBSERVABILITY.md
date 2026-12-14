@@ -77,6 +77,12 @@ No se usan teléfonos, mesa, organización, local, QR, conversationId o messageI
 
 ## Consumo por empresa
 
+Desde 2026-12-14 `concierge.router.completed` registra `durationMs`, `route` y
+`routedBy` (`primary` o `fallback`); `concierge.router.primary_failed` añade el
+tiempo consumido antes del error o timeout. Separar este tiempo del evento
+`concierge.agent.completed` y del total `concierge.queue.completed`: la duración
+del especialista no incluye la clasificación previa. No se registran textos.
+
 El costo por empresa no sale de Prometheus. Los adaptadores Vertex y OpenAI
 registran los tokens de cada llamada en el medidor del turno
 (`src/services/usage_meter.py`, un `ContextVar`) además de

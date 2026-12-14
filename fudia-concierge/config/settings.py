@@ -112,6 +112,9 @@ class Settings(BaseSettings):
     llm_provider: Literal["vertex", "openai"] = "vertex"
     # Per-call budget for a single model request, and the tool-loop ceiling.
     llm_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    # Classification has no effects: switch to the existing fallback promptly
+    # rather than waiting through the specialist's full HTTP retry budget.
+    llm_router_timeout_seconds: float = Field(default=3.0, gt=0, le=20)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     # On Gemini the model's internal reasoning counts against this ceiling,
     # so it must leave room for a full carta after thinking.

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -129,17 +130,22 @@ class TieredRouter:
         self,
         primary: ConciergeRouter,
         fallback: ConciergeRouter | None,
+        *,
+        primary_timeout_seconds: float | None = None,
     ) -> None:
         self.primary = primary
         self.fallback = fallback
+        self.primary_timeout_seconds = primary_timeout_seconds
 
     async def route(
         self,
         session: ConversationSession,
         user_message: str,
     ) -> ConciergeRoute:
+        started = time.perf_counter()
         try:
-            return await self.primary.route(session, user_message)
+            async with asyncio.timeout(self.primary_timeout_seconds):
+                route = await self.primary.route(session, user_message)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -155,5 +161,17 @@ class TieredRouter:
                 conversation=session.conversation_id,
                 phone=fingerprint(session.phone),
                 errorType=type(exc).__name__,
+                durationMs=round((time.perf_counter() - started) * 1000, 1),
             )
-            return await self.fallback.route(session, user_message)
+            route = await self.fallback.route(session, user_message)
+            routed_by = "fallback"
+        else:
+            routed_by = "primary"
+        log_event(
+            logger,
+            "concierge.router.completed",
+            route=route,
+            routedBy=routed_by,
+            durationMs=round((time.perf_counter() - started) * 1000, 1),
+        )
+        return route

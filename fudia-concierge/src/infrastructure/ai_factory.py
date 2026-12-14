@@ -95,6 +95,7 @@ def _build_vertex(cfg: Settings, prompts: Path) -> AiStack:
     router = TieredRouter(
         GeminiConciergeRouter(client, models["lite"], router_path, "lite", thinking_level="minimal"),
         GeminiConciergeRouter(client, models["flash"], router_path, "flash"),
+        primary_timeout_seconds=cfg.llm_router_timeout_seconds,
     )
     agents: dict[AgentIntent, ConversationAgent] = {
         intent: TieredAgent(
@@ -149,6 +150,7 @@ def _build_openai(cfg: Settings, prompts: Path) -> AiStack:
         OpenAIConciergeRouter(client, models["flash"], router_path, "flash")
         if tiered
         else None,
+        primary_timeout_seconds=cfg.llm_router_timeout_seconds if tiered else None,
     )
     agents: dict[AgentIntent, ConversationAgent] = {
         intent: TieredAgent(

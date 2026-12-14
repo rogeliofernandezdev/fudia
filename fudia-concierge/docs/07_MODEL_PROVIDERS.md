@@ -23,6 +23,26 @@ fecha de retiro: <https://docs.cloud.google.com/vertex-ai/generative-ai/docs/lea
 
 ## Escalado de Lite a Flash
 
+Desde 2026-12-14 la clasificación primaria tiene un presupuesto total de
+`LLM_ROUTER_TIMEOUT_SECONDS` (3 s por defecto), incluidos los reintentos del SDK.
+Si se agota, se cancela esa clasificación y se utiliza el respaldo Flash
+existente. La cancelación externa del turno sigue propagándose sin iniciar otro
+modelo. Un proveedor OpenAI sin modelo de respaldo conserva su plazo habitual.
+
+El diagnóstico de solo lectura encontró un turno real de 24,19 s: Lite devolvió
+504 a los 18 s aproximadamente y el SDK reintentó durante otros segundos antes
+de llamar al especialista, que terminó en 1,91 s. Esto acredita ese fallo del
+proveedor y la espera acumulada; no demuestra por qué empezó a ocurrir ni que
+toda respuesta lenta tenga la misma causa. No se cambiaron los modelos, prompts,
+herramientas, límites comerciales ni el plazo de los especialistas.
+
+`concierge.router.primary_failed` incluye la duración del intento primario y
+`concierge.router.completed` registra la duración total, ruta y
+`routedBy=primary|fallback`, sin texto del cliente. Las pruebas cubren la
+cancelación por plazo, un intento rápido, cancelación externa y fallo del
+respaldo. La mejora requiere desplegar Concierge; no se atribuye una latencia
+productiva nueva a las pruebas locales.
+
 `TieredRouter` y `TieredAgent` (`src/ai/tiering.py`):
 
 - Si el router Lite falla (error, timeout), Flash clasifica el mismo mensaje.
@@ -122,6 +142,7 @@ dobles de backend en las pruebas, conservando la validación autoritativa existe
 | `GEMINI_MODEL_LITE` | `gemini-3.5-flash-lite` | Router y servicio. |
 | `GEMINI_MODEL_FLASH` | `gemini-3.5-flash` | Carta, pedido y escalado. |
 | `LLM_TIMEOUT_SECONDS` | `20` | Tiempo máximo por llamada al modelo. |
+| `LLM_ROUTER_TIMEOUT_SECONDS` | `3` | Presupuesto total del clasificador primario, incluidos reintentos, antes de pasar al respaldo. |
 | `LLM_MAX_RETRIES` | `2` | Reintentos del SDK ante 408/429/5xx. |
 | `LLM_MAX_OUTPUT_TOKENS` | `4096` | Tope de salida por llamada de agente. En Gemini incluye el razonamiento interno: con 1024 la carta salía cortada. |
 | `GEMINI_THINKING_LEVEL` | `low` | Profundidad de razonamiento de los agentes Gemini (`minimal`, `low`, `medium`, `high`; vacío usa el del modelo). |
