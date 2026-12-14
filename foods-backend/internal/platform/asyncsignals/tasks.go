@@ -24,6 +24,9 @@ type Tasks struct {
 	Queue, Target, Identity string
 	Path                    string
 	IncludeSignals          bool
+	// PriorityTopics get their own task so alerts never wait for unrelated
+	// read models or their pagination. Other signals stay coalesced.
+	PriorityTopics []string
 }
 
 func NewTasks(ctx context.Context, queue, target, identity string) (*Tasks, error) {
@@ -53,7 +56,31 @@ func (t *Tasks) Send(ctx context.Context, signals []Signal) error {
 	}
 	groups := [][]Signal{}
 	if t.IncludeSignals {
-		groups = append(groups, signals)
+		var priority, regular []Signal
+		for _, signal := range signals {
+			var payload struct {
+				Topic string `json:"topic"`
+			}
+			_ = json.Unmarshal(signal.Payload, &payload)
+			urgent := false
+			for _, topic := range t.PriorityTopics {
+				if payload.Topic == topic {
+					urgent = true
+					break
+				}
+			}
+			if urgent {
+				priority = append(priority, signal)
+			} else {
+				regular = append(regular, signal)
+			}
+		}
+		if len(priority) > 0 {
+			groups = append(groups, priority)
+		}
+		if len(regular) > 0 {
+			groups = append(groups, regular)
+		}
 	} else {
 		for _, s := range signals {
 			groups = append(groups, []Signal{s})

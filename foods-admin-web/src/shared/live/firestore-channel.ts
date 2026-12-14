@@ -44,17 +44,23 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
   let refresh:(()=>void)|undefined;
   let retry:ReturnType<typeof setTimeout>|undefined;
   let flush:ReturnType<typeof setTimeout>|undefined;
+  let urgentFlush=false;
   const topics=new Set<string>();
+  const emitTopics=()=>{
+    // A DTO can arrive immediately before Firestore reports disconnection.
+    // Keep its notice until memory reads are available again.
+    if(!connected||stopped||!topics.size)return;
+    const value=JSON.stringify({topics:[...topics]});topics.clear();sinks.forEach(sink=>sink.events.change?.(value));
+  };
   const queueTopics=(incoming:string[])=>{
     incoming.forEach(topic=>topics.add(topic));
-    if(connected&&topics.size&&!flush)flush=setTimeout(()=>{
-      flush=undefined;
-      // A DTO can arrive immediately before Firestore reports disconnection.
-      // Keep its notice until memory reads are available again, rather than
-      // starting a paused Query fetch that would become HTTP on reconnect.
-      if(!connected||stopped)return;
-      const value=JSON.stringify({topics:[...topics]});topics.clear();sinks.forEach(sink=>sink.events.change?.(value));
-    },200);
+    if(!connected||!topics.size)return;
+    // Bell/toast and payment sounds must not wait for the general batching
+    // timer, which browsers can delay substantially in a hidden tab.
+    if(topics.has("notices")||topics.has("pay")){
+      if(flush){clearTimeout(flush);flush=undefined}
+      if(!urgentFlush){urgentFlush=true;queueMicrotask(()=>{urgentFlush=false;emitTopics()})}
+    }else if(!flush&&!urgentFlush)flush=setTimeout(()=>{flush=undefined;emitTopics()},200);
   };
   let seeded=false;
   const mark=(value:boolean,broadcast=true)=>{

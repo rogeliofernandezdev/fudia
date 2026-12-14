@@ -21,7 +21,7 @@ export const noticeCases=[
 ];
 const uid="a".repeat(64),noticeId="aabbccdd-0000-4000-8000-000000000000",payId="aabbccdd-0000-4000-8000-000000000001";
 
-export async function noticeRuntimeFixture(){
+export async function noticeRuntimeFixture({firestore=false}={}){
  const root=process.cwd();
  const output=await build({stdin:{loader:"tsx",resolveDir:root,contents:`
 import React from 'react';import {createRoot} from 'react-dom/client';
@@ -32,10 +32,10 @@ import {PayCollectionProvider} from './src/modules/payment-devices/presentation/
 import {LiveUpdates} from './src/shared/live/live-updates';
 import {bindLiveQueries,applyLiveResponse,setLiveResponseConnection} from './src/shared/live/live-responses';
 import {unlockAudio} from './src/shared/audio';
-window.noticeFixture={};
+window.noticeFixture={snapshots:new Map()};
 const client=new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}});
 bindLiveQueries(client);setLiveResponseConnection('${uid}',true);
-window.noticeFixture.deliver=packets=>{const topics=new Set();for(const packet of packets)applyLiveResponse('${uid}',packet.id,packet.data).forEach(topic=>topics.add(topic));window.noticeFixture.live?.events.change(JSON.stringify({topics:[...topics]}))};
+window.noticeFixture.deliver=${firestore?`async packets=>{await Promise.all(packets.map(packet=>window.noticeFixture.snapshots.get(packet.id)?.({exists:()=>true,metadata:{fromCache:false},data:()=>packet.data})))}`:`packets=>{const topics=new Set();for(const packet of packets)applyLiveResponse('${uid}',packet.id,packet.data).forEach(topic=>topics.add(topic));window.noticeFixture.live?.events.change(JSON.stringify({topics:[...topics]}))}`};
 window.noticeFixture.refetch=()=>client.invalidateQueries({queryKey:['staff-notices']});
 window.noticeFixture.observe=()=>{window.noticeFixture.counts=[];const button=document.querySelector('.notification-trigger');window.noticeFixture.counts.push(button.getAttribute('aria-label'));new MutationObserver(()=>window.noticeFixture.counts.push(button.getAttribute('aria-label'))).observe(button,{attributes:true,attributeFilter:['aria-label']})};
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><PayCollectionProvider><LiveUpdates/><button id='unlock-audio' onClick={unlockAudio}>Habilitar audio de prueba</button><header style={{height:64,display:'flex',justifyContent:'flex-end'}}><NotificationBell/></header><PayNoticeLayer/></PayCollectionProvider></QueryClientProvider>);
@@ -49,8 +49,9 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   channel:`export const openLiveChannel=(_url,options)=>{window.noticeFixture.live=options;queueMicrotask(()=>options.onConnected(true));return()=>{}};`,
   wake:`export const usePayDeviceWake=()=>null;`,
   api:`import {apiFetch} from './src/shared/api/client';export const listPayNotifications=()=>apiFetch('pay-notifications?status=detected');export const getPayNotification=id=>apiFetch('pay-notifications/'+id);export const payCollectionAccess=async()=>({allowed:false});export const paySalesMethods=async()=>({items:[]});export const searchPayOrders=async()=>({items:[]});export const payOrderDetail=async()=>({});export const listPayNotificationPage=async()=>({items:[]});export const associatePayNotification=async()=>{throw new Error('Test-only: no payments')};export const dismissPayNotification=async()=>{throw new Error('Test-only: no payments')};`,
+  firebase:`export const initializeApp=()=>({});export const deleteApp=async()=>{};export const getAuth=()=>({});export const initializeAuth=()=>({});export const inMemoryPersistence={};export const signInWithCustomToken=async()=>{};export const signOut=async()=>{};export const getFirestore=()=>({});export const initializeFirestore=()=>({});export const memoryLocalCache=()=>({});export const terminate=async()=>{};export const doc=(_,a,b,c,id)=>id;export const onSnapshot=(id,options,callback)=>{window.noticeFixture.snapshots.set(id,callback);queueMicrotask(()=>callback({exists:()=>false,metadata:{fromCache:false}}));return()=>window.noticeFixture.snapshots.delete(id)};`,
  };
- for(const [filter,path]of [[/^@\/providers(?:\/session-context)?$/,"providers"],[/^@\/design-system$/,"design"],[/^@\/modules\/payment-devices$/,"payments"],[/^next\/navigation$/,"navigation"],[/^next\/link$/,"link"],[/live-channel$/,"channel"],[/use-pay-device-wake$/,"wake"],[/pay-devices-api$/,"api"]])b.onResolve({filter},()=>({path,namespace:"fixture"}));
+ for(const [filter,path]of [[/^@\/providers(?:\/session-context)?$/,"providers"],[/^@\/design-system$/,"design"],[/^@\/modules\/payment-devices$/,"payments"],[/^next\/navigation$/,"navigation"],[/^next\/link$/,"link"],...(firestore?[[/^firebase\//,"firebase"]]:[[/live-channel$/,"channel"]]),[/use-pay-device-wake$/,"wake"],[/pay-devices-api$/,"api"]])b.onResolve({filter},()=>({path,namespace:"fixture"}));
  b.onLoad({filter:/.*/,namespace:"fixture"},({path})=>({loader:"tsx",resolveDir:root,contents:modules[path]}));
  }}],logLevel:"warning"});
  const script=output.outputFiles.find(f=>f.path.endsWith(".js")).text,css=output.outputFiles.find(f=>f.path.endsWith(".css"))?.text??"";
@@ -63,6 +64,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   const url=new URL(request.url,"http://localhost");
   if(url.pathname.startsWith("/api/"))requests.push({method:request.method,path:url.pathname});
   if(url.pathname==="/bundle.js"){response.setHeader("Content-Type","text/javascript");response.end(script);return}
+  if(firestore&&url.pathname==="/api/admin/events"){response.setHeader("Content-Type","application/json");response.end(JSON.stringify({uid,token:"synthetic",config:{},renewAfterMs:240000}));return}
   if(url.pathname==="/api/admin/notices"&&request.method==="GET"){
    response.setHeader("Content-Type","application/json");response.setHeader("X-Fudia-Live-UID",uid);response.setHeader("X-Fudia-Live-Source",noticeId);response.setHeader("X-Fudia-Live-Version",String(version));response.end(JSON.stringify(feed));return;
   }

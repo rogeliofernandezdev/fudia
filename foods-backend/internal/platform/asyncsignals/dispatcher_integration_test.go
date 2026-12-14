@@ -115,6 +115,47 @@ func TestSignalFailureDoesNotBlockAnotherChannel(t *testing.T) {
 	}
 }
 
+func TestSlowChannelCannotDelayAlertEnqueue(t *testing.T) {
+	db := signalTestDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	slow, alert := t.Name()+"_slow", t.Name()+"_alert"
+	t.Cleanup(func() {
+		_, _ = db.Exec(context.Background(), `DELETE FROM async_signals WHERE channel=ANY($1::text[])`, []string{slow, alert})
+	})
+	if _, err := db.Exec(ctx, `INSERT INTO async_signals(channel,scope) VALUES($1,'order'),($2,'order')`, slow, alert); err != nil {
+		t.Fatal(err)
+	}
+	started, enqueued := make(chan struct{}), make(chan struct{})
+	d := &Dispatcher{DB: db, Senders: map[string]Sender{
+		slow: SenderFunc(func(ctx context.Context, _ []Signal) error {
+			close(started)
+			select {
+			case <-enqueued:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}),
+		alert: SenderFunc(func(ctx context.Context, _ []Signal) error {
+			select {
+			case <-started:
+				close(enqueued)
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}),
+	}}
+	if err := d.Dispatch(ctx); err != nil {
+		t.Fatalf("alert waited for unrelated channel: %v", err)
+	}
+	var remaining int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM async_signals WHERE channel=ANY($1::text[])`, []string{slow, alert}).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("signals not acknowledged: %d %v", remaining, err)
+	}
+}
+
 func TestNewSignalRevisionSurvivesInFlightFailureAndAcknowledgement(t *testing.T) {
 	db := signalTestDB(t)
 	ctx := context.Background()

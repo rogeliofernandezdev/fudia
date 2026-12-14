@@ -32,6 +32,7 @@ func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool) (*asyncsignals
 			}
 			liveTasks.Path = "/internal/live/publish"
 			liveTasks.IncludeSignals = true
+			liveTasks.PriorityTopics = []string{"notices"}
 			webTasks, err := asyncsignals.NewTasks(ctx, queue, os.Getenv("CONCIERGE_CLOUD_TASKS_TARGET"), os.Getenv("CONCIERGE_CLOUD_TASKS_IDENTITY"))
 			if err != nil {
 				return nil, err
