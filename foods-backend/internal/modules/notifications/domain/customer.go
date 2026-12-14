@@ -18,8 +18,8 @@ const CustomerOrderOnTheWay = "order_on_the_way"
 // central llegó a la dirección, llamó y no logró ubicarlo («No pude entregar»).
 const CustomerDeliveryContact = "delivery_contact_request"
 
-// Formas de entrega que avisan «pedido listo»: el cliente recoge en el local.
-// «En preparación» también avisa en mesa y delivery.
+// Formas de entrega de los avisos al cliente.
+// «Pedido listo» avisa en mostrador, recojo y delivery; «en preparación» también en mesa.
 const (
 	FulfillmentCounter  = "counter"
 	FulfillmentPickup   = "pickup"
@@ -57,12 +57,14 @@ func FulfillmentFor(channel string) string {
 		return FulfillmentCounter
 	case "recojo":
 		return FulfillmentPickup
+	case "delivery":
+		return FulfillmentDelivery
 	}
 	return ""
 }
 
-// OrderReadyForCustomer arma el aviso «pedido listo» solo para mostrador o
-// recojo con un cliente de WhatsApp identificado.
+// OrderReadyForCustomer arma el aviso «pedido listo» para mostrador, recojo o
+// delivery con una conversación de Concierge identificada.
 func OrderReadyForCustomer(orderID, channel, phone, conversationID string) (CustomerInput, bool) {
 	in := CustomerInput{
 		Kind: CustomerOrderReady, OrderID: strings.TrimSpace(orderID),

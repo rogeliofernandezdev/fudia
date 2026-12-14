@@ -3,7 +3,8 @@
 
 foods-backend deja el aviso en su bandeja de salida cuando el personal envía a
 cocina lo que el cliente pidió por WhatsApp (los pedidos del bot esperan
-«Enviar comanda») y cuando Cocina/Barra termina un pedido de mostrador o recojo. `NoticeRelay` lo reclama y
+«Enviar comanda») y cuando Cocina/Barra termina un pedido de mostrador, recojo o
+delivery. `NoticeRelay` lo reclama y
 lo encola en la conversación del cliente como un mensaje más (`InboundMessage`
 con `notice`): hereda el orden, el lock, los reintentos y la dead-letter de la
 cola. `ConciergeService` lo redacta y el `ReplyDispatcher` lo envía.
@@ -46,7 +47,10 @@ def order_ready_text(notice: CustomerNotice) -> str:
     venue = " · ".join(
         part.strip() for part in (notice.organizationName, notice.locationName) if part.strip()
     )
-    if notice.fulfillment == "pickup":
+    if notice.fulfillment == "delivery":
+        first = f"✅ {order} está listo."
+        second = "Estamos coordinando su salida. Te avisaremos cuando vaya en camino."
+    elif notice.fulfillment == "pickup":
         first = f"✅ {order} está listo para recoger."
         second = f"Te esperamos en {venue}." if venue else "Te esperamos en el local."
     else:

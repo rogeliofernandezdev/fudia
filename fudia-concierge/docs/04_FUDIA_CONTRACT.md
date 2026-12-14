@@ -144,7 +144,7 @@ decide el flujo por el QR, nunca por un campo del cuerpo.
 
 Cuando el personal pulsa «Enviar comanda» sobre lo que el cliente pidió por el bot
 (`kind:"order_sent"`, uno por ronda y WhatsApp) y cuando Cocina/Barra deja listo todo
-un pedido de mostrador o recojo creado por Concierge (`kind:"order_ready"`),
+un pedido de mostrador, recojo o delivery creado por Concierge (`kind:"order_ready"`),
 foods-backend registra un aviso en su bandeja de salida. Estas rutas
 son globales (sin `{token}`) y usan la misma firma HMAC que el resto de
 integraciones:
@@ -159,8 +159,10 @@ integraciones:
   ya está encolado; es idempotente (`204`), `404` si no existe.
 
 foods-backend solo entrega hechos; Concierge redacta el mensaje. Los pedidos de
-mesa (los entrega el mozo), los de delivery y los registrados por el personal no
-generan aviso de «listo». Un delivery pedido por WhatsApp sí avisa
+mesa (los entrega el mozo) y los registrados por el personal no
+generan aviso de «listo». Delivery avisa que está listo y que se está coordinando
+su salida, sin pedir al cliente que lo recoja. Los avisos vuelven al chat web o
+WhatsApp de origen. Un delivery pedido por el bot también avisa
 `order_on_the_way` («va en camino», una vez) cuando sale del local, y
 `delivery_contact_request` (una vez) cuando el repartidor de la central marca
 «No pude entregar» en su enlace: llegó, llamó al número del pedido y no ubicó al

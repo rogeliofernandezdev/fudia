@@ -649,7 +649,7 @@ paths:
       summary: Reclama avisos pendientes para clientes de WhatsApp («pedido listo»)
       description: >-
         Bandeja de salida global para Fudia Concierge (clave X-Fudia-Concierge-Key). Se registra un aviso cuando
-        Cocina/Barra deja listo todo un pedido de mostrador o recojo creado por Concierge. Cada consulta reserva
+          Cocina/Barra deja listo todo un pedido de mostrador, recojo o delivery creado por Concierge. Cada consulta reserva
         hasta `limit` avisos por 60 s; si Concierge no confirma con /dispatched, el reclamo vence y el aviso vuelve
         a entregarse (máximo 5 intentos, avisos de las últimas 2 horas, pedidos no cancelados). Concierge redacta
         el mensaje y deduplica por id.

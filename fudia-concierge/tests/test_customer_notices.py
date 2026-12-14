@@ -88,6 +88,10 @@ def test_order_ready_text_is_plain_and_names_the_venue() -> None:
         "✅ Tu pedido PED-0142 está listo para recoger.\n"
         "Te esperamos en La Panchita · Miraflores."
     )
+    assert order_ready_text(notice(fulfillment="delivery")) == (
+        "✅ Tu pedido PED-0142 está listo.\n"
+        "Estamos coordinando su salida. Te avisaremos cuando vaya en camino."
+    )
     assert order_ready_text(notice(orderCode="", organizationName="", locationName="")) == (
         "✅ Tu pedido está listo.\nRecógelo en el mostrador."
     )

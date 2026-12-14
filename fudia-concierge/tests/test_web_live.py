@@ -34,7 +34,9 @@ async def live(monkeypatch):
 
     instance = WebLive(
         app,
-        SimpleNamespace(firebase_project_id="demo-fudia-live", fudia_concierge_api_key="private-bff-key"),
+        SimpleNamespace(firebase_project_id="demo-fudia-live", fudia_concierge_api_key="private-bff-key",
+                        session_ttl_seconds=43_200, firebase_service_account="signer@example.invalid",
+                        firebase_web_api_key="synthetic"),
         SimpleNamespace(publish_http=AsyncMock()),
     )
     monkeypatch.setattr(instance, "key", lambda uid: prefix + ":" + uid)
@@ -137,3 +139,58 @@ async def test_inactive_chat_sources_are_not_rebuilt_and_do_not_block_reconcilia
     await live.publish(uid)
     remote.assert_not_called()
     assert await live.redis.zscore(PENDING, uid) is None
+    assert await live.redis.hget(live.key(uid) + ":pending", "state") == "1"
+
+
+@pytest.mark.asyncio
+async def test_suspended_chat_renews_scope_and_recovers_notice_without_initial_http_read(live, monkeypatch):
+    import hashlib
+
+    from fastapi.responses import JSONResponse
+
+    from src.infrastructure.web_live import PENDING
+
+    data = SimpleNamespace(qr="qr", visitor="visitor", capability="cap")
+    request = Request({"type": "http", "path": "/internal/web-chat/state"})
+    request.state.web_live_request = SimpleNamespace(
+        capability=data.capability, model_dump=lambda **_: vars(data),
+    )
+    request.state.web_live_table = SimpleNamespace(organizationId="company-a", locationId="local-a")
+    await live.capture(request, JSONResponse({"messages": [], "pending": False}))
+    uid = live.uid(data.capability)
+    assert await live.redis.ttl(live.key(uid)) > 360
+    assert await live.redis.ttl(live.key(uid) + ":models") > 360
+    await live.redis.delete(live.key(uid) + ":pending")
+    await live.redis.zrem(PENDING, uid)
+
+    # The tab sleeps longer than its grant. A new notice must remain pending
+    # without rebuilding inactive screen data or requiring another initial read.
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 600)
+    await live.changed(data.capability)
+    await live.publish(uid, ["state"])
+    assert await live.redis.hget(live.key(uid) + ":pending", "state") is not None
+    assert await live.redis.zscore(PENDING, uid) is None
+
+    remote = AsyncMock(side_effect=[{}, {"signedBlob": "c2ln"}])
+    monkeypatch.setattr(live, "call", remote)
+    live.publisher.publish_http.reset_mock()
+    result = await live.bootstrap(data, [hashlib.sha256(b"state").hexdigest()])
+    assert result["renewAfterMs"] == 240000
+    assert all(":commit" in call.args[0] or ":signBlob" in call.args[0]
+               for call in remote.await_args_list)
+    assert live.publisher.publish_http.await_args.args[2] == {"uids": [uid], "operations": ["state"]}
+
+    writes = []
+
+    async def publish_call(url, body):
+        if url.endswith(":batchGet"):
+            return [{"missing": name} for name in body["documents"]]
+        writes.extend(body["writes"])
+        return {}
+
+    monkeypatch.setattr(live, "call", publish_call)
+    await live.publish(uid, ["state"])
+    payload = json.loads(writes[0]["update"]["fields"]["payload"]["stringValue"])
+    assert payload["messages"][0]["text"] == "Tu pedido está listo"
+    assert await live.redis.hget(live.key(uid) + ":pending", "state") is None

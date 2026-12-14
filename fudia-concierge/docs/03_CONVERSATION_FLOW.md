@@ -274,8 +274,8 @@ bandeja, ventana de 24 h y reintentos que «pedido listo».
 
 ## Aviso de pedido listo
 
-Cuando Cocina/Barra termina todo un pedido de mostrador o de recojo hecho por
-WhatsApp, el cliente recibe, en texto plano y sin el modelo:
+Cuando Cocina/Barra termina todo un pedido de mostrador, recojo o delivery hecho
+por el bot, el cliente recibe en su chat de origen, en texto plano y sin el modelo:
 
 ```
 ✅ Tu pedido PED-0142 está listo.
@@ -283,7 +283,8 @@ Recógelo en el mostrador de La Panchita · Miraflores.
 ```
 
 En recojo: «✅ Tu pedido PED-0142 está listo para recoger.» y «Te esperamos en
-La Panchita · Miraflores.». El aviso entra como un mensaje más de la
+La Panchita · Miraflores.». En delivery: «✅ Tu pedido PED-0142 está listo.» y
+«Estamos coordinando su salida. Te avisaremos cuando vaya en camino.». El aviso entra como un mensaje más de la
 conversación (mismo orden y lock), queda en el historial como respuesta del
 asistente y se envía aunque el cliente ya haya escaneado otro QR. Solo se envía
 dentro de la ventana de 24 h de WhatsApp (23 h desde el último mensaje del

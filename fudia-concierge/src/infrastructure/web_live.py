@@ -34,6 +34,13 @@ class WebLive:
         self.app, self.cfg, self.publisher = app, settings, publisher
 
     @property
+    def scope_ttl(self) -> int:
+        # A suspended browser can outlive its short Firestore grant. Keep the
+        # authenticated scope until the chat expires so renewal needs no HTTP
+        # read of screen data. Active-source leases remain short.
+        return max(360, self.cfg.session_ttl_seconds)
+
+    @property
     def redis(self) -> Any:
         return self.app.state.whatsapp.web.client
 
@@ -83,15 +90,15 @@ class WebLive:
             "expires": time.time() + 300,
         }
         pipe = self.redis.pipeline(transaction=True)
-        pipe.set(self.key(uid), json.dumps(meta), ex=360)
+        pipe.set(self.key(uid), json.dumps(meta), ex=self.scope_ttl)
         pipe.hset(self.key(uid) + ":models", operation, json.dumps(model))
-        pipe.expire(self.key(uid) + ":models", 360)
+        pipe.expire(self.key(uid) + ":models", self.scope_ttl)
         pipe.zadd(INDEX, {uid: time.time() + 300})
         pipe.zadd(ACTIVE, {uid: 0})
         pipe.hset(self.key(uid) + ":active", operation, str(time.time() + 300))
         pipe.expire(self.key(uid) + ":active", 360)
         pipe.hset(self.key(uid) + ":pending", operation, str(version))
-        pipe.expire(self.key(uid) + ":pending", 360)
+        pipe.expire(self.key(uid) + ":pending", self.scope_ttl)
         pipe.zadd(PENDING, {uid: float(version)})
         await pipe.execute()
         response.headers.update(
@@ -116,6 +123,7 @@ class WebLive:
             return
         pipe = self.redis.pipeline(transaction=True)
         pipe.hset(self.key(uid) + ":pending", mapping={op: str(revision) for op in operations})
+        pipe.expire(self.key(uid) + ":pending", self.scope_ttl)
         pipe.zadd(PENDING, {uid: float(revision)})
         await pipe.execute()
         try:
@@ -136,8 +144,8 @@ class WebLive:
             raise HTTPException(410, "La sesión del chat no está disponible.")
         if raw:
             meta["expires"] = time.time() + 300
-            await self.redis.set(self.key(uid), json.dumps(meta), ex=360)
-            await self.redis.expire(self.key(uid) + ":models", 360)
+            await self.redis.set(self.key(uid), json.dumps(meta), ex=self.scope_ttl)
+            await self.redis.expire(self.key(uid) + ":models", self.scope_ttl)
             await self.redis.zadd(INDEX, {uid: time.time() + 300})
             active = {
                 op: str(time.time() + 300)
@@ -147,6 +155,18 @@ class WebLive:
             if active:
                 await self.redis.hset(self.key(uid) + ":active", mapping=active)
                 await self.redis.expire(self.key(uid) + ":active", 360)
+                await self.redis.zadd(ACTIVE, {uid: 0})
+                pending = await self.redis.hgetall(self.key(uid) + ":pending")
+                missed = [op for op in active if op in pending]
+                if missed:
+                    revision = await self.redis.incr("fudia:web:live:revision")
+                    await self.redis.zadd(PENDING, {uid: float(revision)})
+                    # Resume only business changes retained during suspension.
+                    # An ordinary credential renewal schedules no screen read.
+                    await self.publisher.publish_http(
+                        f"web-resume:{uid}:{revision}", "/internal/tasks/web-live",
+                        {"uids": [uid], "operations": missed},
+                    )
         now = datetime.now(UTC)
         scope = {
             "organization": meta["organization"],
@@ -248,7 +268,9 @@ class WebLive:
         finally:
             replaying.reset(token)
         if not models:
-            await self.acknowledge(uid, requested_operations, pending)
+            # Stop retrying an inactive source, but retain its change marker.
+            # Renewing that source can then deliver the missed business event.
+            await self.redis.zrem(PENDING, uid)
             return
         names = [self.documents() + f"/liveUsers/{uid}/queries/{model['id']}" for model in models]
         snapshots = await self.call(
@@ -294,7 +316,7 @@ class WebLive:
             await self.call(
                 f"https://firestore.googleapis.com/v1/{self.documents()}:commit", {"writes": writes}
             )
-        await self.acknowledge(uid, requested_operations, pending)
+        await self.acknowledge(uid, operations, pending)
 
     async def acknowledge(self, uid: str, operations: list[str], pending: dict[str, str]) -> None:
         for operation in operations:

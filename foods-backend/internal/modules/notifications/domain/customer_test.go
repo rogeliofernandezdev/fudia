@@ -2,8 +2,8 @@ package domain
 
 import "testing"
 
-func TestOrderReadyForCustomerOnlyForPickupChannels(t *testing.T) {
-	for channel, want := range map[string]string{"mostrador": FulfillmentCounter, "recojo": FulfillmentPickup, "delivery": "", "salon": "", "whatsapp": ""} {
+func TestOrderReadyForCustomerOnlyForRemoteChannels(t *testing.T) {
+	for channel, want := range map[string]string{"mostrador": FulfillmentCounter, "recojo": FulfillmentPickup, "delivery": FulfillmentDelivery, "salon": "", "whatsapp": ""} {
 		if got := FulfillmentFor(channel); got != want {
 			t.Fatalf("FulfillmentFor(%q)=%q want %q", channel, got, want)
 		}
