@@ -1,5 +1,19 @@
 # Carga de consultas y avisos en vivo
 
+## Prioridad de la campana (2026-12-14)
+
+El despacho inicia los canales independientes en paralelo: una petición lenta
+a Concierge no consume el plazo antes de encolar Firestore. El publicador
+administrativo separa las señales `notices` en una tarea propia, encolada antes
+que las demás. Pedido nuevo, pedido listo y llamado al mozo no esperan las
+lecturas ni la paginación de informes u otras pantallas. Las demás señales
+siguen agrupadas y cada tarea conserva su identidad por revisión y el ACK
+condicionado; un fallo mantiene la señal durable para recuperación.
+
+No cambia la autorización por usuario/empresa/local ni el transporte Firestore.
+No requiere migración ni otra cola. La mejora necesita desplegar API y web;
+las pruebas locales no certifican la latencia del entorno cloud.
+
 Mejoras del 2026-12-05. No requieren aumentar conexiones ni recursos.
 
 ## Combos

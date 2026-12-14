@@ -2,6 +2,21 @@
 
 # Estado e integración
 
+### Entrega inmediata de avisos (2026-12-14)
+
+Los DTO de `notices` y `pay` se entregan a las consultas en la siguiente
+microtarea, sin esperar la agrupación general de 200 ms. Esto evita también el
+retraso que el navegador puede imponer a ese temporizador en pestañas ocultas.
+Campana, toast y sonido conservan `liveWhileHidden`, sus permisos y la
+deduplicación de avisos. Si se pierde la conexión antes de entregar un DTO,
+se conserva pendiente y se aplica desde memoria cuando vuelve el canal, sin
+releer por HTTP. Los demás temas mantienen su agrupación y `liveThrottle`.
+
+`tests/notice-latency-browser.test.mjs` verifica los componentes reales de
+campana/toast con pedido nuevo, pedido listo y llamado al mozo a 390 y 1440 px,
+con un margen de render de 32 ms de reloj controlado (0,032 segundos) y sin
+GET adicional del feed. Usa SDK/DTO sintéticos; no mide COMMIT a render cloud.
+
 ## Recuperación de respuestas interrumpidas (2026-12-12)
 
 Los clientes administrativos y de Plataforma conservan el diario idempotente
