@@ -227,8 +227,10 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
         env:
           CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CLOUDSDK_CORE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       - name: Publish, preflight in private network, deploy HTTP and worker
         run: node foods-infrastructure/gcp/concierge-deploy.mjs deploy
         env:
           CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CLOUDSDK_CORE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
           GCP_IMAGE_BUILT: "true"

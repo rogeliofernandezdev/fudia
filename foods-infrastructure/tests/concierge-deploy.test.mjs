@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {CA_ENV, CA_PATH, conciergeConfiguration, deployConcierge, httpArgs, runtimeArgs} from "../gcp/concierge-deploy.mjs";
+import {deployVM, vmConfiguration} from "../gcp/chat-vm/deploy.mjs";
 
 const base = JSON.parse(readFileSync(new URL("../gcp/gcp-dev.variables.example.json", import.meta.url)));
 const concierge = JSON.parse(readFileSync(new URL("../gcp/concierge-dev.variables.example.json", import.meta.url)));
@@ -167,6 +168,7 @@ test("release is reusable and manual, backend is optional, uses WIF without cred
   assert.match(workflow, /inputs.activate_concierge && inputs.database_ready/);
   assert.match(workflow, /inputs.deploy_backend && inputs.activate_concierge/);
   assert.match(workflow, /create_credentials_file: false/);
+  assert.match(workflow, /CLOUDSDK_CORE_ACCOUNT: \$\{\{ vars\.GCP_DEPLOY_SERVICE_ACCOUNT \}\}/);
   assert.ok(workflow.indexOf("concierge-deploy.mjs build") < workflow.indexOf("uses: google-github-actions/auth"));
   assert.doesNotMatch(workflow, /secrets\.WHATSAPP|secrets\.REDIS|NEXT_PUBLIC_.*CONCIERGE/);
 });
@@ -201,4 +203,27 @@ test("WhatsApp gateway requires both private references and HTTPS without changi
  assert.throws(()=>conciergeConfiguration({...env,WHATSAPP_GATEWAY_URL:"https://gateway.example.test"}));
  assert.throws(()=>conciergeConfiguration({...env,GCP_CONCIERGE_SECRETS:refs}));
  assert.throws(()=>conciergeConfiguration({...env,GCP_CONCIERGE_SECRETS:refs,WHATSAPP_GATEWAY_URL:"http://gateway.example.test"}));
+});
+
+test("chatbot VM deploy passes OS Login deploy account and ephemeral key expiration", async () => {
+ const vmConfig = JSON.parse(readFileSync(new URL("../gcp/chat-vm/config.json", import.meta.url)));
+ const account = `fudia-github-deploy@${vmConfig.project}.iam.gserviceaccount.com`;
+ const vmEnv = {
+  ...env,
+  GCP_PROJECT_ID: vmConfig.project,
+  GCP_DEPLOY_SERVICE_ACCOUNT: account,
+ };
+ const calls = [];
+ const vmDigest = `${vmConfig.region}-docker.pkg.dev/${vmConfig.project}/${vmEnv.GCP_ARTIFACT_REPOSITORY}/fudia-concierge@sha256:${"c".repeat(64)}`;
+ await deployVM("deploy", vmEnv, (binary, args) => {
+  calls.push([binary, ...args]);
+  if (binary === "docker" && args[0] === "image" && args[1] === "inspect") return vmDigest;
+  return "";
+ });
+ const ssh = calls.find(call => call[0] === "gcloud" && call[1] === "compute" && call[2] === "ssh");
+ assert.ok(ssh, "expected gcloud compute ssh call");
+ assert.equal(ssh[ssh.indexOf("--account") + 1], account);
+ assert.ok(ssh.includes("--tunnel-through-iap"));
+ assert.ok(ssh.includes("--ssh-key-expire-after=10m"));
+ assert.throws(() => vmConfiguration({...vmEnv, GCP_DEPLOY_SERVICE_ACCOUNT: "bad-account@other.iam.gserviceaccount.com"}));
 });
