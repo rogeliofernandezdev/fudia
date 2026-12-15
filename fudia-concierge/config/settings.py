@@ -45,7 +45,22 @@ class Settings(BaseSettings):
     cloud_tasks_queue: str = ""
     cloud_tasks_target: str = ""
     cloud_tasks_identity: str = ""
-    live_transport: Literal["disabled", "firestore"] = "disabled"
+    live_transport: Literal["disabled", "firestore", "sse"] = "disabled"
+    sse_enabled: bool = False
+    sse_public_url: str = ""
+    sse_allowed_origins: list[str] = Field(default_factory=list, max_length=5)
+    sse_heartbeat_seconds: float = Field(default=30, ge=0.1, le=60)
+    sse_idle_timeout_seconds: float = Field(default=300, ge=1, le=3600)
+    sse_background_timeout_seconds: float = Field(default=60, ge=1, le=300)
+    sse_ticket_ttl_seconds: int = Field(default=60, ge=10, le=300)
+    sse_max_connections_per_session: int = Field(default=2, ge=1, le=4)
+    sse_max_connections: int = Field(default=200, ge=1, le=5000)
+    sse_stream_max_events: int = Field(default=64, ge=8, le=512)
+    sse_stream_max_bytes: int = Field(default=4_194_304, ge=65_536, le=16_777_216)
+    sse_event_max_bytes: int = Field(default=1_048_576, ge=16_384, le=2_097_152)
+    sse_queue_max_bytes: int = Field(default=2_097_152, ge=65_536, le=4_194_304)
+    sse_total_buffer_bytes: int = Field(default=16_777_216, ge=1_048_576, le=67_108_864)
+    sse_replay_seconds: int = Field(default=1800, ge=60, le=86400)
     live_tasks_queue: str = ""
     firebase_project_id: str = ""
     firebase_service_account: str = ""
@@ -198,9 +213,29 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_recovery_windows(self) -> "Settings":
+        if self.live_transport == "sse":
+            if not self.sse_enabled or self.queue_transport != "cloud_tasks":
+                raise ValueError("SSE requires SSE_ENABLED=true and Cloud Tasks.")
+            for name, value in (
+                ("SSE_PUBLIC_URL", self.sse_public_url),
+                ("WEB_CHAT_URL", self.web_chat_url),
+                *(("SSE_ALLOWED_ORIGINS", value) for value in self.sse_allowed_origins),
+            ):
+                origin = urlsplit(value)
+                if (
+                    origin.scheme != "https"
+                    or not origin.hostname
+                    or origin.path not in ("", "/")
+                    or (origin.username or origin.password or origin.query or origin.fragment)
+                ):
+                    raise ValueError(name + " must be an explicit HTTPS origin.")
+            if self.sse_queue_max_bytes < self.sse_event_max_bytes:
+                raise ValueError("SSE queue must accommodate one maximum-size event.")
         if self.live_transport == "firestore" and (
-            self.queue_transport != "cloud_tasks" or not self.firebase_project_id
-            or not self.firebase_service_account or not self.firebase_web_api_key
+            self.queue_transport != "cloud_tasks"
+            or not self.firebase_project_id
+            or not self.firebase_service_account
+            or not self.firebase_web_api_key
         ):
             raise ValueError(
                 "Firestore requires Cloud Tasks and the Firebase project, signer and web config."
@@ -208,9 +243,13 @@ class Settings(BaseSettings):
         if self.live_transport == "firestore":
             import re
 
-            if not re.fullmatch(
-                r"projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+", self.live_tasks_queue,
-            ) or self.live_tasks_queue == self.cloud_tasks_queue:
+            if (
+                not re.fullmatch(
+                    r"projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+",
+                    self.live_tasks_queue,
+                )
+                or self.live_tasks_queue == self.cloud_tasks_queue
+            ):
                 raise ValueError("Firestore requires a separate LIVE_TASKS_QUEUE.")
         if self.queue_transport == "cloud_tasks":
             import re
@@ -218,16 +257,21 @@ class Settings(BaseSettings):
             if self.worker_enabled:
                 raise ValueError("Cloud Tasks requires WORKER_ENABLED=false.")
             if not re.fullmatch(
-                r"projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+", self.cloud_tasks_queue,
+                r"projects/[a-z0-9-]+/locations/[a-z0-9-]+/queues/[a-z0-9-]+",
+                self.cloud_tasks_queue,
             ):
                 raise ValueError("CLOUD_TASKS_QUEUE must be a full regional queue resource name.")
             target = urlsplit(self.cloud_tasks_target)
-            if target.scheme != "https" or not target.hostname or target.path not in ("", "/") or (
-                target.username or target.password or target.query or target.fragment
+            if (
+                target.scheme != "https"
+                or not target.hostname
+                or target.path not in ("", "/")
+                or (target.username or target.password or target.query or target.fragment)
             ):
                 raise ValueError("CLOUD_TASKS_TARGET must be an HTTPS origin.")
             if not re.fullmatch(
-                r"[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com", self.cloud_tasks_identity,
+                r"[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com",
+                self.cloud_tasks_identity,
             ):
                 raise ValueError("CLOUD_TASKS_IDENTITY must be a service account.")
         if self.queue_order_ttl_seconds <= self.session_ttl_seconds:

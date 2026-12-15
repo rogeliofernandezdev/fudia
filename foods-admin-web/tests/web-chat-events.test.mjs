@@ -57,7 +57,8 @@ test("chat en vivo: el BFF fija QR e identidad, devuelve el bootstrap de Firesto
     assert.equal(options.method,"POST");
     assert.equal(options.headers["X-Fudia-Concierge-Key"],key);
     assert.deepEqual(forwarded,{qr,visitor,capability});
-    assert.equal(options.signal,request.signal,"cerrar la pestaña corta también el flujo con Concierge");
+    assert.equal(options.signal.aborted,false,"el bootstrap tiene cancelación y un límite finito");
+    assert.equal(options.headers["X-Fudia-Chat-Origin"],"https://pedidos.example.com");
     globalThis.fetch=async()=>Response.json({detail:"Tu sesión venció."},{status:410});
     assert.equal((await proxyChatEvents(events({"sec-fetch-site":"same-origin",cookie:cookies}),qr)).status,410);
     globalThis.fetch=async()=>{throw new Error("down")};
@@ -77,7 +78,7 @@ function hook(){
   const transpile=file=>ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
   vm.runInNewContext(transpile("src/modules/concierge-web/presentation/use-chat-events.ts"),{
     exports,...globals,
-    require:name=>name==="react"?{useState:value=>[value,next=>states.push(next)],useEffect:effect=>{cleanup=effect()}}:name==="@tanstack/react-query"?{useQueryClient:()=>client}:name==="@/shared/live/live-channel"?stream:name==="@/shared/live/live-state"?{usesFirestore:()=>false}:require(name),
+    require:name=>name==="@/shared/live/confirmed-queries"?{cacheConfirmedQuery:()=>{}}:name==="react"?{useState:value=>[value,next=>states.push(next)],useEffect:effect=>{cleanup=effect()}}:name==="@tanstack/react-query"?{useQueryClient:()=>client}:name==="@/shared/live/live-channel"?stream:name==="@/shared/live/live-state"?{usesFirestore:()=>false}:require(name),
   });
   return {exports,sources,invalidations,timers,states,cleanup:()=>cleanup?.()};
 }
@@ -111,8 +112,21 @@ test("chat en vivo: sin sesión no abre canal y nunca programa sondeo",()=>{
   assert.equal(h.exports.useChatEvents(qr,false),false);
   assert.equal(h.sources.length,0);
   const chat=read("src/modules/concierge-web/presentation/restaurant-chat.tsx");
-  assert.match(chat,/useChatEvents\(qr,session\.isSuccess&&!chatFailed\)/);
+  assert.match(chat,/useChatEvents\(qr,session\.isSuccess&&!chatFailed,setConnectionError\)/);
   assert.match(chat,/refetchInterval:false/);
   assert.doesNotMatch(chat,/CHAT_LIVE_POLL|activeAt|usesFirestore/);
   assert.match(chat,/sendChatInput\(qr,input\)/,"enviar sigue siendo HTTP");
+});
+
+test("chat en vivo: un fallo inicial avisa sin leer datos ni reenviar mensajes",()=>{
+  const h=hook(),failures=[];
+  h.exports.useChatEvents(qr,true,failed=>failures.push(failed));
+  h.sources[0].emit("unavailable");
+  assert.deepEqual(failures,[true],"también avisa si nunca llegó a conectarse");
+  assert.equal(h.invalidations.length,0);
+  assert.equal(h.timers.length,0);
+  h.sources[0].emit("ready");
+  assert.deepEqual(failures,[true,false],"recuperar el canal retira el aviso");
+  assert.equal(h.invalidations.length,0,"recuperar el canal no relee el chat");
+  h.cleanup();
 });

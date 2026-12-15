@@ -1,0 +1,6 @@
+{
+  "title": "Fudia chat model inference only",
+  "description": "Predict with the existing Gemini models and consume the project API quota; no resource administration.",
+  "stage": "GA",
+  "includedPermissions": ["aiplatform.endpoints.predict", "serviceusage.services.use"]
+}

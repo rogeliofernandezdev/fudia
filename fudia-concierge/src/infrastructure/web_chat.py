@@ -18,6 +18,10 @@ from typing import Any
 
 import redis.asyncio as redis
 
+from src.domain.models import ConversationSession, ProcessingRecord
+from src.infrastructure.state_store import record_key, session_key
+from src.services.ports import conversation_identity
+
 logger = logging.getLogger(__name__)
 
 # Aviso sin datos de que el chat cambió: el navegador vuelve a leer /state.
@@ -38,7 +42,11 @@ class WebChatStore:
     """
 
     def __init__(self, url: str, ttl: int) -> None:
-        self.client = redis.from_url(url, decode_responses=True)
+        self.client = redis.Redis(
+            connection_pool=redis.BlockingConnectionPool.from_url(
+                url, decode_responses=True, max_connections=64, timeout=5
+            )
+        )
         self.ttl = ttl
         self.live_changed: Callable[[str], Awaitable[None]] | None = None
 
@@ -73,7 +81,14 @@ class WebChatStore:
         return dict(json.loads(raw)) if raw else None
 
     async def append(
-        self, ref: str, message_id: str, role: str, text: str, image: str = "", *, hidden: bool = False,
+        self,
+        ref: str,
+        message_id: str,
+        role: str,
+        text: str,
+        image: str = "",
+        *,
+        hidden: bool = False,
         reservation: dict[str, Any] | None = None,
     ) -> None:
         key = self.key(ref)
@@ -117,8 +132,59 @@ class WebChatStore:
     async def messages(self, ref: str) -> list[dict[str, Any]]:
         return [dict(json.loads(raw)) for raw in await self.client.lrange(self.key(ref) + ":messages", 0, -1)]
 
+    async def snapshot(
+        self,
+        ref: str,
+        channel: str,
+        start: str,
+    ) -> tuple[ConversationSession | None, list[dict[str, Any]], dict[str, ProcessingRecord | None]]:
+        """Discover record keys, then read the entire view atomically in Redis.
+
+        A concurrent append causes a bounded retry, never an inconsistent mix
+        of transcript/session/processing records or a network read per message.
+        """
+        script = """
+        if redis.call('EXISTS',KEYS[1]) == 0 then return '' end
+        local messages = redis.call('LRANGE',KEYS[2],0,-1)
+        local keys = cjson.decode(ARGV[1])
+        for index=math.max(1,#messages-19),#messages do
+          local entry = cjson.decode(messages[index])
+          if entry.role == 'user' and not keys[entry.id] then return 'retry' end
+        end
+        local records = {}
+        for id,key in pairs(keys) do records[id] = redis.call('GET',key) or false end
+        return cjson.encode({session=redis.call('GET',KEYS[3]) or false,messages=messages,records=records})
+        """
+        for _ in range(3):
+            messages = await self.messages(ref)
+            ids = [entry["id"] for entry in messages[-20:] if entry["role"] == "user"]
+            ids.append("web:" + ref + ":" + (start or "start"))
+            records = {message_id: record_key(message_id) for message_id in ids}
+            raw = await self.client.eval(
+                script,
+                3,
+                self.key(ref),
+                self.key(ref) + ":messages",
+                session_key(conversation_identity(ref, channel)),
+                json.dumps(records),
+            )
+            if not raw:
+                raise RuntimeError("Chat capability expired during snapshot")
+            if raw == "retry":
+                continue
+            value = json.loads(raw)
+            return (
+                ConversationSession.model_validate_json(value["session"]) if value["session"] else None,
+                [json.loads(message) for message in value["messages"]] if value["messages"] else [],
+                {
+                    message_id: ProcessingRecord.model_validate_json(record) if record else None
+                    for message_id, record in value["records"].items()
+                },
+            )
+        raise RuntimeError("Chat changed repeatedly while building a consistent snapshot")
+
     async def close(self) -> None:
-        await self.client.aclose()
+        await self.client.aclose(close_connection_pool=True)
 
 
 class WebChatEvents:
@@ -197,7 +263,11 @@ class WebChatAdapter:
         self.store, self.channel = store, channel
 
     async def _append(
-        self, recipient: str, text: str, image: str, callback: str,
+        self,
+        recipient: str,
+        text: str,
+        image: str,
+        callback: str,
         reservation: dict[str, Any] | None = None,
     ) -> None:
         bound = await self.store.resolve(recipient)
@@ -211,7 +281,11 @@ class WebChatAdapter:
             await self.store.append(recipient, callback, "assistant", text, image)
 
     async def send_reservation(
-        self, phone: str, message: str, reservation: dict[str, Any], callback_ref: str = "",
+        self,
+        phone: str,
+        message: str,
+        reservation: dict[str, Any],
+        callback_ref: str = "",
     ) -> None:
         await self._append(phone, message, "", callback_ref, reservation)
 

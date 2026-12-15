@@ -269,5 +269,8 @@ Concierge; desplegar backend (000125) antes que Concierge y frontend.
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
 y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
-Redis/SSE corresponden al modo de compatibilidad. Configuración, corte,
-recuperación y evidencia real de activación: [runtime de eventos](../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
+Redis/SSE corresponden al modo de compatibilidad. Desde el 2026-12-15 el
+chatbot de `gcp-dev` usa SSE directo en su VM dedicada; el resto de módulos
+conserva Firestore. Configuración, corte, recuperación y evidencia real de
+activación: [runtime de eventos](../foods-infrastructure/docs/15_EVENT_RUNTIME.md)
+y [VM del chatbot](../foods-infrastructure/docs/16_CHAT_VM.md).

@@ -133,6 +133,7 @@ jobs:
         env:
           REDIS_URL: redis://localhost:6379/0
           FUDIA_REDIS_INTEGRATION: "1"
+          FUDIA_SSE_TEST_REDIS: redis://localhost:6379/15
       - run: python -m build
         working-directory: fudia-concierge
       - name: Validate Docker image without credentials or publication

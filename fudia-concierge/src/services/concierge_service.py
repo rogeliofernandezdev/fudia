@@ -46,13 +46,20 @@ from src.services.consent import (
     consent_question,
     consent_reply,
 )
-from src.services.contact_name import CUSTOMER_NAME_PROMPT, customer_name_reply, full_customer_name
+from src.services.contact_name import (
+    CUSTOMER_NAME_PROMPT,
+    customer_name_prompt,
+    customer_name_reply,
+    full_customer_name,
+)
 from src.services.contact_phone import contact_phone_prompt, normalize_contact_phone, phone_text
 from src.services.customer_notices import CUSTOMER_WINDOW_SECONDS, notice_text
 from src.services.delivery_partners import action_reply
 from src.services.delivery_tools import apply_quote, delivery_summary
 from src.services.formatting import whatsapp_text, without_reference_quotes
+from src.services.local_order import asks_next_step, is_local_order
 from src.services.menu_tools import unavailable_carta_reply
+from src.services.order_flows import order_flow_instructions
 from src.services.ports import (
     CONVERSATION_LIMIT_CODE,
     STALE_TABLE_ACCOUNT_CODE,
@@ -287,12 +294,15 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
             if summary.get("covered")
             else (f"fuera de cobertura ({summary['distanceKm']} km; máximo {summary['maxDistanceKm']} km)")
         )
+    mode = "pedido en local, sin mesa" if is_local_order(session) else (
+        "pedido sin mesa (la atención en mesa terminó)"
+    )
     lines = [
         "[Estado de la atención (no lo copies textual)]",
-        "Modo: pedido sin mesa (la atención en mesa terminó) en "
+        f"Modo: {mode} en "
         f"{venue.organizationName} - {venue.locationName}."
         if venue
-        else "Modo: pedido sin mesa (la atención en mesa terminó).",
+        else f"Modo: {mode}.",
         f"Tipo de entrega: {fulfillment}.",
         f"Nombre del cliente: {summary['customerName'] or 'pendiente'}.",
     ]
@@ -312,11 +322,12 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
 def agent_message(session: ConversationSession, user_message: str) -> str:
     state = _attention_message(session, user_message)
     if session.provider == "FUDIA_WEB":
+        contact_mode = "un pedido en local" if is_local_order(session) else "recojo"
         return (
             "[Canal: chat web del restaurante en el navegador, no la aplicación WhatsApp. "
             "Tiene Carta y Mi pedido; para delivery puede usar Compartir ubicación. "
             "No indiques menús de la aplicación WhatsApp. "
-            "En mesa y mostrador no se exige teléfono; para recojo o delivery solicita "
+            f"En mesa y mostrador no se exige teléfono; para {contact_mode} o delivery solicita "
             "un número de contacto si la herramienta lo requiere, sin mencionar país, "
             "cantidad de dígitos ni exigir +51. "
             f"Contacto: {'registrado, no volver a pedirlo' if session.contact_phone else 'pendiente'}.]\n"
@@ -482,9 +493,12 @@ class ConciergeService:
 
             # Tools keep the diner's literal words (explicit confirmation);
             # only the agent also reads the current delivery state.
+            prompt = agent_message(session, user_message)
+            if intent == "order":
+                prompt = order_flow_instructions(session) + "\n\n" + prompt
             reply = await self.agents[intent].reply(
                 session,
-                agent_message(session, user_message),
+                prompt,
                 execute,
             )
             if session.provider == "FUDIA_WEB":
@@ -1466,9 +1480,11 @@ class ConciergeService:
                 return contact_phone_prompt(session.country_code, invalid=True), "transcript"
 
         if session.awaiting_customer_name:
+            if is_local_order(session) and asks_next_step(text):
+                return customer_name_prompt(session), "transcript"
             name = customer_name_reply(text)
             if name == "":
-                return CUSTOMER_NAME_PROMPT, "transcript"
+                return customer_name_prompt(session), "transcript"
             if name is not None:
                 tools = ToolRegistry(TurnScopedFudia(self.fudia), session, text, journal)
                 await tools.execute_any("set_delivery_details", {"customerName": name})

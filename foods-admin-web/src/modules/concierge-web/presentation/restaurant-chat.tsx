@@ -11,6 +11,7 @@ import type {ChatAction,ChatInput,ChatMessage,ChatProduct,ChatTracking,ProductOp
 import {chatMenuEventsUrl,clearChatTracking,loadChat,loadChatMenu,loadProductOptions,newChatRequestId,openChat,sendChatInput} from "../infrastructure/chat-api";
 import {trackingFinished} from "../domain/tracking";
 import {useQueryEvents} from "@/shared/live/use-query-events";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {OrderTracking} from "./order-tracking";
 import {ReservationCard} from "./reservation-card";
 import {useChatEvents} from "./use-chat-events";
@@ -71,6 +72,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   // La carta no se abre sola: el comensal la pide con el atajo «Carta».
   const [showMenu,setShowMenu]=useState(false);
   const [cartPanel,setCartPanel]=useState<{open:boolean;seenConfirmation:string|null}>({open:false,seenConfirmation:null});
+  const [cartFollowUp,setCartFollowUp]=useState<{context:string;createdAt:number}|null>(null);
   const [showInfo,setShowInfo]=useState(false);
   // Seguimiento del pedido registrado: se abre con el atajo «Seguir pedido» y consulta solo mientras está a la vista.
   const [showTracking,setShowTracking]=useState(false);
@@ -78,6 +80,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const [failed,setFailed]=useState<ChatInput|null>(null);
   const [locating,setLocating]=useState(false);
   const [locationError,setLocationError]=useState("");
+  const [connectionError,setConnectionError]=useState(false);
   const bottom=useRef<HTMLDivElement>(null);
   const feed=useRef<HTMLDivElement>(null);
   const following=useRef(true);
@@ -88,12 +91,12 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   // Una sesión vencida o un chat que no carga no mantiene abierto el canal. Se lee
   // de la caché porque `chat` se declara después; su cambio vuelve a renderizar.
   const chatFailed=client.getQueryState(["web-chat",qr])?.status==="error";
-  useChatEvents(qr,session.isSuccess&&!chatFailed);
+  useChatEvents(qr,session.isSuccess&&!chatFailed,setConnectionError);
   // Firestore entrega el estado; una desconexión no habilita lecturas periódicas.
   const chat=useQuery({queryKey:["web-chat",qr],queryFn:()=>loadChat(qr),enabled:session.isSuccess,retry:false,refetchInterval:false});
   useQueryEvents("web-chat-menu",qr,chatMenuEventsUrl(qr),session.isSuccess&&Boolean(client.getQueryState(["web-chat-menu",qr])?.dataUpdatedAt));
   const menu=useQuery({queryKey:["web-chat-menu",qr],queryFn:()=>loadChatMenu(qr),enabled:session.isSuccess&&showMenu,retry:false,staleTime:30_000,meta:{liveThrottle:5000},refetchOnWindowFocus:false,refetchInterval:false});
-  const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void client.invalidateQueries({queryKey:["web-chat",qr]},{cancelRefetch:false})},onError:(_error,input)=>setFailed(input)});
+  const send=useMutation({mutationFn:(input:ChatInput)=>sendChatInput(qr,input),onSuccess:()=>{setFailed(null);void refreshQueriesAfterWrite(client,[["web-chat",qr]])},onError:(_error,input)=>setFailed(input)});
   const state=chat.data;
   // Una confirmación nueva abre el resumen completo; cerrar o ir a Carta la reconoce sin repetirla.
   const showCart=cartPanel.open||Boolean(state?.confirmationRef&&state.confirmationRef!==cartPanel.seenConfirmation);
@@ -104,6 +107,18 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
   const reservationPreview=state?.reservationPreview;
   const showReservation=Boolean(reservationPreview&&reservationPreview.confirmationRef!==dismissedReservation&&!showMenu&&!showCart&&!showTracking);
   const latestMessage=messages.at(-1);
+  // La guía del cierre no espera al worker ni se borra cuando llega el recibo
+  // del último agregado. Un mensaje del cliente o su siguiente acción la retira.
+  const cartContext=JSON.stringify([qr,send.variables?.requestId,messages.findLast(message=>message.role==="user")?.id]);
+  const addingItem=Boolean(send.variables?.action?.name.startsWith("add_"))&&(send.isPending||Boolean(state?.pending));
+  const hasDraftItems=Boolean(state?.cart.items.length)||addingItem;
+  const canGuideCart=Boolean(state?.active)&&!chat.isError&&!failed&&!state?.failed;
+  const showCartFollowUp=cartFollowUp?.context===cartContext&&hasDraftItems&&canGuideCart&&!showMenu&&!showCart&&!showTracking&&!showReservation;
+  const closeCart=()=>{
+    following.current=true;
+    setShowCart(false);
+    if(hasDraftItems&&canGuideCart)setCartFollowUp({context:cartContext,createdAt:Date.now()/1000});
+  };
   const reservationFocusRef=showReservation?reservationPreview?.confirmationRef:latestMessage?.reservation?latestMessage.id:null;
   const currency=state?.orderSummary?.currencySymbol||menu.data?.currencySymbol||"";
   const orderSummary=state?.orderSummary;
@@ -140,9 +155,9 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
       }
     }
     if (following.current) bottom.current?.scrollIntoView({block:"end"});
-  },[messages.length,state?.pending,showMenu,showCart,showTracking,reservationFocusRef]);
+  },[messages.length,state?.pending,showMenu,showCart,showTracking,showCartFollowUp,reservationFocusRef]);
   // Armar el pedido no cierra el panel abierto: se agregan varios platos seguidos desde la carta y se quitan desde «Mi pedido».
-  const submit=(input:ChatInput,keepPanel=false)=>{following.current=true;if(!keepPanel){setShowMenu(false);setShowCart(false);setShowTracking(false)}else if(showCart){setShowCart(true)}send.mutate(input)};
+  const submit=(input:ChatInput,keepPanel=false)=>{following.current=true;setCartFollowUp(null);if(!keepPanel){setShowMenu(false);setShowCart(false);setShowTracking(false)}else if(showCart){setShowCart(true)}send.mutate(input)};
   const act=(action:ChatAction,keepPanel=false)=>submit({requestId:newChatRequestId(),action},keepPanel);
   const add=(item:ChatProduct)=>{
     if (item.isCombo||item.hasModifiers) setProduct(item);
@@ -176,6 +191,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
     <div ref={feed} className="restaurant-chat-feed" role="log" aria-label="Conversación" aria-live="polite" aria-relevant="additions" onScroll={()=>{const element=feed.current;if(element)following.current=element.scrollHeight-element.scrollTop-element.clientHeight<100}}>
       <div className="restaurant-chat-date">Hoy</div>
       {messages.map((message,index)=><Message key={message.id} message={message} first={messages[index-1]?.role!==message.role}/>)}
+      {showCartFollowUp&&cartFollowUp&&<Message message={{id:"cart-follow-up",role:"assistant",text:"¿Te gustaría agregar algo más o confirmamos tu pedido?",createdAt:cartFollowUp.createdAt}} first={latestMessage?.role!=="assistant"}/>}
       {state.context.serviceType==="delivery"&&state.mode==="delivery"&&!orderSummary?.fulfillment&&!quantity&&!reservationPreview&&!messages.some(message=>message.role==="user")&&<nav className="restaurant-chat-services" aria-label="Servicios del local">
         <button type="button" className="restaurant-chat-service" disabled={disabled} onClick={()=>act({name:"set_fulfillment",args:{type:"delivery"}})}>
           <span className="restaurant-chat-service-icon" aria-hidden="true"><IconMoped size={20}/></span>
@@ -194,7 +210,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
         </button>
       </nav>}
       {!messages.length&&!state.pending&&<p className="restaurant-chat-system">Escríbenos o elige un plato de la carta para empezar.</p>}
-      {state.pending&&<div className="restaurant-chat-typing" role="status"><span className="sr-only">El restaurante está respondiendo</span><span className="restaurant-chat-dot" aria-hidden="true"/><span className="restaurant-chat-dot" aria-hidden="true"/><span className="restaurant-chat-dot" aria-hidden="true"/></div>}
+      {state.pending&&!connectionError&&<div className="restaurant-chat-typing" role="status"><span className="sr-only">El restaurante está respondiendo</span><span className="restaurant-chat-dot" aria-hidden="true"/><span className="restaurant-chat-dot" aria-hidden="true"/><span className="restaurant-chat-dot" aria-hidden="true"/></div>}
       {state.failed&&<p className="restaurant-chat-system" role="alert">No pudimos procesar un mensaje. Revisa tu pedido antes de volver a enviarlo.</p>}
       {showReservation&&reservationPreview&&<ReservationCard preview reservation={reservationPreview.details} automatic={reservationPreview.autoConfirm} busy={disabled} onClose={()=>setDismissedReservation(reservationPreview.confirmationRef)} onModify={()=>submit({requestId:newChatRequestId(),text:"Cambiar reserva"})} onConfirm={()=>act({name:"confirm_reservation",confirmation_ref:reservationPreview.confirmationRef})}/>}
       {showMenu&&!showCart&&<section className="restaurant-chat-menu" aria-label="Carta del restaurante">
@@ -217,7 +233,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
         })}</div>}
       </section>}
       {showCart&&<section className="restaurant-chat-cart" aria-label="Resumen de tu pedido">
-        <div className="restaurant-chat-section-heading"><h2>Tu pedido{quantity>0&&<span className="restaurant-chat-cart-count">{quantity} {quantity===1?"producto":"productos"}</span>}</h2><button className="restaurant-chat-icon" type="button" aria-label="Ocultar pedido" onClick={()=>setShowCart(false)}><IconX size={20}/></button></div>
+        <div className="restaurant-chat-section-heading"><h2>Tu pedido{quantity>0&&<span className="restaurant-chat-cart-count">{quantity} {quantity===1?"producto":"productos"}</span>}</h2><button className="restaurant-chat-icon" type="button" aria-label="Ocultar pedido" onClick={closeCart}><IconX size={20}/></button></div>
         {!summaryItems.length?<div className="restaurant-chat-cart-empty"><IconShoppingBag size={32}/><strong>Tu pedido está vacío</strong><p>Elige algo de la carta para empezar.</p><button type="button" className="restaurant-chat-primary" onClick={()=>{following.current=true;setShowCart(false);setShowMenu(true)}}>Ver la carta</button></div>:<>
           {orderSummary?.addingToOrder&&<p className="restaurant-chat-cart-hint">Los nuevos productos se agregarán a tu pedido actual.</p>}
           <ul>{summaryItems.map((item,index)=>{
@@ -238,17 +254,18 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
           </div>
           {state.confirmationRef
             ?<button type="button" className="restaurant-chat-primary" disabled={disabled||(state.mode==="delivery"&&orderSummary?.total==null)} onClick={()=>act({name:"confirm_order",confirmation_ref:state.confirmationRef!})}>Confirmar pedido</button>
-            :state.cart.items.length>0&&<button type="button" className="restaurant-chat-primary" disabled={disabled} onClick={()=>act({name:"prepare_confirmation"})}>Finalizar pedido</button>}
+            :state.cart.items.length>0&&<button type="button" className="restaurant-chat-primary" disabled={disabled} onClick={()=>act({name:"prepare_confirmation"})}>Revisar pedido</button>}
         </>}
       </section>}
       {showTracking&&!showCart&&state.trackable&&<OrderTracking qr={qr} onClose={()=>setShowTracking(false)}/>}
       <div ref={bottom}/>
     </div>
     {error&&<p className="restaurant-chat-alert" role="alert">{error.message} <button type="button" onClick={()=>void chat.refetch()}>Reintentar</button></p>}
-    {!state.active&&<p className="restaurant-chat-alert" role="alert">El canal cambió. Vuelve a escanear el QR para continuar.</p>}
+    {connectionError&&!error&&state.active&&<p className="restaurant-chat-alert" role="alert">No podemos recibir respuestas en vivo. Tus mensajes están guardados.<button type="button" disabled={chat.isFetching} onClick={()=>void chat.refetch()}>{chat.isFetching?"Actualizando…":"Actualizar conversación"}</button></p>}
+    {!state.active&&<p className="restaurant-chat-alert" role="alert">{state.expired?"Tu sesión terminó. Vuelve a escanear el QR para continuar.":"El canal cambió. Vuelve a escanear el QR para continuar."}</p>}
     {locationError&&<p className="restaurant-chat-alert" role="alert">{locationError}</p>}
     {failed&&<div className="restaurant-chat-alert" role="alert"><span>No se pudo enviar. Puedes reintentar el mismo mensaje sin duplicarlo.</span><button type="button" disabled={send.isPending} onClick={()=>send.mutate(failed)}>Reintentar envío</button></div>}
-    {hasShortcuts&&<nav className="restaurant-chat-shortcuts" aria-label="Acciones del chat">{showOrderShortcuts&&<><button type="button" aria-expanded={showMenu&&!showCart} onClick={()=>{following.current=true;setShowMenu(!showMenu||showCart);setShowCart(false);setShowTracking(false)}}><IconToolsKitchen2 size={16}/>Carta</button><button type="button" aria-expanded={showCart} onClick={()=>{following.current=true;setShowCart(!showCart);setShowMenu(false);setShowTracking(false)}}><IconShoppingBag size={16}/>Mi pedido{quantity>0&&<span>{quantity}</span>}</button></>}{state.trackable&&<button type="button" aria-expanded={showTracking&&!showCart} onClick={toggleTracking}><IconRoute size={16}/>Seguir pedido</button>}{showBillShortcut&&<button type="button" onClick={()=>act({name:"request_bill"})}><IconReceipt size={16}/>Pedir cuenta</button>}{/* Con el pedido registrado la entrega ya está fija: «Seguir pedido» toma el lugar de «Ubicación». */}{showLocationShortcut&&<button type="button" disabled={disabled} aria-label={locating?"Obteniendo tu ubicación":"Compartir ubicación"} onClick={shareLocation}><IconMapPin size={16}/>{locating?"Ubicando…":"Ubicación"}</button>}{reservationPreview&&<button type="button" aria-expanded={showReservation} onClick={()=>{following.current=true;shownReservation.current=null;setDismissedReservation(showReservation?reservationPreview.confirmationRef:null);setShowMenu(false);setShowCart(false);setShowTracking(false)}}><IconCalendarCheck size={16}/>Mi reserva</button>}</nav>}
+    {hasShortcuts&&<nav className="restaurant-chat-shortcuts" aria-label="Acciones del chat">{showOrderShortcuts&&<><button type="button" aria-expanded={showMenu&&!showCart} onClick={()=>{following.current=true;setShowMenu(!showMenu||showCart);setShowCart(false);setShowTracking(false)}}><IconToolsKitchen2 size={16}/>Carta</button><button type="button" aria-expanded={showCart} onClick={()=>{if(showCart)closeCart();else{following.current=true;setShowCart(true)}setShowMenu(false);setShowTracking(false)}}><IconShoppingBag size={16}/>Mi pedido{quantity>0&&<span>{quantity}</span>}</button></>}{state.trackable&&<button type="button" aria-expanded={showTracking&&!showCart} onClick={toggleTracking}><IconRoute size={16}/>Seguir pedido</button>}{showBillShortcut&&<button type="button" onClick={()=>act({name:"request_bill"})}><IconReceipt size={16}/>Pedir cuenta</button>}{/* Con el pedido registrado la entrega ya está fija: «Seguir pedido» toma el lugar de «Ubicación». */}{showLocationShortcut&&<button type="button" disabled={disabled} aria-label={locating?"Obteniendo tu ubicación":"Compartir ubicación"} onClick={shareLocation}><IconMapPin size={16}/>{locating?"Ubicando…":"Ubicación"}</button>}{reservationPreview&&<button type="button" aria-expanded={showReservation} onClick={()=>{following.current=true;shownReservation.current=null;setDismissedReservation(showReservation?reservationPreview.confirmationRef:null);setShowMenu(false);setShowCart(false);setShowTracking(false)}}><IconCalendarCheck size={16}/>Mi reserva</button>}</nav>}
     <form className="restaurant-chat-composer" onSubmit={event=>{event.preventDefault();sendText()}}>
       <Input ref={composer} aria-label="Escribe un mensaje" placeholder="Escribe un mensaje" value={text} onChange={event=>setText(event.target.value)} maxLength={2000} disabled={!state.active} autoComplete="off"/>
       <button type="submit" className="restaurant-chat-send" aria-label="Enviar mensaje" disabled={disabled||!text.trim()}><IconSend2 size={24}/></button>

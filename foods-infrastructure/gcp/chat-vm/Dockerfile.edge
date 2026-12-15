@@ -1,0 +1,4 @@
+FROM us-central1-docker.pkg.dev/project-fb804674-13ae-4b1f-b63/artifact-fudia-dev/fudia-concierge@sha256:ca5dd0333092f57ba7be2bb7c6a74d7d38e733f41325e12e85269287e333eb53
+WORKDIR /edge
+COPY --chown=10001:10001 edge_proxy.py /edge/edge_proxy.py
+CMD ["sh", "-c", "exec uvicorn edge_proxy:app --host 0.0.0.0 --port ${PORT:-8080} --no-access-log"]

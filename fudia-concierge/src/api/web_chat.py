@@ -28,6 +28,7 @@ from src.domain.models import (
     TableContext,
 )
 from src.domain.web_chat import WebAction, WebOrderSummary
+from src.infrastructure.state_store import RedisConversationStore
 from src.infrastructure.web_live import replaying
 from src.services.delivery_tools import delivery_summary
 from src.services.ports import FudiaError
@@ -95,6 +96,7 @@ WEB_REQUEST_DOC = request_document()
 
 
 class WebChatState(BaseModel):
+    handoffPending: bool = False
     reservationPreview: dict[str, Any] | None = None
     trackable: bool
     canRequestBill: bool
@@ -144,6 +146,9 @@ async def body(request: Request) -> WebRequest:
     try:
         parsed = WebRequest.model_validate(data)
         request.state.web_live_request = parsed
+        live = getattr(request.app.state, "web_live", None)
+        if live is not None:
+            await live.begin_read(request)
         return parsed
     except ValidationError as exc:
         raise HTTPException(400, "La solicitud de chat no es válida.") from exc
@@ -262,8 +267,14 @@ async def chat_state(request: Request) -> dict[str, Any]:
     if not table.conciergeEnabled:
         raise HTTPException(404, "El chat del local no está habilitado.")
     store = request.app.state.conversation_store
-    session = await store.get(data.capability, bound["channel"])
-    messages = await manager(request).web.messages(data.capability)
+    records: dict[str, Any] | None = None
+    if isinstance(store, RedisConversationStore):
+        session, messages, records = await manager(request).web.snapshot(
+            data.capability, bound["channel"], bound.get("start", "start")
+        )
+    else:
+        session = await store.get(data.capability, bound["channel"])
+        messages = await manager(request).web.messages(data.capability)
     failures = {
         entry["id"].removeprefix("failure:") for entry in messages if entry["id"].startswith("failure:")
     }
@@ -281,7 +292,9 @@ async def chat_state(request: Request) -> dict[str, Any]:
                 continue
             stage = settled.get(entry["id"])
             if stage is None:
-                record = await store.get_record(entry["id"])
+                record = (
+                    records.get(entry["id"]) if records is not None else await store.get_record(entry["id"])
+                )
                 stage = record.stage if record else "queued"
                 if stage in TERMINAL_STAGES:
                     # A finished message never changes again: later polls skip Redis.
@@ -293,7 +306,7 @@ async def chat_state(request: Request) -> dict[str, Any]:
             failed = stage == "failed"
     if session is None:
         start = f"web:{data.capability}:{bound.get('start') or 'start'}"
-        record = await store.get_record(start)
+        record = records.get(start) if records is not None else await store.get_record(start)
         start_failed = start in failures
         pending = not start_failed and (record is None or not record.terminal)
         failed = start_failed or bool(record and record.stage == "failed")
@@ -322,6 +335,7 @@ async def chat_state(request: Request) -> dict[str, Any]:
             # del chat sigue disponible y el siguiente sondeo vuelve a probar.
             pass
     return {
+        "handoffPending": bool(session and session.handoff_pending),
         "trackable": trackable(session),
         "reservationPreview": reservation_preview(session),
         "canRequestBill": can_request_bill,
@@ -359,6 +373,7 @@ async def chat_events(request: Request) -> Response:
             await live.bootstrap(
                 data,
                 request.headers.get("X-Fudia-Live-Sources", "").split(",")[:100],
+                request.headers.get("X-Fudia-Chat-Origin", ""),
             ),
             headers={"Cache-Control": "no-store"},
         )

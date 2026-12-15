@@ -4,6 +4,9 @@ Decisión del 2026-12-10 para `gcp-dev`. PostgreSQL y Redis permanecen en la
 VM privada descrita en [14_DATA_VM.md](14_DATA_VM.md). Las escrituras y la
 autorización definitiva siguen en foods-backend. Firestore conserva proyecciones
 efímeras completas de las lecturas autorizadas, no instrucciones para releer API.
+Nota del 2026-12-15: el chatbot migró a su VM dedicada con SSE directo; ver
+[16_CHAT_VM.md](16_CHAT_VM.md). Este documento describe el resto de módulos y el
+modo histórico de Concierge.
 
 ## Flujo y garantías
 

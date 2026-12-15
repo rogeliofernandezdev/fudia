@@ -18,6 +18,7 @@ function render(overrides={}){
  const exports={};
  vm.runInNewContext(compiled,{exports,require:name=>{
   if(name==="../domain/tracking")return tracking;
+  if(name==="@/shared/live/confirmed-queries")return {refreshQueriesAfterWrite:()=>{}};
   if(name==="@/shared/live/live-state")return {usesFirestore:()=>false};
   if(name.endsWith("reservation-card"))return {ReservationCard:()=>null};
   if(name.endsWith(".css")||name.endsWith("order-tracking"))return {};

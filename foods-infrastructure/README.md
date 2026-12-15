@@ -1,5 +1,11 @@
 # Foods Infrastructure
 
+VM dedicada del chatbot, migrada el 2026-12-15 con autorización del usuario:
+[`fudia-chat-dev`, Nginx, Redis, HTTPS por IP, SSE directo y respaldos](docs/16_CHAT_VM.md).
+El chatbot ya sirve tráfico en la VM mediante el proxy finito de Cloud Run y el
+frontend usa SSE directo contra la IP pública. Esta excepción es exclusiva del
+chatbot y no cambia el canal Firestore de los demás módulos.
+
 Infraestructura como código. Antes de implementar, leer AGENTS.md y todos los
 documentos de docs/.
 
@@ -43,5 +49,7 @@ El siguiente push relevante puede activar el bot; no crea Redis ni concede IAM.
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
 y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
-Las referencias Redis/SSE son históricas; no hay respaldo SSE. Configuración, corte,
-recuperación y evidencia real de activación: [runtime de eventos](docs/15_EVENT_RUNTIME.md).
+Las referencias Redis/SSE de ese documento son históricas para los demás módulos;
+el chatbot usa SSE directo en su VM dedicada desde el 2026-12-15. Configuración,
+corte, recuperación y evidencia real de activación: [runtime de eventos](docs/15_EVENT_RUNTIME.md)
+y [VM del chatbot](docs/16_CHAT_VM.md).

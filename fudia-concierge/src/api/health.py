@@ -38,6 +38,10 @@ async def ready(
         "sessionStore": results[1] is True,
         "foodsBackend": results[2] is True,
     }
+    live_channel = getattr(request.app.state, "web_live", None)
+    hub = getattr(live_channel, "hub", None)
+    if hub is not None:
+        checks["liveChannel"] = hub.ready.is_set()
     # With the worker in this process, a finished task means nobody reads the
     # queue: HTTP still answers but no message would be processed.
     task = getattr(request.app.state, "queue_worker_task", None)

@@ -27,6 +27,9 @@ Rama inspeccionada: `feature/change-layout`. Base:
   inicial, acciones del usuario, respuestas parciales y cambios pendientes con
   pestaña oculta autorizan las lecturas previstas por la regla 17.
 - No se reintroducen SSE, polling ni compatibilidad con ellos en el rollback.
+  Excepción autorizada desde el 2026-12-15: el chatbot de `gcp-dev` migró a una
+  VM dedicada con SSE directo; el resto de módulos conserva Firestore. Ver
+  [`foods-infrastructure/docs/16_CHAT_VM.md`](../foods-infrastructure/docs/16_CHAT_VM.md).
 - El chat real es una ruta, no un widget flotante. Su conversación necesita
   recibir mensajes aunque todavía no exista pedido; el seguimiento del pedido
   es una fuente separada y su ciclo de vida debe respetar esa distinción.

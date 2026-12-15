@@ -90,6 +90,11 @@ Detalle: [`docs/03_CONVERSATION_FLOW.md`](docs/03_CONVERSATION_FLOW.md).
 - `prompts/system.md`: reglas comunes.
 - `prompts/menu_agent.md`: especialista de carta.
 - `prompts/order_agent.md`: especialista de pedido.
+- `prompts/order_local.md`, `order_delivery.md`, `order_pickup.md`, `order_table.md`,
+  `order_counter.md` y `order_choice.md`:
+  instrucciones exclusivas de cada modalidad, seleccionadas desde la sesión
+  por `src/services/order_flows.py`. Los textos propios de Pedido en local viven
+  en `src/services/local_order.py`; reservas mantiene su servicio independiente.
 - `prompts/service_agent.md`: especialista de servicio.
 
 Las reglas de negocio críticas no viven en prompts: se validan en services/tools y foods-backend.
@@ -133,5 +138,9 @@ Configuración, migración y límites: [guía multiproveedor](../docs/10_WHATSAP
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge
 y distribuye DTO completos por fuente autorizada. Las escrituras siguen en el
 backend; PostgreSQL y Redis permanecen en la VM. Las descripciones anteriores de
-Las referencias Redis/SSE son históricas; no hay respaldo SSE. Configuración, corte,
-recuperación y evidencia real de activación: [runtime de eventos](../foods-infrastructure/docs/15_EVENT_RUNTIME.md).
+Las referencias Redis/SSE de los documentos históricos describen un modo de
+compatibilidad anterior. Desde el 2026-12-15 el chatbot de `gcp-dev` usa SSE
+directo en una VM dedicada (`LIVE_TRANSPORT=sse`, tickets de un uso, streams
+recuperables y sin sondeo); los demás módulos conservan Firestore. Detalle y
+operación: [runtime de eventos](../foods-infrastructure/docs/15_EVENT_RUNTIME.md)
+y [VM del chatbot](../foods-infrastructure/docs/16_CHAT_VM.md).

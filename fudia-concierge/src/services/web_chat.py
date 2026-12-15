@@ -26,7 +26,7 @@ def action_reply(
     if not result.get("ok"):
         messages = {
             "empty_cart": "Tu pedido está vacío. Agrega un plato de la carta.",
-            "customer_name_required": CUSTOMER_NAME_PROMPT,
+            "customer_name_required": result.get("message") or CUSTOMER_NAME_PROMPT,
             "customer_phone_required": (
                 result.get("message") or "¿Cuál es tu número de contacto?"
             ),

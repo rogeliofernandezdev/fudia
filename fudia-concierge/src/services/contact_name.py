@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.domain.models import ConversationSession
+from src.services.local_order import LOCAL_ORDER_NAME_PROMPT, is_local_order
 from src.services.tooling import ToolContext
 
 CUSTOMER_NAME_PROMPT = "Escríbeme tus nombres y apellidos para registrar el pedido."
+
+
+def customer_name_prompt(session: ConversationSession) -> str:
+    return LOCAL_ORDER_NAME_PROMPT if is_local_order(session) else CUSTOMER_NAME_PROMPT
 
 
 def full_customer_name(value: str) -> bool:
@@ -43,8 +49,9 @@ async def request_customer_name(context: ToolContext) -> dict[str, Any]:
     context.session.awaiting_customer_name = True
     context.invalidate_confirmation()
     context.session.order_submission_started = False
-    await context.journal.local_effect("contact", {"reply": CUSTOMER_NAME_PROMPT})
+    prompt = customer_name_prompt(context.session)
+    await context.journal.local_effect("contact", {"reply": prompt})
     return {
         "ok": False, "code": "customer_name_required", "missing": ["customerName"],
-        "message": CUSTOMER_NAME_PROMPT,
+        "message": prompt,
     }

@@ -4343,6 +4343,24 @@ solicita completarlos. Cambiar el pedido vuelve a preparar su resumen con una
 referencia nueva. Vacío: icono, «Tu pedido está vacío» y el botón
 «Ver la carta».
 
+Continuidad al cerrar el resumen (2026-12-14): si quedan productos por enviar,
+cerrar «Tu pedido» con la X o con el atajo «Mi pedido» muestra una sola burbuja:
+«¿Te gustaría agregar algo más o confirmamos tu pedido?». Es una guía
+local e inmediata, sin solicitudes de red ni envío del pedido. También aparece
+mientras se procesa un agregado y permanece al llegar su recibo, sin esperar
+al worker ni a Firestore. No aparece con el carrito vacío sin agregados en curso,
+solo productos registrados o errores. Se oculta al abrir otro panel y deja de
+aplicar al llegar un mensaje del cliente o enviar una acción; no se acumula
+en el historial. Las acciones de confirmación conservan sus bloqueos durante
+el procesamiento.
+Si falla el canal en vivo, se muestra «No podemos recibir respuestas en vivo.
+Tus mensajes están guardados.» y la acción «Actualizar conversación». Se oculta
+el indicador de respuesta mientras no se pueden recibir actualizaciones. La
+acción hace una sola lectura puntual y nunca reenvía mensajes ni activa polling.
+El aviso se retira cuando el canal vuelve a conectarse.
+El botón previo a la confirmación dice «Revisar pedido»; «Confirmar pedido»
+se conserva para el envío explícito. No se usa «Finalizar» para estas acciones.
+
 ## Texto de acciones en el chat del comensal (2026-11-14)
 
 Los mensajes del asistente no encierran acciones, opciones ni respuestas

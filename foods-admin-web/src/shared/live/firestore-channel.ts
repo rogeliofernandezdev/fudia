@@ -14,14 +14,14 @@ const brokers=new Map<string,{sinks:Set<Sink>;close:()=>void;connected:boolean}>
  * through BroadcastChannel. Firebase uses memory cache, so logout has no
  * persistent business-data cache to erase. Closing/freezing a leader releases
  * its lock; another tab takes over and resumes from document versions. */
-export function openFirestoreChannel(url:string,options:LiveChannelOptions):()=>void{
+export function openFirestoreChannel(url:string,options:LiveChannelOptions,preloaded?:Bootstrap):()=>void{
   url=url.replace(/\/menu-events$/,"/events");
   let broker=brokers.get(url);
   if(!broker){
     const sinks=new Set<Sink>();
     broker={sinks,close:()=>{},connected:false};
     const current=broker;
-    broker.close=startBroker(url,sinks,value=>{current.connected=value});brokers.set(url,broker);
+    broker.close=startBroker(url,sinks,value=>{current.connected=value},preloaded);brokers.set(url,broker);
   }
   broker.sinks.add(options);
   const current=broker;
@@ -29,7 +29,7 @@ export function openFirestoreChannel(url:string,options:LiveChannelOptions):()=>
   return()=>{current.sinks.delete(options);if(!current.sinks.size){current.close();brokers.delete(url)}};
 }
 
-function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
+function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,preloaded?:Bootstrap){
   setLiveAccessError(url);
   const prefix=url.slice(0,url.lastIndexOf("/events"));
   const ownsSource=(source:string)=>source.startsWith(prefix)||(prefix==="/api/admin"&&source.startsWith("/api/platform/"));
@@ -64,7 +64,11 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
   };
   let seeded=false;
   const mark=(value:boolean,broadcast=true)=>{
-    if(connected===value)return;
+    if(!value)sinks.forEach(sink=>sink.events.unavailable?.("{}"));
+    if(connected===value){
+      if(!value&&broadcast)channel?.postMessage({kind:"ready",uid,connected:false} satisfies Packet);
+      return;
+    }
     connected=value;status(value);setLiveResponseConnection(uid,value);sinks.forEach(sink=>sink.onConnected(value));
     if(broadcast){channel?.postMessage({kind:"ready",uid,connected:value} satisfies Packet);if(value){for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
     if(value&&seeded){seeded=false;queueTopics(["delivery"])}
@@ -124,6 +128,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void){
         const local=liveSources(uid||undefined).filter(source=>ownsSource(source.source));
         const ids=[...new Set([...owners.values()].flatMap(owner=>owner.ids).concat(local.map(source=>source.id)))];
         if(ids.length>100)throw new Error("live_sources_limit");
+        if(preloaded){const result=preloaded;preloaded=undefined;renewed=new Set(ids);result.sources?.forEach(source=>renewed.add(source.id));return result}
         const response=await fetch(url,{headers:{Accept:"application/json","X-Fudia-Live-Sources":ids.join(",")},cache:"no-store",signal:AbortSignal.any([controller.signal,lifetime.signal,AbortSignal.timeout(25_000)])});
         if(!response.ok){
           if([401,403,410].includes(response.status)){

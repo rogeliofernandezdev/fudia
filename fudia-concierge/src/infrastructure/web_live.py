@@ -33,6 +33,16 @@ class WebLive:
     def __init__(self, app: FastAPI, settings: Settings, publisher: CloudTaskPublisher) -> None:
         self.app, self.cfg, self.publisher = app, settings, publisher
 
+    async def start(self) -> None:
+        """Firestore owns no permanent consumer in this process."""
+
+    async def close(self) -> None:
+        """The queue owns the shared task publisher's lifecycle."""
+
+    async def begin_read(self, request: Request) -> None:
+        if request.url.path.rsplit("/", 1)[-1] in OPERATIONS and not replaying.get():
+            request.state.web_live_revision = await self.redis.incr("fudia:web:live:revision")
+
     @property
     def scope_ttl(self) -> int:
         # A suspended browser can outlive its short Firestore grant. Keep the
@@ -74,7 +84,9 @@ class WebLive:
             table = await polled_table(request, data.qr)
         uid = self.uid(data.capability)
         id = hashlib.sha256(operation.encode()).hexdigest()
-        version = await self.redis.incr("fudia:web:live:revision")
+        version = getattr(request.state, "web_live_revision", None)
+        if version is None:
+            version = await self.redis.incr("fudia:web:live:revision")
         source = f"/api/public/chat/{data.qr}/{operation}"
         model = {
             "source": source,
@@ -133,7 +145,9 @@ class WebLive:
         except Exception:
             pass  # The durable pending marker is reconciled by Scheduler.
 
-    async def bootstrap(self, data: Any, sources: list[str] | None = None) -> dict[str, Any]:
+    async def bootstrap(
+        self, data: Any, sources: list[str] | None = None, origin: str = ""
+    ) -> dict[str, Any]:
         uid = self.uid(data.capability)
         raw = await self.redis.get(self.key(uid))
         if not raw:
@@ -164,7 +178,8 @@ class WebLive:
                     # Resume only business changes retained during suspension.
                     # An ordinary credential renewal schedules no screen read.
                     await self.publisher.publish_http(
-                        f"web-resume:{uid}:{revision}", "/internal/tasks/web-live",
+                        f"web-resume:{uid}:{revision}",
+                        "/internal/tasks/web-live",
                         {"uids": [uid], "operations": missed},
                     )
         now = datetime.now(UTC)
@@ -223,12 +238,16 @@ class WebLive:
             "renewAfterMs": 240000,
         }
 
-    async def publish(self, uid: str, requested: list[str] | None = None) -> None:
+    async def read_models(
+        self,
+        uid: str,
+        requested: list[str] | None = None,
+    ) -> tuple[list[dict[str, Any]], list[str], dict[str, str]]:
         raw = await self.redis.get(self.key(uid))
         if not raw:
             await self.redis.zrem(PENDING, uid)
             await self.redis.zrem(ACTIVE, uid)
-            return
+            return [], [], {}
         meta = json.loads(raw)
         active = await self.redis.hgetall(self.key(uid) + ":active")
         requested_operations = [
@@ -267,6 +286,10 @@ class WebLive:
                     )
         finally:
             replaying.reset(token)
+        return models, operations, pending
+
+    async def publish(self, uid: str, requested: list[str] | None = None) -> None:
+        models, operations, pending = await self.read_models(uid, requested)
         if not models:
             # Stop retrying an inactive source, but retain its change marker.
             # Renewing that source can then deliver the missed business event.

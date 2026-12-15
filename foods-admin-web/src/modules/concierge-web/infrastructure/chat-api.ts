@@ -1,13 +1,15 @@
 import type {ChatInput,ChatMenu,ChatState,ChatTracking,ProductOptions} from "../domain/types";
-import {clearLiveScope,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
+import {clearLiveScope,liveReadToken,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
 
 async function call<T>(qr:string,operation:string,payload:unknown={}):Promise<T> {
   const source=`/api/public/chat/${encodeURIComponent(qr)}/${operation}`;
   if(["state","menu","tracking"].includes(operation)){const cached=readLiveResponse(source);if(cached){if(cached.status>=400)throw new Error((cached.payload as {message?:string}).message??"Tu sesión terminó.");return cached.payload as T}}
+  const readToken=liveReadToken(source);
   const response=await fetch(source,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store"});
   const data=await response.json();
   if (!response.ok) throw new Error(data.message??"No pudimos cargar el chat.");
-  const newer=rememberLiveResponse(source,response.headers,data,response.status);
+  const remembered=rememberLiveResponse(source,response.headers,data,response.status,readToken);
+  const newer=readLiveResponse(source)??remembered;
   if(newer){if(newer.status>=400)throw new Error("Tu sesión terminó.");return newer.payload as T}return data as T;
 }
 export const openChat=async(qr:string,scan="")=>{

@@ -328,6 +328,22 @@ Cambiar el tipo de entrega, la dirección, el nombre o la ubicación invalida un
 
 ## Contexto de cada turno
 
+Flujos separados (2026-12-14): `order_agent.md` conserva las operaciones
+compartidas y cada turno de pedido recibe exactamente uno de estos archivos:
+`order_local.md`, `order_delivery.md`, `order_pickup.md`, `order_table.md`,
+`order_counter.md` u `order_choice.md` (todavía sin modalidad elegida).
+`services/order_flows.py` lo selecciona desde la sesión autorizada, nunca
+desde el texto del cliente. Reservas mantiene su flujo en `services/reservations.py`.
+Las herramientas, la confirmación explícita, el journal y la autorización
+siguen compartidos; las instrucciones particulares no se mezclan entre modalidades.
+
+Pedido en local tiene sus textos y reconocimiento en `services/local_order.py`.
+Solo el chat web con `pickup` usa: «Para continuar con tu pedido, por favor
+bríndame tus nombres y apellidos completos.». El contrato conserva `pickup`,
+pero la conversación no lo convierte en «para recoger». Si ya se pide el nombre,
+«qué sigue» repite esa solicitud sin guardarse como nombre. Delivery y mostrador
+conservan su texto anterior; el modo mesa mantiene sus requisitos.
+
 Cada mensaje llega al especialista precedido por un bloque
 «[Estado de la atención]» (`agent_message`), en mesa y en delivery:
 

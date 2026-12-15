@@ -1,0 +1,19 @@
+{
+  "project": "project-fb804674-13ae-4b1f-b63",
+  "active": true,
+  "publicURL": "https://34.55.195.18",
+  "region": "us-central1",
+  "zone": "us-central1-a",
+  "instance": "fudia-chat-dev",
+  "machineType": "e2-small",
+  "network": "fudia-dev",
+  "subnet": "fudia-chat-dev",
+  "subnetRange": "10.60.3.0/28",
+  "internalAddress": "10.60.3.2",
+  "externalAddressName": "fudia-chat-dev-public",
+  "diskGb": 20,
+  "image": "ubuntu-2404-noble-amd64-v20261210",
+  "serviceAccountId": "fudia-chat-vm-dev",
+  "runtimeSecret": "chat-vm-runtime-fudia-dev",
+  "backupBucket": "fudia-chat-backups-dev-64178523363"
+}

@@ -13,7 +13,13 @@ const nextConfig: NextConfig = {
   output:"standalone",
   images:{unoptimized:true},
   async headers(){
-    return [{source:"/pdfjs/:path*",headers:[
+    const chatOrigin=process.env.FUDIA_CHAT_SSE_ORIGIN;
+    if(chatOrigin&&new URL(chatOrigin).origin!==chatOrigin)throw new Error("FUDIA_CHAT_SSE_ORIGIN must be an exact HTTPS origin");
+    if(chatOrigin&&!chatOrigin.startsWith("https://"))throw new Error("SSE requires HTTPS");
+    return [...(chatOrigin?[{source:"/chat/:path*",headers:[
+      {key:"Content-Security-Policy",value:`connect-src 'self' ${chatOrigin} https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.mapbox.com https://events.mapbox.com https://maps.googleapis.com https://maps.gstatic.com`},
+      {key:"Referrer-Policy",value:"no-referrer"},
+    ]}]:[]),{source:"/pdfjs/:path*",headers:[
       {key:"Content-Security-Policy",value:"frame-ancestors 'self'"},
       {key:"X-Frame-Options",value:"SAMEORIGIN"},
       {key:"Referrer-Policy",value:"no-referrer"},

@@ -4,6 +4,7 @@ import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {httpsURL, secretReferences,liveConfiguration} from "./deploy.mjs";
 import {candidateRevision, promotionArgs} from "./release-state.mjs";
+import {migratedChat} from "./chat-vm/configuration.mjs";
 
 const resource = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const secretKeys = ["REDIS_URL", "FUDIA_CONCIERGE_API_KEY", "WHATSAPP_TOKEN", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"];
@@ -245,11 +246,16 @@ export async function deployConcierge(c, env, run = command, smoke = smokeConcie
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
+    if(migratedChat(process.env)){
+      const {deployVM}=await import("./chat-vm/deploy.mjs");
+      await deployVM(process.argv[2],process.env);
+    }else{
     const config = conciergeConfiguration(process.env);
     if (process.argv[2] === "validate") console.log("Configuración Concierge validada; no se crearon recursos.");
     else if (process.argv[2] === "build") buildConcierge(config);
     else if (process.argv[2] === "deploy") await deployConcierge(config, process.env);
     else throw new Error("Usa validate, build o deploy; no hay despliegue implícito.");
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Despliegue Concierge fallido.");
     process.exitCode = 1;

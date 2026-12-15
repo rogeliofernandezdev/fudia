@@ -3,6 +3,7 @@ import {appendFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 import {activeRelease, COMMIT_LABEL, COMPONENT_LABEL} from "./release-state.mjs";
+import {migratedChat} from "./chat-vm/configuration.mjs";
 
 export function changedComponents(paths) {
   const selected = {processor: false, backend: false, frontend: false, concierge: false};
@@ -23,6 +24,7 @@ export function changedComponents(paths) {
     if (path.startsWith("fudia-concierge/")) selected.concierge = true;
     if (workflows[path]) selected[workflows[path]] = true;
     if (path.startsWith("foods-infrastructure/gcp/concierge-")) { selected.concierge = true; continue; }
+    if (path.startsWith("foods-infrastructure/gcp/chat-vm/")) {selected.concierge=true;continue;}
     if (path === "foods-infrastructure/gcp/image-processor-deploy.mjs" || path === "foods-infrastructure/gcp/oidc-diagnostics.mjs") {
       selected.processor = true; continue;
     }
@@ -109,6 +111,17 @@ export function pendingComponents(env, run = spawnSync) {
   const config = detectionConfiguration(env), selected = {}, details = [];
   const scope = ["--project", config.project, "--region", config.region, "--format=json", "--quiet"];
   for (const [component, name] of Object.entries(config.services)) {
+    const vm=component==="concierge"?migratedChat(env):undefined;
+    if(vm){
+      const instance=cloudJSON(["compute","instances","describe",vm.instance,"--project",config.project,"--zone",vm.zone,"--format=json"],run);
+      const sha=instance.labels?.[COMMIT_LABEL];
+      if(instance.status!=="RUNNING"||!sha){selected.concierge=true;details.push({component,instance:vm.instance,reason:"vm-release-pending"});continue;}
+      if(!/^[a-f0-9]{40}$/.test(sha)||instance.labels?.[COMPONENT_LABEL]!=="concierge")throw new Error("Invalid VM release identity");
+      const ancestry=run("git",["merge-base","--is-ancestor",sha,config.head],{encoding:"utf8"});
+      if(ancestry.error||ancestry.status!==0)throw new Error("The VM release is not an available HEAD ancestor");
+      selected.concierge=changedComponents(changedFiles(sha,config.head,run)).concierge;
+      details.push({component,instance:vm.instance,deployedSha:sha,headSha:config.head,pending:selected.concierge});continue;
+    }
     const service = cloudJSON(["run", "services", "describe", name, ...scope], run, true);
     const revision = service === null ? null : activeRelease(service);
     if (!revision) {

@@ -1,4 +1,5 @@
 import {spawnSync} from "node:child_process";
+import {migratedChat} from "./chat-vm/configuration.mjs";
 import {appendFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
@@ -108,7 +109,7 @@ export function configuration(target, env) {
     if (env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks") {
       config.conciergeTasks = {
         queue: `projects/${project}/locations/${region}/queues/${required(env, "GCP_CONCIERGE_TASKS_QUEUE", resourceName)}`,
-        target: httpsURL(required(env, "GCP_CONCIERGE_TASKS_TARGET"), "Destino Cloud Tasks"),
+        target: migratedChat(env)?.publicURL??httpsURL(required(env, "GCP_CONCIERGE_TASKS_TARGET"), "Destino Cloud Tasks"),
         identity: required(env, "GCP_CONCIERGE_TASKS_IDENTITY", accountPattern),
       };
     }
@@ -117,7 +118,8 @@ export function configuration(target, env) {
     if(env.GCP_LIVE_TRANSPORT && env.GCP_LIVE_TRANSPORT!=="firestore")throw new Error("El frontend utiliza exclusivamente Firestore.");
     if (config.service === backendService) throw new Error("Backend y frontend deben usar servicios distintos.");
     config.apiURL = env.FOODS_API_URL ? httpsURL(env.FOODS_API_URL, "FOODS_API_URL") : "";
-    config.conciergeURL = env.FUDIA_CONCIERGE_URL ? httpsURL(env.FUDIA_CONCIERGE_URL, "FUDIA_CONCIERGE_URL") : "";
+    config.conciergeURL = migratedChat(env)?.publicURL??(env.FUDIA_CONCIERGE_URL ? httpsURL(env.FUDIA_CONCIERGE_URL, "FUDIA_CONCIERGE_URL") : "");
+    config.chatSSEOrigin=migratedChat(env)?.publicURL;
     config.mapProvider = env.NEXT_PUBLIC_MAP_PROVIDER || "mapbox";
     if (!["google", "mapbox"].includes(config.mapProvider)) throw new Error("NEXT_PUBLIC_MAP_PROVIDER debe ser google o mapbox.");
     config.googleMapsKey = config.mapProvider === "google" ? required(env, "NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", /^[A-Za-z0-9_-]+$/) : "";
@@ -246,6 +248,7 @@ export function buildImage(config, run = command) {
   else {
     args.push("--build-arg", `NEXT_PUBLIC_LIVE_TRANSPORT=${config.liveTransport||"firestore"}`);
     args.push("--build-arg", `NEXT_PUBLIC_MAP_PROVIDER=${config.mapProvider}`);
+    if(config.chatSSEOrigin)args.push("--build-arg",`FUDIA_CHAT_SSE_ORIGIN=${config.chatSSEOrigin}`);
     if (config.mapProvider === "google") args.push("--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${config.googleMapsKey}`, "--build-arg", `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=${config.googleMapsMapId}`);
     else args.push("--build-arg", `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${config.mapToken}`);
   }

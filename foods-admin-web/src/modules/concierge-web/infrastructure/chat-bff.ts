@@ -72,7 +72,7 @@ export async function proxyChat(request:NextRequest, qr:string, operation:string
   }
 }
 
-/** Bootstrap privado de Firestore; conserva las cookies y exige mismo origen. */
+/** Bootstrap finito del transporte del chat; conserva cookies y mismo origen. */
 export async function proxyChatEvents(request:NextRequest, qr:string) {
   if (!/^[a-f0-9]{32}$/.test(qr)) return NextResponse.json({message:"Esta ruta de chat no existe."},{status:404});
   if (request.headers.get("sec-fetch-site")!=="same-origin") {
@@ -85,12 +85,14 @@ export async function proxyChatEvents(request:NextRequest, qr:string) {
   if (!visitor || !capability) return NextResponse.json({message:"Tu sesión venció. Vuelve a abrir el chat."},{status:410});
   try {
     const accept="application/json";
-    // Bootstrap finito. La suscripción posterior es directa a Firestore.
+    const host=(request.headers.get("x-forwarded-host")??request.headers.get("host")??request.nextUrl.host).split(",")[0].trim();
+    const protocol=(request.headers.get("x-forwarded-proto")??request.nextUrl.protocol.replace(":","")).split(",")[0].trim();
+    const chatOrigin=new URL(`${protocol}://${host}`).origin;
     const upstream=await fetch(new URL("/internal/web-chat/events",process.env.FUDIA_CONCIERGE_URL??"http://localhost:8010"),{
-      method:"POST", headers:{"Content-Type":"application/json","Accept":accept,"X-Fudia-Concierge-Key":key,"X-Fudia-Live-Sources":request.headers.get("X-Fudia-Live-Sources")??""},
-      body:JSON.stringify({qr,visitor,capability}), cache:"no-store",redirect:"error",signal:request.signal,
+      method:"POST", headers:{"Content-Type":"application/json","Accept":accept,"X-Fudia-Concierge-Key":key,"X-Fudia-Chat-Origin":chatOrigin,"X-Fudia-Live-Sources":request.headers.get("X-Fudia-Live-Sources")??""},
+      body:JSON.stringify({qr,visitor,capability}), cache:"no-store",redirect:"error",signal:AbortSignal.any([request.signal,AbortSignal.timeout(25_000)]),
     });
-    if (!upstream.headers.get("content-type")?.includes("application/json")) return NextResponse.json({message:"El canal Firestore no está disponible."},{status:503});
+    if (!upstream.headers.get("content-type")?.includes("application/json")) return NextResponse.json({message:"El canal en vivo no está disponible."},{status:503});
     if (!upstream.ok || !upstream.body) {
       const data=await upstream.json().catch(()=>({}));
       return NextResponse.json({message:typeof data.detail==="string"?data.detail:"El chat en vivo no está disponible."},{status:upstream.status===200?503:upstream.status,headers:{"Cache-Control":"no-store"}});

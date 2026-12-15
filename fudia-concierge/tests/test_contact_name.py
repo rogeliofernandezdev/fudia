@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from src.domain.web_chat import WebAction
-from src.services.contact_name import CUSTOMER_NAME_PROMPT, customer_name_reply, full_customer_name
+from src.services.contact_name import customer_name_reply, full_customer_name
+from src.services.local_order import LOCAL_ORDER_NAME_PROMPT
 from tests.test_contact_phone import checkout
 from tests.test_web_chat import message
 
@@ -32,12 +33,15 @@ def test_name_question_does_not_consume_order_instructions(text: str) -> None:
 @pytest.mark.parametrize("delivery", [False, True])
 async def test_name_then_phone_preserves_the_order_until_confirmation(delivery: bool) -> None:
     store, backend, service = await checkout(delivery=delivery, customer_name="")
+    expected_prompt = (
+        "Escríbeme tus nombres y apellidos para registrar el pedido." if delivery else LOCAL_ORDER_NAME_PROMPT
+    )
     requested = await service.process_inbound(message(
         "review", "Mi pedido", WebAction(name="prepare_confirmation"),
     ))
-    assert requested.reply == CUSTOMER_NAME_PROMPT
+    assert requested.reply == expected_prompt
     incomplete = await service.process_inbound(message("first-name", "Ana"))
-    assert incomplete.reply == CUSTOMER_NAME_PROMPT
+    assert incomplete.reply == expected_prompt
     session = await store.get("browser-session", "web-route")
     assert session and session.awaiting_customer_name and not session.awaiting_confirmation
     assert not session.delivery.customer_name and not backend.delivery_orders
@@ -56,7 +60,7 @@ async def test_name_then_phone_preserves_the_order_until_confirmation(delivery: 
 
     summary = await service.process_inbound(message("phone", "987654321"))
     assert "**Confirmar pedido**" in summary.reply and "Total:" not in summary.reply
-    assert CUSTOMER_NAME_PROMPT not in summary.reply
+    assert expected_prompt not in summary.reply
     session = await store.get("browser-session", "web-route")
     assert session and session.awaiting_confirmation and session.pending_order_request_id
     if delivery:
@@ -77,7 +81,7 @@ async def test_name_then_phone_preserves_the_order_until_confirmation(delivery: 
 async def test_phone_then_name_resumes_checkout_without_repeating_phone_question() -> None:
     store, backend, service = await checkout(customer_name="")
     phone = await service.process_inbound(message("phone", "987654321"))
-    assert CUSTOMER_NAME_PROMPT in phone.reply
+    assert LOCAL_ORDER_NAME_PROMPT in phone.reply
     named = await service.process_inbound(message("name", "Me llamo José Pérez"))
     assert "**Confirmar pedido**" in named.reply and "Total:" not in named.reply
     assert "número de contacto" not in named.reply and not backend.delivery_orders
@@ -100,7 +104,7 @@ async def test_old_single_name_summary_cannot_be_confirmed_without_surnames() ->
         "old-confirm", "Sí, confirmo mi pedido",
         WebAction(name="confirm_order", confirmation_ref="old-summary"),
     ))
-    assert rejected.reply == CUSTOMER_NAME_PROMPT and not backend.delivery_orders
+    assert rejected.reply == LOCAL_ORDER_NAME_PROMPT and not backend.delivery_orders
     fixed = await service.process_inbound(message("full-name", "Ana Quispe"))
     assert "**Confirmar pedido**" in fixed.reply and "Total:" not in fixed.reply
     assert "número de contacto" not in fixed.reply

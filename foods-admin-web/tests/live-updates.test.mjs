@@ -48,6 +48,26 @@ test("Firestore no activa polling de datos, ni conectado ni durante una desconex
   }
 });
 
+test("un fallo inicial del bootstrap avisa a todos los consumidores sin consultar datos",async()=>{
+ const failures=[],requests=[],packets=[];
+ const channel=compile("src/shared/live/firestore-channel.ts",{
+  "firebase/app":{},"firebase/auth":{},"firebase/firestore":{},
+  "./live-state":{setLiveAccessError:()=>{}},
+  "./live-responses":{liveSources:()=>[],onLiveSources:()=>()=>{},setLiveResponseConnection:()=>{}},
+ },{crypto:{randomUUID:()=>"test-tab"},navigator:{},document:{hidden:false,addEventListener:()=>{},removeEventListener:()=>{}},AbortController,AbortSignal,Response,
+  BroadcastChannel:class{postMessage(packet){packets.push(packet)}close(){}},
+  setInterval:()=>1,clearInterval:()=>{},setTimeout:()=>1,clearTimeout:()=>{},
+  fetch:async url=>{requests.push(url);return Response.json({message:"No disponible"},{status:503})},
+ });
+ const first=channel.openFirestoreChannel("/api/public/chat/test/events",{events:{unavailable:()=>failures.push("first")},onConnected:()=>{}});
+ const second=channel.openFirestoreChannel("/api/public/chat/test/events",{events:{unavailable:()=>failures.push("second")},onConnected:()=>{}});
+ await new Promise(setImmediate);
+ assert.deepEqual(failures,["first","second"]);
+ assert.deepEqual(requests,["/api/public/chat/test/events"],"solo se solicita el acceso tecnico, nunca el estado o los mensajes");
+ assert.ok(packets.some(packet=>packet.kind==="ready"&&packet.connected===false),"también avisa a las pestañas seguidoras");
+ first();second();
+});
+
 test("Firestore conecta y reconecta sin releer pantallas; sus DTO siguen actualizando las consultas",()=>{
  const live=compile("src/shared/live/live-state.ts",{},{process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"firestore"}}});
  const calls=[];let options;
