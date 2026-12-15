@@ -4960,9 +4960,13 @@ No hay botón «Usar esta empresa» para coincidencias exactas. Al cambiar el RU
 autocompletado se inicia un registro nuevo, sin editar accidentalmente la empresa
 anterior; sus campos se limpian. Los cambios externos posteriores conservan el
 borrador del formulario.
-Clasificaciones usa el radiocheck compartido CheckGroup en opciones compactas
-separadas, con bordes y selección naranja del componente común. En escritorio
-reparten el ancho; en móvil se apilan. Se exige al menos una clasificación activa
+Clasificaciones usa el radiocheck compartido RadioCheck en opciones compactas
+separadas en filas a todo el ancho, tanto en escritorio como en móvil, con bordes
+y selección naranja del componente común. La etiqueta del grupo tiene jerarquía de
+16 px / 700, separador superior y ayuda «Puedes seleccionar varias.». El conteo
+de selección es neutro: elegir una opción todavía no confirma un guardado.
+Cada opción muestra su descripción si viene del catálogo y toda su superficie
+es táctil. Se exige al menos una clasificación activa
 al crear, como valida el backend; no lleva la etiqueta «Opcional». Sin opciones,
 se muestra «No hay clasificaciones disponibles.». Se conservan los estados de
 carga, error, coincidencias y reutilización. En móvil solo el cuerpo se desplaza;

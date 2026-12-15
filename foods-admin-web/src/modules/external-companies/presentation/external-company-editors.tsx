@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useId, useState, useSyncExternalStore } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { focusManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Button, CheckGroup, ErrorState, FormField, InlineNotice, Input, Modal, ModalBody, ModalCancel,
-  ModalFooter, ModalForm, Skeleton, Textarea,
+  Button, ErrorState, FormField, Icon, IconTile, InlineNotice, Input, Modal, ModalBody,
+  ModalCancel, ModalFooter, ModalForm, RadioCheck, Tag, Textarea,
 } from "@/design-system";
 import { cacheConfirmedQuery } from "@/shared/live/confirmed-queries";
 import { newOperationKey } from "@/shared/api/idempotency";
@@ -34,6 +34,7 @@ export function CompanyEditor({
   saved: (company: ExternalCompany) => void;
 }) {
   const queryClient = useQueryClient();
+  const classificationId = useId();
   const [selected, setSelected] = useState(initial);
   const [operationKey] = useState(newOperationKey);
   const { register, control, handleSubmit, setValue, getValues, reset, formState } = useForm<CompanyDraft>({
@@ -104,12 +105,22 @@ export function CompanyEditor({
   const blocked = Boolean(selected && detail.data && selected.version !== detail.data.version);
   const candidates = isCurrentLookup ? lookup.data?.items ?? [] : [];
   const existingMatch = lookupMode === "document" ? candidates[0] : undefined;
+  const visibleTypes = types.filter((type) => type.active || selectedTypes.includes(type.id));
   const hasClassification = Boolean(selected) || types.some((type) => type.active && selectedTypes.includes(type.id));
+  const selectedTypeCount = visibleTypes.filter((type) => selectedTypes.includes(type.id)).length;
   const canSubmit = Boolean(searchNumber) && !blocked && !invalidRuc && !incompleteRuc && hasClassification
     && (!needsLookup || (isCurrentLookup && lookup.isSuccess && !existingMatch));
   const busy = save.isPending;
+  const classificationsLocked = busy || (Boolean(selected) && !canClassify);
 
   const documentField = register("documentNumber");
+
+  const toggleClassification = (id: string, checked: boolean) => {
+    const next = checked
+      ? (selectedTypes.includes(id) ? selectedTypes : [...selectedTypes, id])
+      : selectedTypes.filter((value) => value !== id);
+    setValue("typeIds", next, { shouldDirty: true });
+  };
 
   return <Modal title={selected ? "Editar empresa externa" : "Nueva empresa externa"} size="md"
     onClose={close} dirty={formState.isDirty} busy={busy}>
@@ -119,7 +130,8 @@ export function CompanyEditor({
           {detail.isError && <ErrorState title="No pudimos cargar la empresa" text={detail.error.message} onRetry={() => void detail.refetch()} />}
           {blocked && <InlineNotice tone="warning">La empresa cambió mientras editabas. Conservamos tus datos. Abre el registro nuevamente para revisar el cambio antes de guardar.</InlineNotice>}
           {selected?.needsReview && <InlineNotice tone="warning">Verifica el documento fiscal de esta empresa.</InlineNotice>}
-          <div className="external-companies-editor">
+
+          <div className="external-company-document-block">
             <FormField label={isRuc ? "RUC" : "Número de documento fiscal"}
               error={invalidRuc ? "Ingresa un RUC de 11 dígitos." : undefined}>
               <Input required {...documentField} maxLength={40} autoComplete="off"
@@ -137,31 +149,72 @@ export function CompanyEditor({
                 }}
                 inputMode={isRuc ? "numeric" : "text"} placeholder={isRuc ? "Ej. 20123456789" : "Ej. 0012345-K"} />
             </FormField>
-            <div className="form-grid external-companies-identity-grid">
-              <FormField label="Razón social"><Input required maxLength={180} autoComplete="organization" {...register("name")} placeholder="Ej. Inversiones Torres S.A.C." /></FormField>
-              <FormField label="Nombre comercial" optional><Input maxLength={180} {...register("tradeName")} placeholder="Ej. Andina Market" /></FormField>
-            </div>
-            {isCurrentLookup && (lookup.isError || (!exact && candidates.length > 0)) && <div role="region" aria-label="Coincidencias de documento" className="external-companies-editor">
+
+            {isCurrentLookup && (lookup.isError || (!exact && candidates.length > 0)) && <div role="region" aria-label="Coincidencias de documento" className="external-companies-matches-panel">
               {lookup.error && <ErrorState title="No pudimos buscar coincidencias" text={lookup.error.message} onRetry={() => void lookup.refetch()} />}
-              {lookupMode !== "document" && candidates.length > 0 && <div className="external-companies-matches">
-                {candidates.map((item) => <Button key={item.id} kind="secondary" onClick={() => reuse(item)}>
-                  {item.name}{item.documentNumber && " · " + item.documentNumber}
-                </Button>)}
-              </div>}
+              {lookupMode !== "document" && candidates.length > 0 && <>
+                <p className="external-companies-matches-title">Empresas encontradas</p>
+                <div className="external-companies-matches">
+                  {candidates.map((item) => <button type="button" key={item.id} className="external-companies-match" onClick={() => reuse(item)}>
+                    <span className="external-companies-match-copy">
+                      <b>{item.name}</b>
+                      {item.documentNumber && <small className="tabular">{item.documentType} {item.documentNumber}</small>}
+                    </span>
+                    <span className="external-companies-match-action">
+                      <span>Usar</span>
+                      <Icon name="chevron" size={16} />
+                    </span>
+                  </button>)}
+                </div>
+              </>}
             </div>}
           </div>
-          <div className="form-grid">
-            <FormField label="Teléfono" optional><Input type="tel" inputMode="tel" maxLength={40} autoComplete="tel" {...register("phone")} placeholder="Ej. 987 654 321" /></FormField>
-            <FormField label="Correo electrónico" optional><Input type="email" inputMode="email" maxLength={180} autoComplete="email" {...register("email")} placeholder="contacto@empresa.com" /></FormField>
+
+          <div className="form-grid external-companies-identity-grid">
+            <FormField label="Razón social">
+              <Input required maxLength={180} autoComplete="organization" {...register("name")} placeholder="Ej. Inversiones Torres S.A.C." />
+            </FormField>
+            <FormField label="Nombre comercial" optional>
+              <Input maxLength={180} {...register("tradeName")} placeholder="Ej. Andina Market" />
+            </FormField>
           </div>
-          <FormField label="Clasificaciones" as="div">
-            {types.some((type) => type.active || selectedTypes.includes(type.id)) ? <CheckGroup label="Clasificaciones" values={selectedTypes}
-              disabled={busy || (Boolean(selected) && !canClassify)}
-              onChange={(values) => setValue("typeIds", values, { shouldDirty: true })}
-              options={types.filter((type) => type.active || selectedTypes.includes(type.id)).map((type) => ({
-                value: type.id, label: type.active ? type.name : `${type.name} · Inactiva`,
-              }))} /> : <p className="field-help">No hay clasificaciones disponibles.</p>}
-          </FormField>
+
+          <div className="form-grid">
+            <FormField label="Teléfono" optional>
+              <Input type="tel" inputMode="tel" maxLength={40} autoComplete="tel" {...register("phone")} placeholder="Ej. 987 654 321" />
+            </FormField>
+            <FormField label="Correo electrónico" optional>
+              <Input type="email" inputMode="email" maxLength={180} autoComplete="email" {...register("email")} placeholder="contacto@empresa.com" />
+            </FormField>
+          </div>
+
+          <div className="external-company-types-block">
+            <div className="external-company-types-head">
+              <h3 id={classificationId} className="modal-section-title">Clasificaciones</h3>
+              <span className="external-company-types-hint" role="status">
+                {selectedTypeCount > 0
+                  ? `${selectedTypeCount} ${selectedTypeCount === 1 ? "seleccionada" : "seleccionadas"}`
+                  : selected ? "Sin selección" : "Elige al menos una"}
+              </span>
+            </div>
+            <p id={`${classificationId}-help`} className="external-company-types-help">Puedes seleccionar varias.</p>
+            {visibleTypes.length > 0 ? <div className="external-company-type-list" role="group" aria-labelledby={classificationId} aria-describedby={`${classificationId}-help`}>
+              {visibleTypes.map((type) => {
+                const checked = selectedTypes.includes(type.id);
+                const labelText = type.active ? type.name : `${type.name} · Inactiva`;
+                return <div key={type.id} className={`external-company-type-row${checked ? " is-selected" : ""}`}>
+                  <RadioCheck
+                    label={labelText}
+                    description={type.description || undefined}
+                    checked={checked}
+                    disabled={classificationsLocked}
+                    onChange={(next) => toggleClassification(type.id, next)}
+                  />
+                </div>;
+              })}
+            </div> : <p className="field-help">No hay clasificaciones disponibles.</p>}
+          </div>
+
           {save.error && <InlineNotice tone="danger">{save.error.message}</InlineNotice>}
         </div>
       </ModalBody>
@@ -180,26 +233,46 @@ export function ClassificationEditor({ initial, current, close, saved }: {
   saved: (classification: Classification) => void;
 }) {
   const [key] = useState(newOperationKey);
-  const { register, handleSubmit, formState } = useForm<ClassificationDraft>({
+  const { register, control, handleSubmit, formState } = useForm<ClassificationDraft>({
     defaultValues: { name: initial?.name ?? "", description: initial?.description ?? "", active: initial?.active ?? true, version: initial?.version },
   });
+  const previewName = (useWatch({ control, name: "name" }) ?? "").trim();
   const changed = Boolean(initial && current && initial.version !== current.version);
   const save = useMutation({
     mutationFn: (draft: ClassificationDraft) => saveClassification(initial?.id, draft, key),
     onSuccess: saved,
   });
-  return <Modal title={initial ? "Editar clasificación" : "Nueva clasificación"} onClose={close} dirty={formState.isDirty} busy={save.isPending}>
-    <ModalForm onSubmit={handleSubmit((input) => { if (!changed) save.mutate(input); })}>
-      <ModalBody>
+  const busy = save.isPending;
+  return <Modal title={initial ? "Editar clasificación" : "Nueva clasificación"} size="sm"
+    onClose={close} dirty={formState.isDirty} busy={busy}>
+    <ModalForm onSubmit={handleSubmit((input) => { if (!changed) save.mutate(input); })} inert={busy}>
+      <ModalBody className="external-company-body">
         <div className="external-companies-editor">
           {changed && <InlineNotice tone="warning">La clasificación cambió. Conservamos tus datos mientras revisas el cambio.</InlineNotice>}
-          <FormField label="Nombre"><Input required autoFocus maxLength={80} {...register("name")} /></FormField>
-          <FormField label="Descripción" optional><Textarea rows={3} maxLength={500} {...register("description")} /></FormField>
-          {save.isPending && <Skeleton />}
+          <FormField label="Nombre" icon="tag" help="Aparecerá como opción seleccionable al registrar empresas externas.">
+            <Input required autoFocus maxLength={80} {...register("name")} placeholder="Ej. Convenios corporativos" />
+          </FormField>
+          <FormField label="Descripción" optional>
+            <Textarea rows={3} maxLength={500} {...register("description")} placeholder="Indica en qué casos se asigna esta clasificación." />
+          </FormField>
           {save.error && <InlineNotice tone="danger">{save.error.message}</InlineNotice>}
         </div>
       </ModalBody>
-      <ModalFooter><ModalCancel /><Button type="submit" loading={save.isPending} disabled={save.isPending || changed}>Guardar</Button></ModalFooter>
+      <div className="external-company-live-summary" role="status">
+        <div className="external-company-live-summary-left">
+          <IconTile name="tag" tone="primary" appearance={previewName ? "vivid" : "soft"} size="sm" />
+          <div className="external-company-live-summary-meta">
+            <b>Vista previa de etiqueta</b>
+            <div className="external-company-live-summary-tags">
+              <Tag icon="tag">{previewName || "Nueva clasificación"}</Tag>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ModalFooter>
+        <ModalCancel />
+        <Button type="submit" icon="check" loading={busy} disabled={busy || changed}>{busy ? "Guardando…" : "Guardar"}</Button>
+      </ModalFooter>
     </ModalForm>
   </Modal>;
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Button, ConfirmDialog, DataTable, EmptyState, ErrorState, FormField, InlineNotice, Input, PageHeader,
+  Button, ConfirmDialog, DataTable, EmptyState, ErrorState, Icon, InlineNotice, Input, PageHeader,
   Pagination, RowActionButton, Select, Status, TableSkeleton, Tabs, TabsBar, Tag,
 } from "@/design-system";
 import { useFeedback, useSession } from "@/providers";
@@ -17,17 +17,19 @@ import {
 import { ClassificationEditor, CompanyEditor } from "./external-company-editors";
 import "./external-companies.css";
 
-const pageSize = 20;
 const companyColumns = ["Empresa", "Documento fiscal", "Clasificaciones", "Perfiles", "Estado"];
 const typeColumns = ["Clasificación", "Origen", "Empresas", "Estado"];
-const labels: Record<ProfileStatus, string> = {
+const profileLabels: Record<ProfileStatus, string> = {
   active: "Habilitado", inactive: "Inactivo", pending: "Pendiente",
+};
+const profileTones: Record<ProfileStatus, "green" | "orange" | "gray"> = {
+  active: "green", pending: "orange", inactive: "gray",
 };
 
 function Profile({ name, status }: { name: string; status: ProfileStatus }) {
   return <div className="external-companies-profile">
     <span>{name}</span>
-    <Status active={status === "active"}>{labels[status]}</Status>
+    <Status tone={profileTones[status]}>{profileLabels[status]}</Status>
   </div>;
 }
 
@@ -39,15 +41,15 @@ export function ExternalCompaniesPage() {
   const canClassify = can("third_parties.classify");
   const [tab, setTab] = useState("companies");
   const [page, setPage] = useState(1);
+  const [size, setSize] = useState(20);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [typeIds, setTypeIds] = useState<string[]>([]);
   const [company, setCompany] = useState<ExternalCompany | "new" | null>(null);
   const [classification, setClassification] = useState<Classification | "new" | null>(null);
   const [target, setTarget] = useState<ExternalCompany | Classification | null>(null);
   const [statusKey, setStatusKey] = useState(newOperationKey);
   const q = useDebouncedValue(search.trim());
-  const filters = { page, pageSize, q, status, typeIds, options: true };
+  const filters = { page, pageSize: size, q, status, options: true };
   const companies = useQuery({
     queryKey: ["external-companies", filters],
     queryFn: ({ signal }) => getExternalCompanies(filters, signal),
@@ -96,80 +98,108 @@ export function ExternalCompaniesPage() {
     setStatusKey(newOperationKey());
     setTarget(item);
   };
+  const clearFilters = () => {
+    setSearch("");
+    setStatus("");
+    setPage(1);
+  };
   const companyPanel = tab === "companies";
+  const filtered = Boolean(q || status);
+  const companyTableColumns = canManage ? [...companyColumns, "Acciones"] : companyColumns;
+  const typeTableColumns = canClassify ? [...typeColumns, "Acciones"] : typeColumns;
   const action = companyPanel
     ? canManage && <Button icon="plus" onClick={() => setCompany("new")}>Nueva empresa</Button>
     : canClassify && <Button icon="plus" onClick={() => setClassification("new")}>Nueva clasificación</Button>;
 
   return <>
-    <PageHeader title="Empresas externas" />
+    <PageHeader
+      title="Empresas externas"
+      description="Directorio maestro de proveedores, convenios y socios de delivery."
+    />
     <TabsBar action={action}>
       <Tabs label="Empresas externas" value={tab} onChange={setTab} items={[
         { value: "companies", label: "Empresas", icon: "building" },
         { value: "types", label: "Clasificaciones", icon: "tag" },
       ]} />
     </TabsBar>
-    {companyPanel ? <section className="panel">
-      <div className="external-companies-filters">
-        <FormField label="Buscar empresa">
-          <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-            icon="search" placeholder="Razón social, nombre o documento" maxLength={180} />
-        </FormField>
-        <FormField label="Estado">
-          <Select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-            <option value="">Todos</option><option value="active">Activas</option><option value="inactive">Inactivas</option>
-          </Select>
-        </FormField>
-        {!!companies.data?.types.length && <details className="external-companies-type-filter">
-          <summary>Clasificaciones{typeIds.length ? ` · ${typeIds.length}` : ""}</summary>
-          <div className="external-companies-options">
-            {companies.data.types.map((type) => <label key={type.id}>
-              <input type="checkbox" checked={typeIds.includes(type.id)} onChange={(event) => {
-                const checked = event.target.checked;
-                setTypeIds((current) => checked ? [...current, type.id].sort() : current.filter((id) => id !== type.id));
-                setPage(1);
-              }} />
-              {type.name}{!type.active && " · Inactiva"}
-            </label>)}
-          </div>
-        </details>}
+    {companyPanel ? <section className="panel management standardized-management external-companies-panel">
+      <div className="toolbar external-companies-toolbar">
+        <label className="ds-input-shell ds-search-field">
+          <Icon name="search" size={18} />
+          <Input
+            type="text"
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+            placeholder="Buscar por razón social, nombre comercial o documento…"
+            aria-label="Buscar empresa"
+            maxLength={180}
+          />
+        </label>
+        <Select chip aria-label="Filtrar por estado" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+          <option value="">Todos los estados</option>
+          <option value="active">Activas</option>
+          <option value="inactive">Inactivas</option>
+        </Select>
       </div>
-      {companies.isPending ? <TableSkeleton columns={companyColumns} rows={5} actions={canManage} />
-        : companies.isError ? <ErrorState title="No pudimos cargar las empresas" text={companies.error.message} onRetry={() => void companies.refetch()} />
-        : !companies.data.items.length ? <EmptyState title="Sin empresas externas" text="Registra una empresa o ajusta los filtros de búsqueda." />
+      {companies.isPending ? <TableSkeleton columns={companyTableColumns} rows={5} lead={false} actions={canManage} label="Cargando empresas externas" />
+        : companies.isError ? <ErrorState title="No pudimos cargar las empresas" text={companies.error.message} onRetry={() => void companies.refetch()} retrying={companies.isFetching} />
+        : !companies.data.items.length ? (filtered
+          ? <EmptyState
+            icon="search"
+            title="Sin coincidencias"
+            text="No hay empresas que coincidan con la búsqueda o los filtros."
+            action={<Button kind="secondary" onClick={clearFilters}>Limpiar filtros</Button>}
+          />
+          : <EmptyState
+            icon="building"
+            title="Aún no hay empresas externas"
+            text={canManage ? "Registra la primera empresa para centralizar proveedores, convenios y socios de delivery." : "Las empresas registradas aparecerán aquí."}
+            action={canManage ? <Button icon="plus" onClick={() => setCompany("new")}>Nueva empresa</Button> : undefined}
+          />)
         : <>
-          <DataTable label="Empresas externas" stickyActions={canManage}>
-            <thead><tr><th>Empresa</th><th>Documento fiscal</th><th>Clasificaciones</th><th>Perfiles</th><th>Estado</th>{canManage && <th>Acciones</th>}</tr></thead>
-            <tbody>{companies.data.items.map((item) => <tr key={item.id}>
-              <td>{item.name}{item.tradeName && <small>{item.tradeName}</small>}</td>
-              <td>{item.documentNumber ? `${item.country} · ${item.documentNumber}` : "Sin documento"}</td>
-              <td><div className="external-companies-tags">{item.types.map((type) => <Tag key={type.id}>{type.name}{!type.active && " · Inactiva"}</Tag>)}</div></td>
-              <td>{item.supplierStatus && <Profile name="Proveedor" status={item.supplierStatus} />}
+          <DataTable label="Empresas externas" containerClassName="hover-scroll" className="external-companies-table" stickyActions={canManage}>
+            <thead><tr>{companyTableColumns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+            <tbody>{companies.data.items.map((item, index) => <tr className={index % 2 ? "alternate" : ""} key={item.id}>
+              <td><b>{item.name}</b>{item.tradeName && <small>{item.tradeName}</small>}</td>
+              <td>{item.documentNumber
+                ? <span className="tabular">{item.documentNumber}</span>
+                : <span className="external-companies-muted">Sin documento</span>}</td>
+              <td><div className="external-companies-tags">{item.types.length
+                ? item.types.map((type) => <Tag key={type.id}>{type.name}{!type.active && " · Inactiva"}</Tag>)
+                : <span className="external-companies-muted">Sin clasificación</span>}</div></td>
+              <td><div className="external-companies-profiles">
+                {item.supplierStatus && <Profile name="Proveedor" status={item.supplierStatus} />}
                 {item.deliveryStatus && <Profile name="Delivery" status={item.deliveryStatus} />}
-                {!item.supplierStatus && !item.deliveryStatus && "—"}</td>
+                {!item.supplierStatus && !item.deliveryStatus && <span className="external-companies-muted">—</span>}
+              </div></td>
               <td><Status active={item.active}>{item.active ? "Activa" : "Inactiva"}</Status></td>
               {canManage && <td><div className="table-actions">
                 <RowActionButton action="edit" onClick={() => setCompany(item)} />
-                <RowActionButton action={item.active ? "deactivate" : "activate"} stateLabel={item.name} onClick={() => openStatus(item)} />
+                <RowActionButton action={item.active ? "deactivate" : "activate"} stateLabel={`Estado de ${item.name}`} onClick={() => openStatus(item)} />
               </div></td>}
             </tr>)}</tbody>
           </DataTable>
-          <Pagination page={page} size={pageSize} total={companies.data.total} onPage={setPage} />
+          <Pagination page={page} size={size} total={companies.data.total} onPage={setPage} onSize={(value) => { setSize(value); setPage(1); }} />
         </>}
-    </section> : <section className="panel">
-      {types.isPending ? <TableSkeleton columns={typeColumns} rows={5} actions={canClassify} />
-        : types.isError ? <ErrorState title="No pudimos cargar las clasificaciones" text={types.error.message} onRetry={() => void types.refetch()} />
-        : !types.data.length ? <EmptyState title="Sin clasificaciones" text="Crea una clasificación para organizar tus empresas." />
-        : <DataTable label="Clasificaciones" stickyActions={canClassify}>
-          <thead><tr><th>Clasificación</th><th>Origen</th><th>Empresas</th><th>Estado</th>{canClassify && <th>Acciones</th>}</tr></thead>
-          <tbody>{types.data.map((item) => <tr key={item.id}>
-            <td>{item.name}{item.description && <small>{item.description}</small>}</td>
-            <td><Tag>{item.system ? "Sistema" : "Personalizada"}</Tag></td>
-            <td>{item.companyCount ?? 0}</td>
+    </section> : <section className="panel management standardized-management external-companies-panel">
+      {types.isPending ? <TableSkeleton columns={typeTableColumns} rows={5} lead={false} actions={canClassify} label="Cargando clasificaciones" />
+        : types.isError ? <ErrorState title="No pudimos cargar las clasificaciones" text={types.error.message} onRetry={() => void types.refetch()} retrying={types.isFetching} />
+        : !types.data.length ? <EmptyState
+          icon="tag"
+          title="Aún no hay clasificaciones"
+          text={canClassify ? "Crea una clasificación para organizar tus empresas externas." : "Las clasificaciones disponibles aparecerán aquí."}
+          action={canClassify ? <Button icon="plus" onClick={() => setClassification("new")}>Nueva clasificación</Button> : undefined}
+        />
+        : <DataTable label="Clasificaciones" containerClassName="hover-scroll" className="external-companies-types-table" stickyActions={canClassify}>
+          <thead><tr>{typeTableColumns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+          <tbody>{types.data.map((item, index) => <tr className={index % 2 ? "alternate" : ""} key={item.id}>
+            <td><b>{item.name}</b>{item.description && <small>{item.description}</small>}</td>
+            <td><Tag icon={item.system ? "lock" : "tag"}>{item.system ? "Sistema" : "Personalizada"}</Tag></td>
+            <td><span className="table-amount tabular">{item.companyCount ?? 0}</span></td>
             <td><Status active={item.active}>{item.active ? "Activa" : "Inactiva"}</Status></td>
             {canClassify && <td>{!item.system && <div className="table-actions">
               <RowActionButton action="edit" onClick={() => setClassification(item)} />
-              <RowActionButton action={item.active ? "deactivate" : "activate"} stateLabel={item.name} onClick={() => openStatus(item)} />
+              <RowActionButton action={item.active ? "deactivate" : "activate"} stateLabel={`Estado de ${item.name}`} onClick={() => openStatus(item)} />
             </div>}</td>}
           </tr>)}</tbody>
         </DataTable>}
@@ -184,8 +214,11 @@ export function ExternalCompaniesPage() {
       current={types.data?.find((item) => classification !== "new" && item.id === classification.id)}
       close={() => setClassification(null)} saved={(saved) => { typeSaved(saved); setClassification(null); }} />}
     <ConfirmDialog
-      open={Boolean(target)} title={target?.active ? "Desactivar registro" : "Reactivar registro"}
-      subject={{ name: target?.name ?? "" }}
+      open={Boolean(target)}
+      title={target && "system" in target
+        ? target.active ? "Desactivar clasificación" : "Reactivar clasificación"
+        : target?.active ? "Desactivar empresa" : "Reactivar empresa"}
+      subject={target ? { label: "system" in target ? "Clasificación" : "Empresa", name: target.name } : undefined}
       description={target && "system" in target
         ? target.active ? `Se conserva la clasificación de ${target.companyCount ?? 0} empresas. Ya no podrá asignarse a otras empresas.`
           : "La clasificación volverá a estar disponible para nuevas asignaciones."
