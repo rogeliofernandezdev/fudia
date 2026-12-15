@@ -127,7 +127,7 @@ function start(url:string,sinks:Set<Sink>,status:(connected:boolean)=>void){
       touchWatchdog();await readSSE(stream.body,packet,touchWatchdog,lifetime.signal);
       if(!idle&&!suspended&&!permanent)throw new Error("chat_stream_closed");
     }catch{
-      if(!closed&&!permanent&&!idle&&!suspended){mark(false,true);schedule(retryAfter)}
+      if(!closed&&!permanent&&!idle&&!suspended){mark(false,!document.hidden);schedule(retryAfter)}
     }finally{
       if(watchdog){clearTimeout(watchdog);watchdog=undefined}
       if(attempt===lifetime){attempt=undefined;credentials=undefined}
@@ -155,7 +155,7 @@ function start(url:string,sinks:Set<Sink>,status:(connected:boolean)=>void){
       const response=await fetch(selected.controlEndpoint,{method:"POST",headers:{Authorization:`Bearer ${selected.controlToken}`,"Content-Type":"application/json"},body:JSON.stringify({sources:ids,activity,hidden:document.hidden}),credentials:"omit",cache:"no-store",redirect:"error",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10_000)])});
       if(!response.ok)throw new Error("chat_subscription_unavailable");
       if(credentials===selected){sourceSignature=ids.join(",");if(activity)lastActivitySent=Date.now()}
-    }catch{if(!closed&&!permanent&&!idle&&!suspended){mark(false,true);attempt?.abort()}}
+    }catch{if(!closed&&!permanent&&!idle&&!suspended){mark(false,!document.hidden);attempt?.abort()}}
     finally{sending=false;if(controlPending||force)queueControl()}
   }
   const activity=(event:Event)=>{
@@ -171,16 +171,26 @@ function start(url:string,sinks:Set<Sink>,status:(connected:boolean)=>void){
       hiddenTimer=setTimeout(()=>{suspended=true;attempt?.abort();mark(false)},credentials?.backgroundTimeoutMs??60_000);
     }else{
       if(hiddenTimer){clearTimeout(hiddenTimer);hiddenTimer=undefined}
+      if(retry){clearTimeout(retry);retry=undefined}
+      failures=0;
       if(suspended){suspended=false;if(connecting)resumePending=true;else void connect()}else if(connected)void sendControl();else if(!idle){if(connecting&&attempt?.signal.aborted)resumePending=true;else void connect()}
     }
   };
+  const online=()=>{
+    if(closed||permanent||document.hidden||connected)return;
+    if(retry){clearTimeout(retry);retry=undefined}
+    failures=0;idle=false;suspended=false;
+    if(connecting)resumePending=true;else void connect();
+  };
   const unsubscribe=onLiveSources(queueControl);
   document.addEventListener("pointerdown",activity);document.addEventListener("keydown",activity);document.addEventListener("visibilitychange",visibility);
+  if(typeof window!=="undefined")window.addEventListener("online",online);
   queueMicrotask(()=>{if(!closed)void connect()});
   return()=>{
     closed=true;controller.abort();attempt?.abort();credentials=undefined;firestore?.();unsubscribe();pendingModels.clear();
     if(retry)clearTimeout(retry);if(hiddenTimer)clearTimeout(hiddenTimer);if(controlTimer)clearTimeout(controlTimer);if(watchdog)clearTimeout(watchdog);
     document.removeEventListener("pointerdown",activity);document.removeEventListener("keydown",activity);document.removeEventListener("visibilitychange",visibility);
+    if(typeof window!=="undefined")window.removeEventListener("online",online);
     setLiveResponseConnection(uid,false);
   };
 }

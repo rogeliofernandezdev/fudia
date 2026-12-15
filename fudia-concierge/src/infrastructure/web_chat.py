@@ -90,6 +90,7 @@ class WebChatStore:
         *,
         hidden: bool = False,
         reservation: dict[str, Any] | None = None,
+        notify: bool = True,
     ) -> None:
         key = self.key(ref)
         entry: dict[str, Any] = {
@@ -117,7 +118,7 @@ class WebChatStore:
         )
         if int(result) < 0:
             raise RuntimeError("La sesión del chat venció.")
-        if int(result) > 0 and self.live_changed is not None:
+        if int(result) > 0 and notify and self.live_changed is not None:
             await self.live_changed(ref)
 
     def events_channel(self, ref: str) -> str:
@@ -258,6 +259,7 @@ class WebChatEvents:
 
 class WebChatAdapter:
     supports_templates = False
+    supports_deferred_settle = True
 
     def __init__(self, store: WebChatStore, channel: str) -> None:
         self.store, self.channel = store, channel
@@ -269,6 +271,8 @@ class WebChatAdapter:
         image: str,
         callback: str,
         reservation: dict[str, Any] | None = None,
+        *,
+        notify: bool = True,
     ) -> None:
         bound = await self.store.resolve(recipient)
         if not bound or bound["channel"] != self.channel:
@@ -276,9 +280,11 @@ class WebChatAdapter:
         if not callback:
             raise RuntimeError("El chat requiere una referencia idempotente.")
         if reservation is not None:
-            await self.store.append(recipient, callback, "assistant", text, image, reservation=reservation)
+            await self.store.append(
+                recipient, callback, "assistant", text, image, reservation=reservation, notify=notify
+            )
         else:
-            await self.store.append(recipient, callback, "assistant", text, image)
+            await self.store.append(recipient, callback, "assistant", text, image, notify=notify)
 
     async def send_reservation(
         self,
@@ -286,22 +292,28 @@ class WebChatAdapter:
         message: str,
         reservation: dict[str, Any],
         callback_ref: str = "",
+        *,
+        notify: bool = True,
     ) -> None:
-        await self._append(phone, message, "", callback_ref, reservation)
+        await self._append(phone, message, "", callback_ref, reservation, notify=notify)
 
     async def settled(self, recipient: str) -> None:
         """La respuesta del mensaje terminó: el chat deja de mostrar «escribiendo»."""
         await self.store.publish(recipient)
 
-    async def send_text(self, phone: str, message: str, callback_ref: str = "") -> None:
-        await self._append(phone, message, "", callback_ref)
+    async def send_text(
+        self, phone: str, message: str, callback_ref: str = "", *, notify: bool = True
+    ) -> None:
+        await self._append(phone, message, "", callback_ref, notify=notify)
 
     async def notify_failure(self, phone: str, message_id: str, text: str) -> None:
         # An idempotent terminal transport marker also survives queue-key expiry.
         await self._append(phone, text, "", "failure:" + message_id)
 
-    async def send_image(self, phone: str, url: str, caption: str = "", callback_ref: str = "") -> None:
-        await self._append(phone, caption, url, callback_ref)
+    async def send_image(
+        self, phone: str, url: str, caption: str = "", callback_ref: str = "", *, notify: bool = True
+    ) -> None:
+        await self._append(phone, caption, url, callback_ref, notify=notify)
 
     async def send_buttons(self, phone: str, body: str, buttons: list[tuple[str, str]]) -> None:
         raise RuntimeError("Los botones de centrales requieren un transporte de WhatsApp.")

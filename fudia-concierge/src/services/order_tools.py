@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
-from src.domain.models import CartLine, CartModifier, CartSelection, MenuItem
+from src.domain.models import CartLine, CartModifier, CartSelection, ConversationSession, MenuItem
 from src.services.confirmation import explicit_confirmation
 from src.services.contact_name import full_customer_name, request_customer_name
 from src.services.contact_phone import contact_phone_prompt
@@ -183,7 +183,7 @@ class OrderTools:
                 counter = counter_summary(session)
                 if counter["missing"]:
                     return await request_customer_name(self.context)
-            if not session.contact_phone and (session.mode == "delivery" or session.provider != "FUDIA_WEB"):
+            if not session.contact_phone and requires_contact_phone(session):
                 return await self._request_contact_phone()
             session.awaiting_confirmation = True
             if not session.pending_order_request_id:
@@ -461,7 +461,7 @@ class OrderTools:
         if session.mode in {"delivery", "counter"} and not full_customer_name(session.delivery.customer_name):
             return await request_customer_name(self.context)
 
-        if not session.contact_phone and (session.mode == "delivery" or session.provider != "FUDIA_WEB"):
+        if not session.contact_phone and requires_contact_phone(session):
             return await self._request_contact_phone()
 
         # The idempotency key lives in the session before the backend sees
@@ -634,6 +634,12 @@ class OrderTools:
         except FudiaError:
             return
         apply_quote(session, point, quote)
+
+
+def requires_contact_phone(session: ConversationSession) -> bool:
+    if session.provider != "FUDIA_WEB":
+        return True
+    return session.mode == "delivery" and session.delivery.fulfillment == "delivery"
 
 
 def order_lines(cart: list[CartLine]) -> list[dict[str, Any]]:

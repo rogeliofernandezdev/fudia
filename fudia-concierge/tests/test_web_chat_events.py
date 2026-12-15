@@ -99,6 +99,38 @@ async def test_only_web_turns_announce_the_end_of_a_reply() -> None:
     assert calls == ["capability"]
 
 
+@pytest.mark.asyncio
+async def test_web_chat_final_reply_defers_live_notice_until_record_is_settled() -> None:
+    events: list[tuple[str, bool | str]] = []
+
+    class Records(MemoryConversationStore):
+        async def outbound_status(self, ref: str) -> str | None:
+            return None
+
+    records = Records()
+
+    class DeferredWebSender:
+        supports_deferred_settle = True
+
+        async def send_text(
+            self, phone: str, message: str, callback_ref: str = "", *, notify: bool = True
+        ) -> None:
+            events.append(("send_text", notify))
+
+        async def settled(self, recipient: str) -> None:
+            saved = await records.get_record("FUDIA_WEB:deferred")
+            events.append(("settled", saved.stage if saved else ""))
+
+    dispatcher = ReplyDispatcher(records, DeferredWebSender())  # type: ignore[arg-type]
+    message = InboundMessage(
+        provider="FUDIA_WEB", country_code="PE", subject="s", phone="capability",
+        sender_phone_id="web-route", message_id="FUDIA_WEB:deferred", text="No tengo",
+    )
+    record = ProcessingRecord(message_id=message.message_id, stage="reply_ready", reply="Respuesta")
+    assert await dispatcher.deliver(message, record) == DeliveryOutcome.SENT
+    assert events == [("send_text", False), ("settled", "sent")]
+
+
 def test_events_require_the_capability_and_never_fall_back_to_sse() -> None:
     url = redis_url()
     app = FastAPI()

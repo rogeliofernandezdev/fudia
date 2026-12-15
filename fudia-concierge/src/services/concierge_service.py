@@ -322,15 +322,19 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
 def agent_message(session: ConversationSession, user_message: str) -> str:
     state = _attention_message(session, user_message)
     if session.provider == "FUDIA_WEB":
-        contact_mode = "un pedido en local" if is_local_order(session) else "recojo"
+        contact_status = (
+            "registrado, no volver a pedirlo"
+            if session.contact_phone
+            else ("no requerido" if is_local_order(session) else "pendiente")
+        )
         return (
             "[Canal: chat web del restaurante en el navegador, no la aplicación WhatsApp. "
             "Tiene Carta y Mi pedido; para delivery puede usar Compartir ubicación. "
             "No indiques menús de la aplicación WhatsApp. "
-            f"En mesa y mostrador no se exige teléfono; para {contact_mode} o delivery solicita "
+            "En mesa, mostrador y pedido en local no se exige teléfono; para delivery solicita "
             "un número de contacto si la herramienta lo requiere, sin mencionar país, "
             "cantidad de dígitos ni exigir +51. "
-            f"Contacto: {'registrado, no volver a pedirlo' if session.contact_phone else 'pendiente'}.]\n"
+            f"Contacto: {contact_status}.]\n"
             + state
         )
     return state
@@ -1455,6 +1459,9 @@ class ConciergeService:
         if session.qr_token and asks_to_withdraw(text):
             reply = await self._record_consent(session, journal, "withdrawn", text)
             return (f"{notice}\n\n{reply}" if notice else reply), "transcript"
+
+        if is_local_order(session) and session.awaiting_contact_phone:
+            session.awaiting_contact_phone = False
 
         # A phone reply belongs to checkout, even though digits and «+» also
         # match the arithmetic guard. Handle it before scope classification.

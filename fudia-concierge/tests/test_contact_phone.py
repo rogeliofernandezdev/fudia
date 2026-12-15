@@ -76,9 +76,8 @@ def test_contact_normalization(text: str, country: str, expected: str) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("phone", ["987654321", "+51987654321", "51987654321"])
-@pytest.mark.parametrize("delivery", [False, True])
-async def test_contact_completes_checkout_without_losing_order(phone: str, delivery: bool) -> None:
-    store, backend, service = await checkout(delivery=delivery)
+async def test_contact_completes_delivery_checkout_without_losing_order(phone: str) -> None:
+    store, backend, service = await checkout(delivery=True)
     review = await service.process_inbound(message(
         "review", "Revisar mi pedido", WebAction(name="prepare_confirmation"),
     ))
@@ -103,9 +102,8 @@ async def test_contact_completes_checkout_without_losing_order(phone: str, deliv
     assert not session.profile_phone and not session.awaiting_contact_phone
     assert session.awaiting_confirmation and session.pending_order_request_id
     assert session.delivery.customer_name == "Ana Quispe" and len(session.cart) == 1
-    if delivery:
-        assert session.delivery.address == "Av. de prueba 100" and str(session.delivery.fee) == "8.00"
-        assert session.delivery.reference == "Puerta azul" and session.delivery.location
+    assert session.delivery.address == "Av. de prueba 100" and str(session.delivery.fee) == "8.00"
+    assert session.delivery.reference == "Puerta azul" and session.delivery.location
     confirm = message(
         "confirm", "Sí, confirmo mi pedido",
         WebAction(name="confirm_order", confirmation_ref=session.pending_order_request_id),
@@ -113,12 +111,38 @@ async def test_contact_completes_checkout_without_losing_order(phone: str, deliv
     done = await service.process_inbound(confirm)
     await service.process_inbound(confirm)
     assert "registrado" in done.reply and len(backend.delivery_orders) == 1
-    if not delivery:
-        assert "Acércate a caja para pagar" in done.reply
-        assert "lo revisará" in done.reply
     order = backend.delivery_orders[0]
     assert order["customerPhone"] == "51987654321" and order["customerName"] == "Ana Quispe"
-    assert len(order["items"]) == 1 and order["fulfillment"] == ("delivery" if delivery else "pickup")
+    assert len(order["items"]) == 1 and order["fulfillment"] == "delivery"
+    session = await store.get("browser-session", "web-route")
+    assert session and not session.cart
+    assert session.table is None and session.mode == "delivery"
+
+
+@pytest.mark.asyncio
+async def test_web_local_order_completes_without_contact_phone() -> None:
+    store, backend, service = await checkout(delivery=False)
+    review = await service.process_inbound(message(
+        "review", "Revisar mi pedido", WebAction(name="prepare_confirmation"),
+    ))
+    assert "número de contacto" not in review.reply
+    assert "**Confirmar pedido**" in review.reply
+    session = await store.get("browser-session", "web-route")
+    assert session and not session.awaiting_contact_phone and session.awaiting_confirmation
+    assert session.pending_order_request_id and not backend.delivery_orders
+
+    confirm = message(
+        "confirm", "Sí, confirmo mi pedido",
+        WebAction(name="confirm_order", confirmation_ref=session.pending_order_request_id),
+    )
+    done = await service.process_inbound(confirm)
+    await service.process_inbound(confirm)
+    assert "registrado" in done.reply and len(backend.delivery_orders) == 1
+    assert "Acércate a caja para pagar" in done.reply
+    assert "lo revisará" in done.reply
+    order = backend.delivery_orders[0]
+    assert order["customerPhone"] == "" and order["customerName"] == "Ana Quispe"
+    assert len(order["items"]) == 1 and order["fulfillment"] == "pickup"
     session = await store.get("browser-session", "web-route")
     assert session and not session.cart
     assert session.table is None and session.mode == "delivery"
@@ -126,7 +150,7 @@ async def test_contact_completes_checkout_without_losing_order(phone: str, deliv
 
 @pytest.mark.asyncio
 async def test_old_prepared_order_requests_contact_without_starting_submission() -> None:
-    store, backend, service = await checkout()
+    store, backend, service = await checkout(delivery=True)
     # Session prepared before this fix: Confirm used to discover the missing phone too late.
     session = await store.get("browser-session", "web-route")
     assert session
@@ -153,7 +177,7 @@ async def test_old_prepared_order_requests_contact_without_starting_submission()
 
 @pytest.mark.asyncio
 async def test_pre_fix_phone_refusal_recovers_existing_cart_without_pending_flag() -> None:
-    store, backend, service = await checkout()
+    store, backend, service = await checkout(delivery=True)
     resumed = await service.process_inbound(message("phone", "+51987654321"))
     assert "**Confirmar pedido**" in resumed.reply and not backend.delivery_orders
     session = await store.get("browser-session", "web-route")
@@ -162,7 +186,7 @@ async def test_pre_fix_phone_refusal_recovers_existing_cart_without_pending_flag
 
 @pytest.mark.asyncio
 async def test_invalid_phone_keeps_checkout_pending_and_arithmetic_stays_out_of_scope() -> None:
-    store, backend, service = await checkout()
+    store, backend, service = await checkout(delivery=True)
     await service.process_inbound(message("review", "Mi pedido", WebAction(name="prepare_confirmation")))
     invalid = await service.process_inbound(message("invalid-phone", "98765"))
     assert "número de contacto válido" in invalid.reply
@@ -209,7 +233,7 @@ async def test_interrupted_contact_turn_recovers_the_summary_without_restarting_
                 self.interrupted = True
                 raise RuntimeError("Worker stopped after saving contact")
 
-    store, backend, service = await checkout(store=InterruptedStore())
+    store, backend, service = await checkout(delivery=True, store=InterruptedStore())
     await service.process_inbound(message("review", "Mi pedido", WebAction(name="prepare_confirmation")))
     contact_message = message("phone", "987654321")
     with pytest.raises(RuntimeError, match="Worker stopped"):

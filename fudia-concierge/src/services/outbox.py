@@ -136,6 +136,11 @@ class ReplyDispatcher:
             resolver = getattr(self.whatsapp, "for_channel", None)
             if resolver is not None:
                 sender = await resolver(message.sender_phone_id)
+            defer_notify = (
+                message.provider == "FUDIA_WEB"
+                and bool(getattr(sender, "supports_deferred_settle", False))
+                and record.part_index >= len(record.media)
+            )
             if record.part_index == 0:
                 reservation = next(
                     (
@@ -150,12 +155,26 @@ class ReplyDispatcher:
                 )
                 send_reservation = getattr(sender, "send_reservation", None)
                 if message.provider == "FUDIA_WEB" and reservation and send_reservation:
-                    await send_reservation(message.phone, record.reply, reservation, callback_ref=ref)
+                    if defer_notify:
+                        await send_reservation(
+                            message.phone, record.reply, reservation, callback_ref=ref, notify=False
+                        )
+                    else:
+                        await send_reservation(message.phone, record.reply, reservation, callback_ref=ref)
+                elif defer_notify:
+                    await sender.send_text(  # type: ignore[call-arg]
+                        message.phone, record.reply, callback_ref=ref, notify=False
+                    )
                 else:
                     await sender.send_text(message.phone, record.reply, callback_ref=ref)
             else:
                 image = record.media[record.part_index - 1]
-                await sender.send_image(message.phone, image.url, image.caption, callback_ref=ref)
+                if defer_notify:
+                    await sender.send_image(  # type: ignore[call-arg]
+                        message.phone, image.url, image.caption, callback_ref=ref, notify=False
+                    )
+                else:
+                    await sender.send_image(message.phone, image.url, image.caption, callback_ref=ref)
         except WhatsAppDeliveryUncertain:
             record.last_error = "delivery_uncertain"
             await self._transition(record, "uncertain", DeliveryOutcome.DEFERRED)

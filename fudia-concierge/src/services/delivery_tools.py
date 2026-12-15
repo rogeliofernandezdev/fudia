@@ -230,6 +230,8 @@ class DeliveryTools:
                 options.currencySymbol
             )
         self.context.session.delivery.fulfillment = kind  # type: ignore[assignment]
+        if kind == "pickup" and self.context.session.provider == "FUDIA_WEB":
+            self.context.session.awaiting_contact_phone = False
         return await self._changed()
 
     async def _set_details(self, args: dict[str, Any]) -> dict[str, Any]:

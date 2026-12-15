@@ -60,3 +60,20 @@ test("reabrir un detalle con datos en memoria anuncia su suscripción sin espera
   const stop=observer.subscribe(()=>{});assert.ok(announced>0);assert.equal(h.requests.length,1);stop();unlisten();
  }finally{h.close()}
 });
+
+test("dos actualizaciones en vivo consecutivas en el mismo turno no dejan la vista congelada en la primera",async()=>{
+ const h=harness();try{
+  await h.mount();
+  assert.equal(h.requests.length,1);
+  // Evento 1 (ej. respuesta enviada pero pending:true) inicia lectura desde memoria;
+  // Evento 2 (pending:false) llega antes de que resuelva el microtask mientras cancelRefetch:false reutiliza el fetch.
+  h.applyLiveResponse(uid,id,{source,version:"2",status:200,payload:JSON.stringify({id:"shift",expectedAmount:"20",pending:true}),topics:["cash"]});
+  void h.client.invalidateQueries({queryKey:key,refetchType:"active"},{cancelRefetch:false});
+  h.applyLiveResponse(uid,id,{source,version:"3",status:200,payload:JSON.stringify({id:"shift",expectedAmount:"30",pending:false}),topics:["cash"]});
+  void h.client.invalidateQueries({queryKey:key,refetchType:"active"},{cancelRefetch:false});
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(h.requests.length,1,"se reproduce desde memoria sin lecturas HTTP adicionales");
+  assert.equal(h.client.getQueryData(key).pending,false,"no queda colgado en pending:true");
+  assert.equal(h.client.getQueryData(key).expectedAmount,"30");
+ }finally{h.close()}
+});

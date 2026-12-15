@@ -50,17 +50,24 @@ async def test_name_then_phone_preserves_the_order_until_confirmation(delivery: 
     saved = await service.process_inbound(name_message)
     repeated = await service.process_inbound(name_message)
     assert saved.reply == repeated.reply
-    assert "Guardé tus nombres y apellidos" in saved.reply and "número de contacto" in saved.reply
+    assert "Guardé tus nombres y apellidos" in saved.reply
     assert "Perú" not in saved.reply and "9 dígitos" not in saved.reply
     assert "¿Qué deseas pedir?" not in saved.reply and not backend.delivery_orders
     session = await store.get("browser-session", "web-route")
     assert session and session.delivery.customer_name == "Ana María Quispe Huamán"
-    assert not session.awaiting_customer_name and session.awaiting_contact_phone
-    assert len(session.cart) == 1
+    assert not session.awaiting_customer_name and len(session.cart) == 1
 
-    summary = await service.process_inbound(message("phone", "987654321"))
-    assert "**Confirmar pedido**" in summary.reply and "Total:" not in summary.reply
-    assert expected_prompt not in summary.reply
+    if delivery:
+        assert "número de contacto" in saved.reply
+        assert session.awaiting_contact_phone
+        summary = await service.process_inbound(message("phone", "987654321"))
+        assert "**Confirmar pedido**" in summary.reply and "Total:" not in summary.reply
+        assert expected_prompt not in summary.reply
+    else:
+        assert "número de contacto" not in saved.reply
+        assert "**Confirmar pedido**" in saved.reply and "Total:" not in saved.reply
+        assert not session.awaiting_contact_phone
+
     session = await store.get("browser-session", "web-route")
     assert session and session.awaiting_confirmation and session.pending_order_request_id
     if delivery:
@@ -74,7 +81,7 @@ async def test_name_then_phone_preserves_the_order_until_confirmation(delivery: 
     await service.process_inbound(confirm)
     assert len(backend.delivery_orders) == 1
     assert backend.delivery_orders[0]["customerName"] == "Ana María Quispe Huamán"
-    assert backend.delivery_orders[0]["customerPhone"] == "51987654321"
+    assert backend.delivery_orders[0]["customerPhone"] == ("51987654321" if delivery else "")
 
 
 @pytest.mark.asyncio

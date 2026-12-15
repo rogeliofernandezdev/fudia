@@ -5,6 +5,7 @@ export type LiveResponse={uid:string;id:string;version:string;source:string;payl
 const sources=new Map<string,LiveResponse>();
 const owners=new Map<string,Set<Query>>();
 const receipts=new WeakMap<object,number>();
+const missedLiveUpdate=new WeakSet<Query>();
 let writeClock=0,scopeToken=0;
 const writeTokens=new Map<string,number>();
 export const liveReadToken=(source:string)=>writeTokens.get(source)??scopeToken;
@@ -25,9 +26,20 @@ export function bindLiveQueries(client:QueryClient){
   // ownership at the beginning of the API read, before its first await.
   client.getQueryCache().subscribe(event=>{
     if(event.type==="updated"&&event.action.type==="fetch")readingQuery=event.query;
+    if(event.type==="updated"&&event.action.type==="success"&&missedLiveUpdate.delete(event.query)&&event.query.isActive()){
+      // A newer live model arrived in memory while this fetch was in flight
+      // and cancelRefetch:false reused the in-flight read; replay from memory.
+      const hidden=typeof document!=="undefined"&&document.hidden&&!event.query.meta?.liveWhileHidden;
+      void Promise.resolve().then(()=>{
+        if(!event.query.isActive())return;
+        if(hidden){void client.invalidateQueries({predicate:query=>query===event.query,refetchType:"none"},{cancelRefetch:false});return}
+        if(event.query.state.fetchStatus==="idle")void client.invalidateQueries({predicate:query=>query===event.query,refetchType:"active"},{cancelRefetch:false});
+      });
+    }
     if(event.type==="observerAdded"||event.type==="observerRemoved"||event.type==="observerOptionsUpdated"||(event.type==="updated"&&event.action.type==="success"))changed();
     if(event.type==="removed"){
       if(readingQuery===event.query)readingQuery=undefined;
+      missedLiveUpdate.delete(event.query);
       for(const [source,queries] of owners){queries.delete(event.query);if(!queries.size&&source!=="/api/admin/context"){owners.delete(source);sources.delete(source)}}
       changed();
     }
@@ -131,6 +143,7 @@ export function applyLiveResponse(uid:string,id:string,data:Record<string,unknow
   const topics=Array.isArray(data.topics)?data.topics.filter((topic):topic is string=>typeof topic==="string"):[];
   const receivedAt=Date.now();stamp(payload,receivedAt);
   sources.set(source,{...existing,uid,id,source,version,payload,status:Number(data.status)||200,topics,receivedAt});
+  for(const query of owners.get(source)??[]){if(query.state.fetchStatus==="fetching")missedLiveUpdate.add(query)}
   return topics;
 }
 export async function decodeLiveResponse(data:Record<string,unknown>){

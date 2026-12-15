@@ -78,3 +78,14 @@ test("una sesión vencida termina definitivamente y Strict Mode no abre conexion
  const close=f.channel.openChatLiveChannel(f.url,{events:{expired:()=>expired.push(true)},onConnected:()=>{}});await settle();f.push("expired");await settle();
  f.doc.dispatchEvent(new Event("visibilitychange"));await settle();assert.equal(f.streams.length,1);assert.equal(expired.length,1);close();await settle();assert.equal(f.timers.size,0);
 });
+
+test("un corte con la pestaña oculta no muestra alerta y volver reconecta de inmediato",async()=>{
+ const f=fixture(),unavailable=[];
+ const close=f.channel.openChatLiveChannel(f.url,{events:{unavailable:()=>unavailable.push(true)},onConnected:()=>{}});
+ await settle();f.push("ready");await settle();
+ f.doc.hidden=true;f.streams[0].error(new Error("mobile-sleep"));await settle();
+ assert.equal(unavailable.length,0,"con la pestaña oculta no se anuncia error de conexión");
+ f.doc.hidden=false;f.doc.dispatchEvent(new Event("visibilitychange"));await settle();
+ assert.equal(f.streams.length,2,"al volver al frente reconecta inmediatamente sin esperar backoff");
+ close();await settle();
+});
