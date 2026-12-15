@@ -64,9 +64,10 @@ type DeliveryQuote struct {
 
 // OrderStatusView indica a Concierge si la atención de su pedido sigue activa.
 type OrderStatusView struct {
-	CanRequestBill    bool              `json:"canRequestBill"`
-	SupportsAdditions bool              `json:"supportsAdditions"`
-	Items             []OrderStatusItem `json:"items"`
+	CanRequestBill      bool              `json:"canRequestBill"`
+	SupportsAdditions   bool              `json:"supportsAdditions"`
+	RequiresPreparation bool              `json:"requiresPreparation"`
+	Items               []OrderStatusItem `json:"items"`
 	OrderID           string            `json:"orderId"`
 	Code              string            `json:"code"`
 	Channel           string            `json:"channel"`

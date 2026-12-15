@@ -390,6 +390,7 @@ class WebOrderTracking(BaseModel):
     code: str = ""
     status: str = ""
     channel: str = ""
+    requiresPreparation: bool = True
     delivery: DeliveryTracking | None = None
 
 
@@ -415,6 +416,7 @@ async def chat_tracking(request: Request) -> WebOrderTracking:
         code=order.code,
         status=order.status,
         channel=order.channel,
+        requiresPreparation=order.requiresPreparation,
         delivery=order.delivery,
     )
 

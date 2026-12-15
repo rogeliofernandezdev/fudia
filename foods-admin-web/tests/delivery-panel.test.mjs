@@ -227,6 +227,8 @@ test("seguimiento en el chat: cuatro pasos de una línea para delivery y para re
  assert.deepEqual(states(chatTracking({status:"en_camino"})),["Recibido:done","Preparando:done","En camino:current","Entregado:pending"]);
  assert.deepEqual(states(chatTracking({status:"entregado"})),["Recibido:done","Preparando:done","En camino:done","Entregado:done"]);
  assert.deepEqual(states(chatTracking({status:"listo",channel:"recojo",delivery:null})),["Recibido:done","Preparando:done","Listo:current","Entregado:pending"]);
+ assert.deepEqual(states(chatTracking({status:"listo",channel:"recojo",requiresPreparation:false,delivery:null})),["Recibido:done","Listo:current","Entregado:pending"],"sin preparación omite el paso Preparando");
+ assert.deepEqual(states(chatTracking({status:"entregado",channel:"recojo",requiresPreparation:false,delivery:null})),["Recibido:done","Listo:done","Entregado:done"]);
  assert.deepEqual(states(chatTracking({status:"cancelado"})),[]);
 });
 
@@ -255,6 +257,7 @@ test("seguimiento en el chat: el mapa acompaña solo al reparto en curso y dice 
  assert.match(tracking.courierNote(live,now+5*60_000),/hace 6 minutos|hace 5 minutos/);
  assert.equal(tracking.trackingHeadline(live),"Tu pedido va en camino.");
  assert.match(tracking.trackingHeadline(chatTracking({status:"listo",channel:"recojo",delivery:null})),/listo para recoger/);
+ assert.equal(tracking.trackingHeadline(chatTracking({status:"listo",channel:"recojo",requiresPreparation:false,delivery:null})),"Tu pedido está listo. Acércate a caja para pagarlo y recogerlo.");
 });
 
 test("seguimiento en el chat: atajo «Seguir pedido» solo con pedido registrado y consulta mientras está abierto",()=>{

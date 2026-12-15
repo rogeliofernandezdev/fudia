@@ -528,6 +528,8 @@ class OrderTools:
         # an «en preparación» notice.
         if counter:
             # Independent order: the next one in this chat is a new order.
+            if result.status == "listo":
+                return {"ok": True, "order": order, "payment": COUNTER_PAYMENT, "readyForPickup": True}
             return {"ok": True, "order": order, "payment": COUNTER_PAYMENT, "awaitingStaff": "cashier"}
         return {"ok": True, "order": order, "awaitingStaff": "waiter"}
 
@@ -610,6 +612,13 @@ class OrderTools:
             "addedToOrder": added,
         }
         await self.context.journal.after_effect({"order": confirmed})
+        if result.status == "listo" and summary["fulfillment"] != "delivery":
+            return {
+                "ok": True,
+                "order": confirmed,
+                "payment": summary["payment"],
+                "readyForPickup": True,
+            }
         return {
             "ok": True,
             "order": confirmed,

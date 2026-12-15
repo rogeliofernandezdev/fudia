@@ -75,6 +75,9 @@ func (a *Orders) CompletePaid(ctx context.Context, s scope, id string) error {
 			return err
 		}
 	}
+	if err = a.noticeCompleted(tx.Context(), s, id); err != nil {
+		return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos avisar el cierre del pedido.")
+	}
 	if err = tx.CommitResult(ctx, struct{}{}); err != nil {
 		return orderFailure(apperror.Unavailable, "payments_unavailable", "No pudimos finalizar el pedido.")
 	}

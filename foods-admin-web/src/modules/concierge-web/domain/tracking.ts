@@ -4,11 +4,21 @@ export type TrackingStep={label:string;state:"done"|"current"|"pending"};
 
 const DELIVERY_STEPS=["Recibido","Preparando","En camino","Entregado"];
 const PICKUP_STEPS=["Recibido","Preparando","Listo","Entregado"];
+const PICKUP_DIRECT_STEPS=["Recibido","Listo","Entregado"];
 
 const isDelivery=(tracking:ChatTracking)=>tracking.channel==="delivery";
+const needsPreparation=(tracking:ChatTracking)=>isDelivery(tracking)||tracking.requiresPreparation!==false;
 
-/** Posición del pedido en sus cuatro pasos; «listo» de un delivery sigue esperando al repartidor. */
+/** Posición del pedido en sus pasos; «listo» de un delivery sigue esperando al repartidor. */
 function stepIndex(tracking:ChatTracking){
+  if(!needsPreparation(tracking)){
+    switch(tracking.status){
+      case "nuevo":return 0;
+      case "confirmado":case "preparando":case "listo":return 1;
+      case "entregado":return 3;
+      default:return 0;
+    }
+  }
   switch(tracking.status){
     case "nuevo":return 0;
     case "confirmado":case "preparando":return 1;
@@ -23,7 +33,8 @@ function stepIndex(tracking:ChatTracking){
 export function trackingSteps(tracking:ChatTracking):TrackingStep[]{
   if(tracking.status==="cancelado")return [];
   const index=stepIndex(tracking);
-  return (isDelivery(tracking)?DELIVERY_STEPS:PICKUP_STEPS).map((label,position)=>({label,state:position<index?"done":position===index?"current":"pending"}));
+  const steps=isDelivery(tracking)?DELIVERY_STEPS:needsPreparation(tracking)?PICKUP_STEPS:PICKUP_DIRECT_STEPS;
+  return steps.map((label,position)=>({label,state:position<index?"done":position===index?"current":"pending"}));
 }
 
 /** Una frase que dice qué pasa ahora con el pedido. */
@@ -32,7 +43,7 @@ export function trackingHeadline(tracking:ChatTracking){
   switch(tracking.status){
     case "nuevo":return "El local está revisando tu pedido.";
     case "confirmado":case "preparando":return assigned?"Tu pedido se está preparando y ya tiene repartidor.":"Tu pedido se está preparando.";
-    case "listo":return !isDelivery(tracking)?"Tu pedido está listo para recoger en el local.":assigned?"Tu pedido está listo. El repartidor va a recogerlo.":"Tu pedido está listo y saldrá pronto.";
+    case "listo":return !isDelivery(tracking)?(tracking.requiresPreparation===false?"Tu pedido está listo. Acércate a caja para pagarlo y recogerlo.":"Tu pedido está listo para recoger en el local."):assigned?"Tu pedido está listo. El repartidor va a recogerlo.":"Tu pedido está listo y saldrá pronto.";
     case "en_camino":return "Tu pedido va en camino.";
     case "entregado":return "Tu pedido fue entregado. ¡Buen provecho!";
     case "cancelado":return "El local canceló este pedido.";

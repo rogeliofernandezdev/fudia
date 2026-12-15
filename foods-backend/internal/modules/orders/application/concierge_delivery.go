@@ -165,6 +165,20 @@ func (a *Orders) submitWithoutTable(ctx context.Context, s scope, in ConciergeDe
 	if costErr := a.stock.CaptureOrderCosts(tx.Context(), s, created.ID); costErr != nil {
 		return result, costErr
 	}
+	// Si un pedido en local/mostrador solo contiene productos sin preparación
+	// (destino direct, p. ej. tortas en vitrina), queda listo de inmediato para
+	// pagar y recoger en caja sin pasar por «Enviar comanda» ni «Preparando».
+	if in.Channel == "recojo" || in.Channel == "mostrador" {
+		serviceItems, serviceErr := a.repo.ServiceItems(tx.Context(), s, created.ID)
+		if serviceErr != nil {
+			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar los destinos de preparación.")
+		}
+		if !orderRequiresPreparation(serviceItems) {
+			if _, err = a.repo.SendUnsentItems(tx.Context(), s, created.ID); err != nil {
+				return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos preparar el estado del pedido.")
+			}
+		}
+	}
 	// Igual que un pedido manual enviado a cocina: los productos quedan
 	// pendientes de preparación por destino (Cocina/Barra/Sin preparación).
 	if err = a.repo.SyncServiceStatus(tx.Context(), s, created.ID); err != nil {
@@ -224,6 +238,10 @@ func (a *Orders) conciergeOrderView(ctx context.Context, s scope, id string) (do
 	if err != nil {
 		return out, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos recuperar los productos del pedido.")
 	}
+	out.ServiceItems, err = a.repo.ServiceItems(ctx, s, out.ID)
+	if err != nil {
+		return out, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos recuperar los destinos de preparación del pedido.")
+	}
 	for _, item := range out.Items {
 		if qty, parseErr := strconv.ParseFloat(item.Qty, 64); parseErr == nil {
 			out.ItemCount += int(qty)
@@ -233,6 +251,18 @@ func (a *Orders) conciergeOrderView(ctx context.Context, s scope, id string) (do
 		return out, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos recuperar el estado del pedido.")
 	}
 	return out, nil
+}
+
+func orderRequiresPreparation(items []domain.OrderServiceItem) bool {
+	if len(items) == 0 {
+		return true
+	}
+	for _, item := range items {
+		if item.Destination != "direct" {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeConciergeDelivery(in *ConciergeDeliveryInput) string {

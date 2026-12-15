@@ -75,6 +75,26 @@ func (a *Orders) noticeOnTheWay(ctx context.Context, s scope, o domain.Order) er
 	return nil
 }
 
+// noticeCompleted avisa a cada conversación de Concierge del pedido que su pago
+// se registró con éxito y la atención terminó.
+func (a *Orders) noticeCompleted(ctx context.Context, s scope, orderID string) error {
+	if a.notices == nil {
+		return nil
+	}
+	recipients, err := a.repo.ConciergeOrderRecipients(ctx, s, orderID)
+	if err != nil {
+		return err
+	}
+	for _, recipient := range recipients {
+		if customer, ok := noticecontracts.OrderCompletedForCustomer(orderID, recipient.Phone, recipient.ConversationID); ok {
+			if err = a.notices.PublishCustomer(ctx, s, customer); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // noticeReady persists staff and customer notices in the caller's transaction.
 // Customer delivery uses the existing durable customer_notices outbox.
 func (a *Orders) noticeReady(ctx context.Context, s scope, orderID, ticketID, station string) error {
@@ -142,6 +162,8 @@ type OrderRepository interface {
 	ConciergeOrderActive(ctx context.Context, s scope, conversationID string, orderID string) (bool, error)
 	// ConciergeConversation devuelve la conversación de WhatsApp que creó un pedido sin mesa.
 	ConciergeConversation(ctx context.Context, s scope, orderID string) (string, error)
+	// ConciergeOrderRecipients devuelve las conversaciones de Concierge asociadas al pedido.
+	ConciergeOrderRecipients(ctx context.Context, s scope, orderID string) ([]domain.SendRecipient, error)
 	LockPaidCompletion(ctx context.Context, s scope, id string) (float64, string, bool, error)
 	CompletionPaid(ctx context.Context, s scope, id string) (float64, error)
 	CompletionPending(ctx context.Context, s scope, id string) (bool, error)

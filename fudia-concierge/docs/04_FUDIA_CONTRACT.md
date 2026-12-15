@@ -150,7 +150,7 @@ son globales (sin `{token}`) y usan la misma firma HMAC que el resto de
 integraciones:
 
 - `GET /v1/integrations/concierge/notices/pending?limit=20` reserva hasta 50
-  avisos por 60 s y devuelve `{items:[{id, kind:"order_ready"|"order_sent"|"order_on_the_way"|"delivery_contact_request", orderId,
+  avisos por 60 s y devuelve `{items:[{id, kind:"order_ready"|"order_sent"|"order_on_the_way"|"delivery_contact_request"|"order_completed", orderId,
   orderCode, fulfillment:"counter"|"pickup"|"table"|"delivery", customerPhone, conversationId,
   organizationName, locationName, createdAt}]}`. Un reclamo no confirmado vence
   y el aviso vuelve (máximo 5 intentos, avisos de las últimas 2 horas, pedidos no
@@ -166,7 +166,9 @@ WhatsApp de origen. Un delivery pedido por el bot también avisa
 `order_on_the_way` («va en camino», una vez) cuando sale del local, y
 `delivery_contact_request` (una vez) cuando el repartidor de la central marca
 «No pude entregar» en su enlace: llegó, llamó al número del pedido y no ubicó al
-cliente. Concierge solo le pide devolver o contestar la llamada del repartidor;
+cliente. Al pagarse y cerrarse el pedido (`completed_at`), cada conversación de
+Concierge del pedido recibe `order_completed` (una vez por conversación) con la
+confirmación de pago y agradecimiento. Concierge solo le pide devolver o contestar la llamada del repartidor;
 no ofrece cancelar ni promete reembolsos. Un tipo de aviso que esta versión no
 conoce se omite sin bloquear los demás.
 

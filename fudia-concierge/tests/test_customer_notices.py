@@ -16,6 +16,7 @@ from src.services.customer_notices import (
     NOTICE_MESSAGE_PREFIX,
     NoticeRelay,
     notice_text,
+    order_completed_text,
     order_ready_text,
     order_sent_text,
 )
@@ -96,6 +97,26 @@ def test_order_ready_text_is_plain_and_names_the_venue() -> None:
         "✅ Tu pedido está listo.\nRecógelo en el mostrador."
     )
     for text in (order_ready_text(notice()), order_ready_text(notice(fulfillment="pickup"))):
+        assert "*" not in text
+
+
+def test_order_completed_text_thanks_the_diner_for_table_and_remote_orders() -> None:
+    table_text = order_completed_text(notice(kind="order_completed", fulfillment="table"))
+    assert table_text == (
+        "✅ ¡Pago registrado con éxito!\n"
+        "Gracias por tu visita a La Panchita. ¡Te esperamos pronto!"
+    )
+    assert notice_text(notice(kind="order_completed", fulfillment="table")) == table_text
+    assert order_completed_text(
+        notice(kind="order_completed", fulfillment="table", organizationName="")
+    ) == "✅ ¡Pago registrado con éxito!\nGracias por tu visita. ¡Te esperamos pronto!"
+    pickup_text = order_completed_text(notice(kind="order_completed", fulfillment="pickup"))
+    assert pickup_text == (
+        "✅ ¡Pago registrado con éxito para tu pedido PED-0142!\n"
+        "Gracias por pedir en La Panchita. ¡Te esperamos pronto!"
+    )
+    for fulfillment in ("table", "pickup", "counter", "delivery"):
+        text = order_completed_text(notice(kind="order_completed", fulfillment=fulfillment))
         assert "*" not in text
 
 

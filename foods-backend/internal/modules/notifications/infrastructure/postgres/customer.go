@@ -63,7 +63,7 @@ func (r *Notices) ClaimCustomer(ctx context.Context, limit int) ([]domain.Custom
 			return nil, err
 		}
 		item.Fulfillment = domain.FulfillmentFor(channel)
-		if item.Kind == domain.CustomerOrderSent || item.Kind == domain.CustomerOrderOnTheWay {
+		if item.Kind == domain.CustomerOrderSent || item.Kind == domain.CustomerOrderOnTheWay || item.Kind == domain.CustomerOrderCompleted {
 			item.Fulfillment = domain.ChannelFulfillment(channel)
 		}
 		item.CreatedAt = created.UTC().Format(time.RFC3339)

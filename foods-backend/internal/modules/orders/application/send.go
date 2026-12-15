@@ -76,7 +76,13 @@ func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Ord
 
 	if a.notices != nil {
 		for _, recipient := range recipients {
-			if notice, ok := noticecontracts.OrderSentForCustomer(id, recipient.Phone, recipient.ConversationID, recipient.Key); ok {
+			if o.Status == "listo" {
+				if notice, ok := noticecontracts.OrderReadyForCustomer(id, o.Channel, recipient.Phone, recipient.ConversationID); ok {
+					if err = a.notices.PublishCustomer(tx.Context(), s, notice); err != nil {
+						return result, err
+					}
+				}
+			} else if notice, ok := noticecontracts.OrderSentForCustomer(id, recipient.Phone, recipient.ConversationID, recipient.Key); ok {
 				if err = a.notices.PublishCustomer(tx.Context(), s, notice); err != nil {
 					return result, err
 				}

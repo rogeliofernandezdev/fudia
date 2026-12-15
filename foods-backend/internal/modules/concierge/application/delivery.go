@@ -258,11 +258,19 @@ func (a *Concierge) OrderStatus(ctx context.Context, token, orderID, conversatio
 			}
 		}
 	}
+	requiresPreparation := len(o.ServiceItems) == 0
+	for _, serviceItem := range o.ServiceItems {
+		if serviceItem.Destination != "direct" {
+			requiresPreparation = true
+			break
+		}
+	}
 	return domain.OrderStatusView{
-		Delivery:          delivery,
-		CanRequestBill:    state.CanRequestBill,
-		SupportsAdditions: true,
-		Items:             items,
+		Delivery:            delivery,
+		CanRequestBill:      state.CanRequestBill,
+		SupportsAdditions:   true,
+		RequiresPreparation: requiresPreparation,
+		Items:               items,
 		OrderID:           o.ID,
 		Code:              o.Code,
 		Channel:           o.Channel,

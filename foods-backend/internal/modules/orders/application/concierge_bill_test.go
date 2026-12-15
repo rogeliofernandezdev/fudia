@@ -25,6 +25,9 @@ func (r *conciergeBillRepo) UndeliveredItems(context.Context, scope, string) (bo
 func (r *conciergeBillRepo) Items(context.Context, scope, string, string) ([]domain.OrderItem, error) {
 	return []domain.OrderItem{{Name: "Lomo saltado", Qty: "1", UnitPrice: "25.00"}}, nil
 }
+func (r *conciergeBillRepo) ServiceItems(context.Context, scope, string) ([]domain.OrderServiceItem, error) {
+	return r.order.ServiceItems, nil
+}
 func (r *conciergeBillRepo) NetPaid(context.Context, scope, string) (float64, error) { return 5, nil }
 func (r *conciergeBillRepo) ConciergeOrderActive(context.Context, scope, string, string) (bool, error) {
 	return r.order.CompletedAt == "", nil

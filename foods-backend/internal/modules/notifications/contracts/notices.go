@@ -44,4 +44,6 @@ var (
 	OrderOnTheWayForCustomer = domain.OrderOnTheWayForCustomer
 	// DeliveryContactForCustomer devuelve false si el pedido no es delivery de Concierge.
 	DeliveryContactForCustomer = domain.DeliveryContactForCustomer
+	// OrderCompletedForCustomer devuelve false si falta la conversación del pedido cerrado.
+	OrderCompletedForCustomer = domain.OrderCompletedForCustomer
 )

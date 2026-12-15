@@ -89,3 +89,29 @@ async def test_local_next_step_repeats_name_question_without_saving_it(text: str
     assert len(session.cart) == 1 and not backend.delivery_orders
     context = agent_message(session, text)
     assert "pedido en local" in context and "para recojo" not in context
+
+
+@pytest.mark.asyncio
+async def test_local_direct_order_confirms_as_ready_without_mentioning_preparation() -> None:
+    from decimal import Decimal
+
+    from src.domain.models import OrderResult
+
+    store, backend, service = await checkout(delivery=False)
+
+    async def ready_delivery_order(token: str, order: dict[str, Any]) -> OrderResult:
+        backend.delivery_orders.append(order)
+        return OrderResult(id="o-direct", code="PED-TORTA1", status="listo", total=Decimal("20.00"))
+
+    backend.create_delivery_order = ready_delivery_order  # type: ignore[method-assign]
+    await service.process_inbound(message(
+        "review", "Mi pedido", WebAction(name="prepare_confirmation"),
+    ))
+    session = await store.get("browser-session", "web-route")
+    assert session and session.pending_order_request_id
+    done = await service.process_inbound(message(
+        "confirm", "Sí, confirmo mi pedido",
+        WebAction(name="confirm_order", confirmation_ref=session.pending_order_request_id),
+    ))
+    assert done.reply == "Tu pedido PED-TORTA1 está listo. Acércate a caja para pagarlo y recogerlo."
+    assert "preparación" not in done.reply.casefold()

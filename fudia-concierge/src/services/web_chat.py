@@ -47,13 +47,22 @@ def action_reply(
             )
         )
     if name == "confirm_order":
-        if result.get("order", {}).get("addedToOrder"):
+        order = result.get("order", {})
+        if order.get("addedToOrder"):
+            if order.get("status") == "listo":
+                return (
+                    "Agregué los productos a tu pedido. "
+                    "Ya está listo; acércate a caja para pagarlo y recogerlo."
+                )
             return (
                 "Agregué los productos a tu pedido. "
                 "El personal revisará esta adición para enviarla a preparación."
             )
+        if order.get("status") == "listo" and order.get("fulfillment") != "delivery":
+            code = f" {order['code']}" if order.get("code") else ""
+            return f"Tu pedido{code} está listo. Acércate a caja para pagarlo y recogerlo."
         reply = "Tu pedido fue registrado. El personal del local lo revisará para enviarlo a preparación."
-        if result.get("order", {}).get("fulfillment") == "pickup":
+        if order.get("fulfillment") == "pickup":
             reply += " Acércate a caja para pagar."
         return reply
     if name == "request_human":

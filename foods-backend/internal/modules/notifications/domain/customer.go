@@ -18,6 +18,10 @@ const CustomerOrderOnTheWay = "order_on_the_way"
 // central llegó a la dirección, llamó y no logró ubicarlo («No pude entregar»).
 const CustomerDeliveryContact = "delivery_contact_request"
 
+// CustomerOrderCompleted avisa al cliente que su pago se registró con éxito y
+// cierra la atención con un agradecimiento.
+const CustomerOrderCompleted = "order_completed"
+
 // Formas de entrega de los avisos al cliente.
 // «Pedido listo» avisa en mostrador, recojo y delivery; «en preparación» también en mesa.
 const (
@@ -118,5 +122,20 @@ func OrderSentForCustomer(orderID, phone, conversationID, key string) (CustomerI
 	}
 	ok := in.OrderID != "" && len(in.CustomerPhone) <= 32 &&
 		in.ConversationID != "" && len(in.ConversationID) <= 160 && len(in.DedupeKey) <= 200
+	return in, ok
+}
+
+// OrderCompletedForCustomer arma el aviso final al registrarse el pago y cerrar
+// la atención; deduplica por conversación para avisar una vez a cada chat que
+// participó en el pedido.
+func OrderCompletedForCustomer(orderID, phone, conversationID string) (CustomerInput, bool) {
+	conv := strings.TrimSpace(conversationID)
+	in := CustomerInput{
+		Kind: CustomerOrderCompleted, OrderID: strings.TrimSpace(orderID),
+		CustomerPhone: strings.TrimSpace(phone), ConversationID: conv,
+		DedupeKey: conv,
+	}
+	ok := in.OrderID != "" && len(in.CustomerPhone) <= 32 &&
+		in.ConversationID != "" && len(in.ConversationID) <= 160
 	return in, ok
 }

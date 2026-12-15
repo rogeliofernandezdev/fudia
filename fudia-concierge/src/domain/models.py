@@ -270,6 +270,7 @@ class OrderStatus(BaseModel):
     delivery: DeliveryTracking | None = None
     canRequestBill: bool = False
     supportsAdditions: bool = False
+    requiresPreparation: bool = True
     items: list[RegisteredOrderItem] = Field(default_factory=list)
     orderId: str
     code: str
@@ -408,9 +409,14 @@ class CustomerNotice(BaseModel):
     id: str
     # order_sent: el personal envió a cocina lo que pidió; order_ready: está
     # listo; order_on_the_way: el delivery salió del local;
-    # delivery_contact_request: el repartidor llegó y no ubica al cliente.
+    # delivery_contact_request: el repartidor llegó y no ubica al cliente;
+    # order_completed: pago registrado y atención cerrada.
     kind: Literal[
-        "order_ready", "order_sent", "order_on_the_way", "delivery_contact_request"
+        "order_ready",
+        "order_sent",
+        "order_on_the_way",
+        "delivery_contact_request",
+        "order_completed",
     ] = "order_ready"
     orderId: str = ""
     orderCode: str = ""

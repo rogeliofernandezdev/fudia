@@ -13,4 +13,4 @@ export type ProductOptions={kind:"combo"|"modifiers";detail:{name:string;groups:
 export type TrackingPoint={latitude:number;longitude:number};
 /** Recorrido de un delivery: dispatchStatus vacío es el delivery propio del local. */
 export type DeliveryTracking={dispatchStatus:string;partnerName:string;originName:string;originAddress:string;origin:TrackingPoint|null;destinationAddress:string;destination:TrackingPoint|null;courier:TrackingPoint|null;courierLocatedAt?:string;acceptedAt?:string;pickedUpAt?:string;deliveredAt?:string};
-export type ChatTracking={available:boolean;code:string;status:string;channel:string;delivery:DeliveryTracking|null};
+export type ChatTracking={available:boolean;code:string;status:string;channel:string;requiresPreparation?:boolean;delivery:DeliveryTracking|null};

@@ -20,6 +20,9 @@ func (a *Orders) CompleteDeliveredAccount(ctx context.Context, s scope, id strin
 	if err == nil && closed && a.reservations != nil {
 		err = a.reservations.CompleteTable(ctx, s, id)
 	}
+	if err == nil && closed {
+		err = a.noticeCompleted(ctx, s, id)
+	}
 	return closed, err
 }
 func (a *Orders) PaymentOrder(ctx context.Context, s scope, id string) (domain.Order, error) {

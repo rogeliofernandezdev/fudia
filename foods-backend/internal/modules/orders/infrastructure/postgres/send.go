@@ -68,6 +68,38 @@ func (r *Orders) UnsentRecipients(ctx context.Context, s scope, orderID string) 
 	return out, rows.Err()
 }
 
+// ConciergeOrderRecipients devuelve una fila por cada conversación de Concierge
+// que registró productos en el pedido (mesa, mostrador, recojo o delivery).
+func (r *Orders) ConciergeOrderRecipients(ctx context.Context, s scope, orderID string) ([]domain.SendRecipient, error) {
+	rows, err := r.db(ctx).Query(ctx, `
+		SELECT conversation_id, MAX(customer_phone), conversation_id
+		FROM (
+		  SELECT q.conversation_id, q.customer_phone
+		  FROM concierge_order_requests q
+		  WHERE q.organization_id=$1 AND q.location_id=$2 AND q.order_id=$3
+		  UNION ALL
+		  SELECT d.conversation_id, o.customer_phone
+		  FROM concierge_delivery_requests d
+		  JOIN orders o ON o.id=d.order_id AND o.organization_id=d.organization_id
+		  WHERE d.organization_id=$1 AND d.location_id=$2 AND d.order_id=$3
+		) r
+		GROUP BY conversation_id
+		ORDER BY conversation_id`, s.OrganizationID, s.LocationID, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.SendRecipient{}
+	for rows.Next() {
+		var item domain.SendRecipient
+		if err := rows.Scan(&item.ConversationID, &item.Phone, &item.Key); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
 // SendUnsentItems pasa a Cocina/Barra lo guardado sin enviar. La hora del ticket
 // empieza al enviarlo, no cuando el cliente lo pidió.
 func (r *Orders) SendUnsentItems(ctx context.Context, s scope, orderID string) (int64, error) {

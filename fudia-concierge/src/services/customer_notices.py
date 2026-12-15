@@ -88,6 +88,25 @@ def delivery_contact_request_text(notice: CustomerNotice) -> str:
     )
 
 
+def order_completed_text(notice: CustomerNotice) -> str:
+    """Pago registrado y atención cerrada: despedida clara y sobria."""
+    venue = notice.organizationName.strip()
+    if notice.fulfillment == "table":
+        thanks = (
+            f"Gracias por tu visita a {venue}. ¡Te esperamos pronto!"
+            if venue
+            else "Gracias por tu visita. ¡Te esperamos pronto!"
+        )
+        return f"✅ ¡Pago registrado con éxito!\n{thanks}"
+    order = f"tu pedido {notice.orderCode}" if notice.orderCode.strip() else "tu pedido"
+    thanks = (
+        f"Gracias por pedir en {venue}. ¡Te esperamos pronto!"
+        if venue
+        else "Gracias por tu pedido. ¡Te esperamos pronto!"
+    )
+    return f"✅ ¡Pago registrado con éxito para {order}!\n{thanks}"
+
+
 def notice_text(notice: CustomerNotice) -> str:
     if notice.kind == "order_sent":
         return order_sent_text(notice)
@@ -95,6 +114,8 @@ def notice_text(notice: CustomerNotice) -> str:
         return order_on_the_way_text(notice)
     if notice.kind == "delivery_contact_request":
         return delivery_contact_request_text(notice)
+    if notice.kind == "order_completed":
+        return order_completed_text(notice)
     return order_ready_text(notice)
 
 

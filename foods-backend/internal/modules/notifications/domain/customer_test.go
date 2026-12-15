@@ -40,3 +40,20 @@ func TestOrderOnTheWayForCustomerOnlyForDelivery(t *testing.T) {
 		t.Fatal("delivery fulfillment")
 	}
 }
+
+func TestOrderCompletedForCustomerDeduplicatesPerConversation(t *testing.T) {
+	in, ok := OrderCompletedForCustomer(" o1 ", " 51911111111 ", " conv-1 ")
+	if !ok || in.Kind != CustomerOrderCompleted || in.OrderID != "o1" || in.CustomerPhone != "51911111111" || in.ConversationID != "conv-1" || in.DedupeKey != "conv-1" {
+		t.Fatalf("completed notice: %+v %v", in, ok)
+	}
+	web, ok := OrderCompletedForCustomer("o1", "", "web-conv")
+	if !ok || web.CustomerPhone != "" || web.DedupeKey != "web-conv" {
+		t.Fatalf("web chat completed notice must allow empty phone: %+v %v", web, ok)
+	}
+	if _, ok := OrderCompletedForCustomer("o1", "51911111111", ""); ok {
+		t.Fatal("order without conversation must not notify")
+	}
+	if _, ok := OrderCompletedForCustomer("", "51911111111", "conv-1"); ok {
+		t.Fatal("empty order must not notify")
+	}
+}
