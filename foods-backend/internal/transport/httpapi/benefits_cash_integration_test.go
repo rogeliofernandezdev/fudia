@@ -94,23 +94,22 @@ func TestBenefitsUnknownPreparationCostCreatesNoInventedExpense(t *testing.T) {
 	}
 }
 
-func TestBenefitsApplyBeforeShiftSelection(t *testing.T) {
+func TestBenefitsUseAssignedShiftWithOtherRegistersOpen(t *testing.T) {
 	f := benefitFixture(t)
 	ctx := context.Background()
 	if _, err := f.pool.Exec(ctx, `UPDATE roles SET system_key='administrator' WHERE organization_id=$1 AND name='Cajero de prueba'`, f.s.OrganizationID); err != nil {
 		t.Fatal(err)
 	}
-	var shiftID string
-	if err := f.pool.QueryRow(ctx, `
- WITH cashier AS (
-  INSERT INTO users(organization_id,email,full_name,password_hash)
-  VALUES($1,gen_random_uuid()||'@example.test','Cajero de segunda caja','test') RETURNING id
+	var own string
+	if err := f.pool.QueryRow(ctx, `SELECT id::text FROM cash_shifts WHERE organization_id=$1 AND location_id=$2 AND opened_by=$3 AND status='open'`, f.s.OrganizationID, f.s.LocationID, f.s.UserID).Scan(&own); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, `WITH cashier AS (
+  INSERT INTO users(organization_id,email,full_name,password_hash) VALUES($1,gen_random_uuid()||'@example.test','Otro cajero','test') RETURNING id
  ), register AS (
-  INSERT INTO cash_registers(organization_id,location_id,name,created_by)
-  VALUES($1,$2,'Segunda caja',$3) RETURNING id
- )
- INSERT INTO cash_shifts(organization_id,location_id,cash_register_id,opened_by,business_date)
- SELECT $1,$2,register.id,cashier.id,current_date FROM register,cashier RETURNING id::text`, f.s.OrganizationID, f.s.LocationID, f.s.UserID).Scan(&shiftID); err != nil {
+  INSERT INTO cash_registers(organization_id,location_id,name,created_by) VALUES($1,$2,'Otra caja',$3) RETURNING id
+ ) INSERT INTO cash_shifts(organization_id,location_id,cash_register_id,opened_by,business_date)
+ SELECT $1,$2,register.id,cashier.id,current_date FROM register,cashier`, f.s.OrganizationID, f.s.LocationID, f.s.UserID); err != nil {
 		t.Fatal(err)
 	}
 	group, member := benefitMember(f)
@@ -123,34 +122,26 @@ func TestBenefitsApplyBeforeShiftSelection(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &detail); err != nil || detail.RemainingAmount != "48.00" || len(detail.Benefits) != 1 {
 			t.Fatalf("benefit response: %s (%v)", w.Body.String(), err)
 		}
-		assertShift := func(expected string, pending bool) {
+		assertShift := func() {
 			t.Helper()
 			var saved string
-			var waiting bool
-			err := f.pool.QueryRow(ctx, `SELECT COALESCE(cash_shift_id::text,''), cash_shift_pending FROM order_benefits WHERE id=$1`, detail.Benefits[0].ID).Scan(&saved, &waiting)
-			if err != nil || saved != expected || waiting != pending {
-				t.Fatalf("benefit shift=%q pending=%v: %v", saved, waiting, err)
+			var pending bool
+			err := f.pool.QueryRow(ctx, `SELECT COALESCE(cash_shift_id::text,''),cash_shift_pending FROM order_benefits WHERE id=$1`, detail.Benefits[0].ID).Scan(&saved, &pending)
+			if err != nil || saved != own || pending {
+				t.Fatalf("benefit turn=%q pending=%v error=%v", saved, pending, err)
 			}
 		}
-		assertShift("", true)
-		withoutShift := fmt.Sprintf(`{"orderId":%q,"method":"cash","amount":48}`, orderID)
-		w = f.call(f.api.createPayment, "POST", withoutShift, nil, "missing-shift-"+orderID)
-		f.expect(w, 409)
-		if !strings.Contains(w.Body.String(), "cash_shift_selection_required") {
-			t.Fatal(w.Body.String())
-		}
-		assertShift("", true)
+		assertShift()
 		if batch {
-			payment := fmt.Sprintf(`{"orderId":%q,"shiftId":%q,"payments":[{"method":"cash","amount":20},{"method":"card","amount":28}]}`, orderID, shiftID)
+			payment := fmt.Sprintf(`{"orderId":%q,"payments":[{"method":"cash","amount":20},{"method":"card","amount":28}]}`, orderID)
 			f.expect(f.call(f.api.createPaymentBatch, "POST", payment, nil, "batch-"+orderID), 201)
 		} else {
-			payment := fmt.Sprintf(`{"orderId":%q,"shiftId":%q,"method":"cash","amount":48}`, orderID, shiftID)
+			payment := fmt.Sprintf(`{"orderId":%q,"method":"cash","amount":48}`, orderID)
 			f.expect(f.call(f.api.createPayment, "POST", payment, nil, "payment-"+orderID), 201)
 		}
-		assertShift(shiftID, false)
+		assertShift()
 	}
 }
-
 func TestBenefitsCheckoutConfirmsBenefitAndPaymentTogether(t *testing.T) {
 	f := benefitFixture(t)
 	ctx := context.Background()

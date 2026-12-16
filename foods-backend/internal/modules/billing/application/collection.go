@@ -121,7 +121,8 @@ func collectionReadScope(ctx context.Context) string {
 	return shift
 }
 
-// Only the reserved administrator can choose a register, never a cash.manage-only role.
+// The actor's active assignment determines the register for every collection.
+// Keep the response fields for compatibility; choosing another turn is disabled.
 type CollectionOptions struct {
 	AssignedShift  *domain.CollectionShift  `json:"assignedShift"`
 	Shift          *domain.CollectionShift  `json:"shift"`
@@ -131,35 +132,16 @@ type CollectionOptions struct {
 
 func (a *Payments) CollectionOptions(ctx context.Context, s scope) (CollectionOptions, error) {
 	out := CollectionOptions{Shifts: []domain.CollectionShift{}}
-	admin, err := a.repo.CanReadAllShifts(ctx, s)
-	if err != nil {
-		return out, paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos validar las cajas disponibles.")
-	}
-	out.CanChooseShift = admin
-	if !admin {
-		out.Shift, err = a.CollectionAccess(ctx, s)
-		return out, err
-	}
-	out.AssignedShift, err = a.CollectionAccess(ctx, s)
-	if err != nil {
-		return out, err
-	}
-	out.Shifts, err = a.repo.OpenCollectionShifts(ctx, s)
-	if err != nil {
-		return out, paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos cargar las cajas abiertas.")
-	}
-	if len(out.Shifts) == 1 {
-		out.Shift = &out.Shifts[0]
-	}
-	return out, nil
+	shift, err := a.CollectionAccess(ctx, s)
+	out.Shift, out.AssignedShift = shift, shift
+	return out, err
 }
+
 func (a *Payments) collectionPaymentShift(ctx context.Context, s scope, selected string) (string, error) {
 	return a.resolveCollectionShift(ctx, s, selected, true)
 }
 
-func (a *Payments) resolveCollectionShift(ctx context.Context, s scope, selected string, requireSelection bool) (string, error) {
-	// El administrador de plataforma no pertenece a la empresa: el cobro y su
-	// movimiento de caja deben quedar a nombre de un usuario de ella (2026-11-14).
+func (a *Payments) resolveCollectionShift(ctx context.Context, s scope, selected string, requireShift bool) (string, error) {
 	platformAdmin, err := a.repo.IsPlatformAdmin(ctx, s)
 	if err != nil {
 		return "", paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos validar la autorización de caja.")
@@ -167,51 +149,36 @@ func (a *Payments) resolveCollectionShift(ctx context.Context, s scope, selected
 	if platformAdmin {
 		return "", paymentFailure(apperror.Forbidden, "platform_admin_cannot_collect", "Ingresa con un usuario de la empresa para cobrar.")
 	}
-	admin, err := a.repo.CanReadAllShifts(ctx, s)
-	if err != nil {
-		return "", paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos validar la autorización de caja.")
-	}
-	options := CollectionOptions{CanChooseShift: admin}
-	if !options.CanChooseShift {
-		if selected != "" {
-			return "", paymentFailure(apperror.Forbidden, "cash_shift_selection_forbidden", "Solo el administrador puede elegir una caja para cobrar.")
-		}
-		id, err := a.repo.CurrentShift(ctx, s)
-		if errors.Is(err, ErrNotFound) {
-			return "", paymentFailure(apperror.Conflict, "cash_shift_required", "Necesitas un turno de caja abierto autorizado para cobrar.")
-		}
+	// Older administrator clients may send an ID, but cannot override assignment.
+	if selected != "" {
+		admin, err := a.repo.CanReadAllShifts(ctx, s)
 		if err != nil {
-			return "", paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar tu turno de caja.")
+			return "", paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos validar la autorización de caja.")
 		}
-		return id, nil
+		if !admin {
+			return "", paymentFailure(apperror.Forbidden, "cash_shift_selection_forbidden", "El cobro usa automáticamente el turno de tu equipo de caja.")
+		}
 	}
-	options.Shifts, err = a.repo.OpenCollectionShifts(ctx, s)
-	if err != nil {
-		return "", paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos cargar las cajas abiertas.")
-	}
-	if selected == "" {
-		if len(options.Shifts) == 1 {
-			selected = options.Shifts[0].ID
-		} else if len(options.Shifts) > 1 {
-			if !requireSelection {
+	// CurrentShift locks the open turn and assignment against closing or removal.
+	id, err := a.repo.CurrentShift(ctx, s)
+	if errors.Is(err, ErrNotFound) {
+		// A standalone benefit may wait for attribution by the first real charge.
+		if !requireShift {
+			admin, authErr := a.repo.CanReadAllShifts(ctx, s)
+			if authErr != nil {
+				return "", paymentFailure(apperror.Unavailable, "cash_collection_unavailable", "No pudimos validar la autorización de caja.")
+			}
+			if admin && selected == "" {
 				return "", nil
 			}
-			return "", paymentFailure(apperror.Conflict, "cash_shift_selection_required", "Elige una de las cajas abiertas para registrar el cobro.")
 		}
-	}
-	valid := false
-	for _, shift := range options.Shifts {
-		valid = valid || shift.ID == selected
-	}
-	if !valid {
-		return "", paymentFailure(apperror.Conflict, "cash_shift_required", "La caja seleccionada ya no está disponible en este local. Revisa las cajas abiertas.")
-	}
-	id, err := a.repo.LockCollectionShift(ctx, s, selected)
-	if errors.Is(err, ErrNotFound) {
-		return "", paymentFailure(apperror.Conflict, "cash_shift_closed", "La caja seleccionada se cerró. Elige otra caja abierta.")
+		return "", paymentFailure(apperror.Conflict, "cash_shift_required", "Necesitas un turno de caja abierto autorizado para cobrar.")
 	}
 	if err != nil {
-		return "", paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar la caja seleccionada.")
+		return "", paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar tu turno de caja.")
+	}
+	if selected != "" && selected != id {
+		return "", paymentFailure(apperror.Forbidden, "cash_shift_selection_forbidden", "El cobro se registra en tu turno de caja asignado.")
 	}
 	return id, nil
 }

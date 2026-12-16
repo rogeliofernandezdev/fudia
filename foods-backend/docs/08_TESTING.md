@@ -603,3 +603,23 @@ dirección solo se notifican después del commit, llegan a locales de la misma
 empresa y no a otra empresa, sin duplicar el aviso transaccional. Requiere
 PostgreSQL temporal con la migración 000186. `livestate/topics_test.go` verifica
 las dependencias de detalles mutables y el agrupamiento de reportes de caja.
+
+## Turno automático de cobro (2026-12-15)
+
+`TestAdministratorCollectsOnlyInAssignedShift` comprueba con sesión real que ni
+una ni varias cajas ajenas sustituyen la asignación del usuario. Después de abrir
+su propio turno, el administrador cobra sin `shiftId`, tanto individual como en
+varios medios; pagos y movimientos conservan su UUID de autor y su turno. Un ID
+ajeno se rechaza y cerrar el turno impide nuevos cobros. La respuesta de acceso
+no habilita la selección manual.
+
+`billing/application/collection_assignment_test.go` cubre el turno de cada
+operador, asignación retirada, incompatibilidad de selecciones antiguas y fallo
+explícito de la consulta sin recurrir a otra caja. La regresión existente de
+colaboradores conserva al mozo como autor y al cajero como responsable del turno.
+`TestBenefitsUseAssignedShiftWithOtherRegistersOpen` verifica la misma atribución
+en beneficios y en los cobros individuales y divididos posteriores.
+Validación de esta regla: suite completa `go test ./... -count=1` con PostgreSQL
+18 desechable y todas las migraciones, `go vet ./...`, `go build ./...`, contrato
+YAML validado y 47 pruebas existentes del cliente (Cobros, pagos detectados y
+equipo de Caja), sin fallos. No requiere migración ni cambios de roles.

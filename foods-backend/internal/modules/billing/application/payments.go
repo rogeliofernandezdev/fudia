@@ -99,8 +99,6 @@ type PaymentRepository interface {
 	SavePaymentItems(context.Context, scope, string, []domain.PaymentItem) error
 	CanReadAllShifts(context.Context, scope) (bool, error)
 	IsPlatformAdmin(context.Context, scope) (bool, error)
-	OpenCollectionShifts(context.Context, scope) ([]domain.CollectionShift, error)
-	LockCollectionShift(context.Context, scope, string) (string, error)
 	OwnsCollectionOrder(context.Context, scope, string) (bool, error)
 	CollectionShift(context.Context, scope) (*domain.CollectionShift, error)
 	CollectionOrderVisible(context.Context, scope, string, string) (bool, error)

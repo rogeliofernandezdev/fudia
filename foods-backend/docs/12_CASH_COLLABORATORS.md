@@ -40,22 +40,29 @@ la autoridad definitiva aunque se cambie el UUID desde el navegador.
   guardar conteos, informes ni modificar equipo. La interfaz oculta el cierre
   a quienes no son el abridor, comparando UUID y no nombres.
 
-## Elección de caja por el administrador
+## Turno automático de cobro (2026-12-15)
 
-El administrador reservado de empresa puede cobrar sin ser colaborador ni abrir
-su propio turno. `GET /pos/access` devuelve `canChooseShift`, las cajas con turno
-abierto del local activo y su abridor, sin saldos. Si solo hay una, `shift` la
-selecciona automáticamente. Con varias, el formulario exige una elección; con
-ninguna, impide cobrar. `assignedShift` conserva el turno realmente asignado para
-las devoluciones, cuya autorización no se amplía.
+Todo cobro usa el turno abierto asignado al usuario autenticado en la empresa y
+el local activos. Al abrir su caja, cajero y administrador quedan asignados a su
+propio turno. El mozo autorizado como integrante cobra en el turno de su equipo,
+cuyo responsable sigue siendo el cajero que lo incorporó. La existencia de otras
+cajas abiertas no cambia ese destino ni solicita elegir cajero o caja.
 
-Cobro individual y dividido aceptan `shiftId` opcional únicamente para el
-administrador. El backend valida el rol reservado, empresa, local y estado del
-turno dentro de la transacción, y lo bloquea en modo compartido frente al cierre.
-Un cajero o mozo que envía `shiftId` recibe 403; conservan su turno autorizado.
-El pago guarda al administrador en `created_by`, y el movimiento usa el turno
-elegido. No se modifica `opened_by`, no se crea una asignación y solo el abridor
-conserva el derecho de cierre. El efectivo se entrega físicamente a la caja elegida.
+`GET /pos/access` devuelve ese turno en `shift` y `assignedShift`. Los campos de
+compatibilidad `canChooseShift=false` y `shifts=[]` mantienen ocultos los selectores
+en Cobros, garantías y asociación de Yape/Plin. No se consultan otras cajas para
+resolver el cobro. Sin asignación vigente no se registra dinero en un turno ajeno.
+
+Cobros individuales, divididos y asociados a pagos detectados validan la asignación
+dentro de la transacción y bloquean turno y vínculo frente al retiro o cierre.
+El antiguo `shiftId` solo se admite para un administrador si coincide con su turno
+asignado; nunca permite sustituirlo por el de otra persona. Se conserva la autoría
+en `payments.created_by` y `cash_movements.created_by`: un cobro del mozo mantiene
+al mozo como autor y al cajero como responsable del turno. El derecho de cierre
+continúa reservado al abridor.
+
+Un beneficio independiente sin cobro puede conservar su atribución pendiente hasta
+el primer pago real; no autoriza cobrar ni completar una cortesía sin turno abierto.
 
 El administrador de plataforma puede consultar todas las cajas, pero no cobra
 (2026-11-14): no pertenece a la empresa y `payments.created_by` y
