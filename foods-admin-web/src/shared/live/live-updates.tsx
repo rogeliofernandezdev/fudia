@@ -4,6 +4,7 @@ import {useQueryClient,type Query,type QueryClient} from "@tanstack/react-query"
 import {useSession} from "@/providers/session-context";
 import {expireBrowserSession} from "@/shared/session/expire-session";
 import {liveThrottleWait,matchesLiveTopics,setLiveConnected} from "./live-state";
+import {ownsLiveSource} from "./live-responses";
 import {openLiveChannel} from "./live-channel";
 
 const EVENTS_URL="/api/admin/events";
@@ -27,11 +28,11 @@ const refetchType=()=>isHidden()?"none" as const:"active" as const;
  * avisos que lleguen mientras tanto. Con la pestaña oculta solo se releen las
  * alertas con sonido; el resto queda marcado para cuando se vuelva.
  */
-function refreshLive(client:QueryClient,deferred:Deferred,topics?:ReadonlySet<string>){
+function refreshLive(client:QueryClient,deferred:Deferred,topics?:ReadonlySet<string>,sources?:ReadonlySet<string>){
   const now=Date.now();
   const hidden=isHidden();
   const later:Query[]=[];
-  const affected=(query:Query)=>matchesLiveTopics(query,topics);
+  const affected=(query:Query)=>matchesLiveTopics(query,topics)&&(!sources||ownsLiveSource(query,sources));
   // cancelRefetch:false reutiliza una lectura en curso (por ejemplo, la que lanzó
   // la propia mutación) en vez de cancelarla y repetirla.
   if(hidden){
@@ -78,8 +79,8 @@ export function LiveUpdates(){
     const close=openLiveChannel(EVENTS_URL,{
       events:{change:data=>{
         try{
-          const topics=(JSON.parse(data) as {topics?:string[]}).topics??[];
-          if(topics.length)refreshLive(client,deferred,topics.includes("*")?undefined:new Set(topics));
+          const {topics=[],sources}=JSON.parse(data) as {topics?:string[];sources?:string[]};
+          if(topics.length)refreshLive(client,deferred,topics.includes("*")?undefined:new Set(topics),sources?new Set(sources):undefined);
         }catch{/* Se conserva el último DTO válido ante un aviso ilegible. */}
       },expired:()=>{expireBrowserSession?.()}},
       onConnected:setLiveConnected,

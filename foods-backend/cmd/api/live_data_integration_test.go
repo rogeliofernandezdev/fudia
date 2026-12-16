@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -108,12 +109,12 @@ func TestLiveProjectionFullContentIsolationPaginationAndRevocation(t *testing.T)
 		}
 		return requestscope.With(c, expected), nil
 	}
-	reads := 0
+	var reads atomic.Int32
 	projector.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !livestate.IsReplay(r.Context()) {
 			t.Error("read was not reauthorized")
 		}
-		reads++
+		reads.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"items":[{"message":"Pedido listo para recoger"}],"source":%q}`, r.URL.String())
 	})
@@ -126,8 +127,8 @@ func TestLiveProjectionFullContentIsolationPaginationAndRevocation(t *testing.T)
 	if err := projector.Publish(ctx, []asyncsignals.Signal{signal}); err != nil {
 		t.Fatal(err)
 	}
-	if reads != 27 || len(writes) != 27 || continuations != 5 {
-		t.Fatalf("reads=%d writes=%d continuations=%d", reads, len(writes), continuations)
+	if reads.Load() != 27 || len(writes) != 27 || continuations != 1 {
+		t.Fatalf("reads=%d writes=%d continuations=%d", reads.Load(), len(writes), continuations)
 	}
 	payload := writes[0]["update"].(map[string]any)["fields"].(map[string]any)["payload"].(map[string]any)["stringValue"].(string)
 	if !strings.Contains(payload, "Pedido listo para recoger") {
@@ -145,7 +146,7 @@ func TestLiveProjectionFullContentIsolationPaginationAndRevocation(t *testing.T)
 	if err := projector.Publish(ctx, []asyncsignals.Signal{signal}); err != nil {
 		t.Fatal(err)
 	}
-	if !revoked || reads != 27 {
+	if !revoked || reads.Load() != 27 {
 		t.Fatal("revoked sessions read business data")
 	}
 }
@@ -305,5 +306,44 @@ func TestReservationTasksKeepOldSchedulesHarmless(t *testing.T) {
 	var count int
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM reservation_live_deadlines WHERE reservation_id=$1`, id).Scan(&count); err != nil || count != 0 {
 		t.Fatal("cancelled reservation retains active schedules")
+	}
+}
+
+func TestLiveRenewalRecoversOnlyMissedUpdatesAndReportsMissingSources(t *testing.T) {
+	db, scope := liveFixture(t)
+	ctx := context.Background()
+	registry := &livestate.Registry{DB: db}
+	admission := livestate.Admission{Scope: scope, SessionHash: make([]byte, 32)}
+	model, err := registry.Register(ctx, admission, "/v1/admin/orders/floor", []string{"orders"}, []byte("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, "UPDATE live_read_models SET expires_at=now()-interval '8 minutes',dirty_since=NULL WHERE id=$1", model.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clean, err := registry.Renew(ctx, model.UID, []string{model.ID})
+	if err != nil || clean.Queued || len(clean.Missing) != 0 {
+		t.Fatalf("clean expired source: %+v %v", clean, err)
+	}
+	_, err = db.Exec(ctx, "UPDATE live_read_models SET expires_at=now()-interval '8 minutes' WHERE id=$1", model.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, "INSERT INTO async_signals(channel,scope,payload) VALUES('firestore',$1,jsonb_build_object('topic','orders','organization',$2::text,'location',$3::text))", "test:"+model.ID, scope.OrganizationID, scope.LocationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := registry.Renew(ctx, "another-user", []string{model.ID})
+	if err != nil || foreign.Queued || len(foreign.Missing) != 1 {
+		t.Fatalf("foreign source: %+v %v", foreign, err)
+	}
+	recovered, err := registry.Renew(ctx, model.UID, []string{model.ID})
+	if err != nil || !recovered.Queued || len(recovered.Missing) != 0 {
+		t.Fatalf("missed change: %+v %v", recovered, err)
+	}
+	again, err := registry.Renew(ctx, model.UID, []string{model.ID})
+	if err != nil || again.Queued {
+		t.Fatalf("technical renewal enqueued another read: %+v %v", again, err)
 	}
 }

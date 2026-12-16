@@ -31,7 +31,7 @@ mount(location.pathname==='/pos'?'pos':'orders');
 `},bundle:true,write:false,outdir:resolve(root,".cache/cross-device-bundle"),jsx:"automatic",alias:{"@":resolve(root,"src")},define:{"process.env.NODE_ENV":'"development"',"process.env.NEXT_PUBLIC_LIVE_TRANSPORT":'"firestore"'},plugins:[{name:"unrelated-ui-boundaries",setup(b){
  const modules={
   providers:`export {useSession} from './src/providers/session-context';export const useMoney=()=>value=>'S/ '+Number(value||0).toFixed(2);export const useFeedback=()=>({notify:value=>{window.crossDevice.feedback=value}});export const useSettings=()=>({currency:'PEN',currencySymbol:'S/',currencyPosition:'before'});export const useCurrency=()=>({symbol:'S/',position:'before'});`,
-  design:['page-header','icons','icon-tile','skeleton','states','modal','dialog','confirm-dialog','form-controls','form-field','form-section','search-field','tabs','detail-view','data-table'].map(name=>`export * from './src/design-system/${name}'`).join(';'),
+  design:['page-header','icons','icon-tile','skeleton','states','modal','dialog','confirm-dialog','form-controls','form-field','form-section','search-field','tabs','detail-view','data-table','radio-check','summary-tiles'].map(name=>`export * from './src/design-system/${name}'`).join(';'),
   delivery:`export const OrderDispatchBlock=()=>null;export const OrderDispatchActions=()=>null;`,
   menu:`export * from './src/modules/menu/products/infrastructure/note-shortcuts-api';export * from './src/modules/menu/products/domain/note-shortcuts';`,
   fiscal:`export * from './src/modules/einvoicing/domain/fiscal';export * from './src/modules/einvoicing/presentation/checkout-fiscal-section';export const FiscalStatus=()=>null;export const useCheckoutOptions=()=>({isFetchedAfterMount:true,data:{enabled:false}});`,
@@ -142,6 +142,8 @@ try{
  await payer.goto(origin+'/pos');await cashier.evaluate(()=>window.crossDevice.showPOS());
  const waitTotal=(page,total)=>page.waitForFunction(total=>window.crossDevice.client.getQueriesData({queryKey:['pos-orders']}).some(([,data])=>data?.total===total),total,{timeout:45000});
  await Promise.all([waitTotal(cashier,20),waitTotal(payer,20)]);
+ await cashier.getByLabel('Filas').selectOption('20');
+ await expect(cashier.locator('.standard-pagination')).toContainText('Mostrando 1–20 de 20');
  sameUser=await payerContext.newPage();sameUser.on('pageerror',error=>errors.push('same-user: '+error.message));
  await sameUser.goto(origin+'/pos');await waitTotal(sameUser,20);
  await sameUser.waitForFunction(()=>window.crossDevice.connected());
@@ -158,7 +160,7 @@ try{
  await cashier.context().setOffline(true);
  const operation=await payer.evaluate(()=>crypto.randomUUID());
  const lost=await payer.evaluate(async([id,key])=>{try{await window.crossDevice.pay(id,key);return false}catch{return true}},[first.id,operation]);
- assert.equal(lost,true,'la primera respuesta se perdió después del COMMIT');
+ assert.equal(lost&&requests.some(r=>r.cutAfterCommit),true,'la primera respuesta se perdió después del COMMIT');
  const recovered=await payer.evaluate(async([id,key])=>{const results=await Promise.all([window.crossDevice.pay(id,key),window.crossDevice.pay(id,key)]);return results.map(result=>result.id)},[first.id,operation]);
  assert.equal(recovered[0],recovered[1],'doble reintento recupera el mismo pago');
  assert.equal(await cashier.evaluate(()=>window.crossDevice.client.getQueriesData({queryKey:['pos-orders']})[0][1].total),20,'el cajero desconectado conserva el último dato confirmado');
@@ -168,14 +170,26 @@ try{
  await expect(cashier.locator('.standard-pagination')).toContainText('de 19');
  await cashier.waitForFunction(id=>window.crossDevice.client.getQueryData(['pos-order',id])?.remainingAmount==='0.00',first.id);
  assert.equal(await cashier.evaluate(()=>window.paidDetailNode===document.querySelector('[role="dialog"]')),true,'salir del filtro no borra el detalle oficial');
- let remaining=19;const paymentLatencies=[];
+ await cashier.getByRole('button',{name:'Cerrar detalle',exact:true}).click();
+ const cashierListListeners=listenerCounts[0]-1;
+ if(emulated||cloud)await expect.poll(()=>cashier.evaluate(()=>window.crossDevice.remote.size)).toBe(cashierListListeners);
+ let remaining=19;const paymentLatencies=[],paymentRenderLatencies=[];
  for(const order of seed.paymentOrders.slice(0,-1)){
+  const buttonLabel='Ver detalle de '+order.code;
+  await expect(cashier.getByRole('button',{name:buttonLabel,exact:true}).filter({visible:true})).toBeVisible();
   const paymentStarted=Date.now();
+  const rendered=cashier.waitForFunction(label=>{
+   const pending=[...document.querySelectorAll('button[aria-label]')].some(button=>button.getAttribute('aria-label')===label);
+   return pending?false:Date.now();
+  },buttonLabel,{timeout:45_000});
   await payer.evaluate(async id=>window.crossDevice.pay(id,crypto.randomUUID()),order.id);
   remaining--;
   await Promise.all([waitTotal(cashier,remaining),waitTotal(payer,remaining),waitTotal(sameUser,remaining)]);
   paymentLatencies.push(Date.now()-paymentStarted);
-  if(emulated||cloud){const current=await Promise.all([cashier,payer,sameUser].map(page=>page.evaluate(()=>window.crossDevice.remote.size)));assert.equal(current[0],listenerCounts[0]);assert.equal(current[1]+current[2],identityListeners,'veinte pagos no añaden listeners por pedido');assert.equal(current.slice(1).filter(count=>count>0).length,1)}
+  const renderTime=await rendered;
+  paymentRenderLatencies.push(await renderTime.jsonValue()-paymentStarted);
+  await renderTime.dispose();
+  if(emulated||cloud){const current=await Promise.all([cashier,payer,sameUser].map(page=>page.evaluate(()=>window.crossDevice.remote.size)));assert.equal(current[0],cashierListListeners);assert.equal(current[1]+current[2],identityListeners,'veinte pagos no añaden listeners por pedido');assert.equal(current.slice(1).filter(count=>count>0).length,1)}
  }
  await expect(cashier.getByText('No hay cobros pendientes',{exact:true})).toBeVisible();
  assert.equal(requests.filter(r=>r.role==='cashier'&&r.method==='GET').length,viewerGets,'pago, filtro, contador y detalle llegan sin GET del observador');
@@ -187,7 +201,10 @@ try{
  if(cloud){const chat=await chatResult;console.log(chat.output);assert.equal(chat.code,0,'chat cloud con Redis/Tasks/Firestore');await cashier.waitForTimeout(Math.max(0,150000-(Date.now()-windowStarted)));assert.equal(requests.filter(r=>r.role==='cashier'&&r.method==='GET').length,viewerGets,'ventana cloud de 150 segundos sin polling');console.log(JSON.stringify({cloudWindowMs:Date.now()-windowStarted,httpRequests:requests.length,writeCommands:requests.filter(r=>!["GET","HEAD"].includes(r.method)).length,sessions:3,pages:4}))}
  paymentLatencies.sort((a,b)=>a-b);console.log(JSON.stringify({paymentCommandToObserverMs:{samples:paymentLatencies.length,p50:paymentLatencies[Math.ceil(paymentLatencies.length*.5)-1],p95:paymentLatencies[Math.ceil(paymentLatencies.length*.95)-1]}}));
  console.log(JSON.stringify({payments:20,observers:3,sameIdentityTabs:2,remaining:0,listenerCounts,viewerReadsOnPayments:0,filterRemovalKeepsDetail:true,lostResponseReplay:true,offlinePaymentRecovered:true,networkCycles:3}));
- const report={passed:true,users:["cashier","waiter"],viewports:[1440,390],sameModal:true,initialTotal:"40.00",finalTotal:"48.00",elapsedMs:elapsed,cashierDetailGetsBefore:before,cashierDetailGetsAfter:after,requests,firebaseTraffic,errors,transport:emulated?"real Firestore/Auth emulators; local production dispatcher/projector; isolated PostgreSQL; synthetic IAM":cloud?"Cloud Run API + Cloud Tasks + Firestore SDK + isolated PostgreSQL":"real Firestore; local production dispatcher/projector; isolated PostgreSQL"};
+ paymentRenderLatencies.sort((a,b)=>a-b);
+ const paymentCommandToRenderMs={samples:paymentRenderLatencies.length,p50:paymentRenderLatencies[Math.ceil(paymentRenderLatencies.length*.5)-1],p95:paymentRenderLatencies[Math.ceil(paymentRenderLatencies.length*.95)-1],max:paymentRenderLatencies.at(-1)};
+ console.log(JSON.stringify({paymentCommandToRenderMs}));
+ const report={passed:true,paymentCommandToRenderMs,users:["cashier","waiter"],viewports:[1440,390],sameModal:true,initialTotal:"40.00",finalTotal:"48.00",elapsedMs:elapsed,cashierDetailGetsBefore:before,cashierDetailGetsAfter:after,requests,firebaseTraffic,errors,transport:emulated?"real Firestore/Auth emulators; local production dispatcher/projector; isolated PostgreSQL; synthetic IAM":cloud?"Cloud Run API + Cloud Tasks + Firestore SDK + isolated PostgreSQL":"real Firestore; local production dispatcher/projector; isolated PostgreSQL"};
  writeFileSync(resolve(artifacts,"result.json"),JSON.stringify(report,null,2));
  console.log(JSON.stringify({passed:true,elapsedMs:elapsed,total:"40.00 -> 48.00",cashierDetailGets:`${before} -> ${after}`,transport:emulated?'Firestore/Auth emulators':'cloud Firestore',sameModal:true,artifacts}));
 }catch(error){

@@ -74,7 +74,7 @@ test("la pantalla conserva el centrado, la actualización por Firestore y estado
  assert.match(page,/refetchIntervalInBackground:false/);
  assert.match(page,/formatTableOccupation\(t\.occupiedSince,clock\)/);
  assert.match(page,/setInterval\(\(\)=>setClock\(Date\.now\(\)\),30000\)/);
- assert.match(page,/floor\.isError&&!floor\.data/);
+ assert.match(page,/floor\.isError&&\(!floor\.data\|\|!floor\.isFetchedAfterMount\)/);
  assert.match(page,/<Status tone=\{meta\.tone\} emphasis>\{meta\.label\}<\/Status>/,"estado operativo destacado y suave (2026-11-25): el plato es el único color pleno");
  assert.match(page,/<Status tone=\{tableMeta\.tone\} emphasis>\{tableMeta\.label\}<\/Status>/,"ocupación usa el mapeo central de Salón");
  const tableStatus=readFileSync(new URL("../src/modules/operations/salon/domain/table-status.ts",import.meta.url),"utf8");

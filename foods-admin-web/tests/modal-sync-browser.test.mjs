@@ -58,10 +58,14 @@ test("los formularios abiertos conservan importes y cantidades y validan los lí
     if(scenario==="pos"){
      await page.getByRole("button",{name:/^Cobrar PED/}).click();
      const input=page.getByRole("textbox",{name:"Número de operación"});await input.fill("Referencia local");
+     await page.getByRole("button",{name:/Cobrar solo una parte/}).click();
+     const amount=page.getByRole("textbox",{name:"Monto de este cobro"});
+     await amount.fill("15");
      const before=fixture.requests.length;
      await page.evaluate(packets=>window.modalFixture.deliver(packets),fixture.change("order"));
      await expect(page.getByRole("dialog")).toContainText("El saldo del pedido cambió");
      await expect(input).toHaveValue("Referencia local");
+     await expect(amount).toHaveValue(/^15(?:[.,]00)?$/);
      assert.equal(fixture.requests.length,before,"el saldo del formulario cambia sin GET");
      await page.getByRole("button",{name:"Cobrar",exact:true}).click();
      await expect(page.getByRole("dialog")).toContainText("El monto no puede superar el saldo pendiente");

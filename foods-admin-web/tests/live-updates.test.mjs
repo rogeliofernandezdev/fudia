@@ -9,7 +9,7 @@ const require=createRequire(import.meta.url);
 const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 function compile(file,imports={},globals={}){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??(name==="@/shared/session/expire-session"?{expireBrowserSession:()=>{}}:require(name)),process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"sse"}},setTimeout,clearTimeout,JSON,Set,Boolean,Math,...globals});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??(name==="./live-responses"?{ownsLiveSource:()=>true}:name==="@/shared/session/expire-session"?{expireBrowserSession:()=>{}}:require(name)),process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"sse"}},setTimeout,clearTimeout,JSON,Set,Boolean,Math,...globals});
   return exports;
 }
 const query=(meta,data)=>({meta,state:{data}});
@@ -241,4 +241,23 @@ test("en vivo: con la pestaña oculta los avisos solo marcan (salvo las alertas 
   assert.deepEqual(calls,[{type:"active",hit:["dashboard","orders"]}],"al volver, una sola relectura de lo marcado");
   cleanup();
   assert.equal(doc.listeners.visibilitychange,undefined,"al cerrar sesión se quita el oyente");
+});
+
+test("un DTO no refresca otras consultas aunque compartan tema",()=>{
+ const live=compile("src/shared/live/live-state.ts"),filters=[];
+ let options;
+ const {LiveUpdates}=compile("src/shared/live/live-updates.tsx",{
+  react:{useEffect:effect=>effect()},
+  "@tanstack/react-query":{useQueryClient:()=>({invalidateQueries:filter=>filters.push(filter)})},
+  "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"local"}})},
+  "./live-state":live,
+  "./live-responses":{ownsLiveSource:(query,sources)=>sources.has(query.source)},
+  "./live-channel":{openLiveChannel:(_url,value)=>{options=value;return()=>{}}},
+ });
+ LiveUpdates();
+ const floor="/v1/admin/orders/floor",order="/v1/admin/orders/detail";
+ options.events.change(JSON.stringify({topics:["orders"],sources:[floor]}));
+ assert.equal(filters.length,1);
+ assert.equal(filters[0].predicate({...query({live:["orders"]}),source:floor}),true);
+ assert.equal(filters[0].predicate({...query({live:["orders"]}),source:order}),false);
 });

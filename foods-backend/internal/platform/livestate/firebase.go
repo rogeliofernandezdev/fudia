@@ -33,6 +33,14 @@ func NewFirebase(ctx context.Context, project, identity, key string) (*Firebase,
 	return &Firebase{client, project, identity, key}, nil
 }
 func formatVersion(v int64) string { return strconv.FormatInt(v, 10) }
+
+type firebaseHTTPError struct {
+	code   int
+	status string
+}
+
+func (e *firebaseHTTPError) Error() string { return fmt.Sprintf("Firebase returned %d", e.code) }
+
 func (f *Firebase) call(ctx context.Context, method, url string, body any, out any) error {
 	data, err := json.Marshal(body)
 	if err != nil {
@@ -49,8 +57,11 @@ func (f *Firebase) call(ctx context.Context, method, url string, body any, out a
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-		return fmt.Errorf("Firebase returned %d", response.StatusCode)
+		var body struct {
+			Error struct{ Status string }
+		}
+		_ = json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&body)
+		return &firebaseHTTPError{response.StatusCode, body.Error.Status}
 	}
 	if out == nil {
 		_, err = io.Copy(io.Discard, response.Body)
@@ -127,6 +138,35 @@ func (f *Firebase) Revoke(ctx context.Context, uid string) error {
 // Publish compares persisted versions and uses update-time preconditions. A
 // delayed task can never overwrite a document produced by a newer task.
 func (f *Firebase) Publish(ctx context.Context, models []Model) error {
+	err := f.publishOnce(ctx, models)
+	if !publicationConflict(err) {
+		return err
+	}
+	// Another task may have committed a newer value. Read versions again
+	// before retrying, never turn a failed precondition into a blind write.
+	err = f.publishOnce(ctx, models)
+	if !publicationConflict(err) || len(models) < 2 {
+		return err
+	}
+	mid := len(models) / 2
+	left := f.Publish(ctx, models[:mid])
+	return errors.Join(left, f.Publish(ctx, models[mid:]))
+}
+
+func publicationConflict(err error) bool {
+	var remote *firebaseHTTPError
+	if !errors.As(err, &remote) {
+		return false
+	}
+	switch remote.status {
+	case "ABORTED", "ALREADY_EXISTS", "FAILED_PRECONDITION":
+		return true
+	default:
+		return false
+	}
+}
+
+func (f *Firebase) publishOnce(ctx context.Context, models []Model) error {
 	if len(models) == 0 {
 		return nil
 	}

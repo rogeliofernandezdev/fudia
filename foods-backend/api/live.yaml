@@ -84,6 +84,10 @@ components:
             projectId: { type: string }
             authDomain: { type: string }
         renewAfterMs: { type: integer, minimum: 60000 }
+        missingSourceIds:
+          type: array
+          description: Fuentes solicitadas que ya no están disponibles en el ámbito autenticado.
+          items: { type: string }
         sources:
           type: array
           items:

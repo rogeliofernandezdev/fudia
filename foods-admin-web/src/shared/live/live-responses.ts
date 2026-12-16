@@ -37,6 +37,16 @@ export function bindLiveQueries(client:QueryClient){
       });
     }
     if(event.type==="observerAdded"||event.type==="observerRemoved"||event.type==="observerOptionsUpdated"||(event.type==="updated"&&event.action.type==="success"))changed();
+    if(event.type==="observerRemoved"&&!event.query.isActive()){
+      // This source no longer receives snapshots. Re-entering the screen is
+      // a new initial load, so don't serve the disconnected cache as current.
+      for(const [source,queries] of owners){
+        if(source==="/api/admin/context"||!queries.has(event.query)||active(source))continue;
+        const cached=sources.get(source);
+        if(cached)cached.needsRead=true;
+        void client.invalidateQueries({predicate:query=>queries.has(query),refetchType:"none"});
+      }
+    }
     if(event.type==="removed"){
       if(readingQuery===event.query)readingQuery=undefined;
       missedLiveUpdate.delete(event.query);
@@ -87,6 +97,15 @@ export function confirmLiveResponse<T>(source:string,payload:T):T{
 const active=(source:string)=>!queryClient||source==="/api/admin/context"||[...(owners.get(source)??[])].some(query=>query.isActive());
 export function liveSources(uid?:string){return [...sources.values()].filter(source=>(!uid||source.uid===uid)&&active(source.source))}
 const localSource=(source:string)=>source.startsWith("/v1/")?source.replace("/v1/","/api/"):source;
+export function markLiveSourcesUnavailable(uid:string,ids:ReadonlySet<string>){
+  for(const cached of sources.values()){
+    if(cached.uid===uid&&ids.has(cached.id))cached.needsRead=true;
+  }
+}
+export function ownsLiveSource(query:Query, changedSources:ReadonlySet<string>){
+  for(const source of changedSources){if(owners.get(localSource(source))?.has(query))return true}
+  return false;
+}
 export function seedLiveResponse(uid:string,data:{id:string;source:string;version:string;payload:unknown;status:number}){
   rememberLiveResponse(localSource(data.source),new Headers({"X-Fudia-Live-UID":uid,"X-Fudia-Live-Source":data.id,"X-Fudia-Live-Version":data.version}),data.payload,data.status);
 }

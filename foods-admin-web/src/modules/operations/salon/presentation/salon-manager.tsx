@@ -110,6 +110,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments","salon","reservations"]},
     refetchIntervalInBackground:false,
   });
+  const floorPending=floor.isLoading||(!floor.isFetchedAfterMount&&floor.isFetching);
   const receivedAt=liveReceivedAt(floor.data,floor.dataUpdatedAt);
   const serverClock={observedAt:floor.data?.observedAt,receivedAt};
   // Hora de la reserva en la zona horaria del local, nunca la del navegador.
@@ -216,10 +217,10 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
 
       {/* Resumen como tablero de app: cuatro tarjetas iguales con IconTile vivid, cifra y rótulo alineados a la izquierda; la cifra remonta al cambiar. */}
       <dl className="salon-overview-stats" aria-label="Resumen del salón">
-        <div><dt>Mesas</dt><dd><IconTile name="grid" tone="navy" appearance="vivid"/>{floor.isLoading?countSkeleton:<b key={tables.length}>{tables.length}</b>}</dd></div>
-        <div className="free"><dt>Libres</dt><dd><IconTile name="check" tone="brand" appearance="vivid"/>{floor.isLoading?countSkeleton:<b key={freeCount}>{freeCount}</b>}</dd></div>
-        <div className="occupied"><dt>Ocupadas</dt><dd><IconTile name="utensils" tone="primary" appearance="vivid"/>{floor.isLoading?countSkeleton:<b key={occupiedCount}>{occupiedCount}</b>}</dd></div>
-        <div><dt>Consumo abierto</dt><dd><IconTile name="wallet" tone="sky" appearance="vivid"/>{floor.isLoading?countSkeleton:<b key={money(openTotal)}>{money(openTotal)}</b>}</dd></div>
+        <div><dt>Mesas</dt><dd><IconTile name="grid" tone="navy" appearance="vivid"/>{floorPending?countSkeleton:<b key={tables.length}>{tables.length}</b>}</dd></div>
+        <div className="free"><dt>Libres</dt><dd><IconTile name="check" tone="brand" appearance="vivid"/>{floorPending?countSkeleton:<b key={freeCount}>{freeCount}</b>}</dd></div>
+        <div className="occupied"><dt>Ocupadas</dt><dd><IconTile name="utensils" tone="primary" appearance="vivid"/>{floorPending?countSkeleton:<b key={occupiedCount}>{occupiedCount}</b>}</dd></div>
+        <div><dt>Consumo abierto</dt><dd><IconTile name="wallet" tone="sky" appearance="vivid"/>{floorPending?countSkeleton:<b key={money(openTotal)}>{money(openTotal)}</b>}</dd></div>
       </dl>
 
       <section className="salon-controls" aria-label="Controles del salón">
@@ -233,11 +234,11 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
       </section>
 
       {/* Floor plan */}
-      {floor.isLoading?(
+      {floorPending?(
         <div className="salon-grid" role="status" aria-busy="true" aria-label="Cargando mesas">
           {Array.from({length:8},(_,i)=><SalonTableSkeleton key={i}/>)}
         </div>
-      ):floor.isError&&!floor.data?(
+      ):floor.isError&&(!floor.data||!floor.isFetchedAfterMount)?(
         <ErrorState title="No pudimos cargar el salón" text={floor.error.message} onRetry={()=>floor.refetch()} retrying={floor.isFetching}/>
       ):!tables.length?(
         <EmptyState icon="utensils" title="Aún no hay mesas configuradas" text={<>Registra las mesas del restaurante en <strong>Mesas y zonas</strong> para empezar a tomar pedidos.</>}/>

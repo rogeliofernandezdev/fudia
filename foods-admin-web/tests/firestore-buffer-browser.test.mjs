@@ -22,7 +22,7 @@ window.emit=fromCache=>window.snapshot({exists:()=>true,metadata:{fromCache},dat
  await new Promise(done=>server.listen(0,'127.0.0.1',done));let browser;
  try{
   browser=await chromium.launch({headless:true,executablePath:process.env.FOODS_BROWSER_PATH});const page=await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.ready);await page.evaluate(()=>window.start());await page.waitForFunction(()=>window.connected);
+  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.ready);await page.evaluate(()=>window.start());await page.waitForFunction(()=>window.snapshot);
   await page.clock.install();await page.evaluate(()=>{window.emit(false);window.emit(true)});
   assert.equal(await page.evaluate(()=>window.connected),false);
   await page.clock.fastForward(500);assert.equal(await page.evaluate(()=>window.events),0,'el aviso no dispara una consulta con memoria desconectada');

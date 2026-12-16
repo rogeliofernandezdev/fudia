@@ -23,13 +23,20 @@ import {LiveUpdates} from './src/shared/live/live-updates';import {liveRefetchIn
 import {bindLiveQueries,applyLiveResponse,setLiveResponseConnection} from './src/shared/live/live-responses';
 import {refreshQueriesAfterWrite} from './src/shared/live/confirmed-queries';
 const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:20000,refetchOnWindowFocus:false,refetchOnReconnect:false,refetchInterval:liveRefetchInterval}}});bindLiveQueries(client);setLiveResponseConnection('${uid}',true);
-window.modalFixture={client,sinks:new Set(),refresh:keys=>refreshQueriesAfterWrite(client,keys),deliver:packets=>{const topics=new Set();for(const packet of packets)applyLiveResponse('${uid}',packet.id,packet.data).forEach(topic=>topics.add(topic));window.modalFixture.live.events.change(JSON.stringify({topics:[...topics]}))}};
+window.modalFixture={client,sinks:new Set(),refresh:keys=>refreshQueriesAfterWrite(client,keys),deliver:packets=>{
+ const topics=new Set(),sources=new Set();
+ for(const packet of packets){
+  const affected=applyLiveResponse('${uid}',packet.id,packet.data);
+  if(affected.length){sources.add(packet.data.source);affected.forEach(topic=>topics.add(topic))}
+ }
+ window.modalFixture.live.events.change(JSON.stringify({topics:[...topics],sources:[...sources]}));
+}};
 const page=location.pathname;const body=page==='/partner'?<PartnerPanel/>:page==='/whatsapp'?<WhatsAppChannelEditor initial={{countryCode:'PE',displayName:'Canal inicial',provider:'WHATSMEOW',phoneNumber:'',active:false}} countries={[{code:'PE',name:'Perú',defaultCurrency:'PEN',callingCode:'+51'}]} usedCountries={[]} providers={[{value:'WHATSMEOW',label:'WhatsApp vinculado'}]} pending={false} onClose={()=>{}} onSave={draft=>window.modalFixture.saved=draft}/>: page==='/customers'?<CustomersManager/>:page==='/cash'?<CashPage/>:page==='/sales'?<SalesPage/>:page==='/pos'?<POSPage/>:page==='/purchases'?<PurchasesPage/>:<PayNotificationsPanel dateTime={value=>value}/>;
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><LiveUpdates/>{body}</QueryClientProvider>);
 `},bundle:true,write:false,outdir:resolve(root,".cache/modal-sync"),jsx:"automatic",alias:{"@":resolve(root,"src")},define:{"process.env.NODE_ENV":'"development"'},plugins:[{name:"test-boundaries",setup(b){
  const modules={
   providers:`export const useMoney=()=>value=>'S/ '+Number(value||0).toFixed(2);export const useSession=()=>({user:{id:'cashier'},organization:{id:'restaurant'},location:{id:'location',country:'PE',timezone:'America/Lima'},modules:{},can:()=>true});export const useFeedback=()=>({notify:value=>{window.modalFixture.feedback=value}});export const useSettings=()=>({currency:'PEN',currencySymbol:'S/',currencyPosition:'before'});export const useCurrency=()=>({symbol:'S/',position:'before'});`,
-  design:['page-header','icons','icon-tile','skeleton','states','modal','dialog','confirm-dialog','form-controls','form-field','form-section','search-field','tabs','detail-view','data-table','remote-modal-skeleton','summary-tiles','stat-card','tooltip'].map(name=>`export * from './src/design-system/${name}'`).join(';')+';export const RouteMap=()=>null;',
+  design:['page-header','icons','icon-tile','skeleton','states','modal','dialog','confirm-dialog','form-controls','form-field','form-section','search-field','tabs','detail-view','data-table','remote-modal-skeleton','summary-tiles','stat-card','tooltip','radio-check'].map(name=>`export * from './src/design-system/${name}'`).join(';')+';export const RouteMap=()=>null;',
   fiscal:`export * from './src/modules/einvoicing/domain/fiscal';export * from './src/modules/einvoicing/presentation/checkout-fiscal-section';export const FiscalStatus=()=>null;export const useCheckoutOptions=()=>({isFetchedAfterMount:true,data:{enabled:false}});export const FiscalPrintDialog=()=>null;`,
   pos:`export * from './src/modules/operations/pos/infrastructure/pos-api';export {RefundDialog} from './src/modules/operations/pos/presentation/pos-dialogs';`,
   orders:`export {OrderChannel} from './src/modules/operations/orders/presentation/order-channel';export {lineServiceState} from './src/modules/operations/orders/presentation/order-meta';`,

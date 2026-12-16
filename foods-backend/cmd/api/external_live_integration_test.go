@@ -135,7 +135,7 @@ func TestWhatsAppLinkKeepsLatestCallbackAndOwnerWithoutPolling(t *testing.T) {
 	if _, err := db.Exec(ctx, `DELETE FROM async_signals WHERE channel='firestore' AND scope=$1`, "whatsapp-link:"+scope.UserID); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Renew(ctx, model.UID, []string{model.ID}); err != nil {
+	if _, err := registry.Renew(ctx, model.UID, []string{model.ID}); err != nil {
 		t.Fatal(err)
 	}
 	var signals int

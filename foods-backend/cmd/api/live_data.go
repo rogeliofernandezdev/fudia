@@ -64,7 +64,8 @@ func (l *liveData) publicBootstrap(w http.ResponseWriter, r *http.Request, s req
 		shared.Fail(w, 400, "too_many_live_sources", "Demasiadas fuentes en vivo.")
 		return
 	}
-	if err := l.registry.Renew(ctx, uid, ids); err != nil {
+	renewal, err := l.registry.Renew(ctx, uid, ids)
+	if err != nil {
 		shared.Fail(w, 503, "live_unavailable", "No pudimos renovar los datos en vivo.")
 		return
 	}
@@ -73,8 +74,7 @@ func (l *liveData) publicBootstrap(w http.ResponseWriter, r *http.Request, s req
 		shared.Fail(w, 503, "live_unavailable", "No pudimos preparar los datos en vivo.")
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	shared.WriteJSON(w, 200, data)
+	l.finishBootstrap(ctx, w, data, renewal)
 }
 
 func configureLiveData(ctx context.Context, db *pgxpool.Pool) (*liveData, error) {
@@ -111,7 +111,8 @@ func (l *liveData) bootstrap(w http.ResponseWriter, r *http.Request, s requestsc
 		shared.Fail(w, 400, "too_many_live_sources", "Demasiadas fuentes en vivo.")
 		return
 	}
-	if err := l.registry.Renew(ctx, uid, ids); err != nil {
+	renewal, err := l.registry.Renew(ctx, uid, ids)
+	if err != nil {
 		shared.Fail(w, 503, "live_unavailable", "No pudimos renovar los datos en vivo.")
 		return
 	}
@@ -120,8 +121,20 @@ func (l *liveData) bootstrap(w http.ResponseWriter, r *http.Request, s requestsc
 		shared.Fail(w, 503, "live_unavailable", "Los datos en vivo no están disponibles.")
 		return
 	}
+	l.finishBootstrap(ctx, w, data, renewal)
+}
+
+func (l *liveData) finishBootstrap(ctx context.Context, w http.ResponseWriter, data map[string]any, renewal livestate.Renewal) {
+	if len(renewal.Missing) > 0 {
+		data["missingSourceIds"] = renewal.Missing
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	shared.WriteJSON(w, 200, data)
+	if renewal.Queued && l.signals != nil {
+		dispatchCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		_ = l.signals.Dispatch(dispatchCtx)
+	}
 }
 
 func registerLiveTasks(mux *http.ServeMux, l *liveData, signals *asyncsignals.Dispatcher) error {

@@ -8,8 +8,6 @@ func ThrottleMilliseconds(source string) int {
 	switch {
 	case strings.HasPrefix(source, "/v1/admin/dashboard"), strings.HasPrefix(source, "/v1/admin/reports"):
 		return 15000
-	case strings.HasPrefix(source, "/v1/admin/orders?") && strings.Contains(source, "attention=true"):
-		return 5000
 	case strings.HasPrefix(source, "/v1/admin/attendance"):
 		return 1500
 	case strings.HasPrefix(source, "/v1/admin/cash-shifts/") && (strings.HasSuffix(source, "/report") || strings.HasSuffix(source, "/tips")):

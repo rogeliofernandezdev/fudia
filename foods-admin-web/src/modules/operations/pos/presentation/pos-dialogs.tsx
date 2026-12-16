@@ -39,6 +39,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
   const[quantities,setQuantities]=useState<Record<string,string>>({});
   const[shiftSelectionError,setShiftSelectionError]=useState(false);
   const shiftField=useRef<HTMLSelectElement>(null);
+  const[manualAmount,setManualAmount]=useState(false);
   const selection=byItems?paymentItemsDraft(payableItems,quantities):{items:[],amount:0,error:""};
   const tipAllowed=!benefitCoversAccount&&canCollectTip(tipPolicy,order.channel,Boolean(registeredTip))&&(!byItems||selection.amount+0.000001>=Number(order.remainingAmount));
   const tipBase=Math.max(0,Number(order.total)-Number(order.deliveryFee??0));
@@ -60,19 +61,21 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
   const covered=benefitCoversAccount||(Boolean(deposit)&&remaining<=0.000001);
   // useForm toma el resolver de cada render: encender o apagar la garantía cambia el tope del cobro,
   // y si la garantía cubre todo el saldo no hay monto ni medio que validar.
-  const{control,register,setValue,handleSubmit,formState:{errors}}=useForm<PaymentDraft>({
+  const{control,register,setValue,trigger,handleSubmit,formState:{errors}}=useForm<PaymentDraft>({
     defaultValues:{method:methods[0]?.code??"",amount:remaining.toFixed(decimals),reference:"",receivedAmount:"",tipEnabled:false,tipKind:tipPercentage>0?"percentage":"fixed",tipValue:""},
     resolver:covered?values=>({values,errors:{}}):paymentResolverFor(methods,remaining,tipPolicy,tipBase),
     mode:"onSubmit",
     reValidateMode:"onChange",
   });
   function chooseDeposit(on:boolean,id=depositId){
+    setManualAmount(false);
     setDepositOn(on);
     setDepositId(id);
     const next=on?usable.find(item=>item.paymentId===id):undefined;
     setValue("amount",Math.max(0,balance-(next?Number(next.amount):0)).toFixed(decimals),{shouldDirty:true});
   }
   function chooseProducts(on:boolean){
+    setManualAmount(false);
     setByItems(on);setDepositOn(false);
     setValue("amount",(on?paymentItemsDraft(payableItems,quantities).amount:balance).toFixed(decimals),{shouldDirty:true});
     setValue("tipEnabled",false);setValue("receivedAmount","");
@@ -88,11 +91,11 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
     const prev=previousBalance.current;
     previousBalance.current=remaining;
     if(Math.abs(prev-remaining)<0.000001)return;
-    const current=Number(amount);
-    if(!Number.isFinite(current)||Math.abs(current-prev)<0.000001||current>remaining+0.000001){
-      setValue("amount",remaining.toFixed(decimals),{shouldValidate:true});
-    }
-  },[amount,decimals,remaining,setValue]);
+    // El saldo completo y el importe por productos son calculados. Un importe
+    // escrito por el cajero conserva su valor y se valida contra el nuevo saldo.
+    if(manualAmount)void trigger("amount");
+    else setValue("amount",remaining.toFixed(decimals),{shouldValidate:true});
+  },[decimals,manualAmount,remaining,setValue,trigger]);
   const received=useWatch({control,name:"receivedAmount"});
   const enabled=useWatch({control,name:"tipEnabled"});
   const kind=useWatch({control,name:"tipKind"})??"percentage";
@@ -207,7 +210,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
             {registeredTip&&<p className="pos-tip-help">Propina ya registrada: {formatMoney(Number(registeredTip.amount))}. No se vuelve a cobrar.</p>}
             {!byItems&&!hasItemPayments&&<FormDisclosure title="Cobrar solo una parte" summary={pending>0?`Queda ${formatMoney(pending)}`:"Opcional"} open={showPartial} onToggle={()=>setPartial(!showPartial)}>
               <FormField label="Monto de este cobro" help="El saldo restante queda pendiente para otro pago." error={errors.amount?.message}>
-                <MoneyInput symbol={currency.symbol} position={currency.position} {...register("amount")} aria-invalid={Boolean(errors.amount)}/>
+                <MoneyInput symbol={currency.symbol} position={currency.position} {...register("amount",{onChange:()=>setManualAmount(true)})} aria-invalid={Boolean(errors.amount)}/>
               </FormField>
             </FormDisclosure>}
           </div>

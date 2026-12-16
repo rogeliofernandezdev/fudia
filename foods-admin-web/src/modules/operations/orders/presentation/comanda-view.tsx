@@ -46,8 +46,9 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const submitting=useRef(false);
   const locked=()=>busy||submitting.current;
   const dirty=!sameDraft(v,initial);
-  const freeTables=allTables.filter(t=>(!t.order&&(!t.reservation||t.reservation.status==="seated"))||t.id===v.tableId);
+  const freeTables=allTables.filter(t=>(!t.order&&(!t.reservation||t.reservation.status==="seated"))||(editing&&t.id===v.tableId));
   const selTable=allTables.find(t=>t.id===v.tableId);
+  const tableTaken=salon&&!editing&&Boolean(selTable?.order||selTable?.reservation&&selTable.reservation.status!=="seated");
   const lineQtyByProduct=Object.fromEntries(v.lines.filter(line=>line.itemType==="product"&&!line.modifiers?.length).map(line=>[line.productId,line.qty]));
   const qtyByProduct=v.lines.reduce<Record<string,number>>((acc,line)=>{acc[line.productId]=(acc[line.productId]??0)+line.qty;if(line.itemType==="combo")for(const selection of line.selections)acc[selection.productId]=(acc[selection.productId]??0)+line.qty;return acc},{});
   // Tope por existencias: lo que la carta informa como disponible más lo ya reservado por este pedido guardado.
@@ -207,7 +208,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const submit=async(sendToKitchen:boolean)=>{
     if(locked())return;
     if(!v.lines.length){setValidationError("Agrega al menos un producto.");return}
-    if(salon&&!v.tableId){setValidationError("Selecciona la mesa del pedido.");setSheetOpen(true);return}
+    if(salon&&(!v.tableId||tableTaken)){setValidationError("Selecciona la mesa del pedido.");setSheetOpen(true);return}
     for(const line of v.lines){const stock=stockFor(line,v.lines);if((line.itemType==="combo"&&stock.pending)||stock.max!==undefined&&line.qty>stock.max){setValidationError(stock.pending?"Espera a que termine la comprobación de existencias.":`Revisa ${stock.name}: la cantidad supera el disponible.`);return;}}
     if(selectedAvailability.isError||selectedCombos.isError){setValidationError("Actualiza la disponibilidad antes de guardar.");return;}
     setValidationError("");
@@ -244,9 +245,10 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
 
           <div className="cmd-summary-scroll">
             {externalChange&&<InlineNotice tone="warning" title="El pedido cambió en otro dispositivo">Conservamos tus productos sin guardar. Al confirmar se validarán con la información actual.</InlineNotice>}
+            {tableTaken&&<InlineNotice tone="warning" title="La mesa ya no está disponible">Selecciona otra mesa. Los productos de tu comanda se conservan.</InlineNotice>}
             {salon&&(!v.tableId||!editing)&&<div className="cmd-fields">
-              {!v.tableId&&<FormField label="Mesa" error={validationError==="Selecciona la mesa del pedido."?validationError:undefined}>
-                <Select disabled={busy} value={v.tableId} onChange={e=>{setV({...v,tableId:e.target.value});setValidationError("")}}>
+              {(!v.tableId||tableTaken)&&<FormField label="Mesa" error={validationError==="Selecciona la mesa del pedido."?validationError:undefined}>
+                <Select disabled={busy} value={tableTaken?"":v.tableId} onChange={e=>{setV({...v,tableId:e.target.value});setValidationError("")}}>
                   <option value="">Selecciona una mesa</option>
                   {freeTables.map(t=><option key={t.id} value={t.id}>{t.zone?t.zone+" · ":""}{t.name}</option>)}
                 </Select>

@@ -348,8 +348,15 @@ func TestOrderModalTwoUsersWithRealFirestore(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT id::text FROM users WHERE email=$1`, adminEmail).Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.QueryRow(ctx, `WITH r AS (INSERT INTO cash_registers(organization_id,location_id,name,created_by) VALUES($1,$2,'Caja de aceptación',$3) RETURNING id)
-		INSERT INTO cash_shifts(organization_id,location_id,cash_register_id,opened_by,business_date) SELECT $1,$2,id,$3,current_date FROM r RETURNING id::text`, organizationID, locationID, adminID).Scan(&shiftID); err != nil {
+	if err := db.QueryRow(ctx, `WITH r AS (
+		INSERT INTO cash_registers(organization_id,location_id,name,created_by)
+		VALUES($1,$2,'Caja de aceptación',$3) RETURNING id
+	), shift AS (
+		INSERT INTO cash_shifts(organization_id,location_id,cash_register_id,opened_by,business_date)
+		SELECT $1,$2,id,$3,current_date FROM r RETURNING id
+	)
+	INSERT INTO cash_shift_users(organization_id,location_id,shift_id,user_id,assigned_by)
+	SELECT $1,$2,id,$3,$3 FROM shift RETURNING shift_id::text`, organizationID, locationID, adminID).Scan(&shiftID); err != nil {
 		t.Fatal(err)
 	}
 	paymentOrders := []map[string]string{}

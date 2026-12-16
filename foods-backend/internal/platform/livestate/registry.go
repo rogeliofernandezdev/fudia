@@ -153,12 +153,68 @@ func (r *Registry) Capture(next http.Handler, onRegistered func(context.Context)
 	})
 }
 
-func (r *Registry) Renew(ctx context.Context, uid string, ids []string) error {
-	_, err := r.DB.Exec(ctx, `WITH renewed AS (
- UPDATE live_read_models SET expires_at=now()+interval '5 minutes'
- WHERE uid=$1 AND id::text=ANY($2::text[]) AND expires_at>now()-interval '1 minute'
- RETURNING source,user_id)
- UPDATE platform_whatsapp_link_states l SET expires_at=now()+interval '15 minutes'
- FROM renewed r WHERE r.user_id=l.owner_id AND r.source='/v1/platform/whatsapp-link-sessions/'||l.session_ref`, uid, ids)
-	return err
+type Renewal struct {
+	Missing []string
+	Queued  bool
+}
+
+// Renew extends registered sources owned by the authenticated principal. Only
+// a source with a missed publication is queued again, using its canonical route.
+func (r *Registry) Renew(ctx context.Context, uid string, ids []string) (Renewal, error) {
+	var result Renewal
+	if len(ids) == 0 || (len(ids) == 1 && ids[0] == "") {
+		return result, nil
+	}
+	tx, err := r.DB.Begin(ctx)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `WITH requested AS MATERIALIZED (
+	  SELECT id,expires_at<=now() AND dirty_since IS NOT NULL AS missed
+	  FROM live_read_models
+	  WHERE uid=$1 AND id::text=ANY($2::text[]) FOR UPDATE
+	), renewed AS (
+	  UPDATE live_read_models p SET expires_at=now()+interval '5 minutes'
+	  FROM requested r WHERE p.id=r.id RETURNING p.id,p.source,p.user_id,r.missed
+	), links AS (
+	  UPDATE platform_whatsapp_link_states l SET expires_at=now()+interval '15 minutes'
+	  FROM renewed r WHERE l.expires_at>now() AND r.user_id=l.owner_id AND r.source='/v1/platform/whatsapp-link-sessions/'||l.session_ref
+	) SELECT id::text,missed FROM renewed`, uid, ids)
+	if err != nil {
+		return result, err
+	}
+	renewed := make(map[string]bool, len(ids))
+	var missed []string
+	for rows.Next() {
+		var id string
+		var pending bool
+		if err := rows.Scan(&id, &pending); err != nil {
+			rows.Close()
+			return result, err
+		}
+		renewed[id] = true
+		if pending {
+			missed = append(missed, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return result, err
+	}
+	for _, id := range ids {
+		if id != "" && !renewed[id] {
+			result.Missing = append(result.Missing, id)
+		}
+	}
+	if len(missed) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO async_signals(channel,scope,payload)
+		  SELECT 'firestore','initial:'||id,jsonb_build_object('initial',id)
+		  FROM unnest($1::text[]) id
+		  ON CONFLICT(channel,scope) DO UPDATE SET revision=nextval('async_signal_revision_seq'),updated_at=now()`, missed); err != nil {
+			return result, err
+		}
+		result.Queued = true
+	}
+	return result, tx.Commit(ctx)
 }

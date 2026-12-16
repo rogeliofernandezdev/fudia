@@ -37,7 +37,7 @@ export function TransferTableDialog({order,tables,busy,onClose,onConfirm}:Transf
     queryKey:["salon-floor"],
     queryFn:getSalonFloor,
     enabled:!tables,
-    staleTime:5_000,
+    meta:{live:["orders","salon","reservations"]},
   });
 
   const allTables=useMemo(()=>tables??floor.data?.items??[],[tables,floor.data?.items]);

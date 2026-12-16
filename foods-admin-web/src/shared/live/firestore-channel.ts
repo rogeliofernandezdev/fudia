@@ -2,11 +2,11 @@ import {deleteApp,initializeApp,type FirebaseOptions} from "firebase/app";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithCustomToken,signOut} from "firebase/auth";
 import {doc,getFirestore,initializeFirestore,memoryLocalCache,onSnapshot,terminate,type Unsubscribe} from "firebase/firestore";
 import type {LiveChannelOptions} from "./live-channel-options";
-import {applyLiveResponse,decodeLiveResponse,liveSources,onLiveSources,seedLiveResponse,setLiveResponseConnection} from "./live-responses";
+import {applyLiveResponse,decodeLiveResponse,liveSources,markLiveSourcesUnavailable,onLiveSources,seedLiveResponse,setLiveResponseConnection} from "./live-responses";
 import {setLiveAccessError} from "./live-state";
 
-type Bootstrap={uid:string;token:string;config:FirebaseOptions;renewAfterMs:number;sources?:Parameters<typeof seedLiveResponse>[1][]};
-type Packet={kind:"sources";tab:string;uid:string;ids:string[]}|{kind:"ready";uid:string;connected:boolean}|{kind:"data";uid:string;id:string;data:Record<string,unknown>}|{kind:"request"};
+type Bootstrap={uid:string;token:string;config:FirebaseOptions;renewAfterMs:number;missingSourceIds?:string[];sources?:Parameters<typeof seedLiveResponse>[1][]};
+type Packet={kind:"sources";tab:string;uid:string;ids:string[]}|{kind:"ready";uid:string;connected:boolean;delivering:boolean}|{kind:"data";uid:string;id:string;data:Record<string,unknown>}|{kind:"request"};
 type Sink={events:LiveChannelOptions["events"];onConnected:LiveChannelOptions["onConnected"]};
 const brokers=new Map<string,{sinks:Set<Sink>;close:()=>void;connected:boolean}>();
 const recoveryDelay=(attempt:number)=>Math.min(30_000,1_000*2**Math.min(attempt,5)+Math.random()*250);
@@ -39,47 +39,50 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   const controller=new AbortController();
   const owners=new Map<string,{ids:string[];seen:number}>();
   const latest=new Map<string,Record<string,unknown>>();
-  let uid="",leader=false,stopped=false,connected=false,acquiring=false,accessDenied=false;
+  let uid="",leader=false,stopped=false,connected=false,delivering=false,acquiring=false,accessDenied=false;
   let release:(()=>void)|undefined;
   let reset:(()=>void)|undefined;
   let refresh:(()=>void)|undefined;
+  let renewWhenDue:(()=>void)|undefined;
   let retry:ReturnType<typeof setTimeout>|undefined;
   let retryAttempt=0;
-  let flush:ReturnType<typeof setTimeout>|undefined;
-  let urgentFlush=false;
+  let flushPending=false;
+  let broadNotice=false;
   const topics=new Set<string>();
+  const changedSources=new Set<string>();
   const emitTopics=()=>{
-    // A DTO can arrive immediately before Firestore reports disconnection.
-    // Keep its notice until memory reads are available again.
-    if(!connected||stopped||!topics.size)return;
-    const value=JSON.stringify({topics:[...topics]});topics.clear();sinks.forEach(sink=>sink.events.change?.(value));
+    if(!delivering||stopped||!topics.size)return;
+    const value=JSON.stringify({topics:[...topics],sources:broadNotice?undefined:[...changedSources]});
+    topics.clear();changedSources.clear();broadNotice=false;
+    sinks.forEach(sink=>sink.events.change?.(value));
   };
-  const queueTopics=(incoming:string[])=>{
+  const queueTopics=(incoming:string[],source?:string)=>{
     incoming.forEach(topic=>topics.add(topic));
-    if(!connected||!topics.size)return;
-    // Bell/toast and payment sounds must not wait for the general batching
-    // timer, which browsers can delay substantially in a hidden tab.
-    if(topics.has("notices")||topics.has("pay")){
-      if(flush){clearTimeout(flush);flush=undefined}
-      if(!urgentFlush){urgentFlush=true;queueMicrotask(()=>{urgentFlush=false;emitTopics()})}
-    }else if(!flush&&!urgentFlush)flush=setTimeout(()=>{flush=undefined;emitTopics()},200);
+    if(incoming.length){if(source)changedSources.add(source);else broadNotice=true}
+    if(!delivering||!topics.size||flushPending)return;
+    flushPending=true;
+    queueMicrotask(()=>{flushPending=false;emitTopics()});
   };
   let seeded=false;
-  const mark=(value:boolean,broadcast=true)=>{
+  const mark=(value:boolean,broadcast=true,canDeliver=value)=>{
+    const changed=connected!==value||delivering!==canDeliver;
+    const newlyDelivering=!delivering&&canDeliver;
+    delivering=canDeliver;setLiveResponseConnection(uid,canDeliver);
     if(value)retryAttempt=0;
-    if(!value)sinks.forEach(sink=>sink.events.unavailable?.("{}"));
-    if(connected===value){
-      if(!value&&broadcast)channel?.postMessage({kind:"ready",uid,connected:false} satisfies Packet);
-      return;
+    if(!value&&!canDeliver)sinks.forEach(sink=>sink.events.unavailable?.("{}"));
+    if(connected!==value){
+      connected=value;status(value);sinks.forEach(sink=>sink.onConnected(value));
     }
-    connected=value;status(value);setLiveResponseConnection(uid,value);sinks.forEach(sink=>sink.onConnected(value));
-    if(broadcast){channel?.postMessage({kind:"ready",uid,connected:value} satisfies Packet);if(value){for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
-    if(value&&seeded){seeded=false;queueTopics(["delivery"])}
-    else if(value)queueTopics([]);
+    if(broadcast&&(changed||!value)){
+      channel?.postMessage({kind:"ready",uid,connected,delivering} satisfies Packet);
+      if(newlyDelivering)for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet);
+    }
+    if(canDeliver&&seeded){seeded=false;queueTopics(["delivery"])}
+    else if(canDeliver)queueTopics([]);
   };
   const receiveData=(owner:string,id:string,data:Record<string,unknown>)=>{
     if(owner!==uid)return;
-    queueTopics(applyLiveResponse(owner,id,data));
+    queueTopics(applyLiveResponse(owner,id,data),typeof data.source==="string"?data.source:undefined);
   };
   const announce=()=>{
     if(accessDenied)return;
@@ -92,12 +95,12 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   };
   if(channel)channel.onmessage=event=>{
     const packet=event.data as Packet;
-    if(packet.kind==="request"){if(leader&&uid){channel?.postMessage({kind:"ready",uid,connected} satisfies Packet);if(connected)for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}if(uid)announce();return}
+    if(packet.kind==="request"){if(leader&&uid){channel?.postMessage({kind:"ready",uid,connected,delivering} satisfies Packet);if(delivering)for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}if(uid)announce();return}
     if(packet.kind==="ready"){
       if(leader)return;
       const changed=uid!==packet.uid||connected!==packet.connected;
       if(uid!==packet.uid)setLiveResponseConnection(uid,false);
-      uid=packet.uid;mark(packet.connected,false);if(changed)announce();return;
+      uid=packet.uid;mark(packet.connected,false,packet.delivering??packet.connected);if(changed)announce();return;
     }
     if(packet.kind==="sources"&&leader&&packet.uid===uid){
       const previous=owners.get(packet.tab)?.ids??[];
@@ -115,14 +118,16 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
     let app:ReturnType<typeof initializeApp>|undefined;
     let renewal:ReturnType<typeof setTimeout>|undefined;
     let renewalSoon:(()=>void)|undefined;
+    let renewAt=0;
     let renewed=new Set<string>();
+    let missing=new Set<string>();
     let renewing=false;
     let renewalAttempt=0;
     const subscriptions=new Map<string,Unsubscribe>();
     const served=new Set<string>();
     const close=()=>{
       active=false;lifetime.abort();
-      refresh=undefined;subscriptions.forEach(stop=>stop());subscriptions.clear();
+      refresh=undefined;renewWhenDue=undefined;subscriptions.forEach(stop=>stop());subscriptions.clear();
       if(renewal)clearTimeout(renewal);
       if(app){const instance=app;app=undefined;void signOut(getAuth(instance)).catch(()=>{}).finally(()=>{void terminate(getFirestore(instance)).catch(()=>{}).finally(()=>deleteApp(instance))})}
     };
@@ -141,14 +146,14 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
           }
           throw new Error(`live_${response.status}`);
         }
-        const result=await response.json() as Bootstrap;renewed=new Set(ids);result.sources?.forEach(source=>renewed.add(source.id));return result;
+        const result=await response.json() as Bootstrap;renewed=new Set(ids);missing=new Set(result.missingSourceIds??[]);if(missing.size)markLiveSourcesUnavailable(result.uid,missing);result.sources?.forEach(source=>renewed.add(source.id));return result;
       };
       const initial=await bootstrap();
       if(stopped||released)return;
       uid=initial.uid;
       const seed=(next:Bootstrap)=>{
         next.sources?.forEach(source=>{seedLiveResponse(uid,source);latest.set(source.id,{...source,payload:JSON.stringify(source.payload),topics:["delivery"],encoding:"json"})});
-        if(next.sources?.length){seeded=true;if(connected){seeded=false;queueTopics(["delivery"]);for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
+        if(next.sources?.length){seeded=true;if(delivering){seeded=false;queueTopics(["delivery"]);for(const [id,data] of latest)channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}}
       };
       seed(initial);
       app=initializeApp(initial.config,`fudia-live-${uid}-${tab}`);
@@ -157,22 +162,30 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
       await Promise.race([signInWithCustomToken(auth,initial.token),ownership]);
       if(stopped||released)return;
       const desired=()=>new Set([...owners.values()].filter(owner=>Date.now()-owner.seen<65_000).flatMap(owner=>owner.ids));
+      const updateReadiness=()=>{
+        const ids=[...desired()];
+        const hasCurrent=ids.some(id=>served.has(id));
+        mark(ids.every(id=>served.has(id)),true,ids.length===0||hasCurrent);
+      };
       refresh=()=>{
         const ids=desired();
         if(ids.size>100){mark(false);schedule();return}
         if([...ids].some(id=>!renewed.has(id)))renewalSoon?.();
-        for(const [id,stop] of subscriptions)if(!ids.has(id)){stop();subscriptions.delete(id);latest.delete(id);served.delete(id)}
+        for(const [id,stop] of subscriptions)if(!ids.has(id)||missing.has(id)){stop();subscriptions.delete(id);latest.delete(id);served.delete(id)}
         for(const id of ids){
-          if(subscriptions.has(id)||!/^[-a-z0-9]{36,80}$/.test(id))continue;
+          if(missing.has(id)||subscriptions.has(id)||!/^[-a-z0-9]{36,80}$/.test(id))continue;
           const stop=onSnapshot(doc(db,"liveUsers",uid,"queries",id),{includeMetadataChanges:true},async snapshot=>{
             if(snapshot.exists()){
-              try{const data=await decodeLiveResponse(snapshot.data());if(stopped||!active)return;latest.set(id,data);receiveData(uid,id,data);channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}catch{if(active){mark(false);schedule()}return}
+              try{const data=await decodeLiveResponse(snapshot.data());if(stopped||!active||!subscriptions.has(id))return;latest.set(id,data);receiveData(uid,id,data);channel?.postMessage({kind:"data",uid,id,data} satisfies Packet)}catch{if(active){mark(false);schedule()}return}
             }
-            if(!snapshot.metadata.fromCache){served.add(id);mark(true)}else if(served.has(id))mark(false);
+            if(!active||!subscriptions.has(id))return;
+            if(snapshot.exists()&&!snapshot.metadata.fromCache)served.add(id);
+            else served.delete(id);
+            updateReadiness();
           },()=>{mark(false);schedule()});
           subscriptions.set(id,stop);
         }
-        if(!ids.size)mark(true);
+        updateReadiness();
       };
       const renew=async()=>{
         if(renewing)return;renewing=true;
@@ -180,8 +193,8 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
         try{
           const next=await bootstrap();if(!active||released)return;
           if(next.uid!==uid){mark(false);schedule();return}
-          seed(next);await signInWithCustomToken(auth,next.token);
-          if(active&&!released){succeeded=true;renewalAttempt=0;renewal=setTimeout(()=>void renew(),next.renewAfterMs)}
+          seed(next);await signInWithCustomToken(auth,next.token);refresh?.();
+          if(active&&!released){succeeded=true;renewalAttempt=0;renewAt=Date.now()+next.renewAfterMs;renewal=setTimeout(()=>void renew(),next.renewAfterMs)}
         }catch{
           // A failed technical renewal is not evidence that the existing
           // Firestore listener disconnected. Keep it and retry credentials;
@@ -193,6 +206,8 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
         }
       };
       renewalSoon=()=>{if(renewing)return;if(renewal)clearTimeout(renewal);renewal=setTimeout(()=>void renew(),100)};
+      renewAt=Date.now()+initial.renewAfterMs;
+      renewWhenDue=()=>{if(Date.now()>=renewAt)renewalSoon?.()};
       renewal=setTimeout(()=>void renew(),initial.renewAfterMs);
       channel?.postMessage({kind:"request"} satisfies Packet);announce();
       if(!stopped)await ownership;
@@ -212,15 +227,15 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   }
   const unsubscribe=onLiveSources(announce);
   let lastPulse=Date.now();
-  const resume=()=>{if(!document.hidden){announce();if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);if(!acquiring)acquire()}};
+  const resume=()=>{if(!document.hidden){announce();renewWhenDue?.();if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);if(!acquiring)acquire()}};
   const pulse=setInterval(()=>{const now=Date.now();if(now-lastPulse>90000)resume();lastPulse=now;announce()},20_000);
   const freeze=()=>{release?.()};
-  const online=()=>{if(retry){clearTimeout(retry);retry=undefined;acquire()}};
+  const online=()=>{renewWhenDue?.();if(retry){clearTimeout(retry);retry=undefined;acquire()}};
   document.addEventListener("visibilitychange",resume);document.addEventListener("resume",resume);document.addEventListener("freeze",freeze);window.addEventListener("online",online);
   acquire();announce();
   return()=>{
     stopped=true;controller.abort();release?.();reset?.();unsubscribe();clearInterval(pulse);
-    if(retry)clearTimeout(retry);if(flush)clearTimeout(flush);
+    if(retry)clearTimeout(retry);
     channel?.close();document.removeEventListener("visibilitychange",resume);document.removeEventListener("resume",resume);document.removeEventListener("freeze",freeze);window.removeEventListener("online",online);
     setLiveResponseConnection(uid,false);
   };

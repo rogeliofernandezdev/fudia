@@ -6,7 +6,7 @@ import {chromium,expect} from '@playwright/test';
 
 const uid='a'.repeat(64),id='aabbccdd-0000-4000-8000-000000000000';
 async function fixture(){
- const sdk=`export const initializeApp=()=>{window.starts++;return {}};export const deleteApp=async()=>{};export const getAuth=()=>({});export const initializeAuth=()=>({});export const inMemoryPersistence={};export const signInWithCustomToken=async()=>{};export const signOut=async()=>{window.stops++};export const getFirestore=()=>({});export const initializeFirestore=()=>({});export const memoryLocalCache=()=>({});export const terminate=async()=>{};export const doc=()=>({});export const onSnapshot=(_,options,callback,error)=>{window.snapshot=callback;window.fail=error;queueMicrotask(()=>callback({exists:()=>false,metadata:{fromCache:false}}));return()=>{window.snapshot=undefined;window.fail=undefined}};`;
+ const sdk=`export const initializeApp=()=>{window.starts++;return {}};export const deleteApp=async()=>{};export const getAuth=()=>({});export const initializeAuth=()=>({});export const inMemoryPersistence={};export const signInWithCustomToken=async()=>{};export const signOut=async()=>{window.stops++};export const getFirestore=()=>({});export const initializeFirestore=()=>({});export const memoryLocalCache=()=>({});export const terminate=async()=>{};export const doc=()=>({});export const onSnapshot=(_,options,callback,error)=>{window.snapshot=callback;window.fail=error;queueMicrotask(()=>callback({exists:()=>true,data:()=>({source:'/v1/admin/service/salon',version:'1',status:200,topics:[],payload:'{}'}),metadata:{fromCache:false}}));return()=>{window.snapshot=undefined;window.fail=undefined}};`;
  const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
 import {openFirestoreChannel} from './src/shared/live/firestore-channel';
 import {rememberLiveResponse,readLiveResponse} from './src/shared/live/live-responses';
@@ -50,7 +50,9 @@ test('Salón sigue recibiendo DTO durante un fallo temporal de renovación y rei
 test('la recuperación de un error del listener empieza en un segundo y volver online adelanta el reintento pendiente',options,async()=>{
  const f=await fixture();
  try{
-  await f.page.evaluate(()=>window.fail(new Error('synthetic listener failure')));await f.page.waitForFunction(()=>window.connected===false&&window.stops===1);
+  await f.page.clock.pauseAt(await f.page.evaluate(()=>Date.now()+250));
+  await f.page.evaluate(()=>window.fail(new Error('synthetic listener failure')));
+  await expect.poll(()=>f.page.evaluate(()=>window.connected===false&&window.stops===1)).toBe(true);
   await f.page.clock.runFor(999);assert.equal(f.requests.length,1);
   await f.page.clock.runFor(1);await expect.poll(()=>f.requests.length).toBe(2);await f.page.waitForFunction(()=>window.connected&&window.starts===2);
   await f.page.evaluate(()=>window.fail(new Error('synthetic second interruption')));await f.page.waitForFunction(()=>window.stops===2);

@@ -3,8 +3,8 @@ package livestate
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/base64"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -12,13 +12,31 @@ import (
 	"testing"
 )
 
-func TestLargeFullPayloadFitsOneDocumentWithoutLosingContent(t *testing.T){
- original,err:=json.Marshal(map[string]string{"message":strings.Repeat("Pedido listo para recoger · ",50000)});if err!=nil{t.Fatal(err)}
- encoded,encoding,err:=encodePayload(original);if err!=nil{t.Fatal(err)}
- if encoding!="gzip-base64"||len(encoded)>768*1024{t.Fatal("large response was not compressed")}
- compressed,err:=base64.StdEncoding.DecodeString(encoded);if err!=nil{t.Fatal(err)}
- reader,err:=gzip.NewReader(bytes.NewReader(compressed));if err!=nil{t.Fatal(err)};defer reader.Close()
- recovered,err:=io.ReadAll(reader);if err!=nil||!bytes.Equal(recovered,original){t.Fatal("full response changed")}
+func TestLargeFullPayloadFitsOneDocumentWithoutLosingContent(t *testing.T) {
+	original, err := json.Marshal(map[string]string{"message": strings.Repeat("Pedido listo para recoger · ", 50000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, encoding, err := encodePayload(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if encoding != "gzip-base64" || len(encoded) > 768*1024 {
+		t.Fatal("large response was not compressed")
+	}
+	compressed, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	recovered, err := io.ReadAll(reader)
+	if err != nil || !bytes.Equal(recovered, original) {
+		t.Fatal("full response changed")
+	}
 }
 
 type transportFunc func(*http.Request) (*http.Response, error)
@@ -63,5 +81,47 @@ func TestFirebasePublicationRejectsOldVersionsAndRetriesCASConflict(t *testing.T
 				t.Fatalf("commits=%d err=%v", commits, err)
 			}
 		})
+	}
+}
+
+func TestFirebaseConflictRetriesUnrelatedDocumentAndPreservesNewerVersion(t *testing.T) {
+	var reads, commits int
+	firebase := &Firebase{Project: "demo-fudia-live"}
+	first := firebase.documents() + "/liveUsers/user/queries/first"
+	second := firebase.documents() + "/liveUsers/user/queries/second"
+	firebase.HTTP = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, ":batchGet") {
+			reads++
+			version := "9"
+			if reads > 1 {
+				version = "11"
+			}
+			data, _ := json.Marshal([]any{map[string]any{"found": map[string]any{
+				"name": first, "updateTime": "2030-01-01T00:00:00Z",
+				"fields": map[string]any{"version": map[string]string{"stringValue": version}},
+			}}, map[string]any{"missing": second}})
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data))}, nil
+		}
+		commits++
+		if commits == 1 {
+			return &http.Response{StatusCode: 400, Body: io.NopCloser(strings.NewReader(`{"error":{"status":"FAILED_PRECONDITION"}}`))}, nil
+		}
+		var body struct {
+			Writes []struct{ Update struct{ Name string } }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if len(body.Writes) != 1 || body.Writes[0].Update.Name != second {
+			t.Fatal("retry attempted to overwrite a superseding document")
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+	})}
+	err := firebase.Publish(context.Background(), []Model{
+		{UID: "user", ID: "first", Version: 10, Payload: []byte("{}")},
+		{UID: "user", ID: "second", Version: 10, Payload: []byte("{}")},
+	})
+	if err != nil || reads != 2 || commits != 2 {
+		t.Fatalf("reads=%d commits=%d err=%v", reads, commits, err)
 	}
 }
