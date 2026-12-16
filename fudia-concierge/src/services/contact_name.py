@@ -35,8 +35,12 @@ def customer_name_reply(text: str) -> str | None:
             value = value[len(prefix):]
             break
     commands = {
-        "carta", "pedido", "delivery", "recojo", "confirmo", "cancelar", "agrega", "agregar",
-        "quita", "quitar", "quiero", "ver", "cuenta", "ayuda", "gracias", "hola", "no", "sí", "si",
+        "carta", "pedido", "delivery", "recojo", "confirmo", "cancelar", "cancela", "cancelarlo",
+        "anular", "anula", "anularlo", "agrega", "agregar", "quita", "quitar", "quitalo", "quítalo",
+        "retira", "retirar", "retirarlo", "retiralo", "retíralo", "saca", "sacar", "sacalo", "sácalo",
+        "elimina", "eliminar", "eliminalo", "elimínalo", "borra", "borrar", "borralo", "bórralo",
+        "vacia", "vaciar", "vacía", "descarta", "descartar", "deseo", "quiero", "ver", "cuenta",
+        "ayuda", "gracias", "hola", "no", "sí", "si", "nada", "mejor", "lista",
     }
     if commands.intersection(value.lower().split()) or any(
         not (char.isalpha() or char in " -'’.") for char in value

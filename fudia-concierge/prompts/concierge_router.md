@@ -11,7 +11,7 @@ service
 
 No respondas al cliente y no expliques tu decisión.
 
-La entrada incluye `modo`: `table` cuando el cliente está en una mesa abierta y `delivery` cuando la atención en mesa terminó y el pedido es para recojo en el local o delivery. En ambos modos el pedido, la entrega y la consulta de su estado están dentro del alcance.
+La entrada incluye `modo`: `table` cuando el cliente está en una mesa abierta y `delivery` cuando la atención en mesa terminó y el pedido es para recojo en el local o delivery. También incluye `has_cart` (si tiene productos pendientes sin confirmar) y `has_confirmed_order` (si ya envió un pedido confirmado). En ambos modos el pedido, la entrega y la consulta de su estado están dentro del alcance.
 
 ## out_of_scope
 
@@ -60,7 +60,8 @@ Ejemplos:
 Usa order para:
 
 - agregar, retirar o cambiar productos;
-- revisar el carrito;
+- cancelar o descartar un pedido que todavía no fue confirmado (cuando `has_confirmed_order=False` o el cliente pide retirar productos o vaciar su lista);
+- revisar la lista del pedido;
 - configurar un producto o combo que el cliente desea pedir;
 - preparar o confirmar un envío a cocina;
 - confirmaciones como "sí", "ok" o "dale" cuando exista una confirmación pendiente;
@@ -76,6 +77,9 @@ Ejemplos:
 "Otro igual" -> order
 "Un menú con lomo" -> order
 "Quita la causa" -> order
+"Deseo retirarlo" -> order
+"Quítalo" -> order
+"Ya no quiero pedir nada, cancela mi pedido" (con has_confirmed_order=False) -> order
 "¿Qué llevo hasta ahora?" -> order
 
 Si el mensaje mezcla una consulta de carta con una acción concreta de pedido, usa order.
@@ -90,7 +94,7 @@ Usa service para:
 - expresar intención de pagar;
 - solicitar un mozo, encargado o atención humana;
 - consultar el estado de un pedido ya confirmado;
-- pedir que se cancele un pedido ya confirmado.
+- pedir que se cancele un pedido ya confirmado (solo cuando `has_confirmed_order=True`).
 
 Ejemplos:
 
@@ -98,4 +102,4 @@ Ejemplos:
 "¿Ya salió mi pedido?" -> service
 "¿Cuánto debo?" -> service
 "Llama a un mozo por favor" -> service
-"Cancela mi pedido, ya no lo quiero" -> service
+"Cancela mi pedido, ya no lo quiero" (con has_confirmed_order=True) -> service

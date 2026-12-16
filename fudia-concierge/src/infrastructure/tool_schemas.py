@@ -139,11 +139,22 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
     "remove_item": {
         "type": "function",
         "name": "remove_item",
-        "description": "Retira un producto del carrito.",
+        "description": "Retira un producto de la lista del pedido actual.",
         "parameters": {
             "type": "object",
             "properties": {"productId": {"type": "string"}},
             "required": ["productId"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    "clear_cart": {
+        "type": "function",
+        "name": "clear_cart",
+        "description": "Cancela y vacía todos los productos pendientes de la lista actual sin confirmar.",
+        "parameters": {
+            "type": "object",
+            "properties": {},
             "additionalProperties": False,
         },
         "strict": True,
@@ -309,6 +320,7 @@ ORDER_TOOL_SCHEMAS = [
         "add_modified_item",
         "add_combo_item",
         "remove_item",
+        "clear_cart",
         "view_cart",
         "prepare_confirmation",
         "confirm_order",

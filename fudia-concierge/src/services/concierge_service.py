@@ -57,7 +57,14 @@ from src.services.customer_notices import CUSTOMER_WINDOW_SECONDS, notice_text
 from src.services.delivery_partners import action_reply
 from src.services.delivery_tools import apply_quote, delivery_summary
 from src.services.formatting import whatsapp_text, without_reference_quotes
-from src.services.local_order import asks_next_step, is_local_order
+from src.services.local_order import (
+    LOCAL_ORDER_CANCELLED_REPLY,
+    LOCAL_PENDING_CLEARED_REPLY,
+    asks_next_step,
+    is_local_order,
+    local_removed_reply,
+    wants_to_cancel_local_order,
+)
 from src.services.menu_tools import unavailable_carta_reply
 from src.services.order_flows import order_flow_instructions
 from src.services.ports import (
@@ -213,9 +220,14 @@ def _cart_state(session: ConversationSession) -> list[str]:
     """The round being built, as the agent needs it to resolve «otro igual»,
     «quita la causa» or «sin cebolla el segundo» without guessing."""
     cart = cart_payload(session)
+    local = is_local_order(session)
     if not cart["items"]:
-        return ["Carrito de esta ronda: vacío."]
-    lines = ["Carrito de esta ronda (aún no enviado a cocina):"]
+        return ["Lista actual: vacía." if local else "Carrito de esta ronda: vacío."]
+    lines = [
+        "Lista actual (aún no enviada a cocina):"
+        if local
+        else "Carrito de esta ronda (aún no enviado a cocina):"
+    ]
     for item in cart["items"]:
         quantity = item["quantity"]
         if isinstance(quantity, float) and quantity.is_integer():
@@ -227,7 +239,7 @@ def _cart_state(session: ConversationSession) -> list[str]:
             details.append(f"nota: {item['note']}")
         extra = f" ({'; '.join(details)})" if details else ""
         lines.append(f"- {quantity} × {item['name']}{extra}: {item['lineTotal']}")
-    lines.append(f"Total del carrito: {cart['total']}")
+    lines.append(f"{'Total de la lista' if local else 'Total del carrito'}: {cart['total']}")
     return lines
 
 
@@ -294,8 +306,12 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
             if summary.get("covered")
             else (f"fuera de cobertura ({summary['distanceKm']} km; máximo {summary['maxDistanceKm']} km)")
         )
-    mode = "pedido en local, sin mesa" if is_local_order(session) else (
+    local = is_local_order(session)
+    mode = "pedido en local, sin mesa" if local else (
         "pedido sin mesa (la atención en mesa terminó)"
+    )
+    customer_label = summary["customerName"] or (
+        "se pedirá al confirmar un pedido con productos" if local and not session.cart else "pendiente"
     )
     lines = [
         "[Estado de la atención (no lo copies textual)]",
@@ -304,7 +320,7 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
         if venue
         else f"Modo: {mode}.",
         f"Tipo de entrega: {fulfillment}.",
-        f"Nombre del cliente: {summary['customerName'] or 'pendiente'}.",
+        f"Nombre del cliente: {customer_label}.",
     ]
     if summary["fulfillment"] == "delivery":
         lines += [
@@ -312,7 +328,7 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
             f"Dirección escrita: {summary.get('address') or 'pendiente'}.",
             f"Referencia: {summary.get('reference') or 'sin referencia'}.",
         ]
-    if summary["missing"]:
+    if summary["missing"] and not (local and not session.cart):
         lines.append("Falta: " + ", ".join(summary["missing"]) + ".")
     lines += _round_state(session)
     lines += ["", "Mensaje del cliente:", user_message]
@@ -439,6 +455,7 @@ class ConciergeService:
             action_attempted = False
             web_reply: str | None = None
             cart_changed = False
+            cart_cleared = False
             added_items: list[str] = []
             removed_items: list[str] = []
 
@@ -446,7 +463,7 @@ class ConciergeService:
                 name: str,
                 args: dict[str, Any],
             ) -> dict[str, Any]:
-                nonlocal fallback, action_attempted, web_reply, cart_changed
+                nonlocal fallback, action_attempted, web_reply, cart_changed, cart_cleared
                 if (
                     session.provider == "FUDIA_WEB" and name == "prepare_confirmation"
                     and cart_changed and not checkout_requested(user_message)
@@ -477,9 +494,11 @@ class ConciergeService:
                         journal.record.media = registry.menu.media
                 elif name not in READ_ONLY_TOOLS:
                     action_attempted = True
-                if result.get("ok") and (name.startswith("add_") or name == "remove_item"):
+                if result.get("ok") and (name.startswith("add_") or name in {"remove_item", "clear_cart"}):
                     cart_changed = True
-                    if name.startswith("add_"):
+                    if name == "clear_cart":
+                        cart_cleared = True
+                    elif name.startswith("add_"):
                         pid = str(args.get("productId", "")).strip()
                         dish = next(
                             (line.name for line in reversed(session.cart) if line.product_id == pid),
@@ -489,7 +508,7 @@ class ConciergeService:
                         qty_num = qty if isinstance(qty, (int, float)) else 1
                         added_items.append(f"{qty_num:g} × {dish}" if dish else "")
                     elif name == "remove_item":
-                        removed_items.append(removing_name)
+                        removed_items.append(str(result.get("removedName") or removing_name))
                 if session.provider == "FUDIA_WEB" and name in {"prepare_confirmation", "confirm_order"}:
                     if result.get("code") != "continue_ordering":
                         web_reply = web_action_reply(name, result, session.currency_symbol)
@@ -506,6 +525,12 @@ class ConciergeService:
                 execute,
             )
             if session.provider == "FUDIA_WEB":
+                if cart_cleared and not added_items:
+                    return (
+                        LOCAL_PENDING_CLEARED_REPLY
+                        if session.last_order_id
+                        else LOCAL_ORDER_CANCELLED_REPLY
+                    )
                 if cart_changed and not checkout_requested(user_message):
                     if added_items and not removed_items:
                         labels = [label for label in added_items if label]
@@ -514,6 +539,8 @@ class ConciergeService:
                         return "Lo agregué a tu pedido. ¿Deseas agregar algo más?"
                     if removed_items and not added_items:
                         labels = [label for label in removed_items if label]
+                        if is_local_order(session):
+                            return local_removed_reply(labels)
                         if labels:
                             return f"Quité {', '.join(labels)} de tu pedido. ¿Deseas agregar algo más?"
                         return "Lo quité de tu pedido. ¿Deseas agregar algo más?"
@@ -1420,13 +1447,17 @@ class ConciergeService:
             if not symbol:
                 symbol = (await self.fudia.search_menu(session.qr_token or "")).currencySymbol
             quantity = action.args.get("quantity", 1)
-            reply = web_action_reply(
-                action.name,
-                result,
-                symbol,
-                dish=item or cart_name(),
-                quantity=quantity if isinstance(quantity, (int, float)) else 1,
-            )
+            if is_local_order(session) and action.name == "remove_item" and result.get("ok"):
+                dish_name = str(result.get("removedName") or item or cart_name())
+                reply = local_removed_reply([dish_name] if dish_name else [])
+            else:
+                reply = web_action_reply(
+                    action.name,
+                    result,
+                    symbol,
+                    dish=item or cart_name(),
+                    quantity=quantity if isinstance(quantity, (int, float)) else 1,
+                )
             # A button pressed after the table attention ended must still say
             # that the chat now takes delivery or pickup orders.
             return (f"{notice}\n\n{reply}" if notice else reply), "transcript"
@@ -1463,6 +1494,31 @@ class ConciergeService:
         if is_local_order(session) and session.awaiting_contact_phone:
             session.awaiting_contact_phone = False
 
+        if (
+            is_local_order(session)
+            and not session.order_submission_started
+            and wants_to_cancel_local_order(text)
+        ):
+            has_active_confirmed = False
+            if session.last_order_id:
+                try:
+                    previous = await self.fudia.get_order_status(
+                        session.qr_token or "", session.last_order_id, session.conversation_id,
+                    )
+                    if previous.active:
+                        has_active_confirmed = True
+                    else:
+                        session.last_order_id = None
+                        session.confirmed_delivery = None
+                except FudiaError:
+                    has_active_confirmed = True
+            if not has_active_confirmed:
+                tools = ToolRegistry(TurnScopedFudia(self.fudia), session, text, journal)
+                cleared = await tools.execute_any("clear_cart", {})
+                if cleared.get("ok"):
+                    reply = LOCAL_ORDER_CANCELLED_REPLY
+                    return (f"{notice}\n\n{reply}" if notice else reply), "transcript"
+
         # A phone reply belongs to checkout, even though digits and «+» also
         # match the arithmetic guard. Handle it before scope classification.
         if session.provider in {"WHATSMEOW", "FUDIA_WEB"} and not session.contact_phone:
@@ -1485,6 +1541,9 @@ class ConciergeService:
                 return (f"{notice}\n\n{reply}" if notice else reply), "transcript"
             if session.awaiting_contact_phone and phone_text(text):
                 return contact_phone_prompt(session.country_code, invalid=True), "transcript"
+
+        if session.awaiting_customer_name and is_local_order(session) and not session.cart:
+            session.awaiting_customer_name = False
 
         if session.awaiting_customer_name:
             if is_local_order(session) and asks_next_step(text):

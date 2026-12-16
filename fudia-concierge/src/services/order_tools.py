@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import unicodedata
 from decimal import Decimal
 from typing import Any
 from uuid import uuid4
@@ -23,6 +25,13 @@ from src.services.tooling import ToolContext
 
 def _plain(value: Decimal) -> int | float:
     return int(value) if value == value.to_integral_value() else float(value)
+
+
+def _normalized_name(value: str) -> str:
+    clean = unicodedata.normalize("NFKD", value.casefold())
+    clean = "".join(ch for ch in clean if not unicodedata.combining(ch))
+    clean = re.sub(r"[^a-z0-9 ]+", " ", clean)
+    return " ".join(clean.split())
 
 
 class OrderTools:
@@ -120,16 +129,49 @@ class OrderTools:
 
         if name == "remove_item":
             product_id = str(args.get("productId", "")).strip()
-            before = len(self.context.session.cart)
-            self.context.session.cart = [
-                line for line in self.context.session.cart if line.product_id != product_id
-            ]
-            if len(self.context.session.cart) == before:
+            cart_lines = self.context.session.cart
+            matched = [line for line in cart_lines if line.product_id == product_id]
+            if not matched and product_id:
+                wanted = _normalized_name(product_id)
+                by_name = [line for line in cart_lines if _normalized_name(line.name) == wanted]
+                unique_ids = {line.product_id for line in by_name}
+                if len(unique_ids) == 1:
+                    product_id = next(iter(unique_ids))
+                    matched = by_name
+            if not matched:
                 return {
                     "ok": False,
+                    "code": "item_not_in_cart",
+                    "message": (
+                        "No se encontró ese producto en la lista actual. "
+                        "Usa el productId exacto de cart.items."
+                    ),
                     "cart": self.context.cart_payload(),
                 }
-            return await self._cart_changed()
+            removed_name = matched[0].name
+            self.context.session.cart = [
+                line for line in cart_lines if line.product_id != product_id
+            ]
+            return await self._cart_changed(removed_name=removed_name)
+
+        if name == "clear_cart":
+            session = self.context.session
+            if session.order_submission_started:
+                return {"ok": False, "code": "order_submission_in_progress"}
+            had_items = bool(session.cart)
+            session.cart = []
+            session.awaiting_customer_name = False
+            session.awaiting_contact_phone = False
+            self.context.invalidate_confirmation()
+            cart = self.context.cart_payload()
+            await self.context.journal.local_effect("cart", {"cart": cart, "cleared": True})
+            return {
+                "ok": True,
+                "cleared": True,
+                "hadItems": had_items,
+                "hasConfirmedOrder": bool(session.last_order_id),
+                "cart": cart,
+            }
 
         if name == "view_cart":
             return {
@@ -441,11 +483,19 @@ class OrderTools:
         )
         return await self._cart_changed()
 
-    async def _cart_changed(self) -> dict[str, Any]:
+    async def _cart_changed(self, *, removed_name: str = "") -> dict[str, Any]:
         self.context.invalidate_confirmation()
+        if not self.context.session.cart:
+            self.context.session.awaiting_customer_name = False
+            self.context.session.awaiting_contact_phone = False
         cart = self.context.cart_payload()
-        await self.context.journal.local_effect("cart", {"cart": cart})
-        return {"ok": True, "cart": cart}
+        effect: dict[str, Any] = {"cart": cart}
+        result: dict[str, Any] = {"ok": True, "cart": cart}
+        if removed_name:
+            effect["removedName"] = removed_name
+            result["removedName"] = removed_name
+        await self.context.journal.local_effect("cart", effect)
+        return result
 
     async def _confirm_order(self) -> dict[str, Any]:
         session = self.context.session

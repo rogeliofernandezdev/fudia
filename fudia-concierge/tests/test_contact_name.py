@@ -24,7 +24,13 @@ def test_first_name_or_invalid_text_is_not_a_complete_name(name: str) -> None:
     assert not full_customer_name(name)
 
 
-@pytest.mark.parametrize("text", ["ver carta", "quiero otro lomo", "no", "sí", "la cuenta"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ver carta", "quiero otro lomo", "no", "sí", "la cuenta",
+        "Deseo retirarlo", "Retíralo", "Quítalo", "Cancela",
+    ],
+)
 def test_name_question_does_not_consume_order_instructions(text: str) -> None:
     assert customer_name_reply(text) is None
 

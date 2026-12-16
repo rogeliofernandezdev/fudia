@@ -28,6 +28,7 @@ ORDER_TOOLS = frozenset(
         "add_modified_item",
         "add_combo_item",
         "remove_item",
+        "clear_cart",
         "view_cart",
         "prepare_confirmation",
         "confirm_order",

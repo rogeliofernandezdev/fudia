@@ -18,6 +18,12 @@ from src.domain.models import (
     EffectRecord,
     ProcessingRecord,
 )
+from src.services.local_order import (
+    LOCAL_ORDER_CANCELLED_REPLY,
+    LOCAL_PENDING_CLEARED_REPLY,
+    is_local_order,
+    local_removed_reply,
+)
 from src.services.ports import ConversationLease, ConversationStore
 from src.services.reservations import reservation_receipt
 from src.services.web_chat import WEB_CONFIRMATION_REPLY
@@ -212,6 +218,10 @@ def recovery_reply(
             "¿Deseas algo más o confirmamos?"
         )
     cart = effect.result.get("cart", {})
+    if effect.kind == "cart" and effect.result.get("cleared"):
+        return LOCAL_PENDING_CLEARED_REPLY if session.last_order_id else LOCAL_ORDER_CANCELLED_REPLY
+    if effect.kind == "cart" and is_local_order(session) and effect.result.get("removedName"):
+        return local_removed_reply([str(effect.result["removedName"])])
     if effect.kind == "confirmation" and session.awaiting_confirmation:
         if session.provider == "FUDIA_WEB":
             return WEB_CONFIRMATION_REPLY

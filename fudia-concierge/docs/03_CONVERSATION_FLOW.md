@@ -340,9 +340,14 @@ siguen compartidos; las instrucciones particulares no se mezclan entre modalidad
 Pedido en local tiene sus textos y reconocimiento en `services/local_order.py`.
 Solo el chat web con `pickup` usa: «Para continuar con tu pedido, por favor
 bríndame tus nombres y apellidos completos.». El contrato conserva `pickup`,
-pero la conversación no lo convierte en «para recoger». Si ya se pide el nombre,
-«qué sigue» repite esa solicitud sin guardarse como nombre. Delivery y mostrador
-conservan su texto anterior; el modo mesa mantiene sus requisitos.
+pero la conversación no lo convierte en «para recoger» ni llama «carrito» a la
+lista del cliente. Si ya se pide el nombre, «qué sigue» repite esa solicitud sin
+guardarse como nombre; si el cliente quita un producto (`remove_item`), se
+responde de forma breve que se quitó de la lista; si cancela un pedido aún sin
+confirmar (`clear_cart` o frase explícita de cancelación), se limpia la lista,
+se descarta cualquier solicitud pendiente de nombre y se responde «Se ha
+cancelado tu pedido.». Delivery y mostrador conservan su texto anterior; el modo
+mesa mantiene sus requisitos.
 
 Cada mensaje llega al especialista precedido por un bloque
 «[Estado de la atención]» (`agent_message`), en mesa y en delivery:

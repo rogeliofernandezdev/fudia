@@ -98,7 +98,9 @@ class OpenAIConciergeRouter:
             "Mensaje actual del cliente:\n"
             f"{user_message}\n\n"
             f"awaiting_confirmation={session.awaiting_confirmation}\n"
-            f"modo={session.mode}"
+            f"modo={session.mode}\n"
+            f"has_cart={bool(session.cart)}\n"
+            f"has_confirmed_order={bool(session.last_order_id)}"
         )
         options: dict[str, Any] = {}
         if self.max_output_tokens:
