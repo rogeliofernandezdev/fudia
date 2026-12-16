@@ -137,7 +137,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
         if(!response.ok){
           if([401,403,410].includes(response.status)){
             accessDenied=true;setLiveAccessError(url,response.status===403?"forbidden":"expired");
-            mark(false);release?.();
+            mark(false);if(response.status!==403)sinks.forEach(sink=>sink.events.expired?.("{}"));release?.();
           }
           throw new Error(`live_${response.status}`);
         }

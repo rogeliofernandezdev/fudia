@@ -9,7 +9,7 @@ const require=createRequire(import.meta.url);
 const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 function compile(file,imports={},globals={}){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??require(name),process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"sse"}},setTimeout,clearTimeout,JSON,Set,Boolean,Math,...globals});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??(name==="@/shared/session/expire-session"?{expireBrowserSession:()=>{}}:require(name)),process:{env:{NEXT_PUBLIC_LIVE_TRANSPORT:"sse"}},setTimeout,clearTimeout,JSON,Set,Boolean,Math,...globals});
   return exports;
 }
 const query=(meta,data)=>({meta,state:{data}});
@@ -74,6 +74,7 @@ test("Firestore conecta y reconecta sin releer pantallas; sus DTO siguen actuali
  const {LiveUpdates}=compile("src/shared/live/live-updates.tsx",{
   react:{useEffect:effect=>effect()},"@tanstack/react-query":{useQueryClient:()=>({invalidateQueries:(...args)=>calls.push(args)})},
   "@/providers/session-context":{useSession:()=>({organization:{id:"org"},location:{id:"local"}})},"./live-state":live,
+  "@/shared/session/expire-session":{expireBrowserSession:()=>{}},
   "./live-channel":{openLiveChannel:(_url,value)=>{options=value;return()=>{}}},
  });
  LiveUpdates();for(const value of [true,false,true,false])options.onConnected(value);

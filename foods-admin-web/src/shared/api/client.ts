@@ -24,6 +24,11 @@ export function isPermissionError(error:unknown):error is ApiClientError{
   return error instanceof ApiClientError&&(error.status===403||error.code==="forbidden");
 }
 
+/** Sesión vencida o revocada (401): redirige al login en vez de quedarse en error. */
+export function isUnauthorizedApiError(error:unknown):error is ApiClientError{
+  return error instanceof ApiClientError&&error.status===401;
+}
+
 /** Etiqueta del permiso que falta, tal como la nombra el mensaje del backend («Ver inventario»); "" si no la trae. */
 export function missingPermissionLabel(error:unknown){
   if(!isPermissionError(error))return "";
@@ -39,7 +44,7 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit, jo
   const readToken=method==="GET"?liveReadToken(path):undefined;
   if(method==="GET"&&!init?.cache){
     const cached=readLiveResponse(path);
-    if(cached){if(cached.status>=400){const error=cached.payload as {message?:string;code?:string};throw new ApiClientError(error.message??"No pudimos completar la consulta.",error.code??"live_error",cached.status)}return cached.payload as T}
+    if(cached){if(cached.status>=400){if(cached.status===401)expireBrowserSession();const error=cached.payload as {message?:string;code?:string};throw new ApiClientError(error.message??"No pudimos completar la consulta.",error.code??"live_error",cached.status)}return cached.payload as T}
   }
   const headers: Record<string, string> = {"Content-Type": "application/json", ...(init?.headers as Record<string, string> | undefined)};
   if(method==="GET"&&shouldProjectRead(path))headers["X-Fudia-Live"]="1";
@@ -91,7 +96,7 @@ export async function authenticatedFetch<T>(path: string, init?: RequestInit, jo
   }
   if(method==="GET"){
     const newer=rememberLiveResponse(path,response.headers,body,response.status,readToken);
-    if(newer){if(newer.status>=400){const failure=newer.payload as {message?:string;code?:string};throw new ApiClientError(failure.message??"No pudimos completar la consulta.",failure.code??"live_error",newer.status)}return newer.payload as T}
+    if(newer){if(newer.status>=400){if(newer.status===401)expireBrowserSession();const failure=newer.payload as {message?:string;code?:string};throw new ApiClientError(failure.message??"No pudimos completar la consulta.",failure.code??"live_error",newer.status)}return newer.payload as T}
   }
   return body as T;
 }

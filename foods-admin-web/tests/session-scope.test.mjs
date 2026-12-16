@@ -10,7 +10,7 @@ const require=createRequire(import.meta.url);
 const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 function compile(file,imports={},globals={}){
   const exports={};
-  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name.endsWith("live-responses")?{...liveResponseStub,bindLiveQueries:()=>{}}:imports[name]??require(name),Set,Date,Math,...globals});
+  vm.runInNewContext(ts.transpileModule(read(file),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>imports[name]??(name.endsWith("live-responses")?{...liveResponseStub,bindLiveQueries:()=>{}}:require(name)),Set,Date,Math,...globals});
   return exports;
 }
 
@@ -50,23 +50,30 @@ test("sesión: un 403 refresca el contexto una sola vez y no se reintenta",()=>{
   class QueryClient{constructor(config){options=config.defaultOptions}invalidateQueries(filters){invalidations.push(filters)}clear(){}}
   class ApiClientError extends Error{constructor(message,code,status){super(message);this.code=code;this.status=status}}
   const isPermissionError=error=>error instanceof ApiClientError&&error.status===403;
+  const isUnauthorizedApiError=error=>error instanceof ApiClientError&&error.status===401;
+  let expiredCalls=0;
   let now=1_000_000;
   const {Providers}=compile("src/providers/providers.tsx",{
     "@tanstack/react-query":{QueryCache,MutationCache,QueryClient,QueryClientProvider:"QueryClientProvider"},
     react:{useState:init=>[init()],useEffect:()=>{}},
     "./feedback-provider":{FeedbackProvider:"FeedbackProvider"},
     "@/shared/session/session-events":{expectContextChange:()=>{},listenForSessionChange:()=>()=>{}},
+    "@/shared/session/expire-session":{expireBrowserSession:()=>{expiredCalls++}},
     "@/design-system/tooltip-layer":{TooltipLayer:"TooltipLayer"},
     "@/design-system/number-input-behavior":{NumberInputBehavior:"NumberInputBehavior"},
     "@/modules/payment-devices":{PayCollectionProvider:"PayCollectionProvider"},
     "@/shared/live/live-state":{liveRefetchInterval:()=>false},
-    "@/shared/api/client":{isPermissionError},
+    "@/shared/api/client":{isPermissionError,isUnauthorizedApiError},
   },{Date:{now:()=>now}});
   Providers({children:null});
   const [queryCache,mutationCache]=caches;
   const forbidden=new ApiClientError("Falta «Ver inventario»","forbidden",403);
+  const unauthorized=new ApiClientError("Inicia sesión para continuar.","unauthorized",401);
   queryCache.onError(new ApiClientError("caído","unknown_error",500));
   assert.equal(invalidations.length,0,"otros errores no tocan la sesión");
+  queryCache.onError(unauthorized);
+  assert.equal(expiredCalls,1,"un 401 dispara la salida al login");
+  assert.equal(options.queries.retry(0,unauthorized),false,"un 401 no se reintenta");
   queryCache.onError(forbidden);
   mutationCache.onError(forbidden);
   assert.equal(invalidations.length,1,"varias pantallas con 403 refrescan el contexto una sola vez");
@@ -107,4 +114,46 @@ test("sesión: tras recargar por un cambio de local en otra pestaña se explica 
   const switcher=read("src/modules/context/presentation/context-switcher.tsx");
   assert.match(switcher,/if\(!locationName\|\|!takeContextReload\(\)\)return;/);
   assert.match(switcher,/notify\(\{tone:"info",title:"Cambio de local aplicado",message:`Otra pestaña cambió el local\. Ahora operas en/);
+});
+
+test("sesión: tras cerrar sesión y volver a ingresar sin recargar, un 401 posterior vuelve a expulsar al login",async()=>{
+  const redirects=[];const broadcasts=[];const fetches=[];let cleared=0;
+  const exp=compile("src/shared/session/expire-session.ts",{
+    "./session-events":{broadcastSessionChange:event=>broadcasts.push(event)},
+    "@/shared/live/live-responses":{clearLiveResponses:()=>{cleared++}},
+  },{
+    window:{location:{replace:url=>redirects.push(url)}},
+    fetch:async(url,init)=>{fetches.push({url,method:init?.method});return {status:204}},
+  });
+  let observed=false;
+  const unsub=exp.subscribeSessionExpiration(()=>{observed=exp.isSessionExpiring()});
+
+  // 1. Cierre manual en curso: suprime 401 intermedios mientras navega al login.
+  exp.beginSignOut();
+  assert.equal(exp.isSessionExpiring(),false);
+  exp.expireBrowserSession();
+  assert.equal(fetches.length,0,"durante el cierre manual no se duplica la expulsión");
+
+  // 2. El usuario vuelve a iniciar sesión en la misma pestaña SPA: el guard se restablece.
+  exp.resetSessionExpiration();
+  exp.expireBrowserSession();
+  assert.equal(exp.isSessionExpiring(),true,"marca la sesión como expirando de inmediato");
+  assert.equal(observed,true,"notifica al proveedor de sesión para ocultar errores 401");
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(fetches,[{url:"/api/session?scope=local",method:"DELETE"}]);
+  assert.deepEqual(broadcasts,["signed-out"]);
+  assert.deepEqual(redirects,["/login"]);
+  assert.ok(cleared>=2);
+
+  // Un segundo 401 simultáneo no duplica redirecciones ni llamadas DELETE.
+  exp.expireBrowserSession();
+  assert.equal(fetches.length,1);
+  unsub();
+
+  // Contratos clave en login, contexto y canal en vivo.
+  assert.ok(read("src/modules/auth/presentation/login-form.tsx").includes("resetSessionExpiration()"));
+  assert.ok(read("src/shared/session/session-api.ts").includes("resetSessionExpiration"));
+  assert.ok(read("src/providers/session-context.tsx").includes("subscribeSessionExpiration"));
+  assert.ok(read("src/shared/live/live-updates.tsx").includes("expireBrowserSession"));
+  assert.ok(read("src/shared/live/firestore-channel.ts").includes("events.expired"));
 });

@@ -2,6 +2,7 @@
 import {useEffect} from "react";
 import {useQueryClient,type Query,type QueryClient} from "@tanstack/react-query";
 import {useSession} from "@/providers/session-context";
+import {expireBrowserSession} from "@/shared/session/expire-session";
 import {liveThrottleWait,matchesLiveTopics,setLiveConnected} from "./live-state";
 import {openLiveChannel} from "./live-channel";
 
@@ -80,7 +81,7 @@ export function LiveUpdates(){
           const topics=(JSON.parse(data) as {topics?:string[]}).topics??[];
           if(topics.length)refreshLive(client,deferred,topics.includes("*")?undefined:new Set(topics));
         }catch{/* Se conserva el último DTO válido ante un aviso ilegible. */}
-      }},
+      },expired:()=>{expireBrowserSession?.()}},
       onConnected:setLiveConnected,
     });
     const onVisibility=()=>resumeLive(client);

@@ -10,7 +10,7 @@ async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
  const target=`/api/platform/${path}`;
  const method=init?.method??"GET";
  const ownSource=captureLiveReadOwner(),token=liveReadToken(target);
- if(method==="GET"){const cached=readLiveResponse(target);if(cached){if(cached.status>=400)throw new ApiClientError((cached.payload as {message?:string}).message??"No pudimos consultar los datos.","live_error",cached.status);return cached.payload as T}}
+ if(method==="GET"){const cached=readLiveResponse(target);if(cached){if(cached.status>=400){if(cached.status===401)expireBrowserSession();throw new ApiClientError((cached.payload as {message?:string}).message??"No pudimos consultar los datos.","live_error",cached.status)}return cached.payload as T}}
  const headers:Record<string,string>={"Content-Type":"application/json",...(init?.headers as Record<string,string>|undefined)};
  if(method==="GET"&&shouldProjectRead(target))headers["X-Fudia-Live"]="1";
  // Diario de intento pendiente: reintenta sin duplicar aunque el navegador se recargue;
@@ -44,7 +44,7 @@ async function platformFetch<T>(path:string,init?:RequestInit):Promise<T>{
   const source=(response.headers.get("X-Fudia-Live-Canonical-Source")??target).replace(/^\/v1\//,"/api/");
   if(source!==target)ownSource(source);
   const newer=rememberLiveResponse(source,response.headers,body,response.status,source===target?token:undefined);
-  if(newer){if(newer.status>=400)throw new ApiClientError((newer.payload as {message?:string}).message??"No pudimos consultar los datos.","live_error",newer.status);return newer.payload as T}
+  if(newer){if(newer.status>=400){if(newer.status===401)expireBrowserSession();throw new ApiClientError((newer.payload as {message?:string}).message??"No pudimos consultar los datos.","live_error",newer.status)}return newer.payload as T}
  }
  return body as T;
 }

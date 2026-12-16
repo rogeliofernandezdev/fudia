@@ -82,6 +82,7 @@ test("acceso: Recuperar contraseña muestra solo Próximamente sin solicitudes n
   "../infrastructure/auth-api":{login:()=>calls++,logout:()=>calls++},
   "../domain/login-schema":{},
   "@/shared/session/session-api":{loadSessionContext:()=>calls++},
+  "@/shared/session/expire-session":{resetSessionExpiration:()=>{}},
   "@/shell/navigation":{},"@/shared/session/session-events":{},
  };
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name.endsWith(".css")?{}:imports[name]??require(name)});

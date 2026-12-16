@@ -23,6 +23,7 @@ async function proxy(request:NextRequest,{params}:{params:Promise<{path:string[]
     if(contentType)responseHeaders.set("Content-Type",contentType);
     for(const name of ["X-Fudia-Live-UID","X-Fudia-Live-Source","X-Fudia-Live-Version","X-Fudia-Live-Canonical-Source"]){const value=response.headers.get(name);if(value)responseHeaders.set(name,value)}
     if(requestId)responseHeaders.set("X-Request-ID",requestId);
+    if(response.status===401)responseHeaders.set("set-cookie","foods_session=; Path=/; HttpOnly; Max-Age=0");
     if(response.status===204)return new NextResponse(null,{status:204,headers:responseHeaders});
     const text=await response.text();
     return new NextResponse(text,{status:response.status,headers:responseHeaders});

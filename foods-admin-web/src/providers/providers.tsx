@@ -6,7 +6,8 @@ import {TooltipLayer} from "@/design-system/tooltip-layer";
 import {NumberInputBehavior} from "@/design-system/number-input-behavior";
 import {PayCollectionProvider} from "@/modules/payment-devices";
 import {liveRefetchInterval} from "@/shared/live/live-state";
-import {isPermissionError} from "@/shared/api/client";
+import {isPermissionError,isUnauthorizedApiError} from "@/shared/api/client";
+import {expireBrowserSession} from "@/shared/session/expire-session";
 import {bindLiveQueries,clearLiveResponses} from "@/shared/live/live-responses";
 
 /** Un 403 refresca el contexto de sesión como máximo una vez en este lapso. */
@@ -18,6 +19,7 @@ function createClient(){
   // leer el contexto una sola vez para que menú y botones dejen de ofrecer la
   // acción. El backend ya la rechazó; esto solo pone la pantalla al día.
   const onError=(error:unknown)=>{
+    if(isUnauthorizedApiError?.(error)){expireBrowserSession?.();return}
     if(!isPermissionError(error))return;
     const now=Date.now();
     if(now-permissionRefreshAt<PERMISSION_REFRESH_MS)return;
@@ -27,8 +29,8 @@ function createClient(){
   const client:QueryClient=new QueryClient({
     queryCache:new QueryCache({onError}),
     mutationCache:new MutationCache({onError}),
-    // Reintentar un 403 no lo resuelve: solo retrasa el mensaje.
-    defaultOptions:{queries:{staleTime:20_000,refetchOnWindowFocus:false,refetchOnReconnect:false,retry:(failures,error)=>!isPermissionError(error)&&failures<1,refetchInterval:liveRefetchInterval}},
+    // Reintentar un 401 o 403 no lo resuelve: solo retrasa la salida al login o el aviso.
+    defaultOptions:{queries:{staleTime:20_000,refetchOnWindowFocus:false,refetchOnReconnect:false,retry:(failures,error)=>!isPermissionError(error)&&!isUnauthorizedApiError?.(error)&&failures<1,refetchInterval:liveRefetchInterval}},
   });
   bindLiveQueries(client);
   return client;

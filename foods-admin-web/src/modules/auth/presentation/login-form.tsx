@@ -10,6 +10,7 @@ import { Button, Dialog, FormField, FullScreenLoader, Input ,ModalHeader} from "
 import { ActiveSessionError, login, logout } from "../infrastructure/auth-api";
 import { loginResolver, type LoginDraft } from "../domain/login-schema";
 import {loadSessionContext} from "@/shared/session/session-api";
+import {resetSessionExpiration} from "@/shared/session/expire-session";
 import {firstAccessibleRoute} from "@/shell/navigation";
 import {broadcastSessionChange} from "@/shared/session/session-events";
 
@@ -28,6 +29,8 @@ export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
 
   const { register, handleSubmit, formState: { errors } } = useForm<LoginDraft>({ defaultValues: { email: "", password: "" }, resolver: loginResolver, mode: "onSubmit", reValidateMode: "onChange" });
 
+  useEffect(()=>{resetSessionExpiration()},[]);
+
   useEffect(()=>{
     if(!hasSession)return;
     let cancelled=false;
@@ -43,6 +46,7 @@ export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
 
   /** Entra a la primera ruta permitida por el rol sin volver a mostrar el formulario. */
   async function enterWorkspace(){
+    resetSessionExpiration();
     setRedirecting(true);
     const context=await loadSessionContext();
     queryClient.setQueryData(["session-context"],context);

@@ -1,4 +1,5 @@
 import {clearLiveResponses,readLiveResponse,rememberLiveResponse} from "@/shared/live/live-responses";
+import {resetSessionExpiration} from "./expire-session";
 
 export type SessionContextResponse={
   user:{id:string;name:string;platformAdmin:boolean};
@@ -17,6 +18,7 @@ export async function loadSessionContext():Promise<SessionContextResponse>{
   if(cached){if(cached.status!==200)throw new Error(`context_${cached.status}`);return cached.payload as SessionContextResponse}
   const response=await fetch("/api/admin/context",{headers:{"X-Fudia-Live":"1"}});
   if(!response.ok)throw new Error(`context_${response.status}`);
+  resetSessionExpiration?.();
   const data=await response.json(),newer=rememberLiveResponse("/api/admin/context",response.headers,data);
   if(newer){if(newer.status!==200)throw new Error(`context_${newer.status}`);return newer.payload as SessionContextResponse}return data;
 }
