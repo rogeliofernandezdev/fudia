@@ -285,11 +285,12 @@ class OrderStatus(BaseModel):
 
 class ReservationDraft(BaseModel):
     availability: dict[str, Any] = Field(default_factory=dict)
-    step: Literal["date", "time", "guests", "name", "phone", "notes", "confirm"] = "date"
+    step: Literal["date", "time", "guests", "duration", "name", "phone", "notes", "confirm"] = "date"
     options: dict[str, Any] = Field(default_factory=dict)
     date: str = ""
     time: str = ""
     guests: int = 0
+    duration_minutes: int = 0
     customer_name: str = ""
     customer_phone: str = ""
     notes: str = ""

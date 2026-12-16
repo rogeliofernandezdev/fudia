@@ -68,7 +68,9 @@ class ReservationBackend(FakeFudia):
             )
         if not self.available:
             raise FudiaError(409, "reservation_unavailable", "Ese horario ya no está disponible.")
-        end = datetime.fromisoformat(reservation["date"] + "T" + reservation["time"]) + timedelta(minutes=90)
+        duration = int(reservation.get("durationMinutes") or 90)
+        start = datetime.fromisoformat(reservation["date"] + "T" + reservation["time"])
+        end = start + timedelta(minutes=duration)
         receipt = {
             **{name: reservation[name] for name in ("customerName", "date", "time", "guests")},
             "status": "confirmed" if self.auto_confirm else "pending",
@@ -82,7 +84,7 @@ class ReservationBackend(FakeFudia):
             "customerPhone": reservation["customerPhone"],
             "endDate": end.strftime("%Y-%m-%d"),
             "endTime": end.strftime("%H:%M"),
-            "durationMinutes": 90,
+            "durationMinutes": duration,
             "tableName": "Mesa 1",
             "tableZone": "Terraza",
             "notes": reservation["notes"],
@@ -101,10 +103,11 @@ class ReservationBackend(FakeFudia):
     async def get_reservation_availability(self, token: str, slot: dict[str, Any]) -> dict[str, Any]:
         assert token == QR
         self.availability_calls.append(slot)
-        end = datetime.fromisoformat(slot["date"] + "T" + slot["time"]) + timedelta(minutes=90)
+        duration = int(slot.get("durationMinutes") or 90)
+        end = datetime.fromisoformat(slot["date"] + "T" + slot["time"]) + timedelta(minutes=duration)
         return {
             "available": self.available,
-            "durationMinutes": 90,
+            "durationMinutes": duration,
             "endDate": end.strftime("%Y-%m-%d"),
             "endTime": end.strftime("%H:%M"),
         }
@@ -112,16 +115,24 @@ class ReservationBackend(FakeFudia):
 
 async def prepared(
     auto_confirm: bool = False,
-    *, guests: int = 4,
+    *, guests: int = 4, duration: str = "90 minutos",
 ) -> tuple[ConciergeService, MemoryConversationStore, ReservationBackend]:
     store, backend = MemoryConversationStore(), ReservationBackend()
     service = ConciergeService(store, backend, NoModel())
     backend.auto_confirm = auto_confirm
     await service.process_inbound(message("start", "FUDIA:" + QR))
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
-    for index, text in enumerate(
-        ("Quiero reservar una mesa", future, "19:30", str(guests), "Ana Pérez", "987654321", "Sin notas")
-    ):
+    steps = (
+        "Quiero reservar una mesa",
+        future,
+        "19:30",
+        str(guests),
+        duration,
+        "Ana Pérez",
+        "987654321",
+        "Sin notas",
+    )
+    for index, text in enumerate(steps):
         result = await service.process_inbound(message(f"data-{index}", text))
     assert "Confirmar reserva" in result.reply
     return service, store, backend
@@ -141,6 +152,8 @@ async def test_reservation_requires_its_own_explicit_confirmation_and_creates_on
     result = await service.process_inbound(confirm)
     again = await service.process_inbound(confirm)
     assert result.reply == again.reply
+    assert "se realizó con éxito" in result.reply
+    assert "Tolerancia 15 min o su reserva se cancelará automáticamente." in result.reply
     assert "debe confirmarla" in result.reply
     assert len(backend.availability_calls) == 1
     assert len(backend.receipts) == len(backend.reservation_calls) == 1
@@ -238,7 +251,9 @@ async def test_automatic_confirmation_is_communicated_and_recovered() -> None:
     with pytest.raises(FudiaError):
         await service.process_inbound(confirm)
     record = await service.process_inbound(confirm)
-    assert "está confirmada" in record.reply and "debe confirmar" not in record.reply
+    assert "se realizó con éxito" in record.reply
+    assert "Está confirmada" in record.reply and "debe confirmar" not in record.reply
+    assert "Tolerancia 15 min o su reserva se cancelará automáticamente." in record.reply
     receipt = next(iter(backend.receipts.values()))
     assert receipt["status"] == "confirmed" and receipt["tableName"] == "Mesa 1"
     assert len(backend.availability_calls) == 1
@@ -250,9 +265,9 @@ async def test_unavailable_slot_is_rejected_before_contact_and_can_choose_anothe
     service = ConciergeService(store, backend, NoModel())
     await service.process_inbound(message("start", "FUDIA:" + QR))
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
-    for i, text in enumerate(("Reservar", future, "19:30", "4")):
+    for i, text in enumerate(("Reservar", future, "19:30", "4", "2 horas")):
         record = await service.process_inbound(message(f"unavailable-{i}", text))
-    assert "No tenemos una mesa disponible" in record.reply and not backend.reservation_calls
+    assert "Para esa hora las mesas están ocupadas" in record.reply and not backend.reservation_calls
     assert "asientos" not in record.reply and "cantidad de personas" not in record.reply
     session = await store.get("browser-session", "web-route")
     assert session and session.reservation and session.reservation.step == "date"
@@ -260,6 +275,7 @@ async def test_unavailable_slot_is_rejected_before_contact_and_can_choose_anothe
     for i, text in enumerate((future, "21:00", "4")):
         record = await service.process_inbound(message(f"alternative-{i}", text))
     assert "nombres y apellidos" in record.reply
+    assert backend.availability_calls[-1]["durationMinutes"] == 120
 
 
 async def test_chat_keeps_the_real_group_size_above_the_qr_table_seats() -> None:
@@ -281,6 +297,7 @@ async def test_slot_taken_during_checkout_does_not_create_or_lose_contact_detail
     service, store, backend = await prepared()
     backend.available = False
     record = await service.process_inbound(message("taken", "Confirmar reserva"))
+    assert "Para esa hora las mesas están ocupadas" in record.reply
     assert "No se registró" in record.reply and not backend.receipts
     session = await store.get("browser-session", "web-route")
     assert session and session.reservation and session.reservation.step == "date"
@@ -360,7 +377,7 @@ async def test_reservation_button_requires_the_current_preview_and_keeps_the_ord
         ),
     )
     record = await service.process_inbound(button)
-    assert "está confirmada" in record.reply
+    assert "Está confirmada" in record.reply and "se realizó con éxito" in record.reply
     await service.process_inbound(button)
     assert len(backend.receipts) == len(backend.reservation_calls) == 1
     session = await store.get("browser-session", "web-route")
@@ -384,7 +401,7 @@ async def test_confirmation_mode_change_requires_another_review() -> None:
     preview = reservation_preview(await store.get("browser-session", "web-route"))
     assert preview and preview["autoConfirm"] and not backend.receipts
     record = await service.process_inbound(message("mode-accepted", "Confirmar reserva"))
-    assert "está confirmada" in record.reply and len(backend.receipts) == 1
+    assert "Está confirmada" in record.reply and len(backend.receipts) == 1
 
 
 @pytest.mark.parametrize("auto_confirm", [False, True])
@@ -420,11 +437,11 @@ async def test_natural_spanish_single_message_reservation_and_guests_phrases() -
     today = datetime.now(UTC).date()
 
     result = await service.process_inbound(
-        message("nl-1", "Quiero reservar para 2 personas a las 8:00 pm del día de hoy")
+        message("nl-1", "Quiero reservar para 2 personas a las 8:00 pm del día de hoy por 2 horas")
     )
     assert "nombres y apellidos" in result.reply
     assert backend.availability_calls == [
-        {"date": today.isoformat(), "time": "20:00", "guests": 2}
+        {"date": today.isoformat(), "time": "20:00", "guests": 2, "durationMinutes": 120}
     ]
     session = await store.get("browser-session", "web-route")
     assert session and session.reservation and session.reservation.step == "name"
@@ -438,7 +455,7 @@ async def test_natural_spanish_date_time_guests_step_by_step_and_morning_phrase(
     tomorrow = today + timedelta(days=1)
 
     intro = await service.process_inbound(message("s1", "Reservar"))
-    assert "fecha, hora y cantidad de personas" in intro.reply
+    assert "fecha, hora, cantidad de personas y cuánto tiempo" in intro.reply
     assert "Puedes solicitar una reserva" not in intro.reply
     r_date = await service.process_inbound(message("s2", "mañana"))
     assert "hora y la cantidad de personas" in r_date.reply
@@ -446,9 +463,15 @@ async def test_natural_spanish_date_time_guests_step_by_step_and_morning_phrase(
     r_time = await service.process_inbound(message("s3", "9 de la mañana"))
     assert "9:00 am" in r_time.reply
     r_guests = await service.process_inbound(message("s4", "2 sillas"))
-    assert "nombres y apellidos" in r_guests.reply
+    assert "cuánto tiempo" in r_guests.reply
+    r_ambiguous = await service.process_inbound(message("s5-bad", "2"))
+    assert "horas o minutos" in r_ambiguous.reply
+    r_out_of_range = await service.process_inbound(message("s5-oob", "8 horas"))
+    assert "entre 15 minutos y 6 horas" in r_out_of_range.reply
+    r_duration = await service.process_inbound(message("s5", "1 hora y media"))
+    assert "nombres y apellidos" in r_duration.reply
     assert backend.availability_calls == [
-        {"date": tomorrow.isoformat(), "time": "09:00", "guests": 2}
+        {"date": tomorrow.isoformat(), "time": "09:00", "guests": 2, "durationMinutes": 90}
     ]
 
 
@@ -469,13 +492,15 @@ async def test_past_time_breaks_loop_and_accepts_full_correction_sentence() -> N
     await service.process_inbound(message("p1", "Reservar"))
     await service.process_inbound(message("p2", "hoy"))
     await service.process_inbound(message("p3", "08:00"))
-    past_reply = await service.process_inbound(message("p4", "2 personas"))
+    await service.process_inbound(message("p4", "2 personas"))
+    past_reply = await service.process_inbound(message("p4b", "90 minutos"))
     assert "ya pasó" in past_reply.reply
     assert "1 y 100" not in past_reply.reply
     session = await store.get("browser-session", "web-route")
     assert session and session.reservation
     assert session.reservation.step == "time"
     assert session.reservation.guests == 2
+    assert session.reservation.duration_minutes == 90
 
     # User responds with full natural sentence correcting date, time and guests:
     fixed = await service.process_inbound(
@@ -485,7 +510,9 @@ async def test_past_time_breaks_loop_and_accepts_full_correction_sentence() -> N
         )
     )
     assert "nombres y apellidos" in fixed.reply
-    assert backend.availability_calls == [{"date": today, "time": "20:00", "guests": 2}]
+    assert backend.availability_calls == [
+        {"date": today, "time": "20:00", "guests": 2, "durationMinutes": 90}
+    ]
 
 
 def test_parse_reservation_slot_spanish_month_and_past_day_in_current_month() -> None:
@@ -536,25 +563,43 @@ async def test_unavailable_slot_keeps_date_and_time_when_user_changes_only_guest
     await service.process_inbound(message("u1", "Reservar"))
     await service.process_inbound(message("u2", future))
     await service.process_inbound(message("u3", "7pm"))
-    rejected = await service.process_inbound(message("u4", "4"))
-    assert "No tenemos una mesa disponible" in rejected.reply
+    await service.process_inbound(message("u4", "4"))
+    rejected = await service.process_inbound(message("u4b", "2 horas"))
+    assert "Para esa hora las mesas están ocupadas" in rejected.reply
 
     # Changing guests alone does not free an occupied time or compare chair counts.
     fixed = await service.process_inbound(message("u5", "2"))
-    assert "No tenemos una mesa disponible" in fixed.reply
-    assert backend.availability_calls[-1] == {"date": future, "time": "19:00", "guests": 2}
+    assert "Para esa hora las mesas están ocupadas" in fixed.reply
+    assert backend.availability_calls[-1] == {
+        "date": future,
+        "time": "19:00",
+        "guests": 2,
+        "durationMinutes": 120,
+    }
     fixed = await service.process_inbound(message("u6", "8pm"))
     assert "nombres y apellidos" in fixed.reply
-    assert backend.availability_calls[-1] == {"date": future, "time": "20:00", "guests": 2}
+    assert backend.availability_calls[-1] == {
+        "date": future,
+        "time": "20:00",
+        "guests": 2,
+        "durationMinutes": 120,
+    }
 
     # Same if time is unavailable and the customer replies only another time:
     store2, backend2 = MemoryConversationStore(), BusyTimeBackend()
     service2 = ConciergeService(store2, backend2, NoModel())
     await service2.process_inbound(message("start2", "FUDIA:" + QR))
-    await service2.process_inbound(message("t1", f"Quiero reservar el {future} a las 7pm para 2"))
+    await service2.process_inbound(
+        message("t1", f"Quiero reservar el {future} a las 7pm para 2 por 90 minutos")
+    )
     fixed_time = await service2.process_inbound(message("t2", "8pm"))
     assert "nombres y apellidos" in fixed_time.reply
-    assert backend2.availability_calls[-1] == {"date": future, "time": "20:00", "guests": 2}
+    assert backend2.availability_calls[-1] == {
+        "date": future,
+        "time": "20:00",
+        "guests": 2,
+        "durationMinutes": 90,
+    }
 
 
 async def test_reservation_phone_prompt_omits_country_and_digit_count_for_configured_local() -> None:
@@ -562,7 +607,9 @@ async def test_reservation_phone_prompt_omits_country_and_digit_count_for_config
     service = ConciergeService(store, backend, NoModel())
     await service.process_inbound(message("start", "FUDIA:" + QR))
     future = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
-    await service.process_inbound(message("r1", f"Quiero reservar el {future} a las 8pm para 2 personas"))
+    await service.process_inbound(
+        message("r1", f"Quiero reservar el {future} a las 8pm para 2 personas por 1 hora")
+    )
     phone_prompt = await service.process_inbound(message("r2", "Rogelio Fernandez"))
     assert phone_prompt.reply == "¿Cuál es tu número de contacto?"
     assert "Perú" not in phone_prompt.reply and "9 dígitos" not in phone_prompt.reply
@@ -570,8 +617,8 @@ async def test_reservation_phone_prompt_omits_country_and_digit_count_for_config
     assert "número de contacto válido" in invalid.reply
     assert "Perú" not in invalid.reply and "9 dígitos" not in invalid.reply
     restarted = await service.process_inbound(message("r-restart", "reserva"))
-    assert "fecha, hora y cantidad de personas" in restarted.reply
-    await service.process_inbound(message("r-slot", f"{future} 8pm 2 personas"))
+    assert "fecha, hora, cantidad de personas y cuánto tiempo" in restarted.reply
+    await service.process_inbound(message("r-slot", f"{future} 8pm 2 personas 2 horas"))
     await service.process_inbound(message("r-name", "Rogelio Fernandez"))
     notes_prompt = await service.process_inbound(message("r4", "987654321"))
     assert "Sin notas" in notes_prompt.reply

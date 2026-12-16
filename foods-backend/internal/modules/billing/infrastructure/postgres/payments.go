@@ -346,7 +346,7 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 		AND ` + inRange(paidAtSQL) + `
 		AND ($6='' OR (o.completed_at IS NULL AND o.paid_amount < o.total)
 		 OR EXISTS(SELECT 1 FROM payments cp WHERE cp.order_id=o.id AND cp.organization_id=$1 AND cp.location_id=$2 AND cp.shift_id=NULLIF($6,'')::uuid))
-		AND ($6='' OR (o.channel='salon' AND o.table_id IS NOT NULL AND o.waiter_id=$7))
+		AND ($6='' OR ((o.channel='salon' OR o.channel='whatsapp') AND o.table_id IS NOT NULL AND o.waiter_id=$7))
 	` + filter
 
 	var totalCount int

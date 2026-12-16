@@ -6,9 +6,9 @@ export type TableAccount={id:string;channel:string;tableId?:string;tableName?:st
  * y el cobro queda a nombre de un usuario de ella. El backend responde
  * `platform_admin_cannot_collect`.
  */
-export function canCollectOrder(order:{channel:string;waiterId?:string},user:{id:string;platformAdmin?:boolean}|null|undefined,canManageCash:boolean,assigned:boolean){
+export function canCollectOrder(order:{channel:string;tableId?:string|null;tableName?:string|null;waiterId?:string},user:{id:string;platformAdmin?:boolean}|null|undefined,canManageCash:boolean,assigned:boolean){
  if(user?.platformAdmin)return false;
- return canManageCash||Boolean(assigned&&user&&order.channel==="salon"&&order.waiterId===user.id);
+ return canManageCash||Boolean(assigned&&user&&tableAccount(order)&&order.waiterId===user.id);
 }
 
 /**

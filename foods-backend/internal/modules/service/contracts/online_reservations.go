@@ -24,9 +24,10 @@ type ReservationOptions struct {
 }
 
 type ReservationSlot struct {
-	Date   string `json:"date"`
-	Time   string `json:"time"`
-	Guests int    `json:"guests"`
+	Date            string `json:"date"`
+	Time            string `json:"time"`
+	Guests          int    `json:"guests"`
+	DurationMinutes int    `json:"durationMinutes,omitempty"`
 }
 type ReservationAvailability struct {
 	Available       bool   `json:"available"`
@@ -43,6 +44,7 @@ type ReservationRequest struct {
 	Date                     string `json:"date"`
 	Time                     string `json:"time"`
 	Guests                   int    `json:"guests"`
+	DurationMinutes          int    `json:"durationMinutes,omitempty"`
 	Notes                    string `json:"notes"`
 	ExpectedDepositAmount    string `json:"expectedDepositAmount"`
 	ExpectedToleranceMinutes int    `json:"expectedToleranceMinutes"`

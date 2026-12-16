@@ -81,8 +81,21 @@ func reservationStart(options contracts.ReservationOptions, date, hour string, g
 	}
 	return start, nil
 }
+func onlineReservationDuration(requested int) (int, error) {
+	if requested == 0 {
+		return onlineReservationDurationMinutes, nil
+	}
+	if requested < 15 || requested > 360 {
+		return 0, serviceFailure(apperror.Invalid, "invalid_reservation_duration", "Indica una duración válida entre 15 minutos y 6 horas.")
+	}
+	return requested, nil
+}
 func (a *OnlineReservations) Availability(ctx context.Context, s scope, in contracts.ReservationSlot) (contracts.ReservationAvailability, error) {
-	out := contracts.ReservationAvailability{DurationMinutes: onlineReservationDurationMinutes}
+	duration, err := onlineReservationDuration(in.DurationMinutes)
+	if err != nil {
+		return contracts.ReservationAvailability{}, err
+	}
+	out := contracts.ReservationAvailability{DurationMinutes: duration}
 	tx, err := a.reservations.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
 	if err != nil {
 		return out, err
@@ -99,12 +112,12 @@ func (a *OnlineReservations) Availability(ctx context.Context, s scope, in contr
 	if err != nil {
 		return out, err
 	}
-	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, start, onlineReservationDurationMinutes)
+	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, start, duration)
 	if err != nil {
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos comprobar la disponibilidad.")
 	}
 	out.Available = table.ID != ""
-	end := start.Add(time.Duration(onlineReservationDurationMinutes) * time.Minute)
+	end := start.Add(time.Duration(duration) * time.Minute)
 	out.EndDate, out.EndTime = end.Format("2006-01-02"), end.Format("15:04")
 	return out, tx.Commit(ctx)
 }
@@ -138,6 +151,10 @@ func (a *OnlineReservations) Request(ctx context.Context, s scope, in contracts.
 	if options.DepositAmount != in.ExpectedDepositAmount || options.ToleranceMinutes != in.ExpectedToleranceMinutes || acceptedAutoConfirm != options.AutoConfirm {
 		return out, serviceFailure(apperror.Conflict, "reservation_policy_changed", "La política de reservas del local cambió. Revisa los datos y vuelve a confirmar.")
 	}
+	duration, err := onlineReservationDuration(in.DurationMinutes)
+	if err != nil {
+		return out, err
+	}
 	startsAt, err := reservationStart(options, in.Date, in.Time, in.Guests)
 	if err != nil {
 		return out, err
@@ -145,14 +162,14 @@ func (a *OnlineReservations) Request(ctx context.Context, s scope, in contracts.
 	if err = a.repo.LockOnlineTables(tx.Context(), s); err != nil {
 		return out, err
 	}
-	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, startsAt, onlineReservationDurationMinutes)
+	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, startsAt, duration)
 	if err != nil {
 		return out, err
 	}
 	if table.ID == "" {
-		return out, serviceFailure(apperror.Conflict, "reservation_unavailable", "No hay una mesa disponible para esa fecha y hora. Elige otro horario.")
+		return out, serviceFailure(apperror.Conflict, "reservation_unavailable", "Para esa hora las mesas están ocupadas. Elige otro horario.")
 	}
-	draft := domain.ReservationInput{CustomerName: strings.TrimSpace(in.CustomerName), CustomerPhone: in.CustomerPhone, StartsAt: startsAt.Format(time.RFC3339), Guests: in.Guests, DurationMinutes: onlineReservationDurationMinutes, TableID: &table.ID, Notes: in.Notes, ToleranceMinutes: &options.ToleranceMinutes, DepositAmount: &options.DepositAmount}
+	draft := domain.ReservationInput{CustomerName: strings.TrimSpace(in.CustomerName), CustomerPhone: in.CustomerPhone, StartsAt: startsAt.Format(time.RFC3339), Guests: in.Guests, DurationMinutes: duration, TableID: &table.ID, Notes: in.Notes, ToleranceMinutes: &options.ToleranceMinutes, DepositAmount: &options.DepositAmount}
 	if _, ok := domain.ParseReservationInput(&draft); !ok {
 		return out, serviceFailure(apperror.Invalid, "invalid_reservation", "Revisa nombre, fecha, hora, personas y notas de la reserva.")
 	}
@@ -172,7 +189,7 @@ func (a *OnlineReservations) Request(ctx context.Context, s scope, in contracts.
 		}
 		item.Status = "confirmed"
 	}
-	end := startsAt.Add(time.Duration(onlineReservationDurationMinutes) * time.Minute)
+	end := startsAt.Add(time.Duration(duration) * time.Minute)
 	out = contracts.ReservationReceipt{Country: options.Country, OrganizationName: options.OrganizationName, LocationName: options.LocationName, LocationAddress: options.LocationAddress, LocationPhone: options.LocationPhone, CustomerName: item.CustomerName, CustomerPhone: item.CustomerPhone, Date: in.Date, Time: in.Time, EndDate: end.Format("2006-01-02"), EndTime: end.Format("15:04"), DurationMinutes: item.DurationMinutes, TableName: table.Name, TableZone: table.Zone, Notes: item.Notes, Timezone: options.Timezone, CurrencySymbol: options.CurrencySymbol, CurrencyDecimals: options.CurrencyDecimals, CurrencyPosition: options.CurrencyPosition, Guests: item.Guests, Status: item.Status, DepositAmount: item.DepositAmount, DepositStatus: item.DepositStatus, ToleranceMinutes: item.ToleranceMinutes}
 	if err := tx.CommitResult(ctx, out); err != nil {
 		return out, err

@@ -9,13 +9,14 @@ el pedido, pero no coordinaban la vigencia de la asignación con retiro/cierre.
 
 ## Implementación
 
-El mozo colaborador solo cobra sus propias atenciones de Salón. Se usa
-`orders.waiter_id`, que el flujo de comanda vincula automáticamente con el
+El mozo colaborador solo cobra sus propias atenciones de mesa (Salón y pedidos QR con mesa). Se usa
+`orders.waiter_id`, que el flujo de comanda y envío a cocina vincula automáticamente con el
 usuario autenticado; no hay una asignación manual nueva de mesas. Una mesa
 de otro mozo, sin responsable o un pedido de Recojo/Delivery no concede cobro
 temporal. `cash.manage` conserva la autorización del cajero para cobrar otras
 atenciones. La consulta de POS temporal filtra también filas, total y sumas
-por el mozo vinculado al pedido.
+por el mozo vinculado al pedido. La migración `000199_cash_shift_users_live`
+notifica en vivo (`access`) al asignar o retirar colaboradores de `cash_shift_users`.
 
 Cobro individual y dividido comprueban esa vinculación después de bloquear el
 pedido y antes de escribir pagos o movimientos, dentro de la misma transacción.

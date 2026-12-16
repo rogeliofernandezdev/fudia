@@ -249,7 +249,13 @@ func TestCashCollaboratorsCollectWithTemporaryAuthority(t *testing.T) {
 		}
 		expect(pay(waiterCall, linked.ID, 5), 201)
 		expect(waiterCall("POST", "/v1/operations/payments/batch", map[string]any{"orderId": linked.ID, "payments": []map[string]any{{"method": "cash", "amount": 5}, {"method": "card", "amount": 10}}}), 201)
-		for _, change := range []string{"waiter_id=NULL", "channel='recojo',table_id=NULL,status='listo',bill_closed_at=NULL"} {
+		qrOrderID := order(18)
+		exec("UPDATE orders SET channel='whatsapp',waiter_id=$2 WHERE id=$1", qrOrderID, waiter.UserID)
+		expect(otherWaiterCall("GET", "/v1/admin/pos/orders/"+qrOrderID, nil), 404)
+		expect(pay(otherWaiterCall, qrOrderID, 18), 403)
+		expect(waiterCall("GET", "/v1/admin/pos/orders/"+qrOrderID, nil), 200)
+		expect(pay(waiterCall, qrOrderID, 18), 201)
+		for _, change := range []string{"waiter_id=NULL", "channel='whatsapp',waiter_id=NULL", "channel='recojo',table_id=NULL,status='listo',bill_closed_at=NULL"} {
 			id := order(12)
 			exec("UPDATE orders SET "+change+" WHERE id=$1", id)
 			expect(pay(waiterCall, id, 12), 403)

@@ -38,7 +38,10 @@ func (r *Reservations) AvailableOnlineTable(ctx context.Context, s scope, starts
 	   AND r.table_id IS NULL AND r.status IN ('pending','confirmed','seated')
 	   AND r.starts_at<$3::timestamptz+make_interval(mins=>$4)
 	   AND r.starts_at+make_interval(mins=>r.duration_minutes)>$3::timestamptz)
-	 ORDER BY t.seats,t.id LIMIT 1`, s.OrganizationID, s.LocationID, starts, duration, "").Scan(&out.ID, &out.Name, &out.Zone)
+	 ORDER BY EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=t.organization_id AND o.location_id=t.location_id
+	   AND o.table_id=t.id AND o.status<>'cancelado'
+	   AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))),
+	   t.seats,t.id LIMIT 1`, s.OrganizationID, s.LocationID, starts, duration, "").Scan(&out.ID, &out.Name, &out.Zone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}

@@ -129,8 +129,36 @@ _RE_GUESTS_UNIT = re.compile(
 )
 _RE_GUESTS_PREFIX = re.compile(
     rf"\b(?:mesa\s+para|para|somos|seremos)\s+({_NUM_TOKEN})(?!\.\d)"
-    rf"(?!\s*(?:de\s+(?:{_MONTH_ALT})|:|am\b|pm\b|a\.|p\.|horas?|hrs?\.?|h\b))"
+    rf"(?!\s*(?:de\s+(?:{_MONTH_ALT})|:|am\b|pm\b|a\.|p\.|horas?|hrs?\.?|h\b|minutos?|mins?\.?))"
     r"(?:\s*(?:personas?|comensales?|invitados?|asientos?|sillas?))?\b"
+)
+
+_DURATION_MIN_MINUTES = 15
+_DURATION_MAX_MINUTES = 360
+_DURATION_HOURS_WORDS = "un|una|uno|dos|tres|cuatro|cinco|seis"
+_RE_DURATION_HALF_HOUR = re.compile(r"\b(?:(?:por|durante)\s+)?media\s+hora\b")
+_RE_DURATION_HOURS_AND_HALF = re.compile(
+    rf"\b(?:(?:por|durante)\s+)?({_NUM_TOKEN})\s*(?:horas?|hrs?\.?|h)\s*(?:y\s+)?medi[ao]\b"
+)
+_RE_DURATION_HOURS_AND_MINUTES = re.compile(
+    rf"\b(?:(?:por|durante)\s+)?({_NUM_TOKEN})\s*(?:horas?|hrs?\.?|h)\s*(?:y\s+)?(\d{{1,3}})\s*(?:minutos?|mins?\.?|m)\b"
+)
+_RE_DURATION_DECIMAL_HOURS = re.compile(
+    r"(?<!\d)(?:(?:por|durante)\s+)?(\d+[.,]\d+)\s*(?:horas?|hrs?\.?|h)\b"
+)
+_RE_DURATION_MINUTES = re.compile(
+    rf"\b(?:(?:por|durante)\s+)?({_NUM_TOKEN})\s*(?:minutos?|mins?\.?)\b"
+)
+_RE_DURATION_MINUTES_SHORT = re.compile(r"\b(?:por|durante)\s+(\d{1,3})\s*m\b")
+_RE_DURATION_MINUTES_SHORT_BARE = re.compile(r"(?<!\d)(\d{1,3})\s*m\b")
+_RE_DURATION_PREFIX_HOURS = re.compile(
+    rf"\b(?:por|durante)\s+({_NUM_TOKEN})\s*(?:horas?|hrs?\.?|h)\b"
+)
+_RE_DURATION_WORD_OR_SMALL_HOURS = re.compile(
+    rf"(?<!a\s)(?<!la\s)(?<!las\s)\b(?:({_DURATION_HOURS_WORDS})|([1-6]))\s*(?:horas?|hrs?\.?|h)\b"
+)
+_RE_DURATION_ANY_HOURS = re.compile(
+    rf"(?<!a\s)(?<!la\s)(?<!las\s)\b({_NUM_TOKEN})\s*(?:horas?|hrs?\.?|h)\b"
 )
 
 
@@ -142,10 +170,15 @@ class ParsedReservationSlot:
     ambiguous_time: bool = False
     guests: int | None = None
     guests_out_of_range: bool = False
+    duration_minutes: int | None = None
+    duration_out_of_range: bool = False
+    ambiguous_duration: bool = False
 
     @property
     def has_any_valid(self) -> bool:
-        return bool(self.date or self.time or self.guests is not None)
+        return bool(
+            self.date or self.time or self.guests is not None or self.duration_minutes is not None
+        )
 
 
 def _fold(text: str) -> str:
@@ -330,12 +363,101 @@ def _extract_guests(
     return None, False
 
 
-def parse_reservation_slot(text: str, today: date, *, allow_bare_guests: bool) -> ParsedReservationSlot:
+def _validate_duration(
+    minutes: int, span: tuple[int, int]
+) -> tuple[int | None, bool, bool, list[tuple[int, int]]]:
+    if _DURATION_MIN_MINUTES <= minutes <= _DURATION_MAX_MINUTES:
+        return minutes, False, False, [span]
+    return None, True, False, [span]
+
+
+def _extract_duration(
+    folded: str, *, allow_bare: bool
+) -> tuple[int | None, bool, bool, list[tuple[int, int]]]:
+    match = _RE_DURATION_HOURS_AND_MINUTES.search(folded)
+    if match:
+        hours = _parse_int_token(match.group(1))
+        mins = int(match.group(2))
+        if hours is not None:
+            return _validate_duration(hours * 60 + mins, match.span())
+
+    match = _RE_DURATION_HOURS_AND_HALF.search(folded)
+    if match:
+        hours = _parse_int_token(match.group(1))
+        if hours is not None:
+            return _validate_duration(hours * 60 + 30, match.span())
+
+    match = _RE_DURATION_HALF_HOUR.search(folded)
+    if match:
+        return 30, False, False, [match.span()]
+
+    match = _RE_DURATION_DECIMAL_HOURS.search(folded)
+    if match:
+        hours_f = float(match.group(1).replace(",", "."))
+        return _validate_duration(round(hours_f * 60), match.span())
+
+    match = _RE_DURATION_MINUTES.search(folded)
+    if match:
+        parsed_mins = _parse_int_token(match.group(1))
+        if parsed_mins is not None:
+            return _validate_duration(parsed_mins, match.span())
+
+    match = _RE_DURATION_MINUTES_SHORT.search(folded)
+    if match:
+        return _validate_duration(int(match.group(1)), match.span())
+
+    if allow_bare:
+        match = _RE_DURATION_MINUTES_SHORT_BARE.search(folded)
+        if match:
+            return _validate_duration(int(match.group(1)), match.span())
+
+    match = _RE_DURATION_PREFIX_HOURS.search(folded)
+    if match:
+        hours = _parse_int_token(match.group(1))
+        if hours is not None:
+            return _validate_duration(hours * 60, match.span())
+
+    hours_pattern = _RE_DURATION_ANY_HOURS if allow_bare else _RE_DURATION_WORD_OR_SMALL_HOURS
+    match = hours_pattern.search(folded)
+    if match:
+        raw = match.group(1) if allow_bare else (match.group(1) or match.group(2))
+        hours = _parse_int_token(raw)
+        if hours is not None:
+            return _validate_duration(hours * 60, match.span())
+
+    if allow_bare:
+        bare = folded.strip(" \t\r\n¿?¡!.,")
+        if re.fullmatch(r"\d+[.,]\d+", bare):
+            return None, False, True, []
+        value = _parse_int_token(bare)
+        if value is not None:
+            if _DURATION_MIN_MINUTES <= value <= _DURATION_MAX_MINUTES:
+                return value, False, False, []
+            if 1 <= value <= 6:
+                return None, False, True, []
+            return None, True, False, []
+
+    return None, False, False, []
+
+
+def parse_reservation_slot(
+    text: str,
+    today: date,
+    *,
+    allow_bare_guests: bool,
+    allow_bare_duration: bool = False,
+) -> ParsedReservationSlot:
     folded = _fold(text)
-    parsed_time, ambiguous_time, time_spans = _extract_time(folded)
-    parsed_date, date_in_past, date_spans = _extract_date(folded, today, time_spans)
+    parsed_duration, duration_out_of_range, ambiguous_duration, duration_spans = _extract_duration(
+        folded, allow_bare=allow_bare_duration
+    )
+    without_duration = _mask(folded, duration_spans)
+    parsed_time, ambiguous_time, time_spans = _extract_time(without_duration)
+    parsed_date, date_in_past, date_spans = _extract_date(
+        folded, today, duration_spans + time_spans
+    )
     parsed_guests, guests_out_of_range = _extract_guests(
-        folded, time_spans + date_spans, allow_bare_guests
+        folded, duration_spans + time_spans + date_spans, allow_bare_guests
     )
     return ParsedReservationSlot(
         date=parsed_date,
@@ -344,6 +466,9 @@ def parse_reservation_slot(text: str, today: date, *, allow_bare_guests: bool) -
         ambiguous_time=ambiguous_time,
         guests=parsed_guests,
         guests_out_of_range=guests_out_of_range,
+        duration_minutes=parsed_duration,
+        duration_out_of_range=duration_out_of_range,
+        ambiguous_duration=ambiguous_duration,
     )
 
 
@@ -369,7 +494,9 @@ def reservation_preview(session: ConversationSession | None) -> dict[str, Any] |
                 )
             },
             "currencyDecimals": draft.options.get("currencyDecimals", 2),
-            "durationMinutes": draft.options["durationMinutes"],
+            "durationMinutes": draft.duration_minutes
+            or draft.availability.get("durationMinutes")
+            or draft.options["durationMinutes"],
             "customerName": draft.customer_name,
             "customerPhone": draft.customer_phone,
             "date": draft.date,
@@ -395,15 +522,28 @@ def normalized(text: str) -> str:
 
 
 def reservation_receipt(receipt: dict[str, Any]) -> str:
+    tolerance = receipt.get("toleranceMinutes")
+    tolerance_notice = (
+        f" Tolerancia {tolerance} min o su reserva se cancelará automáticamente."
+        if tolerance is not None
+        else ""
+    )
     if receipt.get("status") == "confirmed":
-        return "Tu reserva está confirmada. Te esperamos en el local."
+        return (
+            "¡Tu reserva se realizó con éxito! "
+            f"Está confirmada y te esperamos en el local.{tolerance_notice}"
+        )
     if receipt.get("tableName"):
-        return "Recibimos tu reserva. El equipo del local debe confirmarla."
+        return (
+            "¡Tu reserva se realizó con éxito! "
+            f"Recibimos tu reserva y el equipo del local debe confirmarla.{tolerance_notice}"
+        )
     return (
-        f"Registramos tu solicitud de reserva a nombre de {receipt['customerName']} "
+        "¡Tu reserva se realizó con éxito! Registramos tu solicitud de reserva a nombre de "
+        f"{receipt['customerName']} "
         f"para el {receipt['date']} a las {receipt['time']}, {receipt['guests']} personas.\n\n"
         "Estado: Pendiente. El equipo del local debe confirmar la disponibilidad y asignar la mesa. "
-        "Puedes comunicarte con el local para consultar la confirmación."
+        f"Puedes comunicarte con el local para consultar la confirmación.{tolerance_notice}"
     )
 
 
@@ -460,6 +600,16 @@ def _format_time_es(hhmm: str) -> str:
     return f"{hour12}:{minute:02d} {period}"
 
 
+def _format_duration_es(minutes: int) -> str:
+    hours, rem = divmod(minutes, 60)
+    if hours == 0:
+        return f"{rem} minutos"
+    hour_label = "1 hora" if hours == 1 else f"{hours} horas"
+    if rem == 0:
+        return hour_label
+    return f"{hour_label} y {rem} minutos"
+
+
 def _retry_slot(draft: ReservationDraft) -> None:
     draft.availability = {}
     draft.request_id = ""
@@ -469,7 +619,7 @@ def _retry_slot(draft: ReservationDraft) -> None:
 def _is_retrying_slot(draft: ReservationDraft) -> bool:
     return (
         draft.step == "date"
-        and bool(draft.date and draft.time and draft.guests)
+        and bool(draft.date and draft.time and draft.guests and draft.duration_minutes)
         and not draft.availability
     )
 
@@ -519,22 +669,31 @@ class WebReservations:
             if value != "cambiar reserva":
                 today = date.fromisoformat(options["currentDate"])
                 parsed = parse_reservation_slot(text, today, allow_bare_guests=False)
-                if parsed.has_any_valid or parsed.date_in_past or parsed.guests_out_of_range:
+                if (
+                    parsed.has_any_valid
+                    or parsed.date_in_past
+                    or parsed.guests_out_of_range
+                    or parsed.duration_out_of_range
+                    or parsed.ambiguous_duration
+                ):
                     return await self._advance_slot(
                         session, session.qr_token, draft, parsed, today, journal
                     )
             reply = (
-                "¡Claro! Indícame la nueva fecha, hora y cantidad de personas para tu reserva "
-                "(por ejemplo: hoy a las 8:00 pm para 2 personas)."
+                "¡Claro! Indícame la nueva fecha, hora, cantidad de personas y cuánto tiempo deseas reservar "
+                "(por ejemplo: hoy a las 8:00 pm para 2 personas por 2 horas)."
                 if value == "cambiar reserva"
-                else "¡Claro! Indícame la fecha, hora y cantidad de personas para tu reserva "
-                "(por ejemplo: hoy a las 8:00 pm para 2 personas)."
+                else "¡Claro! Indícame la fecha, hora, cantidad de personas y cuánto tiempo deseas reservar "
+                "(por ejemplo: hoy a las 8:00 pm para 2 personas por 2 horas)."
             )
-        elif draft.step in {"date", "time", "guests"}:
+        elif draft.step in {"date", "time", "guests", "duration"}:
             today = date.fromisoformat(draft.options["currentDate"])
             retrying = _is_retrying_slot(draft)
             parsed = parse_reservation_slot(
-                text, today, allow_bare_guests=(draft.step == "guests" or retrying)
+                text,
+                today,
+                allow_bare_guests=(draft.step == "guests" or retrying),
+                allow_bare_duration=(draft.step == "duration"),
             )
             return await self._advance_slot(
                 session, session.qr_token, draft, parsed, today, journal, retrying=retrying
@@ -568,6 +727,7 @@ class WebReservations:
                 "date": draft.date,
                 "time": draft.time,
                 "guests": draft.guests,
+                "durationMinutes": draft.duration_minutes or draft.options["durationMinutes"],
                 "notes": draft.notes,
                 "expectedDepositAmount": draft.options["depositAmount"],
                 "expectedToleranceMinutes": draft.options["toleranceMinutes"],
@@ -593,12 +753,9 @@ class WebReservations:
                     draft.request_id = uuid4().hex
                     reply = exc.message + "\n\n" + RESERVATION_REVIEW_REPLY
                 elif exc.code in {"reservation_unavailable", "reservation_conflict"}:
-                    slot_date = _format_date_es(draft.date)
-                    slot_time = _format_time_es(draft.time)
                     _retry_slot(draft)
                     reply = (
-                        "Ya no tenemos una mesa disponible para el "
-                        f"{slot_date} a las {slot_time}. No se registró la reserva. "
+                        "Para esa hora las mesas están ocupadas. No se registró la reserva. "
                         "¿Deseas probar con otra fecha u hora?"
                     )
                 else:
@@ -623,7 +780,13 @@ class WebReservations:
         *,
         retrying: bool = False,
     ) -> str:
-        if retrying and parsed.date and not parsed.time and parsed.guests is None:
+        if (
+            retrying
+            and parsed.date
+            and not parsed.time
+            and parsed.guests is None
+            and parsed.duration_minutes is None
+        ):
             draft.time = ""
             draft.guests = 0
         if parsed.date:
@@ -632,6 +795,8 @@ class WebReservations:
             draft.time = parsed.time
         if parsed.guests is not None:
             draft.guests = parsed.guests
+        if parsed.duration_minutes is not None:
+            draft.duration_minutes = parsed.duration_minutes
 
         if parsed.date_in_past:
             draft.date = ""
@@ -651,6 +816,23 @@ class WebReservations:
             await journal.local_effect("reservation", {"reply": reply})
             return reply
 
+        if parsed.duration_out_of_range:
+            draft.duration_minutes = 0
+            draft.step = "duration"
+            reply = (
+                "Indica una duración válida entre 15 minutos y 6 horas "
+                "(por ejemplo: 1 hora, 90 minutos o 2 horas)."
+            )
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
+        if parsed.ambiguous_duration and parsed.duration_minutes is None:
+            draft.duration_minutes = 0
+            draft.step = "duration"
+            reply = "Indica si son horas o minutos (por ejemplo: 2 horas o 90 minutos)."
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
         if parsed.ambiguous_time and not parsed.time:
             draft.time = ""
             draft.step = "time"
@@ -661,8 +843,8 @@ class WebReservations:
         if not parsed.has_any_valid:
             if retrying:
                 return (
-                    "Indícame otra fecha, hora o cantidad de personas "
-                    "(por ejemplo: 2 personas, 9:00 pm o mañana a las 8:00 pm)."
+                    "Indícame otra fecha, hora, cantidad de personas o duración "
+                    "(por ejemplo: 9:00 pm, mañana a las 8:00 pm o 2 horas)."
                 )
             if draft.step == "date":
                 return (
@@ -671,6 +853,11 @@ class WebReservations:
                 )
             if draft.step == "time":
                 return "Escribe una hora válida (por ejemplo: 8:00 pm o 19:30)."
+            if draft.step == "duration":
+                return (
+                    "Indica cuánto tiempo deseas reservar la mesa en minutos u horas "
+                    "(por ejemplo: 1 hora, 90 minutos o 2 horas)."
+                )
             return "Indica cuántas personas vendrán (un número entre 1 y 100)."
 
         if not draft.date:
@@ -685,10 +872,16 @@ class WebReservations:
                     f"Anoté a las {_format_time_es(draft.time)}. "
                     "Indícame la fecha y la cantidad de personas (por ejemplo: mañana para 2 personas)."
                 )
-            else:
+            elif draft.guests:
                 reply = (
                     f"Anoté para {_format_people(draft.guests)}. "
                     "Indícame la fecha y la hora (por ejemplo: hoy a las 8:00 pm)."
+                )
+            else:
+                reply = (
+                    f"Anoté una duración de {_format_duration_es(draft.duration_minutes)}. "
+                    "Indícame la fecha, hora y cantidad de personas "
+                    "(por ejemplo: hoy a las 8:00 pm para 2 personas)."
                 )
             await journal.local_effect("reservation", {"reply": reply})
             return reply
@@ -716,6 +909,17 @@ class WebReservations:
             await journal.local_effect("reservation", {"reply": reply})
             return reply
 
+        if not draft.duration_minutes:
+            draft.step = "duration"
+            date_label = _format_date_es(draft.date, today)
+            reply = (
+                f"¿Por cuánto tiempo deseas reservar la mesa el {date_label} "
+                f"a las {_format_time_es(draft.time)} para {_format_people(draft.guests)}? "
+                "(Por ejemplo: 1 hora, 90 minutos o 2 horas)."
+            )
+            await journal.local_effect("reservation", {"reply": reply})
+            return reply
+
         try:
             availability = await self.backend.get_reservation_availability(
                 qr_token,
@@ -723,6 +927,7 @@ class WebReservations:
                     "date": draft.date,
                     "time": draft.time,
                     "guests": draft.guests,
+                    "durationMinutes": draft.duration_minutes,
                 },
             )
         except FudiaError as exc:
@@ -730,6 +935,15 @@ class WebReservations:
                 draft.guests = 0
                 draft.step = "guests"
                 reply = "Indica una cantidad válida de personas (entre 1 y 100)."
+                await journal.local_effect("reservation", {"reply": reply})
+                return reply
+            if exc.code == "invalid_reservation_duration":
+                draft.duration_minutes = 0
+                draft.step = "duration"
+                reply = (
+                    "Indica una duración válida entre 15 minutos y 6 horas "
+                    "(por ejemplo: 1 hora, 90 minutos o 2 horas)."
+                )
                 await journal.local_effect("reservation", {"reply": reply})
                 return reply
             if exc.code == "invalid_reservation_date":
@@ -757,13 +971,8 @@ class WebReservations:
             return exc.message + " Inténtalo nuevamente."
 
         if not availability["available"]:
-            slot_date = _format_date_es(draft.date, today)
-            slot_time = _format_time_es(draft.time)
             _retry_slot(draft)
-            reply = (
-                f"No tenemos una mesa disponible para el {slot_date} "
-                f"a las {slot_time}. ¿Deseas probar con otra fecha u hora?"
-            )
+            reply = "Para esa hora las mesas están ocupadas. ¿Deseas probar con otra fecha u hora?"
             await journal.local_effect("reservation", {"reply": reply})
             return reply
 
@@ -779,7 +988,8 @@ class WebReservations:
             draft.customer_name, draft.step = session.delivery.customer_name, "phone"
         slot_summary = (
             f"Hay disponibilidad para el {_format_date_es(draft.date, today)} "
-            f"a las {_format_time_es(draft.time)} ({_format_people(draft.guests)}). "
+            f"a las {_format_time_es(draft.time)} ({_format_people(draft.guests)}, "
+            f"{_format_duration_es(draft.duration_minutes)}). "
         )
         if draft.step == "phone":
             reply = slot_summary + self._phone_or_notes(session, draft)

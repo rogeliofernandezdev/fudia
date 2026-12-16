@@ -449,6 +449,11 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 		if err = a.repo.SyncServiceStatus(tx.Context(), s, id); err != nil {
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar la atención.")
 		}
+		if domain.TableAccount(channel, tableID) {
+			if err = a.repo.AssignAttendant(tx.Context(), s, id, s.UserID); err != nil {
+				return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar quién atiende.")
+			}
+		}
 	}
 	if _, err = a.CompleteDeliveredAccount(tx.Context(), s, id); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos finalizar la cuenta del pedido.")

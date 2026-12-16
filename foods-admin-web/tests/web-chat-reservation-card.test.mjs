@@ -24,13 +24,13 @@ const render=overrides=>renderToStaticMarkup(React.createElement(ReservationCard
 
 test("la reserva confirmada muestra sus datos reales y el estado central aprobado",()=>{
  const html=render({});
- for(const text of ["Reserva confirmada",'class="status blue"',"Confirmada","Restaurante de prueba","Miraflores","Av. Pardo 123","martes","2026","19:30 – 21:00","90 minutos",base.customerName,"4 personas","Mesa 3","Terraza",base.customerPhone,"S/ 25.00","Por cobrar en el local","Tolerancia de llegada: 15 minutos.",base.notes])assert.ok(html.includes(text),text);
+ for(const text of ["Reserva confirmada",'class="status blue"',"Confirmada","Restaurante de prueba","Miraflores","Av. Pardo 123","martes","2026","19:30 – 21:00","90 minutos",base.customerName,"4 personas","Mesa 3","Terraza",base.customerPhone,"S/ 25.00","Por cobrar en el local","Tolerancia 15 min o su reserva se cancelará automáticamente.","Tu reserva se realizó con éxito.",base.notes])assert.ok(html.includes(text),text);
  assert.ok(!html.includes("debe confirmarla"));
  assert.doesNotMatch(html,/CJ-|RES-|RESERVA-/);
 });
 test("el modo manual y la reserva sin garantía tienen texto y estado explícitos",()=>{
  const html=render({status:"pending",depositAmount:"0.00",depositStatus:"none",guests:1,notes:""});
- for(const text of ["Tu reserva",'class="status orange"',"Pendiente","Sin garantía","1 persona","debe confirmarla antes de tu visita"])assert.ok(html.includes(text),text);
+ for(const text of ["Tu reserva",'class="status orange"',"Pendiente","Sin garantía","1 persona","Tu reserva se realizó con éxito.","Tolerancia 15 min o su reserva se cancelará automáticamente.","debe confirmarla antes de tu visita"])assert.ok(html.includes(text),text);
  assert.ok(!html.includes("Por cobrar")&&!html.includes("Indicaciones")&&!html.includes("Tu mesa quedó reservada"));
 });
 test("la tarjeta conserva fin al día siguiente, moneda del local y contenido escapado",()=>{
