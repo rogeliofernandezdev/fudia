@@ -121,7 +121,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
     meta:{live:["orders","kitchen","payments"]},
   });
 
-  const invalidate=useCallback((confirmed?:Pick<Order,"id">,pages:readonly QueryKey[]=[])=>refreshQueriesAfterWrite(qc,["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","sales","staff-notices"].map(key=>[key]),confirmed?[["order",confirmed.id],...pages]:[]),[qc]);
+  const invalidate=useCallback((confirmed?:Pick<Order,"id">,pages:readonly QueryKey[]=[])=>refreshQueriesAfterWrite(qc,["salon-floor","reservations","orders","order","pos-orders","pos-order","dashboard","kitchen-tickets","product-availability","products","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","sales","staff-notices"].map(key=>[key]),confirmed?[["order",confirmed.id],...pages]:[],[["order-catalog"],["order-catalog-availability"],["order-selected-availability"],["order-selected-combos"],["order-combo"]]),[qc]);
 
   const advance=useMutation({
     mutationFn:(v:{id:string;status:string})=>v.status==="confirmado"?sendSalonOrder(v.id,intents.keyFor(`send:${v.id}`)):updateSalonOrderStatus(v.id,v.status,intents.keyFor(`status:${v.id}:${v.status}`)),
@@ -139,9 +139,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
       });
     },
     onError:e=>{
-      void qc.invalidateQueries({queryKey:["salon-floor"]});
-      void qc.invalidateQueries({queryKey:["order-catalog","salon"]});
-      void qc.invalidateQueries({queryKey:["order-catalog","combos"]});
+      void refreshQueriesAfterWrite(qc,[["salon-floor"],["order-catalog"],["order-catalog-availability"],["order-selected-availability"],["order-selected-combos"],["order-combo"]]);
       notify({tone:"danger",title:"No se pudo registrar la comanda",message:e.message});
     },
   });
@@ -159,10 +157,7 @@ export function SalonManager({initialOrderId}:{initialOrderId?:string}={}){
       void invalidate(o,pages);
     },
     onError:e=>{
-      void qc.invalidateQueries({queryKey:["salon-floor"]});
-      void qc.invalidateQueries({queryKey:["order",editingOrderId]});
-      void qc.invalidateQueries({queryKey:["order-catalog","salon"]});
-      void qc.invalidateQueries({queryKey:["order-catalog","combos"]});
+      void refreshQueriesAfterWrite(qc,[["salon-floor"],["order",editingOrderId],["order-catalog"],["order-catalog-availability"],["order-selected-availability"],["order-selected-combos"],["order-combo"]]);
       notify({tone:"danger",title:"No se pudo guardar la comanda",message:e.message});
     },
   });

@@ -7,7 +7,7 @@ import {exampleOrder} from "./order-detail-fixture.mjs";
 
 const uid="a".repeat(64),sourceId="aabbccdd-0000-4000-8000-000000000000";
 const product={productId:"product-new",name:"Lomo saltado de prueba",description:"",allergens:[],price:"25",categoryId:null,imageUrl:null,status:"available",remaining:null,serviceDestination:"kitchen"};
-export async function orderConsumptionFixture(){
+export async function orderConsumptionFixture({initialStock=null}={}){
  const root=process.cwd();
  const bundle=await build({stdin:{resolveDir:root,loader:"tsx",contents:`
 import React from 'react';import {createRoot} from 'react-dom/client';
@@ -39,6 +39,8 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
  const css=readdirSync(resolve(root,".next/static/css")).filter(f=>f.endsWith(".css")).map(f=>readFileSync(resolve(root,".next/static/css",f),"utf8")).join("\n")+"\n"+(bundle.outputFiles.find(f=>f.path.endsWith(".css"))?.text??"");
  let order={...structuredClone(exampleOrder),version:"1"},version=1,failNext=false;
  const requests=[];
+ let stock=initialStock;
+ const stockPayload=()=>({items:[{...product,remaining:stock,status:stock===0?"sold_out":stock===null?"available":"low"}],total:1});
  const floor=()=>({items:[{id:order.tableId,name:order.tableName,zone:"Salón",seats:4,order}]});
  const packet=()=>({source:`/v1/admin/orders/${order.id}`,version:String(++version),status:200,topics:["orders","kitchen"],payload:JSON.stringify(order)});
  const server=createServer(async(req,res)=>{
@@ -63,6 +65,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
     const input=JSON.parse(raw);
     recorded.requestKey=input.requestKey;
     if(failNext){failNext=false;res.writeHead(503);res.end(JSON.stringify({message:"Fallo de prueba al enviar a cocina"}));return}
+    if(stock!==null){stock-=input.items.reduce((sum,item)=>sum+Number(item.qty),0);version++;}
     const items=input.items.map((item,index)=>({...item,id:`new-${order.items.length+index}`,name:product.name,qty:String(item.qty),unitPrice:product.price,itemType:"product"}));
     const total=String(Number(order.total)+items.reduce((sum,item)=>sum+Number(item.qty)*Number(item.unitPrice),0));
     order={...order,version:String(Number(order.version)+1),items:[...order.items,...items],subtotal:total,total,remainingAmount:total,updatedAt:new Date().toISOString(),serviceItems:[...order.serviceItems,...items.map(item=>({id:`service-${item.id}`,orderItemId:item.id,productId:item.productId,name:item.name,qty:item.qty,destination:"kitchen",destinationLabel:"Cocina",status:"pendiente",statusLabel:"Pendiente"}))]};
@@ -79,12 +82,13 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
    }
    if(url.pathname==="/api/admin/orders/floor"){res.end(JSON.stringify(floor()));return}
    if(url.pathname==="/api/admin/orders"){res.end(JSON.stringify({items:[order],total:1,channelOptions:[{value:"salon",label:"Salón"}],channelCounts:{salon:1}}));return}
-   if(url.pathname==="/api/admin/product-availability"){res.end(JSON.stringify({items:[product],total:1}));return}
+   if(url.pathname==="/api/admin/product-availability"){if(initialStock!==null){res.setHeader("X-Fudia-Live-UID",uid);res.setHeader("X-Fudia-Live-Source",sourceId);res.setHeader("X-Fudia-Live-Version",String(version));}res.end(JSON.stringify(stockPayload()));return}
    if(url.pathname==="/api/admin/categories"||url.pathname==="/api/admin/note-shortcuts"){res.end('{"items":[],"total":0}');return}
    res.writeHead(404);res.end(JSON.stringify({message:`Ruta no prevista: ${url.pathname}`}));return;
   }
   res.setHeader("Content-Type","text/html; charset=utf-8");res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}main{padding:16px}</style></head><body><main id="root"></main><script src="/fixture.js"></script></body></html>`);
  });
  await new Promise(done=>server.listen(0,"127.0.0.1",done));
- return {origin:`http://127.0.0.1:${server.address().port}`,requests,packet,editable(){order={...order,status:'nuevo',items:[],serviceItems:[]}},ready(){order={...order,version:String(Number(order.version)+1),status:"listo",serviceItems:order.serviceItems.map(item=>({...item,status:"listo"}))};return packet()},fail(){failNext=true},external(){order={...order,version:String(Number(order.version)+1),notes:"Cambio de otro mozo"};return packet()},reset(){order={...structuredClone(exampleOrder),version:"1"};version=1;failNext=false;requests.length=0},close:()=>new Promise(done=>server.close(done))};
+ const stockPackets=value=>{stock=value;version++;return [...new Set(requests.filter(r=>r.path==="/api/admin/product-availability").map(r=>r.path+r.query))].map(source=>({source,version:String(version),status:200,topics:["inventory","availability"],payload:JSON.stringify(stockPayload())}));};
+ return {stockPackets,origin:`http://127.0.0.1:${server.address().port}`,requests,packet,editable(){order={...order,status:'nuevo',items:[],serviceItems:[]}},ready(){order={...order,version:String(Number(order.version)+1),status:"listo",serviceItems:order.serviceItems.map(item=>({...item,status:"listo"}))};return packet()},fail(){failNext=true},external(){order={...order,version:String(Number(order.version)+1),notes:"Cambio de otro mozo"};return packet()},reset(){order={...structuredClone(exampleOrder),version:"1"};version=1;stock=initialStock;failNext=false;requests.length=0},close:()=>new Promise(done=>server.close(done))};
 }

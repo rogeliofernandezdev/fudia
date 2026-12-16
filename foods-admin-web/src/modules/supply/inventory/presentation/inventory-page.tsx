@@ -1,4 +1,5 @@
 "use client";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {DataTable} from "@/design-system/data-table";
 import {Dialog} from "@/design-system/dialog";
 import dynamic from "next/dynamic";
@@ -24,7 +25,7 @@ const statusMeta={
  out:{label:"Sin stock",tone:"gray" as const},
 };
 // Un cambio de ficha o de estado se ve en Compras, Recetas, Carta y Kárdex.
-const inventoryQueries=["inventory","inventory-item","inventory-products","inventory-movements","purchase-inventory","purchase-item-picker","purchase-assignable-items","purchase-linkable-products","products","product-availability","order-catalog","recipes","recipe-inventory-options"];
+const inventoryQueries=["inventory","inventory-item","inventory-products","inventory-movements","purchase-inventory","purchase-item-picker","purchase-assignable-items","purchase-linkable-products","products","product-availability","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","recipes","recipe-inventory-options"];
 
 export function InventoryPage(){
  const client=useQueryClient();
@@ -41,7 +42,7 @@ export function InventoryPage(){
  const[settingsItem,setSettingsItem]=useState<InventoryItem|null>(null);
  const[statusTarget,setStatusTarget]=useState<InventoryItem|null>(null);
  const[transferOpen,setTransferOpen]=useState(false);
- const refresh=()=>{for(const key of inventoryQueries)void client.invalidateQueries({queryKey:[key]})};
+ const refresh=()=>refreshQueriesAfterWrite(client,inventoryQueries.map(key=>[key]));
 
  const inventory=useQuery({queryKey:["inventory",debouncedSearch,status,page,size],queryFn:()=>listInventory({q:debouncedSearch,status,page,pageSize:size}),meta:{live:["inventory"]}});
  const locations=useQuery({queryKey:["transfer-locations"],queryFn:listTransferLocations,enabled:transferOpen,staleTime:30000});
@@ -62,7 +63,7 @@ export function InventoryPage(){
  });
  const transferSave=useMutation({
   mutationFn:createInventoryTransfer,
-  onSuccess:result=>{setTransferOpen(false);for(const key of ["inventory","inventory-movements","product-availability","products","order-catalog","combos"])void client.invalidateQueries({queryKey:[key]});notify({tone:"success",title:"Transferencia registrada",message:"El stock se movió a "+result.toLocationName+"."})},
+  onSuccess:result=>{setTransferOpen(false);void refreshQueriesAfterWrite(client,["inventory","inventory-item","inventory-movements","product-availability","products","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","combos"].map(key=>[key]));notify({tone:"success",title:"Transferencia registrada",message:"El stock se movió a "+result.toLocationName+"."})},
   onError:error=>notify({tone:"danger",title:"No se pudo transferir",message:error.message}),
  });
 
@@ -70,7 +71,7 @@ export function InventoryPage(){
   mutationFn:({draft,key}:{draft:InventoryAdjustmentDraft;key:string})=>createInventoryAdjustment(draft,key),
   onSuccess:result=>{
    setAdjustmentOpen(false);
-   for(const key of ["inventory","inventory-movements","product-availability","products","order-catalog","combos"])void client.invalidateQueries({queryKey:[key]});
+   void refreshQueriesAfterWrite(client,["inventory","inventory-item","inventory-movements","product-availability","products","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","combos"].map(key=>[key]));
    const message=result.movementType==="cost_adjustment"
     ?`${result.name}: costo actualizado a ${currency.symbol} ${formatRegionalNumber(result.averageUnitCost,location?.country,{minimumFractionDigits:2,maximumFractionDigits:4})} por ${result.unit}.`
     :`${result.name}: ${result.movementType==="entry"?"+":"-"}${formatRegionalNumber(result.quantity,location?.country,{maximumFractionDigits:6})} ${result.unit}. Saldo ${formatRegionalNumber(result.stockAfter,location?.country,{maximumFractionDigits:6})} ${result.unit}.`;

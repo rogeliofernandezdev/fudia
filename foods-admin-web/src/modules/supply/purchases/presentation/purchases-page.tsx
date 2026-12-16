@@ -168,7 +168,7 @@ export function PurchasesPage(){
     mutationFn:receivePurchaseOrder,
     onSuccess:result=>{
       setReceiptOrder(null);
-      void refreshQueriesAfterWrite(qc,["purchase-orders","purchase-order","purchase-receipt","purchase-inventory","inventory","inventory-products","inventory-movements","purchase-receipts","dashboard"].map(key=>[key]));
+      void refreshQueriesAfterWrite(qc,["purchase-orders","purchase-order","purchase-receipt","purchase-inventory","inventory","inventory-products","inventory-movements","product-availability","products","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","combos","purchase-receipts","dashboard"].map(key=>[key]));
       notify({
         tone:"success",
         title:result.status==="received"?"Recepción completada":"Recepción parcial registrada",
@@ -180,7 +180,7 @@ export function PurchasesPage(){
 
   const returnPurchase=useMutation({
     mutationFn:createPurchaseReturn,
-    onSuccess:result=>{setReturnReceipt(null);setReceiptDetail(null);void refreshQueriesAfterWrite(qc,["purchase-order","purchase-orders","purchase-receipt","inventory","inventory-products","inventory-movements"].map(key=>[key]));notify({tone:"success",title:result.kind==="receipt_correction"?"Recepción corregida":"Devolución registrada",message:"Inventario y Kárdex quedaron actualizados."})},
+    onSuccess:result=>{setReturnReceipt(null);setReceiptDetail(null);void refreshQueriesAfterWrite(qc,["purchase-order","purchase-orders","purchase-receipt","inventory","inventory-products","inventory-movements","product-availability","products","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","combos"].map(key=>[key]));notify({tone:"success",title:result.kind==="receipt_correction"?"Recepción corregida":"Devolución registrada",message:"Inventario y Kárdex quedaron actualizados."})},
     onError:error=>notify({tone:"danger",title:"No se pudo procesar",message:error.message}),
   });
 

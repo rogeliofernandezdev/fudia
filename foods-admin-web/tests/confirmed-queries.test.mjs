@@ -77,3 +77,18 @@ test("dos actualizaciones en vivo consecutivas en el mismo turno no dejan la vis
   assert.equal(h.client.getQueryData(key).expectedAmount,"30");
  }finally{h.close()}
 });
+
+test("una vista que se cierra invalida ambas cachés y lee solo al reabrir",async()=>{
+ const h=harness();try{
+  const previous=await h.mount();h.change({id:"shift",expectedAmount:"30"});
+  await h.refreshQueriesAfterWrite(h.client,[["cash-shift"]],[],[["cash-shift"]]);
+  assert.equal(h.requests.length,1,"cerrar no inicia una lectura que será cancelada");
+  assert.equal(h.readLiveResponse(source),undefined,"la copia anterior tampoco puede satisfacer la siguiente apertura");
+  previous.destroy();
+  const reopened=new QueryObserver(h.client,{queryKey:key,queryFn:()=>h.apiFetch("cash-shifts/shift"),meta:{live:["cash"]}});
+  let stop;
+  await new Promise(resolve=>{stop=reopened.subscribe(result=>{if(result.data?.expectedAmount==="30"&&!result.isFetching)resolve()})});
+  assert.equal(h.requests.length,2,"una sola lectura autoritativa en la nueva apertura");
+  assert.equal(h.client.getQueryData(key).expectedAmount,"30");stop();
+ }finally{h.close()}
+});

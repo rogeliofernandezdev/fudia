@@ -1299,3 +1299,22 @@ consultar otro pedido del QR. Conectar o renovar credenciales no consulta pantal
 Caja, Cocina, Salón y central muestran el estado del canal con el componente
 compartido, distinguiendo offline, reconexión, fallo de consulta y acceso denegado.
 Un bootstrap 401/403/410 detiene reintentos; no se añade una sonda HTTP de salud.
+## Existencias de la comanda (2026-12-16)
+
+Los movimientos confirmados invalidan Query y el DTO en memoria de la carta,
+la disponibilidad de páginas cargadas, los productos seleccionados y los menús
+y combos seleccionados. Salón, Pedidos, ajustes/transferencias, recepciones,
+devoluciones y lotes usan `refreshQueriesAfterWrite`, con una lectura por fuente
+activa cuando la respuesta no contiene su disponibilidad completa.
+
+Las consultas de la carta y sus selecciones escuchan `inventory` además de
+`availability` y `catalog`; los menús también escuchan `orders` por su cupo.
+El backend admite como fuentes en vivo `order-combos` y `order-combo-details`.
+No hay sondeos HTTP ni demoras de agrupación para estas existencias.
+
+Al confirmar una comanda que se va a cerrar, sus consultas se marcan con el
+argumento `defer` de `refreshQueriesAfterWrite`: quedan obsoletas ambas copias,
+pero no empieza una lectura que se cancelaría al desmontar la carta. La siguiente
+apertura obtiene una sola respuesta autoritativa. Las demás vistas activas se
+actualizan al confirmar. Los eventos remotos siguen aplicando DTO desde memoria;
+los valores del borrador permanecen y se validan contra los límites vigentes.

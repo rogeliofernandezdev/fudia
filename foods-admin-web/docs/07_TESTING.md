@@ -1147,3 +1147,21 @@ al cambiar empresa/local/logout con identidades sintéticas, y
 `FUDIA_KITCHEN_CONNECTION_BROWSER=1` para la secuencia exacta de red de Cocina.
 No se repitieron suites generales ya aprobadas. El ensayo local de 60 minutos
 fue excluido expresamente por el usuario; el cloud de 150 s sigue pendiente.
+## Stock inmediato de comanda (2026-12-16)
+
+`FUDIA_STOCK_BROWSER=1 node --test tests/comanda-stock-browser.test.mjs` usa
+Salón, Pedidos, Comanda, Query y la caché en vivo reales contra HTTP sintético.
+Verifica a 1440 y 390 px que un DTO remoto cambia el stock 5 a 3 sin otra petición
+HTTP y conserva la selección; al confirmar una unidad y reabrir, muestra 2 con
+una sola lectura autoritativa por fuente. Comprueba una sola escritura y ausencia
+de errores JavaScript o desborde. No crea movimientos del restaurante ni certifica
+la entrega del entorno cloud. `confirmed-queries.test.mjs` cubre la invalidación
+de ambas copias cuando una vista se cierra y difiere su lectura hasta reabrirse.
+El test Go `TestComandaComboSourcesFollowStockWithoutThrottle` protege las
+fuentes en vivo y la ausencia de throttle en menús y detalles de combos.
+Verificación: recorridos de stock en Salón/Pedidos a 1440 y 390 px aprobados;
+pruebas de cachés aprobadas; suite general ejecutada y sus dos expectativas de
+temas actualizadas verificadas en los 33 casos de sus archivos. Typecheck y
+build de producción aislado aprobados. Lint sin errores, con cinco advertencias
+anteriores en archivos no modificados. Backend: pruebas de fuentes/arquitectura,
+`go vet ./...` y `go build ./...` aprobados. No se desplegó durante esta validación.

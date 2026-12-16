@@ -1,6 +1,7 @@
 "use client";
 import "./preparations.css";
 import Link from "next/link";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useMemo,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {
@@ -87,9 +88,7 @@ export function PreparationsPage(){
  });
 
  function invalidateRelated(){
-  for(const key of ["preparations","preparation-recipes","inventory","inventory-movements","product-availability","products","order-catalog","combos","dashboard","reports"]){
-   void qc.invalidateQueries({queryKey:[key]});
-  }
+  void refreshQueriesAfterWrite(qc,["preparations","preparation-recipes","inventory","inventory-movements","product-availability","products","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","combos","dashboard","reports"].map(key=>[key]));
  }
 
  const voidBatch=useMutation({

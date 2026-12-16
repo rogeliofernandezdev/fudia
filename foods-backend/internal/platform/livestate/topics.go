@@ -78,6 +78,8 @@ func Topics(path string) []string {
 		return []string{"pay", "payments"}
 	case "cash-shifts", "cash-registers", "payments", "sales", "expenses", "personnel-payments", "personnel-payment-requests":
 		return []string{"cash", "payments", "orders", "attendance"}
+	case "order-combos", "order-combo-details":
+		return []string{"catalog", "availability", "inventory", "orders"}
 	case "products", "categories", "combos", "modifiers", "product-availability", "product-images", "note-shortcuts", "preparations":
 		return []string{"catalog", "availability", "inventory"}
 	case "inventory", "stock-movements", "stock-balances", "stock-entries", "stock-adjustments", "stock-transfers":

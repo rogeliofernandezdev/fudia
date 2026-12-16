@@ -1,3 +1,4 @@
+import {confirmedQueryStub} from "./helpers/confirmed-query-stub.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -18,6 +19,7 @@ function nodes(tree,result=[]){if(Array.isArray(tree)){tree.forEach(node=>nodes(
 const base={inventoryItemId:"water",name:"Agua mineral San Luis",kind:"product",unit:"botella",quantity:"0",minimumStock:"2",reorderPoint:"2",optimalStock:"5",averageUnitCost:"0",stockValue:"0",status:"out"};
 function mount(items){
  const {InventoryPage}=compile("modules/supply/inventory/presentation/inventory-page.tsx",name=>{
+  if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
   if(name==="react")return {useState:value=>[value,()=>{}]};
   if(name==="next/dynamic")return {default:()=>"DynamicDialog"};
   if(name.endsWith(".css")||name.startsWith("../"))return {};

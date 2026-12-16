@@ -71,7 +71,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
     // cargado (loadedAvailability, lotes de 100) y la carta completa al recuperar foco.
     // Con varias páginas, un aviso de disponibilidad tampoco recarga la carta: lo
     // cubre loadedAvailability; solo un cambio de productos la vuelve a leer.
-    meta:{live:query=>loadedPageCount(query.state.data)>1?["catalog"]:["availability","catalog"]},
+    meta:{live:query=>loadedPageCount(query.state.data)>1?["catalog"]:["availability","catalog","inventory"]},
     refetchIntervalInBackground:false,
     refetchOnWindowFocus:false,
   });
@@ -82,6 +82,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
     getNextPageParam:(last,all)=>all.length*pageSize<last.total?all.length+1:undefined,
     enabled:combos,
     staleTime:30000,
+    meta:{live:["availability","catalog","inventory","orders"]},
   });
   const active=combos?comboCatalog:salonCatalog;
   const loadedPages=salonCatalog.data?.pages;
@@ -90,7 +91,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
     queryKey:["order-catalog-availability",cat,q,loadedIds],
     queryFn:()=>listSelectedProductAvailability(loadedIds),
     enabled:!combos&&loadedIds.length>0,
-    meta:{live:["availability","catalog"]},
+    meta:{live:["availability","catalog","inventory"]},
     refetchIntervalInBackground:false,
     placeholderData:previous=>previous,
   });

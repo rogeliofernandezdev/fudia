@@ -25,3 +25,16 @@ func TestMutableModalSourcesAreProjectedWithTheirDependencies(t *testing.T) {
 		t.Fatalf("cash report needs grouped projections, got %d", got)
 	}
 }
+
+func TestComandaComboSourcesFollowStockWithoutThrottle(t *testing.T) {
+	for _, source := range []string{"/v1/admin/order-combos", "/v1/admin/order-combos/menu", "/v1/admin/order-combo-details"} {
+		for _, topic := range []string{"inventory", "availability", "catalog", "orders"} {
+			if !slices.Contains(Topics(source), topic) {
+				t.Errorf("%s does not follow %s", source, topic)
+			}
+		}
+		if wait := ThrottleMilliseconds(source); wait != 0 {
+			t.Errorf("comanda stock must not be delayed: %s %d", source, wait)
+		}
+	}
+}
