@@ -170,6 +170,12 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
       refresh=()=>{
         const ids=desired();
         if(ids.size>100){mark(false);schedule();return}
+        const now=Date.now();
+        if(renewAt>now){
+          for(const source of liveSources(uid)){
+            if(!source.needsRead&&!missing.has(source.id)&&now-source.receivedAt<60_000&&renewAt-source.receivedAt<=240_000)renewed.add(source.id);
+          }
+        }
         if([...ids].some(id=>!renewed.has(id)))renewalSoon?.();
         for(const [id,stop] of subscriptions)if(!ids.has(id)||missing.has(id)){stop();subscriptions.delete(id);latest.delete(id);served.delete(id)}
         for(const id of ids){

@@ -109,7 +109,9 @@ export function configuration(target, env) {
     if (env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks") {
       config.conciergeTasks = {
         queue: `projects/${project}/locations/${region}/queues/${required(env, "GCP_CONCIERGE_TASKS_QUEUE", resourceName)}`,
-        target: migratedChat(env)?.publicURL??httpsURL(required(env, "GCP_CONCIERGE_TASKS_TARGET"), "Destino Cloud Tasks"),
+        // Backend Cloud Tasks sign as GCP_CONCIERGE_TASKS_IDENTITY; keep targeting
+        // the OIDC task bridge instead of the chat VM IP directly.
+        target: httpsURL(required(env, "GCP_CONCIERGE_TASKS_TARGET"), "Destino Cloud Tasks"),
         identity: required(env, "GCP_CONCIERGE_TASKS_IDENTITY", accountPattern),
       };
     }

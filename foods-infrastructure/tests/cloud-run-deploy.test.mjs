@@ -351,3 +351,21 @@ test("only GCP database workflows require Cloud SQL configuration and verify Pos
     assert.ok(source.includes("default: false")); // Manual execution still requires confirmation.
   }
 });
+
+test("backend Cloud Tasks target keeps OIDC bridge even when chat VM migration is active", () => {
+  const vmConfig = JSON.parse(readFileSync(new URL("../gcp/chat-vm/config.json", import.meta.url), "utf8"));
+  const eventVars = JSON.parse(readFileSync(new URL("../gcp/event-runtime-dev.variables.example.json", import.meta.url), "utf8"));
+  const devEnv = {
+    ...env,
+    ...eventVars,
+    GCP_PROJECT_ID: vmConfig.project,
+    GCP_REGION: vmConfig.region,
+    GCP_DEPLOY_SERVICE_ACCOUNT: `deploy@${vmConfig.project}.iam.gserviceaccount.com`,
+    GCP_BACKEND_SERVICE_ACCOUNT: `backend@${vmConfig.project}.iam.gserviceaccount.com`,
+    GCP_MIGRATION_SERVICE_ACCOUNT: `migrate@${vmConfig.project}.iam.gserviceaccount.com`,
+    GCP_FIREBASE_WEB_API_KEY: "AIza" + "A".repeat(35),
+  };
+  const backend = configuration("backend", devEnv);
+  assert.equal(backend.conciergeTasks.target, eventVars.GCP_CONCIERGE_TASKS_TARGET);
+  assert.notEqual(backend.conciergeTasks.target, vmConfig.publicURL);
+});

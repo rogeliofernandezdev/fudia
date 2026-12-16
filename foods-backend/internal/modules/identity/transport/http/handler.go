@@ -115,7 +115,7 @@ func (h *Handler) Auth(next http.Handler) http.Handler {
 			surface = "write"
 		}
 		if r.URL.Path == "/v1/admin/events" {
-			limit = 10
+			limit = 30
 			surface = "events"
 		}
 		sessionLimits := h.sessionLimits

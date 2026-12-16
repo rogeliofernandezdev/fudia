@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"os"
@@ -14,32 +15,74 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var webChatLiveTopics = map[string]bool{
+	"orders":       true,
+	"kitchen":      true,
+	"delivery":     true,
+	"catalog":      true,
+	"availability": true,
+	"inventory":    true,
+}
+
+// filterWebChatSignals prevents admin-only read registrations (initial:*) and
+// unrelated back-office topics (pay, notices, cash, salon, etc.) from waking
+// Concierge's web-chat SSE bridge.
+func filterWebChatSignals(next asyncsignals.Sender) asyncsignals.Sender {
+	return asyncsignals.SenderFunc(func(ctx context.Context, signals []asyncsignals.Signal) error {
+		matched := make([]asyncsignals.Signal, 0, len(signals))
+		for _, signal := range signals {
+			var payload struct {
+				Topic string `json:"topic"`
+			}
+			if json.Unmarshal(signal.Payload, &payload) == nil && webChatLiveTopics[payload.Topic] {
+				matched = append(matched, signal)
+			}
+		}
+		if len(matched) == 0 {
+			return nil
+		}
+		return next.Send(ctx, matched)
+	})
+}
+
 func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool) (*asyncsignals.Dispatcher, error) {
 	d := &asyncsignals.Dispatcher{DB: db, Senders: map[string]asyncsignals.Sender{}}
-	if queue := os.Getenv("CONCIERGE_CLOUD_TASKS_QUEUE"); queue != "" {
-		if os.Getenv("LIVE_TRANSPORT") == "firestore" {
-			queue = os.Getenv("LIVE_TASKS_QUEUE")
-		}
-		tasks, err := asyncsignals.NewTasks(ctx, queue, os.Getenv("CONCIERGE_CLOUD_TASKS_TARGET"), os.Getenv("CONCIERGE_CLOUD_TASKS_IDENTITY"))
+	conciergeQueue := os.Getenv("CONCIERGE_CLOUD_TASKS_QUEUE")
+	conciergeTarget := os.Getenv("CONCIERGE_CLOUD_TASKS_TARGET")
+	identity := os.Getenv("CONCIERGE_CLOUD_TASKS_IDENTITY")
+	// Keep Concierge tasks on CONCIERGE_CLOUD_TASKS_QUEUE so chat delivery
+	// failures can never starve admin/kitchen Firestore projections on LIVE_TASKS_QUEUE.
+	if conciergeQueue != "" {
+		tasks, err := asyncsignals.NewTasks(ctx, conciergeQueue, conciergeTarget, identity)
 		if err != nil {
 			return nil, err
 		}
 		d.Senders["concierge"] = tasks
-		if os.Getenv("LIVE_TRANSPORT") == "firestore" {
-			liveTasks, err := asyncsignals.NewTasks(ctx, queue, os.Getenv("LIVE_TASKS_TARGET"), os.Getenv("CONCIERGE_CLOUD_TASKS_IDENTITY"))
+	}
+	if os.Getenv("LIVE_TRANSPORT") == "firestore" {
+		liveQueue := os.Getenv("LIVE_TASKS_QUEUE")
+		if liveQueue == "" {
+			liveQueue = conciergeQueue
+		}
+		if liveQueue != "" {
+			liveTasks, err := asyncsignals.NewTasks(ctx, liveQueue, os.Getenv("LIVE_TASKS_TARGET"), identity)
 			if err != nil {
 				return nil, err
 			}
 			liveTasks.Path = "/internal/live/publish"
 			liveTasks.IncludeSignals = true
 			liveTasks.PriorityTopics = []string{"notices"}
-			webTasks, err := asyncsignals.NewTasks(ctx, queue, os.Getenv("CONCIERGE_CLOUD_TASKS_TARGET"), os.Getenv("CONCIERGE_CLOUD_TASKS_IDENTITY"))
-			if err != nil {
-				return nil, err
+			if conciergeQueue != "" && conciergeTarget != "" {
+				webTasks, err := asyncsignals.NewTasks(ctx, conciergeQueue, conciergeTarget, identity)
+				if err != nil {
+					return nil, err
+				}
+				webTasks.Path = "/internal/tasks/web-live"
+				webTasks.IncludeSignals = true
+				d.Senders["firestore"] = asyncsignals.Fanout{liveTasks, filterWebChatSignals(webTasks)}
+			} else {
+				d.Senders["firestore"] = liveTasks
 			}
-			webTasks.Path = "/internal/tasks/web-live"
-			webTasks.IncludeSignals = true
-			d.Senders["firestore"] = asyncsignals.Fanout{liveTasks, webTasks}
 		}
 	}
 	return d, nil

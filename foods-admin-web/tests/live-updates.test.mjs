@@ -261,3 +261,32 @@ test("un DTO no refresca otras consultas aunque compartan tema",()=>{
  assert.equal(filters[0].predicate({...query({live:["orders"]}),source:floor}),true);
  assert.equal(filters[0].predicate({...query({live:["orders"]}),source:order}),false);
 });
+
+test("una fuente recién registrada en la misma pestaña no dispara renovación inmediata de /events",async()=>{
+ const uid="b".repeat(64);
+ const firstId="11111111-1111-4111-8111-111111111111";
+ const secondId="22222222-2222-4222-8222-222222222222";
+ let notifySources=()=>{};
+ const registered=[{uid,id:firstId,source:"/api/admin/kitchen/tickets?destination=kitchen",receivedAt:Date.now()}];
+ const bootstraps=[],timers=[],subscribed=[];
+ const channel=compile("src/shared/live/firestore-channel.ts",{
+  "firebase/app":{initializeApp:()=>({}),deleteApp:async()=>{}},
+  "firebase/auth":{getAuth:()=>({}),initializeAuth:()=>({}),inMemoryPersistence:{},signInWithCustomToken:async()=>{},signOut:async()=>{}},
+  "firebase/firestore":{doc:(_db,_c,_u,_q,id)=>id,getFirestore:()=>({}),initializeFirestore:()=>({}),memoryLocalCache:()=>({}),onSnapshot:(id,_o,cb)=>{subscribed.push(id);cb({exists:()=>true,metadata:{fromCache:false},data:()=>({source:"/v1/admin/kitchen/tickets",version:"1",status:200,topics:[],payload:"{}"})});return()=>{}},terminate:async()=>{}},
+  "./live-state":{setLiveAccessError:()=>{}},
+  "./live-responses":{applyLiveResponse:()=>[],decodeLiveResponse:async d=>d,liveSources:()=>registered,markLiveSourcesUnavailable:()=>{},onLiveSources:fn=>{notifySources=fn;return()=>{}},seedLiveResponse:()=>{},setLiveResponseConnection:()=>{}},
+ },{crypto:{randomUUID:()=>"tab-1"},navigator:{},window:{addEventListener:()=>{},removeEventListener:()=>{}},document:{hidden:false,addEventListener:()=>{},removeEventListener:()=>{}},AbortController,AbortSignal,Response,Date,
+  setInterval:()=>1,clearInterval:()=>{},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},clearTimeout:()=>{},
+  fetch:async url=>{bootstraps.push(url);return Response.json({uid,token:"tok",config:{},renewAfterMs:240000})},
+ });
+ const close=channel.openFirestoreChannel("/api/admin/events",{events:{},onConnected:()=>{}});
+ await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(bootstraps.length,1);
+ assert.deepEqual(subscribed,[firstId]);
+ const beforeTimers=timers.length;
+ registered.push({uid,id:secondId,source:"/api/admin/orders/1",receivedAt:Date.now()});
+ notifySources();
+ assert.deepEqual(subscribed,[firstId,secondId],"se suscribe de inmediato a la fuente nueva");
+ assert.equal(timers.slice(beforeTimers).some(timer=>timer.ms===100),false,"no adelanta /events para una fuente recién registrada");
+ close();
+});
