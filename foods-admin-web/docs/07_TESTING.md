@@ -1165,3 +1165,29 @@ temas actualizadas verificadas en los 33 casos de sus archivos. Typecheck y
 build de producción aislado aprobados. Lint sin errores, con cinco advertencias
 anteriores en archivos no modificados. Backend: pruebas de fuentes/arquitectura,
 `go vet ./...` y `go build ./...` aprobados. No se desplegó durante esta validación.
+
+## Recuperación del canal de Salón (2026-12-16)
+
+`FUDIA_LIVE_BROWSER=1 node --test tests/firestore-recovery-browser.test.mjs`
+comprueba con Chromium y el broker de producción:
+
+- Renovación HTTP 503: conserva el cliente y recibe un DTO de mesas durante
+  el fallo; el siguiente acceso técnico recupera la renovación sin cortar el canal.
+- Error terminal del listener: primer reintento a 1 s de reloj controlado;
+  el evento online adelanta el pendiente sin crear un reintento duplicado.
+- Fallo sostenido: espera progresiva y cancelación de la renovación al desmontar.
+- Renovación 401, 403 o 410: desconexión, motivo de acceso correcto y cero
+  reintentos en diez minutos virtuales, también tras el evento online.
+
+Las cuatro pruebas aprobaron. La primera reprodujo el corte con el código
+anterior. El tráfico de la prueba solo contiene bootstrap técnico; cero GET
+adicionales de pantalla. El SDK y HTTP son sintéticos: no certifica la red,
+Firestore ni el despliegue del restaurante, y no sustituye una prueba de carga.
+La suite compartida añade las pruebas existentes de cinco pestañas/liderazgo,
+Strict Mode, autorización inicial rechazada y DTO pendiente al desconectarse.
+Verificación general del cambio: 1.067 pruebas aprobadas, cero fallos y 20
+optativas omitidas; incluye los recorridos del broker en navegador citados.
+Typecheck aprobado. Lint sin errores y con cinco advertencias previas en
+archivos ajenos al cambio. Evidencia local: `.cache-salon-live-tests.log`.
+Build de producción aprobado en una copia temporal aislada, sin modificar el
+servidor local ni desplegar servicios. La copia temporal fue eliminada.

@@ -54,7 +54,7 @@ test("un fallo inicial del bootstrap avisa a todos los consumidores sin consulta
   "firebase/app":{},"firebase/auth":{},"firebase/firestore":{},
   "./live-state":{setLiveAccessError:()=>{}},
   "./live-responses":{liveSources:()=>[],onLiveSources:()=>()=>{},setLiveResponseConnection:()=>{}},
- },{crypto:{randomUUID:()=>"test-tab"},navigator:{},document:{hidden:false,addEventListener:()=>{},removeEventListener:()=>{}},AbortController,AbortSignal,Response,
+ },{crypto:{randomUUID:()=>"test-tab"},navigator:{},window:{addEventListener:()=>{},removeEventListener:()=>{}},document:{hidden:false,addEventListener:()=>{},removeEventListener:()=>{}},AbortController,AbortSignal,Response,
   BroadcastChannel:class{postMessage(packet){packets.push(packet)}close(){}},
   setInterval:()=>1,clearInterval:()=>{},setTimeout:()=>1,clearTimeout:()=>{},
   fetch:async url=>{requests.push(url);return Response.json({message:"No disponible"},{status:503})},

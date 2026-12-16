@@ -9,6 +9,7 @@ type Bootstrap={uid:string;token:string;config:FirebaseOptions;renewAfterMs:numb
 type Packet={kind:"sources";tab:string;uid:string;ids:string[]}|{kind:"ready";uid:string;connected:boolean}|{kind:"data";uid:string;id:string;data:Record<string,unknown>}|{kind:"request"};
 type Sink={events:LiveChannelOptions["events"];onConnected:LiveChannelOptions["onConnected"]};
 const brokers=new Map<string,{sinks:Set<Sink>;close:()=>void;connected:boolean}>();
+const recoveryDelay=(attempt:number)=>Math.min(30_000,1_000*2**Math.min(attempt,5)+Math.random()*250);
 
 /** A Web Lock owns the only remote client. Followers receive complete payloads
  * through BroadcastChannel. Firebase uses memory cache, so logout has no
@@ -43,6 +44,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   let reset:(()=>void)|undefined;
   let refresh:(()=>void)|undefined;
   let retry:ReturnType<typeof setTimeout>|undefined;
+  let retryAttempt=0;
   let flush:ReturnType<typeof setTimeout>|undefined;
   let urgentFlush=false;
   const topics=new Set<string>();
@@ -64,6 +66,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   };
   let seeded=false;
   const mark=(value:boolean,broadcast=true)=>{
+    if(value)retryAttempt=0;
     if(!value)sinks.forEach(sink=>sink.events.unavailable?.("{}"));
     if(connected===value){
       if(!value&&broadcast)channel?.postMessage({kind:"ready",uid,connected:false} satisfies Packet);
@@ -114,6 +117,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
     let renewalSoon:(()=>void)|undefined;
     let renewed=new Set<string>();
     let renewing=false;
+    let renewalAttempt=0;
     const subscriptions=new Map<string,Unsubscribe>();
     const served=new Set<string>();
     const close=()=>{
@@ -172,7 +176,21 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
       };
       const renew=async()=>{
         if(renewing)return;renewing=true;
-        try{const next=await bootstrap();if(!active)return;if(next.uid!==uid)throw new Error("live_scope_changed");seed(next);await signInWithCustomToken(auth,next.token);if(active)renewal=setTimeout(()=>void renew(),next.renewAfterMs)}catch{if(active){mark(false);schedule()}}finally{renewing=false;if(active&&[...desired()].some(id=>!renewed.has(id)))renewalSoon?.()}
+        let succeeded=false;
+        try{
+          const next=await bootstrap();if(!active||released)return;
+          if(next.uid!==uid){mark(false);schedule();return}
+          seed(next);await signInWithCustomToken(auth,next.token);
+          if(active&&!released){succeeded=true;renewalAttempt=0;renewal=setTimeout(()=>void renew(),next.renewAfterMs)}
+        }catch{
+          // A failed technical renewal is not evidence that the existing
+          // Firestore listener disconnected. Keep it and retry credentials;
+          // snapshots still report loss of connectivity or revoked access.
+          if(active&&!released&&!accessDenied)renewal=setTimeout(()=>void renew(),recoveryDelay(renewalAttempt++));
+        }finally{
+          renewing=false;
+          if(succeeded&&active&&[...desired()].some(id=>!renewed.has(id)))renewalSoon?.();
+        }
       };
       renewalSoon=()=>{if(renewing)return;if(renewal)clearTimeout(renewal);renewal=setTimeout(()=>void renew(),100)};
       renewal=setTimeout(()=>void renew(),initial.renewAfterMs);
@@ -184,7 +202,7 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   function schedule(){
     if(stopped||retry||accessDenied)return;
     release?.();
-    retry=setTimeout(()=>{retry=undefined;acquire()},5_000+Math.random()*2500);
+    retry=setTimeout(()=>{retry=undefined;acquire()},recoveryDelay(retryAttempt++));
   }
   function acquire(){
     if(stopped||acquiring||accessDenied)return;
@@ -197,12 +215,13 @@ function startBroker(url:string,sinks:Set<Sink>,status:(value:boolean)=>void,pre
   const resume=()=>{if(!document.hidden){announce();if(!leader)channel?.postMessage({kind:"request"} satisfies Packet);if(!acquiring)acquire()}};
   const pulse=setInterval(()=>{const now=Date.now();if(now-lastPulse>90000)resume();lastPulse=now;announce()},20_000);
   const freeze=()=>{release?.()};
-  document.addEventListener("visibilitychange",resume);document.addEventListener("resume",resume);document.addEventListener("freeze",freeze);
+  const online=()=>{if(retry){clearTimeout(retry);retry=undefined;acquire()}};
+  document.addEventListener("visibilitychange",resume);document.addEventListener("resume",resume);document.addEventListener("freeze",freeze);window.addEventListener("online",online);
   acquire();announce();
   return()=>{
     stopped=true;controller.abort();release?.();reset?.();unsubscribe();clearInterval(pulse);
     if(retry)clearTimeout(retry);if(flush)clearTimeout(flush);
-    channel?.close();document.removeEventListener("visibilitychange",resume);document.removeEventListener("resume",resume);document.removeEventListener("freeze",freeze);
+    channel?.close();document.removeEventListener("visibilitychange",resume);document.removeEventListener("resume",resume);document.removeEventListener("freeze",freeze);window.removeEventListener("online",online);
     setLiveResponseConnection(uid,false);
   };
 }

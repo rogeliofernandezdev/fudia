@@ -1318,3 +1318,20 @@ pero no empieza una lectura que se cancelaría al desmontar la carta. La siguien
 apertura obtiene una sola respuesta autoritativa. Las demás vistas activas se
 actualizan al confirmar. Los eventos remotos siguen aplicando DTO desde memoria;
 los valores del borrador permanecen y se validan contra los límites vigentes.
+
+## Continuidad del canal en vivo (2026-12-16)
+
+Un fallo transitorio al renovar el acceso técnico no cierra el cliente Firestore
+existente ni cambia por sí solo el indicador a Reconectando. La renovación se
+reintenta con espera progresiva de aproximadamente 1, 2, 4, 8, 16 y hasta 30 s;
+los snapshots siguen determinando si el canal está conectado. Un rechazo HTTP
+401/403/410 conserva el cierre definitivo y la distinción sesión/acceso.
+Un cambio de principal también obliga a reemplazar el cliente.
+
+Ante un error que termina el listener, la recuperación técnica empieza cerca de
+1 s (con variación aleatoria), crece hasta 30 s si sigue fallando y vuelve a su
+espera inicial tras una conexión confirmada. El evento online adelanta un
+reintento pendiente; no abre otro cliente si el canal ya está sano. Desmontar
+cancela temporizadores y retira ese listener. No hay polling de datos, consultas
+de salud ni GET de pantalla por renovar o reconectar. La pérdida real del canal
+sigue mostrando Reconectando.
