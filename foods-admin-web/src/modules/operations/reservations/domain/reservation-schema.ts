@@ -56,8 +56,8 @@ function makeReservationSchema(timeZone?:string,currentTime=()=>Date.now()){retu
   }
 
   const deposit=value.depositAmount.trim();
-  if(value.depositEnabled&&(!/^[0-9]{1,10}([.][0-9]{1,2})?$/.test(deposit)||Number(deposit)<=0)){
-    ctx.addIssue({code:"custom",path:["depositAmount"],message:"Ingresa un importe mayor a cero, con hasta dos decimales."});
+  if(value.depositEnabled&&deposit!==""&&!/^[0-9]{1,10}([.][0-9]{1,2})?$/.test(deposit)){
+    ctx.addIssue({code:"custom",path:["depositAmount"],message:"Ingresa un importe de 0 o mayor, con hasta dos decimales."});
   }
 })}
 export const reservationSchema=makeReservationSchema();

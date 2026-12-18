@@ -27,7 +27,7 @@ function payload(draft:ReservationDraft,timeZone?:string){
     guests:Number(draft.guests),
     durationMinutes:Number(draft.durationMinutes),
     toleranceMinutes:Number(draft.toleranceMinutes),
-    depositAmount:draft.depositEnabled?draft.depositAmount.trim():"0",
+    depositAmount:draft.depositEnabled&&draft.depositAmount.trim()?draft.depositAmount.trim():"0",
     tableId:draft.tableId||null,
     notes:draft.notes.trim(),
   };

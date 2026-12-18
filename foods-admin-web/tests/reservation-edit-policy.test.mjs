@@ -4,6 +4,7 @@ function load(path){const compiled=buildSync({entryPoints:[path],bundle:true,pla
 const time=load('src/modules/operations/reservations/domain/reservation-time.ts');
 const rules=load('src/modules/operations/reservations/domain/reservation-rules.ts');
 const schema=load('src/modules/operations/reservations/domain/reservation-schema.ts');
+const orgSchemas=load('src/modules/organizations/domain/organization-schemas.ts');
 test('reservas: el backend y el reloj limitan editar a futuras pendientes o confirmadas',()=>{
  const now=Date.parse('2030-12-07T17:00:00Z');
  for(const status of ['pending','confirmed','seated','attended','cancelled','no_show'])for(const delta of [-1000,0,1000]){
@@ -39,4 +40,24 @@ test('reservas: no acepta días ni horas pasadas, sin margen de cinco minutos',(
   Date.now=()=>Date.parse('2030-12-08T05:00:00Z');
   assert.ok(schema.reservationResolver({...draft,date:'2030-12-08',time:'00:00'},{timeZone:'America/Lima'}).errors.time,'rechaza el instante de inicio exacto');
  }finally{Date.now=originalNow}
+});
+
+test('garantía en local y reserva admite 0, 0.00 o vacío para no cobrar garantía',()=>{
+ const baseLocation={name:'Sede Central',address:'Av. Lima 123',phone:'',openingHours:'',timezone:'America/Lima',fiscalProfileId:'fp-1',reservationPreNoticeMinutes:30,reservationToleranceMinutes:10,reservationDepositEnabled:true};
+ for(const amount of ['','0','0.00','20.50']){
+  const parsed=orgSchemas.locationSchema.safeParse({...baseLocation,reservationDepositAmount:amount});
+  assert.equal(parsed.success,true,`local debe aceptar importe "${amount}"`);
+ }
+ for(const invalid of ['-5','abc','10.999']){
+  const parsed=orgSchemas.locationSchema.safeParse({...baseLocation,reservationDepositAmount:invalid});
+  assert.equal(parsed.success,false,`local debe rechazar importe "${invalid}"`);
+ }
+
+ const baseReservation={customerName:'Ana',customerPhone:'',date:'2030-12-07',time:'12:30',guests:'2',durationMinutes:'90',toleranceMinutes:'15',depositEnabled:true,tableId:'',notes:''};
+ for(const amount of ['','0','0.00','15.00']){
+  assert.deepEqual({...schema.reservationResolver({...baseReservation,depositAmount:amount},{timeZone:'America/Lima'}).errors},{},`reserva debe aceptar importe "${amount}"`);
+ }
+ for(const invalid of ['-1','12.345']){
+  assert.ok(schema.reservationResolver({...baseReservation,depositAmount:invalid},{timeZone:'America/Lima'}).errors.depositAmount,`reserva debe rechazar importe "${invalid}"`);
+ }
 });

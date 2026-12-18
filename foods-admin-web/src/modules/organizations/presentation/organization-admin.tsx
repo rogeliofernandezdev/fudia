@@ -183,10 +183,11 @@ function LocationDialog({value:initial,profiles,busy,close,save}:{value:(typeof 
  const hasErrors=Object.keys(errors).length>0;
  const dirty=isDirty||Boolean(tips);
  const hasPin=latitude!=null&&longitude!=null;
- const depositSummary=depositEnabled?(Number(depositAmount)>0?`Garantía ${currency?.currencySymbol?`${currency.currencySymbol} `:""}${depositAmount}`:"Con garantía"):"Sin garantía";
+ const hasDeposit=Boolean(depositEnabled)&&Number(depositAmount)>0;
+ const depositSummary=hasDeposit?`Garantía ${currency?.currencySymbol?`${currency.currencySymbol} `:""}${depositAmount}`:"Sin garantía";
  const preNoticeValue=Number(preNoticeMinutes??30);
  const preNoticeSummary=preNoticeValue>0?`Preaviso ${preNoticeValue} min`:"Sin preaviso";
- const reservationsSummary=<span className={`location-summary-pill${depositEnabled?" is-warning":""}`}>{autoConfirm?"Confirmación automática":"Confirmación del local"} · {preNoticeSummary} · Tolerancia {Number(toleranceMinutes??15)} min · {depositSummary}</span>;
+ const reservationsSummary=<span className={`location-summary-pill${hasDeposit?" is-warning":""}`}>{autoConfirm?"Confirmación automática":"Confirmación del local"} · {preNoticeSummary} · Tolerancia {Number(toleranceMinutes??15)} min · {depositSummary}</span>;
  const tipsTone=tipPolicy.isLoading||tipPolicy.isError||!tipValue||tipValue.mode==="disabled"?"":tipValue.mode==="collect"?" is-brand":" is-primary";
  const tipsSummary=<span className={`location-summary-pill${tipsTone}`}>{tipPolicy.isLoading?"Cargando…":tipPolicy.isError?"No disponible":tipSummary(tipValue)}</span>;
  const dateTime=(value:string)=>formatRegionalDateTime(value,{country,timeZone:initial.timezone},{dateStyle:"medium",timeStyle:"short"});
