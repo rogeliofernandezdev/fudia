@@ -55,7 +55,7 @@ from src.services.contact_name import (
 from src.services.contact_phone import contact_phone_prompt, normalize_contact_phone, phone_text
 from src.services.customer_notices import CUSTOMER_WINDOW_SECONDS, notice_text
 from src.services.delivery_partners import action_reply
-from src.services.delivery_tools import apply_quote, delivery_summary
+from src.services.delivery_tools import apply_quote, can_append_order, delivery_summary
 from src.services.formatting import whatsapp_text, without_reference_quotes
 from src.services.local_order import (
     LOCAL_ORDER_CANCELLED_REPLY,
@@ -580,6 +580,16 @@ class ConciergeService:
                     return "Actualicé tu pedido. ¿Deseas agregar algo más?"
                 if web_reply is not None:
                     return web_reply
+                if not session.awaiting_confirmation and "confirmar pedido" in reply.casefold():
+                    if session.cart:
+                        return (
+                            "Abre **Mi pedido** y toca **Revisar pedido** "
+                            "para ver el resumen antes de confirmar."
+                        )
+                    return (
+                        "Tu pedido todavía está vacío. Agrega un plato desde **Carta** "
+                        "o escríbeme qué deseas pedir."
+                    )
             if fallback:
                 # Keep acknowledgements/errors for mixed requests with actions.
                 # A read-only miss always returns the canonical, unabridged carta.
@@ -748,6 +758,33 @@ class ConciergeService:
             )
             return record
         reply = notice_text(notice)
+        if notice.kind in {"order_ready", "order_on_the_way", "order_completed"}:
+            matches_confirmed = session.confirmed_delivery is not None and (
+                not notice.orderId or session.confirmed_delivery.orderId == notice.orderId
+            )
+            matches_last = bool(session.last_order_id) and (
+                not notice.orderId or session.last_order_id == notice.orderId
+            )
+            # En delivery sin motorizado asignado, «listo» aún puede recibir
+            # adiciones en el mismo envío; en recojo/mostrador ya cierra edición.
+            clears_confirmed = (
+                notice.kind in {"order_on_the_way", "order_completed"}
+                or notice.fulfillment != "delivery"
+            )
+            if matches_confirmed and clears_confirmed:
+                session.confirmed_delivery = None
+                session.awaiting_confirmation = False
+                session.pending_order_request_id = None
+                session.order_submission_started = False
+            if notice.kind == "order_completed" and (matches_last or matches_confirmed):
+                # Al finalizar y cobrarse el pedido, el siguiente pedido arranca
+                # desde cero sin arrastrar borradores ni seguimiento del anterior.
+                session.last_order_id = None
+                session.confirmed_delivery = None
+                session.cart = []
+                session.awaiting_confirmation = False
+                session.pending_order_request_id = None
+                session.order_submission_started = False
         # El aviso queda en el historial para que el siguiente turno lo conozca.
         session.messages.append(ChatMessage(role="assistant", content=reply))
         session.messages = session.messages[-20:]
@@ -1475,6 +1512,8 @@ class ConciergeService:
                     session, "Confirmar reserva", journal,
                 )
                 return reservation_action_reply or "Revisa los datos actuales de tu reserva.", "transcript"
+            if action.name in {"add_item", "remove_item", "clear_cart"}:
+                await self._sync_active_order(session)
             tools = ToolRegistry(TurnScopedFudia(self.fudia), session, message.text, journal)
 
             def cart_name() -> str:
@@ -1762,7 +1801,12 @@ class ConciergeService:
             session.last_order_id = None
             session.confirmed_delivery = None
         elif session.mode == "delivery":
-            session.confirmed_delivery = status
+            if can_append_order(status):
+                session.confirmed_delivery = status
+            else:
+                session.confirmed_delivery = None
+                if status.channel == "recojo" and status.paymentStatus == "paid":
+                    session.last_order_id = None
 
     async def _table_service_ended(
         self,

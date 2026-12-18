@@ -52,18 +52,25 @@ func (a *Orders) appendConciergeDelivery(ctx context.Context, s scope, in Concie
 	if err != nil || !active || (o.Channel != "delivery" && o.Channel != "recojo") {
 		return result, orderFailure(apperror.Conflict, "order_not_appendable", "El pedido no está activo en esta conversación.")
 	}
-	if o.Status != "nuevo" && o.Status != "confirmado" && o.Status != "preparando" {
-		return result, orderFailure(apperror.Conflict, "order_not_appendable", "Tu pedido ya está listo o salió del local. Solicita al personal agregar más productos.")
+	appendableStatus := o.Status == "nuevo" || o.Status == "confirmado" || o.Status == "preparando" || (o.Channel == "delivery" && o.Status == "listo")
+	if !appendableStatus {
+		if o.Channel == "recojo" {
+			return result, orderFailure(apperror.Conflict, "order_not_appendable", "Tu pedido anterior ya está listo para recoger y no admite más productos. Revisa tu pedido nuevamente para enviarlo como un nuevo pedido.")
+		}
+		return result, orderFailure(apperror.Conflict, "order_not_appendable", "Tu pedido anterior ya salió con el motorizado y no podemos agregarle más productos. Si necesitas algo adicional, coordínalo con el personal del local.")
 	}
 	if o.CompletedAt != "" || o.BillClosedAt != "" || (o.DeliveryDispatchStatus != "" && o.DeliveryDispatchStatus != "own" && o.DeliveryDispatchStatus != "unassigned") {
-		return result, orderFailure(apperror.Conflict, "order_not_appendable", "El reparto o cobro de tu pedido ya está coordinado. Solicita al personal agregar más productos.")
+		return result, orderFailure(apperror.Conflict, "order_not_appendable", "El envío o cobro de tu pedido anterior ya está coordinado y no podemos agregarle más productos. Coordínalo con el personal del local.")
 	}
 	paid, err := a.repo.NetPaid(tx.Context(), s, o.ID)
 	if err != nil {
 		return result, err
 	}
 	if paid > 0 {
-		return result, orderFailure(apperror.Conflict, "paid_order_not_editable", "Tu pedido ya tiene pagos registrados. Solicita al personal agregar más productos.")
+		if o.Channel == "recojo" {
+			return result, orderFailure(apperror.Conflict, "paid_order_not_editable", "Tu pedido anterior ya tiene un pago registrado y no admite más productos. Revisa tu pedido nuevamente para enviarlo como un nuevo pedido.")
+		}
+		return result, orderFailure(apperror.Conflict, "paid_order_not_editable", "Tu pedido anterior ya tiene pagos registrados y no podemos agregarle más productos. Coordínalo con el personal del local.")
 	}
 	if in.Channel != o.Channel || (o.Channel == "delivery" && in.Address != o.Address) {
 		return result, orderFailure(apperror.Conflict, "delivery_details_changed", "Para cambiar la forma o dirección de entrega de este pedido, solicita ayuda al personal.")

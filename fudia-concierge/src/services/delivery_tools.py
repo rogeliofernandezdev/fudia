@@ -13,6 +13,7 @@ from src.domain.models import (
     ConversationSession,
     DeliveryQuote,
     GeoPoint,
+    OrderStatus,
 )
 from src.services.contact_name import full_customer_name, request_customer_name
 from src.services.tooling import ToolContext, cart_payload
@@ -53,6 +54,61 @@ def counter_summary(session: ConversationSession) -> dict[str, Any]:
 
 def _money(value: Decimal | None) -> str:
     return str((value or Decimal("0")).quantize(Decimal("0.01")))
+
+
+def can_append_order(status: OrderStatus) -> bool:
+    """True only when foods-backend accepts appending new items to this order."""
+    if not status.active or not status.supportsAdditions:
+        return False
+    allowed_statuses = (
+        {"nuevo", "confirmado", "preparando", "listo"}
+        if status.channel == "delivery"
+        else {"nuevo", "confirmado", "preparando"}
+    )
+    if status.status not in allowed_statuses:
+        return False
+    if status.paymentStatus in {"paid", "partial"}:
+        return False
+    if (
+        status.channel == "delivery"
+        and status.delivery is not None
+        and status.delivery.dispatchStatus not in {"", "own", "unassigned"}
+    ):
+        return False
+    return True
+
+
+def unappendable_order_message(status: OrderStatus) -> str:
+    """Clear explanation when a previous order can no longer receive additions."""
+    if not status.supportsAdditions:
+        return (
+            "No podemos agregar productos a tu pedido anterior desde el chat. "
+            "Coordínalo con el personal del local."
+        )
+    if status.paymentStatus in {"paid", "partial"}:
+        return (
+            "Tu pedido anterior ya tiene un pago registrado y no podemos agregarle "
+            "más productos desde el chat. Coordínalo con el personal del local."
+        )
+    if status.status == "en_camino":
+        return (
+            "Tu pedido anterior ya salió con el motorizado y no podemos agregarle más productos. "
+            "Si necesitas algo adicional, coordínalo con el personal del local."
+        )
+    if status.status == "listo":
+        if status.channel == "recojo":
+            return (
+                "Tu pedido anterior ya está listo para recoger y no podemos agregarle "
+                "más productos. Coordínalo con el personal del local."
+            )
+        return (
+            "El envío de tu pedido anterior ya está coordinado con un motorizado y no podemos "
+            "agregarle más productos. Si necesitas algo adicional, coordínalo con el personal del local."
+        )
+    return (
+        "El envío de tu pedido anterior ya está coordinado y no podemos agregarle más productos. "
+        "Si necesitas algo adicional, coordínalo con el personal del local."
+    )
 
 
 def apply_quote(
@@ -108,7 +164,7 @@ def delivery_summary(session: ConversationSession) -> dict[str, Any]:
         "missing": missing_details(session),
     }
     previous = session.confirmed_delivery
-    if previous is not None:
+    if previous is not None and can_append_order(previous):
         summary["previousSubtotal"] = _money(previous.subtotal)
         summary["subtotal"] = _money(previous.subtotal + subtotal)
         summary["deliveryFee"] = _money(previous.deliveryFee)

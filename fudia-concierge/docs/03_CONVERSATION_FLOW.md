@@ -282,8 +282,7 @@ por el bot, el cliente recibe en su chat de origen, en texto plano y sin el mode
 Recógelo en el mostrador de La Panchita · Miraflores.
 ```
 
-En recojo: «✅ Tu pedido PED-0142 está listo para recoger.» y «Te esperamos en
-La Panchita · Miraflores.». En delivery: «✅ Tu pedido PED-0142 está listo.» y
+En recojo / Pedido en local: «✅ Tu pedido PED-0142 está listo para recoger.» y «Acércate a recoger tu pedido.». En delivery: «✅ Tu pedido PED-0142 está listo.» y
 «Estamos coordinando su salida. Te avisaremos cuando vaya en camino.». El aviso entra como un mensaje más de la
 conversación (mismo orden y lock), queda en el historial como respuesta del
 asistente y se envía aunque el cliente ya haya escaneado otro QR. Solo se envía

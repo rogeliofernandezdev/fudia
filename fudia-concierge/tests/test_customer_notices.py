@@ -3,10 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+from decimal import Decimal
 
 import pytest
 
-from src.domain.models import ChatMessage, ConversationSession, CustomerNotice, InboundMessage
+from src.api.web_chat import order_summary, registered_items, trackable
+from src.domain.models import (
+    CartLine,
+    ChatMessage,
+    ConversationSession,
+    CustomerNotice,
+    DeliveryDetails,
+    InboundMessage,
+    OrderStatus,
+    RegisteredOrderItem,
+)
 from src.infrastructure.fudia_client import _endpoint_label
 from src.infrastructure.queue import MemoryInboundQueue
 from src.infrastructure.state_store import MemoryConversationStore
@@ -87,7 +98,7 @@ def test_order_ready_text_is_plain_and_names_the_venue() -> None:
     )
     assert order_ready_text(notice(fulfillment="pickup")) == (
         "✅ Tu pedido PED-0142 está listo para recoger.\n"
-        "Te esperamos en La Panchita · Miraflores."
+        "Acércate a recoger tu pedido."
     )
     assert order_ready_text(notice(fulfillment="delivery")) == (
         "✅ Tu pedido PED-0142 está listo.\n"
@@ -228,3 +239,83 @@ async def test_worker_relays_and_sends_the_notice_to_the_customer() -> None:
 
     assert [(phone, text) for phone, text, _ in whatsapp.sent] == [(PHONE, order_ready_text(notice()))]
     assert source.dispatched[0] == "7f1c"
+
+
+@pytest.mark.asyncio
+async def test_order_ready_and_completed_notices_clear_stale_confirmed_order_and_tracking() -> None:
+    store = MemoryConversationStore()
+    confirmed = OrderStatus(
+        orderId="o1",
+        code="PED-0142",
+        channel="recojo",
+        status="preparando",
+        subtotal=Decimal("15.00"),
+        deliveryFee=Decimal("0.00"),
+        total=Decimal("15.00"),
+        paymentStatus="pending",
+        active=True,
+        supportsAdditions=True,
+        items=[
+            RegisteredOrderItem(
+                productId="p1",
+                name="Sopa de menestron",
+                qty=1,
+                unitPrice=Decimal("15.00"),
+            )
+        ],
+    )
+    await store.save(
+        ConversationSession(
+            phone=PHONE,
+            provider="FUDIA_WEB",
+            mode="delivery",
+            delivery=DeliveryDetails(fulfillment="pickup", customer_name="Ana Quispe"),
+            last_order_id="o1",
+            confirmed_delivery=confirmed,
+            cart=[
+                CartLine(
+                    product_id="p2",
+                    name="Arroz con Mariscos",
+                    quantity=1,
+                    unit_price=Decimal("20.00"),
+                )
+            ],
+            awaiting_confirmation=True,
+            pending_order_request_id="req-old",
+            last_activity_at=NOW - 60,
+        )
+    )
+    service = ConciergeService(store, FakeFudia(), QuietAgent(), clock=lambda: NOW)  # type: ignore[arg-type]
+
+    ready_msg = InboundMessage(
+        message_id="notice:ready-1",
+        phone=PHONE,
+        text="",
+        received_at=NOW,
+        notice=notice(id="ready-1", kind="order_ready", fulfillment="pickup", orderId="o1"),
+    )
+    await service.process_inbound(ready_msg)
+    session = await store.get(PHONE)
+    assert session is not None
+    assert session.confirmed_delivery is None
+    assert not session.awaiting_confirmation and session.pending_order_request_id is None
+    assert session.last_order_id == "o1" and trackable(session)
+    assert registered_items(session) == []
+    assert order_summary(session, "delivery").total == "20.00"
+
+    completed_msg = InboundMessage(
+        message_id="notice:done-1",
+        phone=PHONE,
+        text="",
+        received_at=NOW + 10,
+        notice=notice(id="done-1", kind="order_completed", fulfillment="pickup", orderId="o1"),
+    )
+    await service.process_inbound(completed_msg)
+    session = await store.get(PHONE)
+    assert session is not None
+    assert session.last_order_id is None and not trackable(session)
+    assert session.confirmed_delivery is None
+    assert session.cart == []
+    assert not session.awaiting_confirmation and session.pending_order_request_id is None
+    assert registered_items(session) == []
+    assert order_summary(session, "delivery").total == "0.00"

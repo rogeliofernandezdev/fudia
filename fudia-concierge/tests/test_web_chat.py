@@ -152,9 +152,15 @@ async def test_cart_buttons_answer_with_the_dish_and_what_the_order_holds() -> N
     service = ConciergeService(store, backend, NoModel())
     await service.process_inbound(message("start", "FUDIA:" + QR))
     first = await service.process_inbound(add_item("add-1"))
-    assert first.reply == "Agregué 1 × Lomo saltado.\nLlevas 1 producto · S/ 32.50."
+    assert first.reply == (
+        "Agregué 1 × Lomo saltado a tu pedido.\n"
+        "Llevas 1 producto · S/ 32.50. ¿Deseas agregar algo más o confirmar tu pedido?"
+    )
     second = await service.process_inbound(add_item("add-2"))
-    assert second.reply == "Agregué 1 × Lomo saltado.\nLlevas 2 productos · S/ 65.00."
+    assert second.reply == (
+        "Agregué 1 × Lomo saltado a tu pedido.\n"
+        "Llevas 2 productos · S/ 65.00. ¿Deseas agregar algo más o confirmar tu pedido?"
+    )
     remove = WebAction(name="remove_item", args={"productId": "p1"})
     removed = await service.process_inbound(message("remove", "Actualizar mi pedido", remove))
     assert removed.reply == "Quité Lomo saltado de tu pedido.\nTu pedido quedó vacío."

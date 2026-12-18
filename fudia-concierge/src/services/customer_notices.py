@@ -52,7 +52,7 @@ def order_ready_text(notice: CustomerNotice) -> str:
         second = "Estamos coordinando su salida. Te avisaremos cuando vaya en camino."
     elif notice.fulfillment == "pickup":
         first = f"✅ {order} está listo para recoger."
-        second = f"Te esperamos en {venue}." if venue else "Te esperamos en el local."
+        second = "Acércate a recoger tu pedido."
     else:
         first = f"✅ {order} está listo."
         second = f"Recógelo en el mostrador de {venue}." if venue else "Recógelo en el mostrador."

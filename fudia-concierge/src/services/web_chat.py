@@ -124,7 +124,10 @@ def action_reply(
             confirmation if name == "prepare_confirmation" else ""
         )
     if dish and name.startswith("add_"):
-        return f"Agregué {quantity:g} × {dish}.\n{cart_line(cart, currency)}"
+        return (
+            f"Agregué {quantity:g} × {dish} a tu pedido.\n"
+            f"{cart_line(cart, currency)} ¿Deseas agregar algo más o confirmar tu pedido?"
+        )
     if dish and name == "remove_item":
         return f"Quité {dish} de tu pedido.\n{cart_line(cart, currency)}"
     return "Actualicé tu pedido. Puedes seguir eligiendo o revisar el resumen."

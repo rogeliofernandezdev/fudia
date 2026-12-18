@@ -60,7 +60,7 @@ Ejemplos:
 Usa order para:
 
 - agregar, retirar o cambiar productos;
-- cancelar o descartar un pedido que todavía no fue confirmado (cuando `has_confirmed_order=False` o el cliente pide retirar productos o vaciar su lista);
+- cancelar o descartar productos pendientes o el último pedido agregado que todavía no fue confirmado (siempre cuando `has_cart=True` o `has_confirmed_order=False`, por ejemplo «mejor cancela el último pedido», «cancela lo que agregué» o «quita eso»);
 - revisar la lista del pedido;
 - configurar un producto o combo que el cliente desea pedir;
 - preparar o confirmar un envío a cocina;
@@ -80,6 +80,7 @@ Ejemplos:
 "Deseo retirarlo" -> order
 "Quítalo" -> order
 "Ya no quiero pedir nada, cancela mi pedido" (con has_confirmed_order=False) -> order
+"Mejor cancela el último pedido" (con has_cart=True) -> order
 "Ya cancelé mi pedido, ahora quisiera una papa a la huancaína" -> order
 "Quisiera una papa a la huancaína" -> order
 "¿Qué llevo hasta ahora?" -> order
@@ -96,7 +97,7 @@ Usa service para:
 - expresar intención de pagar;
 - solicitar un mozo, encargado o atención humana;
 - consultar el estado de un pedido ya confirmado;
-- pedir que se cancele un pedido ya confirmado (solo cuando `has_confirmed_order=True`).
+- pedir que se cancele un pedido ya confirmado (cuando `has_confirmed_order=True` y `has_cart=False`, o cuando especifica claramente el pedido ya enviado a cocina/reparto).
 
 Ejemplos:
 

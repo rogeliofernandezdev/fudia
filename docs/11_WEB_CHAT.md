@@ -89,10 +89,11 @@ push fuera del navegador. No se han implementado adjuntos, audio ni videollamada
 
 Armar el pedido no cierra el panel abierto: «Agregar» deja la carta a la vista
 para sumar varios platos seguidos y quitar un plato deja «Mi pedido» abierto.
-Cada toque deja una sola burbuja, la respuesta del local con el plato y lo que
-lleva el pedido («Agregué 1 × Lomo saltado. Llevas 2 productos · S/ 65.00.»);
-el toque en sí no se repite como mensaje del comensal. Enviar un texto o
-confirmar cierran el panel para mostrar la respuesta.
+Cada toque deja una sola burbuja, la respuesta del local con el plato, lo que
+lleva el pedido y el siguiente paso («Agregué 1 × Lomo saltado a tu pedido.
+Llevas 2 productos · S/ 65.00. ¿Deseas agregar algo más o confirmar tu
+pedido?»); el toque en sí no se repite como mensaje del comensal. Enviar un
+texto o confirmar cierran el panel para mostrar la respuesta.
 
 «Mi pedido» muestra los platos y el desglose Subtotal, Delivery y Total desde
 el servidor. Al abrirlo se prepara el resumen; la única acción final es
@@ -108,9 +109,16 @@ La tarjeta distingue «Ya registrado» (solo lectura) y «Por agregar». El
 asistente pregunta si desea algo más y espera su respuesta; no prepara otro
 resumen inmediatamente después de agregar por texto. El resumen web siempre
 se muestra en la tarjeta, también cuando la conversación se maneja por texto.
-Los pedidos que ya no admiten cambios dirigen al personal sin crear otro
-silenciosamente. Desplegar backend antes de Concierge y frontend; no requiere
-migración. Las versiones nuevas comprueban `supportsAdditions` del backend.
+Los pedidos de delivery que aún están `listo` sin motorizado asignado ni pagos
+registrados también admiten adiciones en el mismo envío (un solo costo de
+delivery). Cuando el delivery ya salió con motorizado, tiene despacho asignado o
+tiene un pago registrado, no se mezcla en «Mi pedido» y explica con claridad que
+debe coordinarse con el personal sin crear otro envío silenciosamente. En
+**Pedido en local** (`recojo`), cuando el pedido anterior ya está listo para
+recoger o tiene un pago registrado, los nuevos platos inician un pedido
+independiente mostrando solo el nuevo pedido en «Mi pedido». Desplegar backend
+antes de Concierge y frontend; no requiere migración. Las versiones nuevas
+comprueban `supportsAdditions` del backend.
 
 El estado se consulta cada 1,2 s mientras el local responde, cada 4 s durante el
 minuto siguiente a la última actividad y cada 12 s con el chat quieto; al volver

@@ -14,9 +14,11 @@ from src.services.delivery_tools import (
     COUNTER_PAYMENT,
     DeliveryTools,
     apply_quote,
+    can_append_order,
     counter_summary,
     delivery_order,
     delivery_summary,
+    unappendable_order_message,
 )
 from src.services.menu_tools import MenuTools
 from src.services.ports import FudiaError
@@ -196,20 +198,32 @@ class OrderTools:
                     previous = await self.context.fudia.get_order_status(
                         self.context.token(), session.last_order_id, session.conversation_id,
                     )
-                    session.confirmed_delivery = previous if previous.active else None
                     if not previous.active:
                         session.last_order_id = None
-                    if previous.active and not previous.supportsAdditions:
-                        return {
-                            "ok": False, "code": "order_additions_unavailable",
-                            "message": "Para agregar platos a tu pedido actual, solicita ayuda al personal.",
-                        }
-                    if previous.active and previous.status not in {"nuevo", "confirmado", "preparando"}:
-                        return {
-                            "ok": False, "code": "order_not_appendable",
-                            "message": "Tu pedido ya está listo o salió del local. "
-                            "Solicita al personal agregar más productos.",
-                        }
+                        session.confirmed_delivery = None
+                    elif can_append_order(previous):
+                        session.confirmed_delivery = previous
+                    else:
+                        session.confirmed_delivery = None
+                        if previous.channel == "recojo" and previous.supportsAdditions:
+                            # En pedido en local, un pedido ya listo o con pago registrado
+                            # no admite adiciones y no tiene envío: se inicia uno nuevo.
+                            session.last_order_id = None
+                        else:
+                            code = (
+                                "order_additions_unavailable"
+                                if not previous.supportsAdditions
+                                else (
+                                    "paid_order_not_editable"
+                                    if previous.paymentStatus in {"paid", "partial"}
+                                    else "order_not_appendable"
+                                )
+                            )
+                            return {
+                                "ok": False,
+                                "code": code,
+                                "message": unappendable_order_message(previous),
+                            }
                 delivery = delivery_summary(session)
                 if "customerName" in delivery["missing"]:
                     return await request_customer_name(self.context)
@@ -643,6 +657,10 @@ class OrderTools:
                 "order_changed", "order_not_appendable", "delivery_details_changed",
                 "paid_order_not_editable",
             }:
+                if exc.code in {"order_not_appendable", "paid_order_not_editable"}:
+                    if session.delivery.fulfillment == "pickup":
+                        session.last_order_id = None
+                    session.confirmed_delivery = None
                 self.context.invalidate_confirmation()
             raise
         session.cart = []

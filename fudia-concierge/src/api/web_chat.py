@@ -30,7 +30,7 @@ from src.domain.models import (
 from src.domain.web_chat import WebAction, WebOrderSummary
 from src.infrastructure.state_store import RedisConversationStore
 from src.infrastructure.web_live import replaying
-from src.services.delivery_tools import delivery_summary
+from src.services.delivery_tools import can_append_order, delivery_summary
 from src.services.ports import FudiaError
 from src.services.reservations import reservation_preview
 from src.services.tooling import cart_payload
@@ -138,7 +138,9 @@ def order_summary(session: ConversationSession | None, service_type: str) -> Web
         total=str(summary["total"]) if known else None,
         currencySymbol=symbol or (delivery.currency_symbol if delivery else ""),
         fulfillment=fulfillment,
-        addingToOrder=bool(session and session.confirmed_delivery),
+        addingToOrder=bool(
+            session and session.confirmed_delivery and can_append_order(session.confirmed_delivery)
+        ),
     )
 
 
@@ -444,7 +446,7 @@ async def chat_tracking(request: Request) -> WebOrderTracking:
 
 def registered_items(session: ConversationSession | None) -> list[dict[str, Any]]:
     previous = session.confirmed_delivery if session else None
-    if previous is None:
+    if previous is None or not can_append_order(previous):
         return []
     return [
         {
