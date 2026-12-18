@@ -6,8 +6,7 @@ ALTER TABLE staff_notices
 ALTER TABLE staff_notices
   ADD CONSTRAINT staff_notices_target_user_fk
   FOREIGN KEY (target_user_id, organization_id)
-  REFERENCES users(id, organization_id)
-  ON DELETE SET NULL;
+  REFERENCES users(id, organization_id);
 
 CREATE INDEX staff_notices_target_user_idx
   ON staff_notices(organization_id, location_id, target_user_id, created_at DESC)

@@ -35,20 +35,35 @@ func TestCancelUnstartedOrderItemReversesStockAndKeepsOrderOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := httptest.NewRequest("POST", "/v1/admin/orders", bytes.NewBufferString(fmt.Sprintf(`{"channel":"salon","tableId":%q,"items":[{"productId":%q,"qty":1},{"productId":%q,"qty":2}]}`, tableID, kitchenProduct, secondProduct)))
+	req := httptest.NewRequest("POST", "/v1/admin/orders", bytes.NewBufferString(fmt.Sprintf(`{"channel":"salon","tableId":%q,"sendToKitchen":true,"items":[{"productId":%q,"qty":1},{"productId":%q,"qty":2}]}`, tableID, kitchenProduct, secondProduct)))
 	req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
 	rec := httptest.NewRecorder()
 	api.createOrder(rec, req)
 	if rec.Code != 201 {
 		t.Fatalf("create order: %d %s", rec.Code, rec.Body.String())
 	}
+	var createdHeader struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &createdHeader); err != nil || createdHeader.ID == "" {
+		t.Fatalf("parse order id: %v %s", err, rec.Body.String())
+	}
+	// createOrder devuelve la cabecera sin items ni serviceItems; leer el detalle completo.
+	getReq := httptest.NewRequest("GET", "/v1/admin/orders/"+createdHeader.ID, nil)
+	getReq.SetPathValue("id", createdHeader.ID)
+	getReq = getReq.WithContext(context.WithValue(getReq.Context(), scopeKey{}, s))
+	getRec := httptest.NewRecorder()
+	api.getOrder(getRec, getReq)
+	if getRec.Code != 200 {
+		t.Fatalf("get order: %d %s", getRec.Code, getRec.Body.String())
+	}
 	var created struct {
 		ID           string `json:"id"`
 		Items        []struct{ ID, ProductID string }
 		ServiceItems []struct{ ID, OrderItemID string }
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || len(created.Items) != 2 {
-		t.Fatalf("parse order: %v %s", err, rec.Body.String())
+	if err := json.Unmarshal(getRec.Body.Bytes(), &created); err != nil || len(created.Items) != 2 || len(created.ServiceItems) != 2 {
+		t.Fatalf("parse order: %v %s", err, getRec.Body.String())
 	}
 
 	var firstItemID, secondItemID, firstServiceID string
@@ -96,8 +111,8 @@ func TestCancelUnstartedOrderItemReversesStockAndKeepsOrderOpen(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &updated); err != nil || len(updated.Items) != 1 || updated.Total != "30.00" {
 		t.Fatalf("updated order mismatch: %+v %s", updated, w.Body.String())
 	}
-	var sold int
-	if err := pool.QueryRow(ctx, `SELECT sold_quantity FROM product_availability WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND business_date=$4::date`, s.OrganizationID, s.LocationID, secondProduct, day).Scan(&sold); err != nil || sold != 0 {
-		t.Fatalf("portions must be reversed to 0, got sold=%d err=%v", sold, err)
+	var sold float64
+	if err := pool.QueryRow(ctx, `SELECT sold_quantity::float8 FROM product_availability WHERE organization_id=$1 AND location_id=$2 AND product_id=$3 AND business_date=$4::date`, s.OrganizationID, s.LocationID, secondProduct, day).Scan(&sold); err != nil || sold != 0 {
+		t.Fatalf("portions must be reversed to 0, got sold=%v err=%v", sold, err)
 	}
 }
