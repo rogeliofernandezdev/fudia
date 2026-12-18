@@ -245,6 +245,20 @@ publica `canRequestBill`; el chat web lo consulta en sus sondeos y oculta «Pedi
 cuenta» mientras sea falso, falte el estado vigente o haya carrito sin confirmar.
 La misma validación del backend protege la solicitud escrita y los botones antiguos.
 
+### Llamar mozo en mesa (2026-12-18)
+
+En el QR de mesa (`mode === "table"`), la barra inferior incluye el atajo
+**«Llamar mozo»** siempre activo, antes o después de pedir (no aparece en
+mostrador ni en delivery). Al pulsarlo envía `request_human`, registra el
+llamado y pasa a **«Mozo avisado»** (deshabilitado para evitar envíos repetidos)
+mientras siga pendiente. En `foods-backend`, si la mesa ya tiene una cuenta
+abierta con mozo asignado activo con permiso de salón (`tables.read`), el aviso
+`assistance_requested` se dirige solo a ese mozo (`staff_notices.target_user_id`,
+migración `000201`); si aún no tiene pedido o no hay mozo asignado elegible,
+llega a todos los mozos del local (`AudienceService`). Al marcarse leído el aviso
+en la campana se resuelve el `concierge_handoffs` pendiente, sale de la campana
+de los demás mozos y Concierge limpia `handoffPending` en el siguiente estado.
+
 ### Seguir pedido (2026-11-14)
 
 Cuando el chat de delivery o recojo ya registró un pedido, `state` publica

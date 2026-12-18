@@ -264,3 +264,153 @@ func TestStaffNoticesEndToEnd(t *testing.T) {
 		t.Fatalf("mark all read is per user: waiter=%+v", got)
 	}
 }
+
+// Llamar al mozo: sin pedido ni mozo asignado avisa a todos los mozos (y al leerlo
+// uno de ellos el llamado queda atendido para los demás); con mozo asignado avisa
+// solo a ese mozo, y si el usuario asignado no atiende salón vuelve a todos los mozos.
+func TestAssistanceNoticeRoutesToAssignedWaiterAndClearsOnRead(t *testing.T) {
+	pool := integrationPool(t)
+	s := seedInventoryScope(t, pool)
+	api := New(pool)
+	ctx := context.Background()
+	nonce := time.Now().UnixNano()
+	t.Setenv("FUDIA_CONCIERGE_API_KEY", "concierge-test-key")
+	t.Setenv("FUDIA_CONCIERGE_LEGACY_AUTH", "true")
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO organization_modules(organization_id,module_key,active) VALUES($1,'whatsapp_bot',true)
+		ON CONFLICT(organization_id,module_key) DO UPDATE SET active=true,updated_at=now()
+	`, s.OrganizationID); err != nil {
+		t.Fatal(err)
+	}
+	staff := func(name string, permissions ...string) scope {
+		t.Helper()
+		var userID string
+		if err := pool.QueryRow(ctx, `
+			WITH u AS (
+			  INSERT INTO users(organization_id,email,full_name,password_hash) VALUES($1,$2,$3,'test') RETURNING id
+			), ro AS (
+			  INSERT INTO roles(organization_id,name,permissions,menu_access) VALUES($1,$3,$4,ARRAY['pedidos']) RETURNING id
+			), ur AS (
+			  INSERT INTO user_roles(user_id,role_id,location_id) SELECT u.id,ro.id,$5 FROM u,ro
+			) SELECT id FROM u`, s.OrganizationID, fmt.Sprintf("%s-assist-%d@example.test", strings.ToLower(name), nonce), name+" asistencia", permissions, s.LocationID).Scan(&userID); err != nil {
+			t.Fatal(err)
+		}
+		return scope{OrganizationID: s.OrganizationID, LocationID: s.LocationID, UserID: userID, Name: name}
+	}
+	waiterA := staff("MozoA", "orders.read", "orders.manage", "tables.read")
+	waiterB := staff("MozoB", "orders.read", "orders.manage", "tables.read")
+	cashier := staff("CajeroA", "orders.read", "cash.read", "cash.manage")
+
+	var product string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO products(organization_id,sku,name,price,active,product_type,quantity_control,service_destination)
+		VALUES($1,$2,'Ceviche',35,true,'prepared','none','kitchen') RETURNING id
+	`, s.OrganizationID, fmt.Sprintf("AST-%d", nonce)).Scan(&product); err != nil {
+		t.Fatal(err)
+	}
+
+	call := func(owner scope, method, target, body string, handler http.HandlerFunc, pathValues ...string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, target, bytes.NewReader([]byte(body)))
+		for i := 0; i+1 < len(pathValues); i += 2 {
+			r.SetPathValue(pathValues[i], pathValues[i+1])
+		}
+		r = r.WithContext(context.WithValue(r.Context(), scopeKey{}, owner))
+		w := httptest.NewRecorder()
+		handler(w, r)
+		return w
+	}
+	feed := func(owner scope) noticeFeed {
+		t.Helper()
+		w := call(owner, "GET", "/v1/admin/notices", "", api.handlers.Notices.Feed)
+		var out noticeFeed
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
+			t.Fatalf("feed: %d %s", w.Code, w.Body.String())
+		}
+		return out
+	}
+	concierge := func(token, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/v1/integrations/concierge/"+token+path, strings.NewReader(body))
+		req.Header.Set("X-Fudia-Concierge-Key", "concierge-test-key")
+		rec := httptest.NewRecorder()
+		api.Routes().ServeHTTP(rec, req)
+		return rec
+	}
+	assistanceItems := func(f noticeFeed) []string {
+		ids := []string{}
+		for _, item := range f.Items {
+			if item.Kind == "assistance_requested" {
+				ids = append(ids, item.ID)
+			}
+		}
+		return ids
+	}
+
+	w := call(s, "POST", "/v1/admin/tables", fmt.Sprintf(`{"name":"Mesa AST %d","seats":4}`, nonce), api.createTable)
+	var table struct {
+		ID      string `json:"id"`
+		QrToken string `json:"qrToken"`
+	}
+	if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &table) != nil {
+		t.Fatalf("create table: %d %s", w.Code, w.Body.String())
+	}
+
+	// 1. Mesa sin pedido: ambos mozos reciben el llamado; caja no.
+	if rec := concierge(table.QrToken, "/handoffs", `{"conversationId":"ast-conv-1","reason":"Necesito agua"}`); rec.Code != 200 {
+		t.Fatalf("handoff without order: %d %s", rec.Code, rec.Body.String())
+	}
+	aIDs, bIDs := assistanceItems(feed(waiterA)), assistanceItems(feed(waiterB))
+	if len(aIDs) != 1 || len(bIDs) != 1 || len(assistanceItems(feed(cashier))) != 0 {
+		t.Fatalf("unassigned assistance audiences: a=%v b=%v cashier=%v", aIDs, bIDs, assistanceItems(feed(cashier)))
+	}
+
+	// Mozo A lee el aviso -> el handoff se resuelve y sale de la campana de Mozo B.
+	if w = call(waiterA, "POST", "/v1/admin/notices/"+aIDs[0]+"/read", "", api.handlers.Notices.MarkRead, "id", aIDs[0]); w.Code != 204 {
+		t.Fatalf("mark read assistance: %d %s", w.Code, w.Body.String())
+	}
+	var handoffStatus string
+	if err := pool.QueryRow(ctx, `SELECT status FROM concierge_handoffs WHERE organization_id=$1 AND table_id=$2 ORDER BY requested_at DESC LIMIT 1`, s.OrganizationID, table.ID).Scan(&handoffStatus); err != nil || handoffStatus != "resolved" {
+		t.Fatalf("handoff must resolve on read: status=%q err=%v", handoffStatus, err)
+	}
+	if len(assistanceItems(feed(waiterB))) != 0 {
+		t.Fatalf("resolved shared assistance must leave waiterB feed: %+v", feed(waiterB))
+	}
+
+	// 2. Mesa con pedido enviado por Mozo A -> el siguiente llamado solo le llega a Mozo A.
+	orderBody := fmt.Sprintf(`{"customerName":"Sofía","customerPhone":"51922222222","conversationId":"ast-conv-1","requestId":"ast-r1","items":[{"productId":%q,"qty":1}]}`, product)
+	orderRec := concierge(table.QrToken, "/orders", orderBody)
+	var created struct {
+		ID string `json:"id"`
+	}
+	if (orderRec.Code != 201 && orderRec.Code != 200) || json.Unmarshal(orderRec.Body.Bytes(), &created) != nil {
+		t.Fatalf("table order: %d %s", orderRec.Code, orderRec.Body.String())
+	}
+	sendBotOrder(t, api, waiterA, created.ID)
+
+	if rec := concierge(table.QrToken, "/handoffs", `{"conversationId":"ast-conv-1","reason":"Servilletas por favor"}`); rec.Code != 200 {
+		t.Fatalf("handoff with assigned waiter: %d %s", rec.Code, rec.Body.String())
+	}
+	aIDs, bIDs = assistanceItems(feed(waiterA)), assistanceItems(feed(waiterB))
+	if len(aIDs) != 1 || len(bIDs) != 0 {
+		t.Fatalf("assigned waiter must be sole recipient: a=%v b=%v", aIDs, bIDs)
+	}
+	if w = call(waiterB, "POST", "/v1/admin/notices/"+aIDs[0]+"/read", "", api.handlers.Notices.MarkRead, "id", aIDs[0]); w.Code != 404 {
+		t.Fatalf("other waiter must not read targeted notice: %d %s", w.Code, w.Body.String())
+	}
+	if w = call(waiterA, "POST", "/v1/admin/notices/"+aIDs[0]+"/read", "", api.handlers.Notices.MarkRead, "id", aIDs[0]); w.Code != 204 {
+		t.Fatalf("assigned waiter mark read: %d %s", w.Code, w.Body.String())
+	}
+
+	// 3. Si el usuario asignado al pedido no atiende salón (p. ej. cajero), el aviso cae a todos los mozos.
+	if _, err := pool.Exec(ctx, `UPDATE orders SET waiter_id=$1 WHERE id=$2 AND organization_id=$3`, cashier.UserID, created.ID, s.OrganizationID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := concierge(table.QrToken, "/handoffs", `{"conversationId":"ast-conv-1","reason":"Ayuda en mesa"}`); rec.Code != 200 {
+		t.Fatalf("handoff fallback: %d %s", rec.Code, rec.Body.String())
+	}
+	aIDs, bIDs = assistanceItems(feed(waiterA)), assistanceItems(feed(waiterB))
+	if len(aIDs) != 1 || len(bIDs) != 1 {
+		t.Fatalf("fallback to all waiters when assigned user lacks tables.read: a=%v b=%v", aIDs, bIDs)
+	}
+}

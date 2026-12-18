@@ -86,3 +86,15 @@ test("Mi pedido no prepara confirmación automáticamente al abrirse; solo ofrec
  assert.match(ready,/>Confirmar pedido<\/button>/);
  assert.doesNotMatch(ready,/Completa los datos solicitados/);
 });
+
+test("Llamar mozo está siempre disponible en QR de mesa y cambia a Mozo avisado mientras está pendiente",()=>{
+ const tableFresh=render({mode:"table"});
+ assert.match(tableFresh,/Llamar mozo<\/button>/,"disponible antes de hacer pedido");
+ assert.doesNotMatch(tableFresh,/Mozo avisado/);
+ const tableNotified=render({mode:"table",handoffPending:true});
+ assert.match(tableNotified,/class="is-notified"[^>]*disabled=""[^>]*>.*Mozo avisado<\/button>/);
+ assert.doesNotMatch(tableNotified,/Llamar mozo<\/button>/);
+ for(const mode of ["counter","delivery"]){
+  assert.doesNotMatch(render({mode}),/Llamar mozo|Mozo avisado/,`no aparece en ${mode}`);
+ }
+});

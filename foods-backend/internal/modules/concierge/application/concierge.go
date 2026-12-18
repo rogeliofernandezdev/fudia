@@ -48,6 +48,7 @@ type Orders interface {
 	SubmitConciergeDelivery(ctx context.Context, s scope, in ordercontracts.ConciergeDeliveryInput) (ordercontracts.TableSubmission, error)
 	ConciergeOrder(ctx context.Context, s scope, conversationID, orderID string) (ordercontracts.ConciergeOrderState, error)
 	StaleTableAccount(ctx context.Context, s scope, tableID string) (ordercontracts.StaleTableAccount, error)
+	TableAttention(ctx context.Context, s scope, tableID string) (orderID, waiterID string, err error)
 }
 type Concierge struct {
 	reservations servicecontracts.OnlineReservations
@@ -350,7 +351,16 @@ func (a *Concierge) Handoff(ctx context.Context, token string, in domain.Handoff
 		if out, err = a.repo.Handoff(txCtx, s, id, qr); err != nil {
 			return err
 		}
-		return a.publish(txCtx, s, noticecontracts.AssistanceRequested(qr.TableID, qr.TableName, out.Reason, id))
+		notice := noticecontracts.AssistanceRequested(qr.TableID, qr.TableName, out.Reason, id)
+		if a.orders != nil && qr.ServiceType == servicecontracts.ServiceTypeTable {
+			orderID, waiterID, err := a.orders.TableAttention(txCtx, s, qr.TableID)
+			if err != nil {
+				return err
+			}
+			notice.OrderID = orderID
+			notice.TargetUserID = waiterID
+		}
+		return a.publish(txCtx, s, notice)
 	})
 	if err != nil {
 		return result, conciergeFailure(apperror.Unavailable, "handoff_unavailable", "No pudimos avisar al personal.")

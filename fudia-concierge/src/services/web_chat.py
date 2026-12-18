@@ -66,6 +66,8 @@ def action_reply(
             reply += " Acércate a caja para pagar."
         return reply
     if name == "request_human":
+        if result.get("tableName"):
+            return "Ya avisamos al personal del local para que se acerque a tu mesa."
         return "El personal del local recibió tu solicitud de atención."
     if name == "request_bill":
         bill = result["bill"]

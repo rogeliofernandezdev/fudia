@@ -334,8 +334,23 @@ async def chat_state(request: Request) -> dict[str, Any]:
             # Sin un estado vigente no se ofrece pedir la cuenta. La lectura
             # del chat sigue disponible y el siguiente sondeo vuelve a probar.
             pass
+    handoff_pending = bool(session and session.handoff_pending)
+    if active and session and session.mode == "table" and handoff_pending:
+        # El mozo puede atender el llamado fuera del chat; verificar en Go
+        # para volver a habilitar «Llamar mozo» sin esperar otro mensaje.
+        try:
+            handoff = await request.app.state.fudia.get_handoff_status(
+                data.qr,
+                session.conversation_id,
+            )
+            if str(handoff.get("status", "")) != "pending":
+                handoff_pending = False
+                session.handoff_pending = False
+                await store.save(session)
+        except FudiaError:
+            pass
     return {
-        "handoffPending": bool(session and session.handoff_pending),
+        "handoffPending": handoff_pending,
         "trackable": trackable(session),
         "reservationPreview": reservation_preview(session),
         "canRequestBill": can_request_bill,
@@ -479,13 +494,15 @@ async def send_message(request: Request) -> dict[str, Any]:
             quantity = args.get("quantity", 1)
             if not isinstance(quantity, (int, float)) or not 0 < quantity <= 50:
                 raise HTTPException(400, "La cantidad no es válida.")
+        live_table = getattr(request.state, "web_live_table", None)
+        is_table = getattr(live_table, "serviceType", "") == "table"
         labels = {
             "confirm_order": "Sí, confirmo mi pedido",
             "confirm_reservation": "Confirmar reserva",
             "prepare_confirmation": "Revisar mi pedido",
             "view_cart": "Ver mi pedido",
             "request_bill": "Pedir la cuenta",
-            "request_human": "Solicitar atención",
+            "request_human": "Llamar al mozo" if is_table else "Solicitar atención",
         }
         text = labels.get(data.action.name, "Actualizar mi pedido")
         if data.action.name == "set_fulfillment":

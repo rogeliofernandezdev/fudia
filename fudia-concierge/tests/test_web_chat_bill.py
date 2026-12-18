@@ -96,3 +96,64 @@ async def test_forged_bill_button_returns_delivery_message_without_claiming_staf
     reply = action_reply("request_bill", result, "S/")
     assert "mozo haya entregado" in reply
     assert "Total:" not in reply and "recibió tu solicitud" not in reply
+
+
+def test_waiter_handoff_pending_clears_when_staff_resolves_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = ConversationSession(
+        phone="browser-session", qr_token="a" * 32, mode="table", handoff_pending=True
+    )
+    handoff_state = {"status": "pending"}
+    backend = SimpleNamespace(
+        get_handoff_status=AsyncMock(side_effect=lambda *_args: dict(handoff_state))
+    )
+    save = AsyncMock()
+    providers = SimpleNamespace(
+        web=SimpleNamespace(messages=AsyncMock(return_value=[])),
+        routes=AsyncMock(return_value=[SimpleNamespace(active=True, routingKey="web-route")]),
+    )
+    monkeypatch.setattr(web_chat, "context", AsyncMock(return_value={"channel": "web-route"}))
+    monkeypatch.setattr(
+        web_chat,
+        "polled_table",
+        AsyncMock(
+            return_value=TableContext(
+                tableId="table",
+                organizationId="org",
+                locationId="local",
+                name="Mesa 1",
+                conciergeEnabled=True,
+                seats=4,
+                organizationName="Restaurante de prueba",
+                locationName="Local principal",
+            )
+        ),
+    )
+    monkeypatch.setattr(web_chat, "manager", lambda _: providers)
+    app = FastAPI()
+    app.include_router(web_chat.router)
+    app.state.fudia = backend
+    app.state.conversation_store = SimpleNamespace(get=AsyncMock(return_value=session), save=save)
+    app.state.settings = SimpleNamespace(
+        fudia_concierge_api_key=SimpleNamespace(get_secret_value=lambda: "test-key")
+    )
+    monkeypatch.setattr(
+        web_chat,
+        "body",
+        AsyncMock(return_value=web_chat.WebRequest(qr="a" * 32, visitor="v" * 43, capability="cap")),
+    )
+    with TestClient(app) as client:
+        first = client.post("/internal/web-chat/state")
+        assert first.status_code == 200 and first.json()["handoffPending"] is True
+        assert save.await_count == 0
+
+        handoff_state["status"] = "resolved"
+        second = client.post("/internal/web-chat/state")
+        assert second.status_code == 200 and second.json()["handoffPending"] is False
+        assert session.handoff_pending is False
+        assert save.await_count == 1
+
+    table_reply = action_reply("request_human", {"ok": True, "tableName": "Mesa 1"}, "S/")
+    assert "personal del local" in table_reply and "mesa" in table_reply
+

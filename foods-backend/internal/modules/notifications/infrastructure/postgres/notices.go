@@ -23,8 +23,9 @@ func (r *Notices) db(ctx context.Context) database.Executor {
 
 var _ application.Repository = (*Notices)(nil)
 
-// visible filtra los avisos del local de las últimas 24 horas dirigidos a las audiencias del usuario.
-const visible = `n.organization_id=$1 AND n.location_id=$2 AND n.audience=ANY($3::text[]) AND n.created_at>now()-interval '24 hours'`
+// visible filtra los avisos del local de las últimas 24 horas dirigidos a las audiencias del usuario
+// (y, si el aviso tiene destinatario puntual, únicamente a ese usuario).
+const visible = `n.organization_id=$1 AND n.location_id=$2 AND n.audience=ANY($3::text[]) AND (n.target_user_id IS NULL OR n.target_user_id=$4) AND n.created_at>now()-interval '24 hours'`
 
 // pending excluye de la campana los avisos cuyo pedido ya se atendió:
 //   - comanda lista: el pedido ya va en camino o se entregó;
@@ -37,9 +38,16 @@ const visible = `n.organization_id=$1 AND n.location_id=$2 AND n.audience=ANY($3
 //   - el motorizado no llega a recoger: ya lo recogió, se entregó, se completó o la central lo liberó;
 //   - cualquier pedido cancelado.
 //
-// Los llamados al mozo y los avisos sin pedido siguen visibles sus 24 horas. Marcar
-// como leído no usa este filtro, para que un aviso atendido mientras se abría no falle.
-const pending = visible + ` AND NOT EXISTS (
+// Los avisos sin pedido siguen visibles sus 24 horas; un llamado al mozo sale de
+// pendientes al resolverse o marcarse atendido. Marcar como leído no usa este filtro,
+// para que un aviso atendido mientras se abría no falle.
+const pending = visible + ` AND NOT (
+	n.kind='assistance_requested' AND n.dedupe_key LIKE 'handoff:%' AND EXISTS (
+		SELECT 1 FROM concierge_handoffs h
+		WHERE h.organization_id=n.organization_id AND h.location_id=n.location_id
+		  AND 'handoff:'||h.id::text=n.dedupe_key AND h.status='resolved'
+	)
+) AND NOT EXISTS (
 	SELECT 1 FROM orders o
 	WHERE o.id=n.order_id AND o.organization_id=n.organization_id
 	  AND (o.status='cancelado' OR CASE
@@ -63,11 +71,24 @@ const pending = visible + ` AND NOT EXISTS (
 	    ELSE false END))`
 
 func (r *Notices) Insert(ctx context.Context, s scope, in domain.Input) error {
+	// Si el usuario objetivo ya no está activo o no atiende salón en este local,
+	// target_user_id queda NULL y el aviso vuelve a toda la audiencia para no perderse.
 	_, err := r.db(ctx).Exec(ctx, `
-		INSERT INTO staff_notices(organization_id,location_id,kind,audience,title,detail,order_id,table_id,dedupe_key)
-		VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,NULLIF($8,'')::uuid,NULLIF($9,''))
+		INSERT INTO staff_notices(organization_id,location_id,kind,audience,title,detail,order_id,table_id,dedupe_key,target_user_id)
+		VALUES (
+			$1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,NULLIF($8,'')::uuid,NULLIF($9,''),
+			(SELECT u.id FROM users u
+			 WHERE u.id=NULLIF($10,'')::uuid AND u.organization_id=$1 AND u.active
+			   AND EXISTS (
+			     SELECT 1 FROM user_roles ur
+			     JOIN roles ro ON ro.id=ur.role_id AND ro.organization_id=u.organization_id
+			     WHERE ur.user_id=u.id
+			       AND (ur.location_id IS NULL OR ur.location_id=$2)
+			       AND 'tables.read'=ANY(ro.permissions)
+			   ))
+		)
 		ON CONFLICT (organization_id,dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
-		s.OrganizationID, s.LocationID, in.Kind, in.Audience, in.Title, in.Detail, in.OrderID, in.TableID, in.DedupeKey)
+		s.OrganizationID, s.LocationID, in.Kind, in.Audience, in.Title, in.Detail, in.OrderID, in.TableID, in.DedupeKey, in.TargetUserID)
 	return err
 }
 
@@ -129,22 +150,45 @@ func readFeed(results pgx.BatchResults, out *domain.Feed) error {
 }
 
 func (r *Notices) MarkRead(ctx context.Context, s scope, id string, audiences []string) error {
-	var exists bool
-	if err := r.db(ctx).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_notices n WHERE n.id=$4 AND `+visible+`)`,
-		s.OrganizationID, s.LocationID, audiences, id).Scan(&exists); err != nil {
-		return err
-	}
-	if !exists {
+	var kind, dedupeKey string
+	err := r.db(ctx).QueryRow(ctx, `SELECT n.kind,COALESCE(n.dedupe_key,'') FROM staff_notices n WHERE n.id=$5 AND `+visible,
+		s.OrganizationID, s.LocationID, audiences, s.UserID, id).Scan(&kind, &dedupeKey)
+	if err == pgx.ErrNoRows {
 		return application.ErrNotFound
 	}
-	_, err := r.db(ctx).Exec(ctx, `INSERT INTO staff_notice_reads(notice_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, id, s.UserID)
-	return err
+	if err != nil {
+		return err
+	}
+	if _, err := r.db(ctx).Exec(ctx, `INSERT INTO staff_notice_reads(notice_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, id, s.UserID); err != nil {
+		return err
+	}
+	if kind == domain.KindAssistance && dedupeKey != "" {
+		_, err = r.db(ctx).Exec(ctx, `
+			UPDATE concierge_handoffs
+			SET status='resolved',resolved_at=now(),resolved_by=$4
+			WHERE organization_id=$1 AND location_id=$2 AND status='pending'
+			  AND 'handoff:'||id::text=$3`,
+			s.OrganizationID, s.LocationID, dedupeKey, s.UserID)
+		return err
+	}
+	return nil
 }
 
 func (r *Notices) MarkAllRead(ctx context.Context, s scope, audiences []string) error {
-	_, err := r.db(ctx).Exec(ctx, `
+	if _, err := r.db(ctx).Exec(ctx, `
 		INSERT INTO staff_notice_reads(notice_id,user_id)
 		SELECT n.id,$4 FROM staff_notices n WHERE `+visible+`
-		ON CONFLICT DO NOTHING`, s.OrganizationID, s.LocationID, audiences, s.UserID)
+		ON CONFLICT DO NOTHING`, s.OrganizationID, s.LocationID, audiences, s.UserID); err != nil {
+		return err
+	}
+	_, err := r.db(ctx).Exec(ctx, `
+		UPDATE concierge_handoffs h
+		SET status='resolved',resolved_at=now(),resolved_by=$4
+		FROM staff_notices n
+		WHERE `+visible+`
+		  AND n.kind='assistance_requested'
+		  AND n.dedupe_key='handoff:'||h.id::text
+		  AND h.organization_id=n.organization_id AND h.location_id=n.location_id
+		  AND h.status='pending'`, s.OrganizationID, s.LocationID, audiences, s.UserID)
 	return err
 }

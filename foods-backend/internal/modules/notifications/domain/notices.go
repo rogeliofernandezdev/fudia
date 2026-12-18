@@ -60,6 +60,9 @@ type Feed struct {
 type Input struct {
 	Kind, Audience, Title, Detail string
 	OrderID, TableID, DedupeKey   string
+	// TargetUserID acota el aviso a un usuario puntual (p. ej. el mozo asignado
+	// a la mesa); vacío mantiene la visibilidad para toda la audiencia.
+	TargetUserID string
 }
 
 // Audiences devuelve las audiencias visibles para un usuario según sus permisos.
@@ -92,6 +95,7 @@ func Normalize(in Input) (Input, bool) {
 	in.DedupeKey = clip(in.DedupeKey, 200)
 	in.OrderID = strings.TrimSpace(in.OrderID)
 	in.TableID = strings.TrimSpace(in.TableID)
+	in.TargetUserID = strings.TrimSpace(in.TargetUserID)
 	return in, in.Title != ""
 }
 
