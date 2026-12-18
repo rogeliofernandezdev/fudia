@@ -2,15 +2,20 @@
 import "./order-detail.css";
 import Link from "next/link";
 import {useState} from "react";
-import {Button,DetailFacts,ErrorState,Icon,IconTile,Skeleton,Status,Tabs} from "@/design-system";
+import {useMutation,useQueryClient} from "@tanstack/react-query";
+import {Button,ConfirmDialog,DetailFacts,ErrorState,FormField,Icon,IconTile,Input,Skeleton,Status,Tabs} from "@/design-system";
 import {ModalHeader,ModalFooter,ModalWorkspace,ModalItemList,ModalItemNote,ModalItemComponents} from "@/design-system/modal";
-import {useMoney,useSession} from "@/providers";
+import {useFeedback,useMoney,useSession} from "@/providers";
 import {OrderDispatchBlock} from "@/modules/delivery";
+import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
+import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {pageRoutes} from "@/shared/routing/page-routes";
-import {awaitingDispatchPayment,canCancelOrder,canManageOrderService,nextOrderAction} from "../domain/order-actions";
+import {awaitingDispatchPayment,canCancelOrder,canCancelOrderItem,canManageOrderService,nextOrderAction} from "../domain/order-actions";
 import {canChargeAccount,canCollectOrder,canTransferOrderTable} from "../domain/service-flow";
 import {deliveryPoint} from "../domain/delivery-point";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
+import {cacheConfirmedOrder} from "../infrastructure/order-cache";
+import {cancelOrderItem} from "../infrastructure/service-api";
 import type {Order,OrderItem,OrderItemSelection} from "../domain/types";
 import type {ServiceItem} from "../domain/service-flow";
 import {OrderAttribution} from "./order-attribution";
@@ -54,8 +59,31 @@ type ContentProps<T extends Order>={
 
 export function OrderDetailContent<T extends Order>({variant,order,error,retrying=false,canManage:hasPermission,busy,close,retry,advance,add,cancel,edit,transfer}:ContentProps<T>){
   const{location,user,can,cashCollection}=useSession();
+  const{notify}=useFeedback();
+  const qc=useQueryClient();
+  const intents=useIntentKeys();
   const money=useMoney();
   const[tab,setTab]=useState<"products"|"tracking">("products");
+  const[cancelTarget,setCancelTarget]=useState<OrderItem|null>(null);
+  const[cancelReason,setCancelReason]=useState("");
+  const cancelItem=useMutation({
+    mutationFn:({orderId,item,reason}:{orderId:string;item:OrderItem;reason:string})=>
+      cancelOrderItem(orderId,item.id,reason.trim(),intents.keyFor(`cancel-item:${orderId}:${item.id}`)),
+    onSuccess:(updated,{orderId,item})=>{
+      intents.settle(`cancel-item:${orderId}:${item.id}`);
+      setCancelTarget(null);
+      setCancelReason("");
+      cacheConfirmedOrder(qc,updated);
+      void refreshQueriesAfterWrite(
+        qc,
+        ["order","orders","salon-floor","pos-orders","pos-order","kitchen-tickets","product-availability","order-catalog","inventory","preparations","dashboard","sales","staff-notices"].map(key=>[key]),
+        [["order",updated.id]],
+      );
+      notify({tone:"success",title:"Plato cancelado",message:`${item.name} se retiró del pedido y se devolvió su stock.`});
+    },
+    onError:err=>notify({tone:"danger",title:"No se pudo cancelar el plato",message:err.message}),
+  });
+  const effectiveBusy=busy||cancelItem.isPending;
   const table=variant==="table";
   const canManage=Boolean(hasPermission&&order&&canManageOrderService(order,user?.id));
   const meta=order?orderStatus(order.status):null;
@@ -139,7 +167,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
             <h3 id="order-detail-products-title" className="sr-only">Productos del pedido</h3>
             <section className="order-detail-consumption" aria-labelledby="order-detail-products-title">
               <ModalItemList className="order-detail-items">
-                {items.map(item=><OrderDetailLine key={item.id} order={order} item={item}/>)}
+                {items.map(item=><OrderDetailLine key={item.id} order={order} item={item} canCancel={canManage&&canCancelOrderItem(order,item)} busy={effectiveBusy} onCancel={target=>{setCancelReason("");setCancelTarget(target)}}/>)}
                 {!items.length&&<div className="order-detail-empty" role="listitem"><Icon name="receipt" size={20}/><span>Sin ítems cargados aún.</span></div>}
               </ModalItemList>
             </section>
@@ -169,6 +197,21 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
           :canManage&&action&&<Button icon={actionIcon} className="order-detail-primary modal-action-main" disabled={busy} aria-busy={busy} onClick={()=>advance(action.status)}>{action.label}</Button>}
         </div>
       </ModalFooter>}
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Cancelar plato"
+        subject={cancelTarget?{label:"Producto",name:`${Number(cancelTarget.qty)}× ${cancelTarget.name}`}:undefined}
+        description="Se retirará de la comanda, se devolverá su stock y se recalculará el total del pedido."
+        tone="danger"
+        confirmLabel="Cancelar plato"
+        pending={cancelItem.isPending}
+        onCancel={()=>{if(!cancelItem.isPending){setCancelTarget(null);setCancelReason("")}}}
+        onConfirm={()=>order&&cancelTarget&&cancelItem.mutate({orderId:order.id,item:cancelTarget,reason:cancelReason})}
+      >
+        <FormField label="Motivo" optional>
+          <Input value={cancelReason} maxLength={240} disabled={cancelItem.isPending} placeholder="Ej. Cliente cambió de opinión" onChange={event=>setCancelReason(event.target.value)}/>
+        </FormField>
+      </ConfirmDialog>
     </>}
   </>;
 }
@@ -184,7 +227,7 @@ function comboComponents(item:OrderItem,services:ServiceItem[]){
 }
 
 /** Fila de producto: cantidad, nombre e importe; debajo el destino (y el precio c/u solo con cantidad mayor a uno: con una unidad repite el importe de la línea); en combos, el bloque neutro de componentes a modo de carta (grupo | plato, destino si difiere y estado). */
-function OrderDetailLine({order,item}:{order:Order;item:OrderItem}){
+function OrderDetailLine({order,item,canCancel=false,busy=false,onCancel}:{order:Order;item:OrderItem;canCancel?:boolean;busy?:boolean;onCancel?:(item:OrderItem)=>void}){
   // El estado de cada línea siempre se ve: icono sólido de color y su etiqueta en texto a la derecha.
   const money=useMoney();
   const qty=Number(item.qty);
@@ -211,6 +254,7 @@ function OrderDetailLine({order,item}:{order:Order;item:OrderItem}){
         extra:Number(selection.surcharge)>0&&<small>+{money(selection.surcharge)}</small>,
         side:<>{service&&!sharedDestination&&<span>{service.destinationLabel}</span>}{service&&<span className="order-service-state">{service.statusLabel}</span>}</>,
       }))}/>
+      {canCancel&&onCancel&&<div className="order-detail-line-actions"><button type="button" className="order-detail-item-cancel" disabled={busy} aria-label={`Cancelar ${item.name}`} onClick={()=>onCancel(item)}><Icon name="cancel" size={14}/><span>Cancelar plato</span></button></div>}
     </div>
     <strong className="order-detail-line-total">{money(Number(item.qty)*Number(item.unitPrice))}</strong>
   </div>;

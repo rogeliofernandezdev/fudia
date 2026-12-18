@@ -198,6 +198,9 @@ type OrderRepository interface {
 	UndeliveredItems(context.Context, scope, string) (bool, error)
 	CloseBill(ctx context.Context, s scope, o domain.Order) (int64, error)
 	DeliverItem(ctx context.Context, s scope, o domain.Order, itemID string) (int64, error)
+	LockCancelItemState(ctx context.Context, s scope, orderID, itemID string) (CancelItemState, error)
+	RecipeProductUsage(ctx context.Context, s scope, orderID string) (map[string]float64, error)
+	DeleteOrderItemAndSync(ctx context.Context, s scope, orderID, itemID, itemName string, itemQty float64, reason string) error
 	AppendAlreadyExists(ctx context.Context, s scope, o domain.Order, in AppendInput) (bool, error)
 	AccountPaid(ctx context.Context, s scope, o domain.Order) (bool, error)
 	IdentifyRound(ctx context.Context, s scope, roundID string, in AppendInput) (int64, error)

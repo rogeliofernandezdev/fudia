@@ -3213,6 +3213,18 @@ paths:
       security: [{ sessionCookie: [] }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [tableId], properties: { tableId: { type: string, format: uuid } } } } } }
       responses: { "200": { description: Cuenta trasladada a la nueva mesa, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { description: Mesa inválida o igual a la actual }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: Pedido o mesa destino no encontrada }, "409": { description: Cuenta cerrada, mesa ocupada, reservada o mostrador } }
+  /v1/admin/orders/{id}/items/{itemId}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/EntityId" }
+      - { in: path, name: itemId, required: true, schema: { type: string, format: uuid } }
+    post:
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      operationId: cancelOrderItem
+      summary: Cancelar un producto del pedido que aún no entró en preparación
+      description: "Exige orders.manage y, en mesas con mozo asignado, ser ese mozo. Retira una línea (`order_items`) mientras ninguno de sus componentes haya entrado a preparando/listo (en Cocina/Barra) ni sido entregado; una entrega directa lista pero sin entregar es cancelable. Bloquea si es el único producto de la cuenta (`409 last_order_item`), si la cuenta está cerrada (`409 order_bill_closed`), si tiene beneficios activos (`409 order_has_benefits`), si está cobrado (`409 item_has_payments`) o si el pago neto excede el nuevo saldo (`409 refund_required_before_cancel`). Devuelve stock/cupo/lotes/receta, recalcula totales, sincroniza rondas/estado y registra auditoría `order.item.canceled`."
+      security: [{ sessionCookie: [] }]
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 240 } } } } } }
+      responses: { "200": { description: Pedido actualizado con el producto retirado, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { description: Motivo inválido }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { description: Pedido o producto no encontrado }, "409": { description: El producto ya inició preparación, es el único del pedido, tiene pagos/beneficios o la cuenta está cerrada } }
   /v1/admin/orders/{id}/service-items/{itemId}/deliver:
     parameters:
       - { $ref: "#/components/parameters/EntityId" }

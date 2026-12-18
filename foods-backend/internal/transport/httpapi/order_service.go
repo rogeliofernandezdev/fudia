@@ -19,6 +19,9 @@ func (a *API) transferOrderTable(w http.ResponseWriter, r *http.Request) {
 func (a *API) deliverOrderServiceItem(w http.ResponseWriter, r *http.Request) {
 	a.handlers.Orders.DeliverOrderServiceItem(w, r)
 }
+func (a *API) cancelOrderItem(w http.ResponseWriter, r *http.Request) {
+	a.handlers.Orders.CancelOrderItem(w, r)
+}
 func (a *API) appendOrderItems(w http.ResponseWriter, r *http.Request) {
 	a.handlers.Orders.AppendOrderItems(w, r)
 }

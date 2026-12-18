@@ -2,11 +2,13 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/application"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	shared "github.com/foods-platform/foods-backend/internal/platform/httpapi"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
+	"io"
 	"net/http"
 )
 
@@ -54,6 +56,17 @@ func (h *Handler) TransferOrderTable(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) DeliverOrderServiceItem(w http.ResponseWriter, r *http.Request) {
 	out, err := h.service.DeliverItem(r.Context(), scopeFor(r), r.PathValue("id"), r.PathValue("itemId"))
+	respond(w, 200, out, err)
+}
+func (h *Handler) CancelOrderItem(w http.ResponseWriter, r *http.Request) {
+	var in application.CancelItemInput
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			shared.Fail(w, 400, "invalid_reason", "Revisa el motivo de cancelación.")
+			return
+		}
+	}
+	out, err := h.service.CancelItem(r.Context(), scopeFor(r), r.PathValue("id"), r.PathValue("itemId"), in)
 	respond(w, 200, out, err)
 }
 func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {

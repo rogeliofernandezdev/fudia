@@ -2,6 +2,8 @@ import {tableAccount} from "./service-flow";
 type OperationalOrder={channel:string;tableId?:string;tableName?:string;status:string;paymentStatus?:string;remainingAmount?:string;deliveryDispatchStatus?:string;completedAt?:string;serviceItems?:{status:string}[]};
 type OrderAction={status:string;label:string;icon:"receipt"|"truck"|"check"};
 type CancellableOrder={status:string;completedAt?:string;paidAmount?:string;deliveryDispatchStatus?:string;serviceItems?:{destination:string;status:string}[]};
+type CancellableOrderItem={id:string;qty:string|number;unitPrice:string|number};
+type ItemCancellableOrder=Omit<CancellableOrder,"serviceItems">&{billClosedAt?:string;subtotal?:string;deliveryFee?:string;discountTotal?:string;courtesyTotal?:string;items?:CancellableOrderItem[];serviceItems?:{orderItemId?:string;destination:string;status:string}[]};
 
 /** Delivery Fudia con central asignada y pedido listo o en camino: ya está en proceso de entrega. */
 export function deliveryInProgress(order:Pick<CancellableOrder,"status"|"deliveryDispatchStatus">):boolean{
@@ -24,6 +26,24 @@ export function canCancelOrder(order:CancellableOrder):boolean{
   if(!order.serviceItems?.length)return order.status==="nuevo"||order.status==="confirmado";
   if(!["nuevo","confirmado","preparando","listo"].includes(order.status))return false;
   return order.serviceItems.every(item=>item.status==="nuevo"||item.status==="confirmado"||(item.destination==="direct"&&item.status==="listo"));
+}
+
+/**
+ * Un plato puntual puede cancelarse mientras ninguno de sus componentes haya
+ * entrado en preparación ni sido entregado (o Entrega directa sin servir),
+ * siempre que queden otros productos en la cuenta y no choque con pagos ni beneficios.
+ */
+export function canCancelOrderItem(order:ItemCancellableOrder,item:CancellableOrderItem):boolean{
+  if(order.completedAt||order.status==="cancelado"||order.status==="en_camino"||order.billClosedAt)return false;
+  if(deliveryInProgress(order))return false;
+  if((order.items?.length??0)<=1)return false;
+  if(Number(order.discountTotal??0)>0.00001||Number(order.courtesyTotal??0)>0.00001)return false;
+  const lineTotal=Number(item.qty)*Number(item.unitPrice);
+  const nextTotal=Math.max(0,Number(order.subtotal??0)-lineTotal)+Number(order.deliveryFee??0);
+  if(Number(order.paidAmount??0)>nextTotal+0.00001)return false;
+  const services=(order.serviceItems??[]).filter(service=>service.orderItemId===item.id);
+  if(!services.length)return order.status==="nuevo"||order.status==="confirmado";
+  return services.every(service=>service.status==="nuevo"||service.status==="confirmado"||(service.destination==="direct"&&service.status==="listo"));
 }
 
 export function canManageOrderService(order:{channel:string;waiterId?:string},userId?:string):boolean{

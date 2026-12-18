@@ -276,6 +276,7 @@ type OrdersHandler interface {
 	CloseOrderBill(http.ResponseWriter, *http.Request)
 	TransferOrderTable(http.ResponseWriter, *http.Request)
 	DeliverOrderServiceItem(http.ResponseWriter, *http.Request)
+	CancelOrderItem(http.ResponseWriter, *http.Request)
 	CreateOrder(http.ResponseWriter, *http.Request)
 	UpdateOrder(http.ResponseWriter, *http.Request)
 	UpdateOrderStatus(http.ResponseWriter, *http.Request)
