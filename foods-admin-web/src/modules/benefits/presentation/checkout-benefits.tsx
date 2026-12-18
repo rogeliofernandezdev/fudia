@@ -22,10 +22,11 @@ export function CheckoutBenefits({
   onVoided: (next: POSOrderDetail) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { can } = useSession();
+  const { can, cashCollection } = useSession();
   const money = useMoney();
-  const canDiscount = can("benefits.discount");
-  const canCourtesy = can("benefits.courtesy");
+  const temporaryCollector = cashCollection && !can("cash.manage");
+  const canDiscount = can("benefits.discount") || temporaryCollector;
+  const canCourtesy = can("benefits.courtesy") || temporaryCollector;
   if (!canDiscount && !canCourtesy && !data.benefits?.length) return null;
 
   const preview = needsReview ? undefined : draft?.preview;

@@ -130,10 +130,55 @@ func (a *Benefits) permit(ctx context.Context, s scope, p string) error {
 	}
 	return a.auth.Authorize(ctx, s, p)
 }
+
+// temporaryCollector devuelve true solo cuando el usuario es colaborador temporal
+// asignado a un turno abierto (sin cash.manage): habilita Beneficios en el cobro
+// de sus propias mesas sin ampliar permisos permanentes ni administrativos.
+func (a *Benefits) temporaryCollector(ctx context.Context, s scope) (bool, error) {
+	if a.payments == nil {
+		return false, nil
+	}
+	if a.auth != nil {
+		err := a.auth.Authorize(ctx, s, "cash.manage")
+		if err == nil {
+			return false, nil
+		}
+		if !forbiddenPermission(err) {
+			return false, err
+		}
+	}
+	return a.payments.CanCollect(ctx, s)
+}
+
+func (a *Benefits) permitCheckoutBenefit(ctx context.Context, s scope, p string) error {
+	err := a.permit(ctx, s, p)
+	if err == nil {
+		return nil
+	}
+	if !forbiddenPermission(err) {
+		return err
+	}
+	temp, tempErr := a.temporaryCollector(ctx, s)
+	if tempErr != nil {
+		return tempErr
+	}
+	if temp {
+		return nil
+	}
+	return err
+}
+
 func (a *Benefits) Workspace(ctx context.Context, s scope, includeExternalDirectory bool) (BenefitWorkspace, error) {
 	admin := a.permit(ctx, s, "benefits.associate") == nil || a.permit(ctx, s, "benefits.manage") == nil
 	if !admin && a.permit(ctx, s, "benefits.read") != nil && a.permit(ctx, s, "benefits.discount") != nil && a.permit(ctx, s, "benefits.courtesy") != nil {
-		return BenefitWorkspace{}, a.permit(ctx, s, "benefits.read")
+		temp, tempErr := a.temporaryCollector(ctx, s)
+		if tempErr != nil {
+			return BenefitWorkspace{}, tempErr
+		}
+		if !temp {
+			return BenefitWorkspace{}, a.permit(ctx, s, "benefits.read")
+		}
+		includeExternalDirectory = false
 	}
 	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
 	if err != nil {
@@ -204,7 +249,7 @@ func (a *Benefits) prepare(ctx context.Context, s scope, id string, in domain.Be
 	if in.Kind == "courtesy" {
 		permission = "benefits.courtesy"
 	}
-	if err := a.permit(ctx, s, permission); err != nil {
+	if err := a.permitCheckoutBenefit(ctx, s, permission); err != nil {
 		return o, member, calculation, "", "", false, err
 	}
 	if err := a.payments.AuthorizeCollection(ctx, s); err != nil {
@@ -357,7 +402,7 @@ func (a *Benefits) Apply(ctx context.Context, s scope, id string, in domain.Bene
 	if in.Kind == "courtesy" {
 		permission = "benefits.courtesy"
 	}
-	if err := a.permit(ctx, s, permission); err != nil {
+	if err := a.permitCheckoutBenefit(ctx, s, permission); err != nil {
 		return POSOrderDetail{}, err
 	}
 	if idempotency.Key(ctx) == "" {

@@ -86,3 +86,15 @@ test("Tickets y notas de venta reflejan descuentos y cortesías", () => {
   assert.ok(note.includes("DESCUENTO"));
   assert.ok(note.includes("CORTESÍA"));
 });
+
+test("Colaboradores temporales de caja también ven y usan Beneficios al cobrar", () => {
+  const checkout = read("src/modules/benefits/presentation/checkout-benefits.tsx");
+  assert.ok(checkout.includes("cashCollection && !can(\"cash.manage\")"));
+  assert.ok(checkout.includes('can("benefits.discount") || temporaryCollector'));
+  assert.ok(checkout.includes('can("benefits.courtesy") || temporaryCollector'));
+
+  const dialog = read("src/modules/benefits/presentation/benefit-dialog.tsx");
+  assert.ok(dialog.includes("cashCollection && !can(\"cash.manage\")"));
+  assert.ok(dialog.includes('can("benefits.courtesy") || temporaryCollector'));
+  assert.ok(dialog.includes('can("benefits.discount") || temporaryCollector'));
+});

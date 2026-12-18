@@ -25,7 +25,9 @@ La interfaz comparte `canCollectOrder` entre Mesa, Pedidos y POS. El API conserv
 la autoridad definitiva aunque se cambie el UUID desde el navegador.
 
 - Billing valida permiso administrativo o asignación activa, sin modificar roles.
-  La capacidad temporal se limita a cobros y lectura operativa de POS.
+  La capacidad temporal se limita a cobros, lectura operativa de POS y uso de
+  **Beneficios** al cobrar sus propias mesas (descuentos de grupos existentes y
+  cortesías con autorización de supervisor; nunca administración ni anulación).
 - Identity proyecta `cashCollection` en el contexto mediante un puerto inyectado
   desde composición. Los permisos y accesos permanentes permanecen intactos.
 - POS usa un endpoint mínimo de turno sin saldos ni movimientos administrativos.

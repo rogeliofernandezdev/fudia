@@ -71,3 +71,34 @@ func TestAccountantReadsSalesAndReceiptsOnly(t *testing.T) {
 		}
 	}
 }
+
+// Beneficios en Punto de venta (2026-12-18): el Cajero aplica descuentos y
+// solicita cortesías (con autorización de Supervisor/Gerente/Admin).
+func TestCashierAndSupervisorsHaveCheckoutBenefits(t *testing.T) {
+	cashier := defaultRole(t, "cashier")
+	for _, permission := range []string{"benefits.discount", "benefits.courtesy"} {
+		if !slices.Contains(cashier.Permissions, permission) {
+			t.Errorf("cashier must have %s: %v", permission, cashier.Permissions)
+		}
+	}
+	for _, permission := range []string{"benefits.authorize", "benefits.manage", "benefits.void"} {
+		if slices.Contains(cashier.Permissions, permission) {
+			t.Errorf("cashier must not have %s by default", permission)
+		}
+	}
+	supervisor := defaultRole(t, "shift_supervisor")
+	for _, permission := range []string{"benefits.discount", "benefits.courtesy", "benefits.authorize", "benefits.void"} {
+		if !slices.Contains(supervisor.Permissions, permission) {
+			t.Errorf("shift_supervisor must have %s", permission)
+		}
+	}
+	manager := defaultRole(t, "location_manager")
+	if !slices.Contains(manager.MenuAccess, "beneficios") {
+		t.Errorf("location_manager must open beneficios: %v", manager.MenuAccess)
+	}
+	for _, permission := range []string{"benefits.read", "benefits.manage", "benefits.associate", "benefits.discount", "benefits.courtesy", "benefits.authorize", "benefits.void", "benefits.report"} {
+		if !slices.Contains(manager.Permissions, permission) {
+			t.Errorf("location_manager must have %s", permission)
+		}
+	}
+}

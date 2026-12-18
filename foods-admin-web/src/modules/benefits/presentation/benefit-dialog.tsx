@@ -66,7 +66,8 @@ export function BenefitDialog({
   onDraftChange: (draft: BenefitDraft | undefined) => void;
   onVoided: (data: POSOrderDetail) => void;
 }) {
-  const { can } = useSession();
+  const { can, cashCollection } = useSession();
+  const temporaryCollector = cashCollection && !can("cash.manage");
   const money = useMoney();
   const qc = useQueryClient();
   const beneficiaryInputId = useId();
@@ -192,7 +193,10 @@ export function BenefitDialog({
     if (preview.error) preview.reset();
   }
 
-  const allowed = tab === "courtesy" ? can("benefits.courtesy") : can("benefits.discount");
+  const allowed =
+    tab === "courtesy"
+      ? can("benefits.courtesy") || temporaryCollector
+      : can("benefits.discount") || temporaryCollector;
   const eligible = Number(data.paidAmount) === 0 && !data.order.completedAt && !data.fiscalDocument;
   const needsSupervisor =
     !can("benefits.authorize") &&
