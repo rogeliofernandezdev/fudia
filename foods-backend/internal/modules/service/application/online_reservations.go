@@ -19,7 +19,7 @@ import (
 type OnlineReservationRepository interface {
 	OnlineOptions(context.Context, scope) (contracts.ReservationOptions, error)
 	LockOnlineTables(context.Context, scope) error
-	AvailableOnlineTable(context.Context, scope, time.Time, int) (OnlineReservationTable, error)
+	AvailableOnlineTable(context.Context, scope, time.Time, int, int) (OnlineReservationTable, error)
 }
 type OnlineReservationTable struct{ ID, Name, Zone string }
 
@@ -112,7 +112,7 @@ func (a *OnlineReservations) Availability(ctx context.Context, s scope, in contr
 	if err != nil {
 		return out, err
 	}
-	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, start, duration)
+	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, start, duration, in.Guests)
 	if err != nil {
 		return out, serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos comprobar la disponibilidad.")
 	}
@@ -162,7 +162,7 @@ func (a *OnlineReservations) Request(ctx context.Context, s scope, in contracts.
 	if err = a.repo.LockOnlineTables(tx.Context(), s); err != nil {
 		return out, err
 	}
-	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, startsAt, duration)
+	table, err := a.repo.AvailableOnlineTable(tx.Context(), s, startsAt, duration, in.Guests)
 	if err != nil {
 		return out, err
 	}

@@ -74,3 +74,27 @@ func TestReservationSeatingRequiresTableAndKeepsAttendanceUntilAccountCompletion
 		t.Fatalf("attendance requires a completed account: %#v", attended)
 	}
 }
+
+// Una reserva online puede asignar una mesa con menos sillas configuradas que
+// la cantidad de personas; durante su tolerancia el personal debe poder ubicarla.
+func TestReservationSeatingWithinToleranceAllowsLargerGroupOnAssignedTable(t *testing.T) {
+	pool := integrationPool(t)
+	s := seedInventoryScope(t, pool)
+	api := New(pool)
+	ctx := context.Background()
+	var tableID, reservationID string
+	if err := pool.QueryRow(ctx, `INSERT INTO tables(organization_id,location_id,name,seats,zone,qr_token) VALUES($1,$2,'Mesa 2',2,'Principal',md5(random()::text||clock_timestamp()::text)) RETURNING id`, s.OrganizationID, s.LocationID).Scan(&tableID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO reservations(organization_id,location_id,table_id,customer_name,starts_at,guests,status,duration_minutes,tolerance_minutes) VALUES($1,$2,$3,'Juan Gabriel',now()-interval '30 seconds',6,'confirmed',60,10) RETURNING id`, s.OrganizationID, s.LocationID, tableID).Scan(&reservationID); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("PATCH", "/v1/admin/reservations/"+reservationID+"/status", bytes.NewReader([]byte(`{"status":"seated","tableId":"`+tableID+`"}`)))
+	req.SetPathValue("id", reservationID)
+	req = req.WithContext(context.WithValue(req.Context(), scopeKey{}, s))
+	rec := httptest.NewRecorder()
+	api.updateReservationStatus(rec, req)
+	if rec.Code != 204 {
+		t.Fatalf("seating within tolerance on assigned 2-seat table for 6 guests must succeed: %d %s", rec.Code, rec.Body.String())
+	}
+}

@@ -343,7 +343,7 @@ func (a *Reservations) SetStatus(ctx context.Context, s scope, id, status, depos
 		}
 		seated, err := a.repo.Seat(tx.Context(), s, id, tableID)
 		if errors.Is(err, ErrConflict) {
-			return serviceFailure(apperror.Conflict, "table_unavailable", "La mesa está ocupada, reservada para otro cliente o no tiene capacidad suficiente.")
+			return serviceFailure(apperror.Conflict, "table_unavailable", "La mesa está ocupada o reservada para otro cliente.")
 		}
 		if err != nil {
 			return serviceFailure(apperror.Unavailable, "reservations_unavailable", "No pudimos actualizar la reserva.")

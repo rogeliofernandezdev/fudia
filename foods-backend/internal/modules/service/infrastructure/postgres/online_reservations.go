@@ -29,7 +29,7 @@ func (r *Reservations) LockOnlineTables(ctx context.Context, s scope) error {
 	return err
 }
 
-func (r *Reservations) AvailableOnlineTable(ctx context.Context, s scope, starts time.Time, duration int) (application.OnlineReservationTable, error) {
+func (r *Reservations) AvailableOnlineTable(ctx context.Context, s scope, starts time.Time, duration, guests int) (application.OnlineReservationTable, error) {
 	var out application.OnlineReservationTable
 	err := r.db(ctx).QueryRow(ctx, `SELECT t.id::text,t.name,t.zone FROM tables t
 	 WHERE t.organization_id=$1 AND t.location_id=$2 AND t.active AND t.service_type='table'
@@ -41,7 +41,9 @@ func (r *Reservations) AvailableOnlineTable(ctx context.Context, s scope, starts
 	 ORDER BY EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=t.organization_id AND o.location_id=t.location_id
 	   AND o.table_id=t.id AND o.status<>'cancelado'
 	   AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL))),
-	   t.seats,t.id LIMIT 1`, s.OrganizationID, s.LocationID, starts, duration, "").Scan(&out.ID, &out.Name, &out.Zone)
+	   CASE WHEN t.seats>=$6 THEN 0 ELSE 1 END,
+	   CASE WHEN t.seats>=$6 THEN t.seats ELSE -t.seats END,
+	   t.id LIMIT 1`, s.OrganizationID, s.LocationID, starts, duration, "", guests).Scan(&out.ID, &out.Name, &out.Zone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}

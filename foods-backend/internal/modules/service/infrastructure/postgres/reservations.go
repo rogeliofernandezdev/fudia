@@ -209,12 +209,15 @@ func (r *Reservations) SetStatus(ctx context.Context, s scope, id, status string
 
 // Seat pasa la reserva a «En mesa» con la mesa elegida, o con la que ya tenía si
 // tableID está vacío. Devuelve false si la reserva quedaría sin mesa.
+// No bloquea por número de sillas configuradas (las reservas online admiten
+// grupos mayores y el personal acomoda sillas al llegar); solo valida ocupación
+// real y solapamiento con otras reservas.
 func (r *Reservations) Seat(ctx context.Context, s scope, id, tableID string) (bool, error) {
 	var conflict bool
 	err := r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reservations r JOIN tables t
 	 ON t.id=COALESCE(NULLIF($4,'')::uuid,r.table_id) AND t.organization_id=r.organization_id AND t.location_id=r.location_id
 	 WHERE r.id=$1 AND r.organization_id=$2 AND r.location_id=$3 AND (
-	 r.guests>t.seats OR EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=$2 AND o.location_id=$3 AND o.table_id=t.id
+	 EXISTS(SELECT 1 FROM orders o WHERE o.organization_id=$2 AND o.location_id=$3 AND o.table_id=t.id
 	 AND o.status<>'cancelado' AND (o.status<>'entregado' OR ((o.channel='salon' OR (o.channel='whatsapp' AND o.table_id IS NOT NULL)) AND o.completed_at IS NULL)))
 	 OR EXISTS(SELECT 1 FROM reservations other WHERE other.organization_id=$2 AND other.location_id=$3
 	 AND other.table_id=t.id AND other.id<>r.id AND (other.status='seated' OR (other.status IN ('pending','confirmed')

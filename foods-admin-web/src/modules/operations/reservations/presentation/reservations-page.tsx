@@ -94,7 +94,7 @@ export function ReservationsPage(){
     <ConfirmDialog open={Boolean(seatTarget)} tone="success" title="Ubicar en mesa" description={seatTarget?`Elige la mesa donde se sentó ${seatTarget.customerName}.`:""} confirmLabel="Ubicar en mesa" pending={change.isPending} confirmDisabled={!seatTable} onCancel={()=>setSeatTarget(null)} onConfirm={()=>seatTarget&&seatTable&&change.mutate({id:seatTarget.id,status:"seated",tableId:seatTable})}>
       {seatTarget&&<FormField label="Mesa" help={tables.isLoading?"Cargando mesas…":tables.isError?"No pudimos cargar las mesas.":undefined}><Select value={seatTable} onChange={e=>setSeatTable(e.target.value)}>
         <option value="">Elige una mesa</option>
-        {(tables.data?.items??[]).filter(table=>table.id===seatTarget.tableId||(table.active&&table.seats>=seatTarget.guests)).map(table=><option key={table.id} value={table.id}>{table.name}</option>)}
+        {(tables.data?.items??[]).filter(table=>table.id===seatTarget.tableId||table.active).sort((a,b)=>{const aFit=a.id===seatTarget.tableId?0:a.seats>=seatTarget.guests?1:2;const bFit=b.id===seatTarget.tableId?0:b.seats>=seatTarget.guests?1:2;return aFit-bFit||a.name.localeCompare(b.name,"es");}).map(table=><option key={table.id} value={table.id}>{table.name} ({table.seats} sillas)</option>)}
       </Select></FormField>}
     </ConfirmDialog>
     {activeDetail&&<ReservationDetailDialog
