@@ -440,7 +440,8 @@ function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=fal
   const stepper=!p.hasModifiers&&lineQty>0&&Boolean(onSetQty);
   const badge=availability==="low"?{tone:"low",text:p.remaining!==null&&p.remaining!==undefined?`Quedan ${p.remaining}`:"Pocas unidades"}
     :availability==="sold_out"?{tone:"blocked",text:"Agotado"}
-    :availability==="unavailable"?{tone:"blocked",text:"Fuera de horario"}:null;
+    :availability==="unavailable"?{tone:"blocked",text:"Fuera de horario"}
+    :typeof p.remaining==="number"&&Number.isFinite(p.remaining)?{tone:"available",text:`Quedan ${p.remaining}`}:null;
   const visual=<><Icon name="dish" size={32}/>{p.imageUrl&&<img className="cmd-item-thumb" src={p.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</>;
   return(
     <li>

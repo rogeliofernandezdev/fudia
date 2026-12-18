@@ -1168,9 +1168,13 @@ la separa del fondo una línea `primary-200`. El pie de la comanda usa `primary-
 botón de quitar (papelera) de los steppers sigue en rojo. La foto propia
 ocupa la parte superior a sangre en proporción 4:3 (`object-fit: cover`), con icono del
 sistema sobre `primary-100` (`digital-100` en menús) como alternativa, sin imágenes
-inventadas. El estado de disponibilidad va como etiqueta en la esquina superior izquierda
-de la foto: «Quedan N» o «Pocas unidades» en `warning-50`/`warning-800`, y «Agotado» o
-«Fuera de horario» en `danger-50`/`danger-700`; la tarjeta agotada atenúa foto y precio.
+inventadas. El estado de disponibilidad va como etiqueta flotante sobre la esquina superior izquierda
+de la foto en píldora blanca translúcida (`surface-alpha-92`, `blur-4`, borde fino y `--elevation-1`)
+con tipografía 11 / 700 (`--font-size-badge`, cifras tabulares) y punto semántico de 6 px:
+«Quedan N» disponible con punto `brand-600` y texto `ink-800` sobre borde `line`,
+«Quedan N» o «Pocas unidades» en stock bajo con punto `warning-500` y texto `warning-800` sobre borde `warning-200`,
+y «Agotado» o «Fuera de horario» con punto `danger-500` y texto `danger-700` sobre borde `danger-200`;
+la tarjeta agotada atenúa foto y precio.
 Debajo, nombre en seminegrita, descripción de Carta y productos en `ink-500` acotada a
 2 líneas (los menús muestran «N elecciones») y un pie con el precio en negrita y la acción.
 La rejilla usa columnas de 176 px mínimo en escritorio (tarjetas angostas y verticales, no

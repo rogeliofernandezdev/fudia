@@ -63,6 +63,10 @@ test("tarjeta vertical: «+ Agregar» pasa a contador en la línea simple; con o
  const buttons=view.filter(node=>node.type==="button");assert.equal(buttons.length,1);
  assert.match(text(buttons),/Agregar/);buttons[0].props.onClick();buttons[0].props.onClick();assert.deepEqual(picks,[p,p]);
  const counting=nodes(exports.MenuItem({p:{...p,remaining:5},qty:3,lineQty:2,money,onPick:()=>{},onSetQty:(item,qty)=>changes.push([item.id,qty])}));
+ assert.ok(counting.some(node=>node.props.className==="cmd-item-badge available"&&node.props.children==="Quedan 5"),"con stock disponible controlado siempre muestra cuánto queda");
+ assert.equal(view.some(node=>node.props.className?.includes("cmd-item-badge")),false,"sin control de cantidad no inventa etiqueta de stock");
+ const low=nodes(exports.MenuItem({p:{...p,availabilityStatus:"low",remaining:2},qty:0,money,onPick:()=>{}}));
+ assert.ok(low.some(node=>node.props.className==="cmd-item-badge low"&&node.props.children==="Quedan 2"),"stock bajo conserva la píldora ámbar");
  const stepper=counting.find(node=>node.type==="NumberStepper");
  assert.ok(stepper,"la línea simple muestra el contador en la tarjeta");
  assert.equal(counting.filter(node=>node.type==="button").length,0,"el contador reemplaza a «+ Agregar»");
@@ -134,6 +138,15 @@ test("chips de categoría cumplen contraste AA en reposo y seleccionados",()=>{
  assert.ok(contrast(rest.color,rest.background)>=4.5,"reposo");
  assert.ok(contrast(selected.color,selected.background)>=4.5,"selección");
  assert.ok(contrast(selected["border-color"],rest.background)>=3,"el contorno naranja distingue al chip seleccionado");
+ const badgeBase=declarations(".cmd-item-badge");
+ assert.equal(badgeBase.background,"var(--surface-alpha-92)");
+ assert.equal(badgeBase["font-size"],"var(--font-size-badge)");
+ assert.equal(badgeBase["font-weight"],"var(--weight-bold)");
+ assert.equal(badgeBase["font-variant-numeric"],"tabular-nums");
+ assert.equal(badgeBase["box-shadow"],"var(--elevation-1)");
+ for(const tone of [".cmd-item-badge.available",".cmd-item-badge.low",".cmd-item-badge.blocked"]){
+  assert.ok(contrast(declarations(tone).color,"var(--surface)")>=4.5,`${tone} cumple contraste AA sobre la píldora blanca`);
+ }
 });
 test("las tarjetas de la carta no llevan tooltip: la foto es decorativa y la descripción se lee en la tarjeta",()=>{
  const money=value=>`S/ ${value}`;
