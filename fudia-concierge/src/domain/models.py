@@ -347,6 +347,8 @@ class ConversationSession(BaseModel):
     last_order_id: str | None = None
     confirmed_delivery: OrderStatus | None = None
     handoff_pending: bool = False
+    # Platos marcados como recomendados por el restaurante al abrir la mesa en el chat web.
+    recommended_items: list[MenuItem] = Field(default_factory=list)
     # Consentimiento promocional: foods-backend recuerda si ya se preguntó en
     # esta empresa; la respuesta se espera en el siguiente mensaje sin
     # interrumpir la compra.

@@ -236,15 +236,19 @@ def test_unreadable_carta_sends_only_the_greeting() -> None:
 
 
 WEB_HINT = "Toca **Carta** para ver los platos o escríbeme lo que deseas pedir."
+WEB_CHEF_HINT = (
+    "Estas son las recomendaciones del chef para hoy. "
+    "Toca **Carta** para ver todos los platos o escríbeme lo que deseas pedir."
+)
 
 
 def test_web_welcome_does_not_repeat_the_header_or_list_the_carta() -> None:
-    full = carta(item("Lomo saltado", recommended=True), item("Chicha morada", "Bebidas"))
+    plain = carta(item("Lomo saltado"), item("Chicha morada", "Bebidas"))
+    featured = carta(item("Lomo saltado", recommended=True), item("Chicha morada", "Bebidas"))
 
-    reply = welcome_message(table(), full, web=True)
-
-    assert reply == f"Bienvenido a La Panchita.\n\n{WEB_HINT}"
-    assert welcome_message(table(), None, web=True) == reply
+    assert welcome_message(table(), plain, web=True) == f"Bienvenido a La Panchita.\n\n{WEB_HINT}"
+    assert welcome_message(table(), None, web=True) == f"Bienvenido a La Panchita.\n\n{WEB_HINT}"
+    assert welcome_message(table(), featured, web=True) == f"Bienvenido a La Panchita.\n\n{WEB_CHEF_HINT}"
 
 
 def test_web_welcome_keeps_the_service_note_and_the_counter_name_question() -> None:

@@ -33,6 +33,27 @@
 .restaurant-chat-menu{width:100%;min-width:0;margin:var(--space-3) 0 var(--space-5)}
 /* Selector inicial del QR del local: una sola tarjeta con tres filas táctiles, icono verde y descripción breve. */
 .restaurant-chat-services{width:min(100%,var(--size-400));display:grid;margin:var(--space-2) 0 var(--space-3);border-radius:var(--radius-card);background:var(--chat-incoming);box-shadow:var(--elevation-1);overflow:hidden}
+/* Recomendaciones del chef en QR de mesa: carrusel compacto bajo la bienvenida, con acción directa y enlace a la carta. */
+.restaurant-chat-chef{width:100%;min-width:0;margin:var(--space-2) 0 var(--space-2)}
+.restaurant-chat-chef-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-1-5)}
+.restaurant-chat-chef-title{display:inline-flex;align-items:center;gap:var(--space-2);min-width:0}
+.restaurant-chat-chef-mark{display:grid;place-items:center;width:var(--size-32);height:var(--size-32);border-radius:var(--radius-pill);background:var(--chat-incoming);color:var(--chat-action);box-shadow:var(--elevation-1);flex-shrink:0}
+.restaurant-chat-chef-title strong{display:block;font-size:var(--font-size-sm);font-weight:var(--weight-bold);color:var(--chat-ink);line-height:var(--line-height-tight)}
+.restaurant-chat-chef-title small{display:block;font-size:var(--font-size-xs);color:var(--chat-muted);line-height:var(--line-height-snug)}
+.restaurant-chat-chef-more{display:inline-flex;align-items:center;gap:var(--space-0-5);min-height:var(--size-44);padding:0 var(--space-2);border:0;border-radius:var(--radius-pill);background:transparent;color:var(--chat-action);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);white-space:nowrap;flex-shrink:0}
+.restaurant-chat-chef-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(var(--size-220),var(--size-240));gap:var(--space-3);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:var(--space-0-5) 0 var(--space-2);scrollbar-width:none}
+.restaurant-chat-chef-track::-webkit-scrollbar{display:none}
+.restaurant-chat-chef-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:var(--radius-card);background:var(--chat-incoming);box-shadow:var(--elevation-1);scroll-snap-align:start}
+.restaurant-chat-chef-media{position:relative;height:var(--size-132);background:var(--chat-panel);flex-shrink:0}
+.restaurant-chat-chef-media>img{width:100%;height:100%;object-fit:cover}
+.restaurant-chat-chef-body{display:flex;flex-direction:column;gap:var(--space-1);flex:1;padding:var(--space-3) var(--space-3) 0}
+.restaurant-chat-chef-cat{font-size:var(--font-size-badge);font-weight:var(--weight-semibold);color:var(--chat-action);line-height:var(--line-height-tight)}
+.restaurant-chat-chef-body h3{margin:0;font-size:var(--font-size-base);font-weight:var(--weight-bold);color:var(--chat-ink);line-height:var(--line-height-snug);overflow-wrap:anywhere}
+.restaurant-chat-chef-body p{margin:0;font-size:var(--font-size-xs);color:var(--chat-muted);line-height:var(--line-height-snug);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.restaurant-chat-chef-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-2-5) var(--space-3) var(--space-3)}
+.restaurant-chat-chef-foot>strong{font-size:var(--font-size-md);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.restaurant-chat-chef-add{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--size-44);margin-left:auto;padding:var(--space-1-5) var(--space-3);border:0;border-radius:var(--radius-pill);background:var(--chat-action);color:var(--chat-action-ink);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);white-space:nowrap;box-shadow:var(--elevation-1);transition:var(--transition-press)}
+.restaurant-chat-chef-add:active:not(:disabled){transform:scale(var(--press-scale))}
 .restaurant-chat-service{display:grid;grid-template-columns:var(--size-40) minmax(0,1fr) auto;align-items:center;gap:var(--space-3);width:100%;min-height:var(--size-56);padding:var(--space-3) var(--space-3-5);border:0;background:transparent;color:var(--chat-ink);text-align:left;transition:var(--transition-surface)}
 .restaurant-chat-service+.restaurant-chat-service{border-top:var(--stroke-1) solid var(--line)}
 .restaurant-chat-service-icon{display:grid;place-items:center;width:var(--size-40);height:var(--size-40);border-radius:var(--radius-tile);background:var(--chat-outgoing);color:var(--chat-action)}
@@ -138,7 +159,7 @@
 .restaurant-chat-option-group input{width:var(--size-20);height:var(--size-20);accent-color:var(--primary-600);flex-shrink:0}
 .restaurant-chat-option-group label>span:last-child{margin-left:auto}
 .restaurant-chat-note{display:grid;gap:var(--space-2);font-size:var(--font-size-base)}
-@media(hover:hover) and (pointer:fine){.restaurant-chat-header .restaurant-chat-icon:hover{background:var(--chat-header-hover)}.restaurant-chat-feed .restaurant-chat-icon:hover{background:var(--chat-panel)}.restaurant-chat-service:hover:not(:disabled){background:var(--chat-panel)}.restaurant-chat-service:hover:not(:disabled) .restaurant-chat-service-arrow{color:var(--chat-action);transform:translateX(var(--space-0-5))}.restaurant-chat-shortcuts button:not(:disabled):hover{box-shadow:var(--elevation-2)}.restaurant-chat-add:not(:disabled):hover,.restaurant-chat-send:not(:disabled):hover,.restaurant-chat-primary:hover{filter:brightness(1.12)}}
+@media(hover:hover) and (pointer:fine){.restaurant-chat-header .restaurant-chat-icon:hover{background:var(--chat-header-hover)}.restaurant-chat-feed .restaurant-chat-icon:hover{background:var(--chat-panel)}.restaurant-chat-service:hover:not(:disabled){background:var(--chat-panel)}.restaurant-chat-service:hover:not(:disabled) .restaurant-chat-service-arrow{color:var(--chat-action);transform:translateX(var(--space-0-5))}.restaurant-chat-shortcuts button:not(:disabled):hover{box-shadow:var(--elevation-2)}.restaurant-chat-add:not(:disabled):hover,.restaurant-chat-chef-add:not(:disabled):hover,.restaurant-chat-send:not(:disabled):hover,.restaurant-chat-primary:hover{filter:brightness(1.12)}}
 @media(width<=600px){.restaurant-chat-message{max-width:86%}}
 @media(prefers-reduced-motion:no-preference){.restaurant-chat-dot{animation:chat-typing var(--duration-ambient) ease-in-out infinite}.restaurant-chat-dot:nth-child(3){animation-delay:var(--duration-fast)}.restaurant-chat-dot:nth-child(4){animation-delay:calc(var(--duration-fast) * 2)}/* La insignia de cantidad rebota al aparecer y cada vez que cambia. */.restaurant-chat-food-qty{animation:chat-pop var(--duration-slow) var(--easing-spring)}@keyframes chat-pop{from{opacity:0;transform:scale(.6)}}@keyframes chat-typing{0%,60%,100%{opacity:.45;transform:translateY(0)}30%{opacity:1;transform:translateY(calc(var(--size-4) * -1))}}}
 /* Seguimiento del pedido: tarjeta con el paso actual, el mapa del recorrido y los datos del reparto. */

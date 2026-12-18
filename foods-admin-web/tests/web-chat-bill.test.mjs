@@ -98,3 +98,18 @@ test("Llamar mozo está siempre disponible en QR de mesa y cambia a Mozo avisado
   assert.doesNotMatch(render({mode}),/Llamar mozo|Mozo avisado/,`no aparece en ${mode}`);
  }
 });
+
+test("Recomendaciones del chef aparecen bajo la bienvenida en QR de mesa cuando existen platos destacados disponibles",()=>{
+ const welcome={id:"w1",role:"assistant",text:"Bienvenido a Restaurante de prueba.",createdAt:1700000000,status:"sent"};
+ const dish={productId:"p1",name:"Arroz con mariscos",description:"<p>Salteado al wok con mariscos frescos.</p>",price:"38.00",imageUrl:null,categoryName:"Fondos",status:"available",isCombo:false,hasModifiers:false,recommended:true,remaining:null};
+ const soldOut={...dish,productId:"p2",name:"Ceviche agotado",status:"sold_out"};
+ const withChef=render({mode:"table",messages:[welcome],recommendedItems:[dish,soldOut],orderSummary:{subtotal:"0.00",deliveryFee:"0.00",total:"0.00",currencySymbol:"S/",fulfillment:"table"}});
+ assert.match(withChef,/Recomendaciones del chef/);
+ assert.match(withChef,/Arroz con mariscos/);
+ assert.match(withChef,/Salteado al wok con mariscos frescos\./);
+ assert.match(withChef,/S\/ 38\.00/);
+ assert.match(withChef,/Ver carta/);
+ assert.doesNotMatch(withChef,/Ceviche agotado/,"no recomienda platos agotados");
+ assert.doesNotMatch(render({mode:"table",messages:[welcome],recommendedItems:[]}),/Recomendaciones del chef/,"sin destacados no muestra bloque vacío");
+ assert.doesNotMatch(render({mode:"delivery",messages:[welcome],recommendedItems:[dish]}),/Recomendaciones del chef/,"solo aplica a QR de mesa");
+});

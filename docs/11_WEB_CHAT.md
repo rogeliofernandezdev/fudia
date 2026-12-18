@@ -259,6 +259,19 @@ llega a todos los mozos del local (`AudienceService`). Al marcarse leído el avi
 en la campana se resuelve el `concierge_handoffs` pendiente, sale de la campana
 de los demás mozos y Concierge limpia `handoffPending` en el siguiente estado.
 
+### Recomendaciones del chef al abrir QR de mesa (2026-12-18)
+
+Si el restaurante tiene platos marcados como «Recomendar en la carta digital»
+(`featured = true`) y disponibles, la bienvenida del QR de mesa los presenta de
+forma determinista: el saludo introduce las recomendaciones del chef y justo
+debajo aparece el carrusel horizontal **«Recomendaciones del chef»** con foto,
+categoría, descripción en texto plano, precio, botón directo **Agregar / Elegir**
+y acceso **Ver carta**. Concierge reutiliza la lectura inicial de `search_menu`
+en el turno de bienvenida y publica `recommendedItems` en `/state` (solo en
+`mode === "table"`, hasta 8 platos disponibles), sin consultas adicionales ni
+llamadas al modelo. Sin platos destacados disponibles se conserva la bienvenida
+breve habitual.
+
 ### Seguir pedido (2026-11-14)
 
 Cuando el chat de delivery o recojo ya registró un pedido, `state` publica

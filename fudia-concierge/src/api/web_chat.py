@@ -97,6 +97,7 @@ WEB_REQUEST_DOC = request_document()
 
 class WebChatState(BaseModel):
     handoffPending: bool = False
+    recommendedItems: list[dict[str, Any]] = Field(default_factory=list)
     reservationPreview: dict[str, Any] | None = None
     trackable: bool
     canRequestBill: bool
@@ -351,6 +352,11 @@ async def chat_state(request: Request) -> dict[str, Any]:
             pass
     return {
         "handoffPending": handoff_pending,
+        "recommendedItems": [
+            item.model_dump(mode="json") for item in session.recommended_items
+        ]
+        if session and session.mode == "table"
+        else [],
         "trackable": trackable(session),
         "reservationPreview": reservation_preview(session),
         "canRequestBill": can_request_bill,

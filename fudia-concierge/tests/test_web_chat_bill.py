@@ -157,3 +157,68 @@ def test_waiter_handoff_pending_clears_when_staff_resolves_it(
     table_reply = action_reply("request_human", {"ok": True, "tableName": "Mesa 1"}, "S/")
     assert "personal del local" in table_reply and "mesa" in table_reply
 
+
+def test_table_state_exposes_chef_recommended_items_only_in_table_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.domain.models import MenuItem
+
+    dish = MenuItem(
+        productId="p1",
+        name="Ceviche clásico",
+        description="Pesca del día con camote glaseado.",
+        price=Decimal("36.00"),
+        categoryName="Entradas",
+        recommended=True,
+    )
+    session = ConversationSession(
+        phone="browser-session",
+        qr_token="a" * 32,
+        mode="table",
+        recommended_items=[dish],
+    )
+    providers = SimpleNamespace(
+        web=SimpleNamespace(messages=AsyncMock(return_value=[])),
+        routes=AsyncMock(return_value=[SimpleNamespace(active=True, routingKey="web-route")]),
+    )
+    monkeypatch.setattr(web_chat, "context", AsyncMock(return_value={"channel": "web-route"}))
+    monkeypatch.setattr(
+        web_chat,
+        "polled_table",
+        AsyncMock(
+            return_value=TableContext(
+                tableId="table",
+                organizationId="org",
+                locationId="local",
+                name="Mesa 1",
+                conciergeEnabled=True,
+                seats=4,
+                organizationName="Restaurante de prueba",
+                locationName="Local principal",
+            )
+        ),
+    )
+    monkeypatch.setattr(web_chat, "manager", lambda _: providers)
+    app = FastAPI()
+    app.include_router(web_chat.router)
+    app.state.fudia = SimpleNamespace()
+    app.state.conversation_store = SimpleNamespace(get=AsyncMock(return_value=session))
+    app.state.settings = SimpleNamespace(
+        fudia_concierge_api_key=SimpleNamespace(get_secret_value=lambda: "test-key")
+    )
+    monkeypatch.setattr(
+        web_chat,
+        "body",
+        AsyncMock(return_value=web_chat.WebRequest(qr="a" * 32, visitor="v" * 43, capability="cap")),
+    )
+    with TestClient(app) as client:
+        table_res = client.post("/internal/web-chat/state")
+        assert table_res.status_code == 200
+        items = table_res.json()["recommendedItems"]
+        assert len(items) == 1 and items[0]["name"] == "Ceviche clásico"
+
+        session.mode = "delivery"
+        delivery_res = client.post("/internal/web-chat/state")
+        assert delivery_res.status_code == 200
+        assert delivery_res.json()["recommendedItems"] == []
+

@@ -1241,6 +1241,7 @@ class ConciergeService:
             session.confirmed_delivery = None
             session.pending_order_request_id = None
             session.handoff_pending = False
+            session.recommended_items = []
             session.consent_checked = False
             session.consent_prompt_pending = False
             if counter:
@@ -1253,6 +1254,14 @@ class ConciergeService:
             try:
                 menu = await self.fudia.search_menu(token)
                 session.currency_symbol = menu.currencySymbol
+                if not counter:
+                    session.recommended_items = [
+                        item
+                        for item in menu.items
+                        if item.recommended
+                        and item.status in {"available", "low"}
+                        and (item.remaining is None or item.remaining > 0)
+                    ][:8]
                 # Web chat: the header already carries the logo and «Carta»
                 # opens the dishes, so the welcome sends no images.
                 if not deferred:
@@ -1821,6 +1830,7 @@ class ConciergeService:
         session.pending_order_request_id = None
         session.last_order_id = None
         session.handoff_pending = False
+        session.recommended_items = []
         session.messages = []
         session.consent_checked = False
         session.consent_prompt_pending = False

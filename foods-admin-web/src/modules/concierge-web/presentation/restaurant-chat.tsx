@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import {useEffect,useRef,useState} from "react";
+import {Fragment,useEffect,useRef,useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {IconAdjustmentsHorizontal,IconBuildingStore,IconCalendarCheck,IconCalendarEvent,IconCheck,IconChecks,IconChefHat,IconChevronRight,IconDotsVertical,IconHandStop,IconMapPin,IconMoped,IconNote,IconPlus,IconReceipt,IconRoute,IconSend2,IconShoppingBag,IconToolsKitchen2,IconTrash,IconX} from "@tabler/icons-react";
 import {Button,Input,ModalBody,ModalFooter,ModalHeader,Skeleton} from "@/design-system";
@@ -141,8 +141,11 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
     }
     following.current=true;setShowTracking(opening);setShowCart(false);setShowMenu(false);
   };
-  // La foto del plato sale de la carta ya cargada: el carrito solo trae nombres e importes.
-  const photos=new Map(menu.data?.items.map(item=>[item.productId,item.imageUrl]));
+  // La foto del plato sale de la carta o de las recomendaciones del chef ya cargadas: el carrito solo trae nombres e importes.
+  const menuById=new Map((menu.data?.items??[]).map(item=>[item.productId,item]));
+  const recommendedItems=(state?.mode==="table"?state.recommendedItems??[]:[]).map(item=>menuById.get(item.productId)??item).filter(item=>["available","low"].includes(item.status)&&(item.remaining===null||Number(item.remaining)>0));
+  const welcomeIndex=messages.findIndex(message=>message.role==="assistant");
+  const photos=new Map([...(state?.recommendedItems??[]),...(menu.data?.items??[])].map(item=>[item.productId,item.imageUrl]));
   // Unidades de cada plato ya en el pedido (suma sus variantes): la tarjeta de la carta las muestra sobre la foto.
   const inCart=new Map<string,number>();
   for (const item of state?.cart.items??[]) inCart.set(item.productId,(inCart.get(item.productId)??0)+item.quantity);
@@ -193,7 +196,25 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
     {showInfo&&<aside className="restaurant-chat-info"><strong>Asistente de {state.context.organizationName}</strong><p>Consulta la carta, arma tu pedido y confírmalo aquí. Tus mensajes se atienden con asistencia de inteligencia artificial. El personal del local revisa tu pedido.</p><p>Las actualizaciones aparecen mientras tengas este chat abierto.</p>{state.mode==="counter"&&<button type="button" onClick={()=>{setShowInfo(false);act({name:"request_human"})}} disabled={disabled}>Solicitar atención del personal</button>}</aside>}
     <div ref={feed} className="restaurant-chat-feed" role="log" aria-label="Conversación" aria-live="polite" aria-relevant="additions" onScroll={()=>{const element=feed.current;if(element)following.current=element.scrollHeight-element.scrollTop-element.clientHeight<100}}>
       <div className="restaurant-chat-date">Hoy</div>
-      {messages.map((message,index)=><Message key={message.id} message={message} first={messages[index-1]?.role!==message.role}/>)}
+      {messages.map((message,index)=><Fragment key={message.id}><Message message={message} first={messages[index-1]?.role!==message.role}/>{index===welcomeIndex&&recommendedItems.length>0&&<section className="restaurant-chat-chef" aria-label="Recomendaciones del chef">
+        <header className="restaurant-chat-chef-head">
+          <span className="restaurant-chat-chef-title"><span className="restaurant-chat-chef-mark" aria-hidden="true"><IconChefHat size={16}/></span><span><strong>Recomendaciones del chef</strong><small>Selección de la casa para hoy</small></span></span>
+          <button type="button" className="restaurant-chat-chef-more" onClick={()=>{following.current=true;setShowMenu(true);setShowCart(false);setShowTracking(false)}}>Ver carta<IconChevronRight size={16} aria-hidden="true"/></button>
+        </header>
+        <div className="restaurant-chat-chef-track">{recommendedItems.map(item=>{
+          const choose=item.isCombo||item.hasModifiers;
+          const added=inCart.get(item.productId)??0;
+          const description=plainText(item.description);
+          return <article className="restaurant-chat-chef-card" key={item.productId}>
+            <div className="restaurant-chat-chef-media">
+              {item.imageUrl?<Image src={item.imageUrl} alt={item.name} width={280} height={180} unoptimized/>:<div className="restaurant-chat-food-placeholder"><IconChefHat size={32}/></div>}
+              {added>0&&<span key={added} className="restaurant-chat-food-qty"><span className="sr-only">En tu pedido: </span>{added}×</span>}
+            </div>
+            <div className="restaurant-chat-chef-body">{item.categoryName&&<span className="restaurant-chat-chef-cat">{item.categoryName}</span>}<h3>{item.name}</h3>{description&&<p>{description}</p>}</div>
+            <div className="restaurant-chat-chef-foot"><strong>{currency} {Number(item.price).toFixed(2)}</strong><button type="button" className="restaurant-chat-chef-add" disabled={disabled} aria-label={`${choose?"Elegir opciones de":"Agregar"} ${item.name}`} onClick={()=>add(item)}>{choose?<IconAdjustmentsHorizontal size={16}/>:<IconPlus size={16}/>}{choose?"Elegir":"Agregar"}</button></div>
+          </article>;
+        })}</div>
+      </section>}</Fragment>)}
       {showCartFollowUp&&cartFollowUp&&<Message message={{id:"cart-follow-up",role:"assistant",text:"¿Te gustaría agregar algo más o confirmamos tu pedido?",createdAt:cartFollowUp.createdAt}} first={latestMessage?.role!=="assistant"}/>}
       {state.context.serviceType==="delivery"&&state.mode==="delivery"&&!orderSummary?.fulfillment&&!quantity&&!reservationPreview&&!messages.some(message=>message.role==="user")&&<nav className="restaurant-chat-services" aria-label="Servicios del local">
         <button type="button" className="restaurant-chat-service" disabled={disabled} onClick={()=>act({name:"set_fulfillment",args:{type:"delivery"}})}>

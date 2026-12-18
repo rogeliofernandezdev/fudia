@@ -8,6 +8,10 @@ from src.services.start_codes import service_label
 CLOSING = "¿Qué deseas pedir?"
 # Web chat: points at the shortcut of the page instead of listing the carta.
 WEB_CLOSING = "Toca **Carta** para ver los platos o escríbeme lo que deseas pedir."
+WEB_TABLE_CHEF_CLOSING = (
+    "Estas son las recomendaciones del chef para hoy. "
+    "Toca **Carta** para ver todos los platos o escríbeme lo que deseas pedir."
+)
 NONE_AVAILABLE_CLOSING = "Si necesitas ayuda, puedo avisar al personal del local."
 # A new diner at the counter is asked for the name the cashier calls out.
 COUNTER_NAME_CLOSING = "Para empezar, escríbeme tus nombres y apellidos."
@@ -31,6 +35,12 @@ def _web_welcome(table: TableContext, carta: Carta | None, customer_name: str) -
         greeting = f"{greeting}\n{hello}{COUNTER_NOTE}"
     if carta is not None and not carta.available:
         return f"{greeting}\n\n{NONE_AVAILABLE}\n\n{NONE_AVAILABLE_CLOSING}"
+    if (
+        table.serviceType == "table"
+        and carta is not None
+        and any(item.recommended for item in carta.items)
+    ):
+        return f"{greeting}\n\n{WEB_TABLE_CHEF_CLOSING}"
     closing = COUNTER_NAME_CLOSING if counter and not full_customer_name(customer_name) else WEB_CLOSING
     return f"{greeting}\n\n{closing}"
 
