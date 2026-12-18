@@ -179,6 +179,39 @@ def conversation_limit_reply(provider: str, kind: Literal["table", "delivery"]) 
 SessionChange = Literal["none", "session", "transcript"]
 
 
+def _claims_unverified_confirmation(reply: str) -> bool:
+    """Detecta respuestas que afirman haber confirmado o enviado un pedido sin
+    que exista un pedido activo ni una confirmación exitosa en el turno."""
+    value = " ".join(reply.casefold().split())
+    return any(
+        phrase in value
+        for phrase in (
+            "ya fue confirmado",
+            "pedido fue confirmado",
+            "pedido ha sido confirmado",
+            "pedido confirmado",
+            "enviado a preparación",
+            "enviado a preparacion",
+            "enviado a cocina",
+            "ya está confirmado",
+            "ya esta confirmado",
+            "confirmamos tu pedido",
+        )
+    )
+
+
+def _unverified_confirmation_clarification(session: ConversationSession) -> str:
+    if not session.cart:
+        return (
+            "No entendí bien tu respuesta: todavía no tienes ningún plato en tu pedido. "
+            "Indícame con claridad si deseas agregar el plato o qué te gustaría pedir."
+        )
+    return (
+        "Todavía no confirmamos tu pedido. "
+        "Indícame si deseas agregar algo más o si revisamos tu pedido para confirmarlo."
+    )
+
+
 class _LegacyRouter:
     async def route(
         self,
@@ -557,6 +590,12 @@ class ConciergeService:
                 if fallback in reply or len(reply) + len(fallback) + 2 > 4096:
                     return reply
                 return f"{reply}\n\n{fallback}"
+            if (
+                not session.last_order_id
+                and not action_attempted
+                and _claims_unverified_confirmation(reply)
+            ):
+                return _unverified_confirmation_clarification(session)
             return reply
 
         return process
@@ -1579,6 +1618,7 @@ class ConciergeService:
                 return f"{notice}\n\n{OFF_SCOPE_REPLY}", "transcript"
             return OFF_SCOPE_REPLY, "none"
 
+        await self._sync_active_order(session)
         result = await self.graph.ainvoke(
             {
                 "session": session,
@@ -1698,6 +1738,31 @@ class ConciergeService:
             return "No pude guardar tu preferencia en este momento. Escríbemela de nuevo en unos minutos."
         await journal.after_effect({"decision": decision, "reply": reply})
         return reply
+
+    async def _sync_active_order(self, session: ConversationSession) -> None:
+        """Limpia un pedido previo ya cancelado o cerrado antes de enrutar o
+        construir el contexto del agente, para no confundirlo con uno activo."""
+        if not session.last_order_id or not session.qr_token:
+            return
+        get_status = getattr(self.fudia, "get_order_status", None)
+        if get_status is None:
+            return
+        try:
+            status = await get_status(
+                session.qr_token,
+                session.last_order_id,
+                session.conversation_id,
+            )
+        except FudiaError as exc:
+            if exc.code == "order_not_found":
+                session.last_order_id = None
+                session.confirmed_delivery = None
+            return
+        if not status.active:
+            session.last_order_id = None
+            session.confirmed_delivery = None
+        elif session.mode == "delivery":
+            session.confirmed_delivery = status
 
     async def _table_service_ended(
         self,

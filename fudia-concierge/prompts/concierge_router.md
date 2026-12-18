@@ -80,9 +80,11 @@ Ejemplos:
 "Deseo retirarlo" -> order
 "Quítalo" -> order
 "Ya no quiero pedir nada, cancela mi pedido" (con has_confirmed_order=False) -> order
+"Ya cancelé mi pedido, ahora quisiera una papa a la huancaína" -> order
+"Quisiera una papa a la huancaína" -> order
 "¿Qué llevo hasta ahora?" -> order
 
-Si el mensaje mezcla una consulta de carta con una acción concreta de pedido, usa order.
+Si el mensaje mezcla una consulta de carta o una mención a un pedido anterior/cancelado con una intención concreta de pedir o agregar un plato («quisiera…», «ahora quiero…», «dame…»), usa order.
 
 Lee el mensaje con el contexto reciente: una respuesta corta como «el segundo», «ese» o «sí» continúa lo que se estaba haciendo. Si el bot acaba de mostrar opciones para elegir o un resumen por confirmar, es order.
 
