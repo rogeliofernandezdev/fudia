@@ -149,7 +149,7 @@ No hay caché nueva de catálogo entre mensajes.
 7. El cliente confirma explícitamente.
 8. confirm_order envía la ronda a foods-backend, que la guarda como comanda sin enviar (`awaitingStaff`: `waiter` en mesa, `cashier` en mostrador, recojo y delivery). El bot dice «Recibimos tu pedido. El mozo lo revisa y lo envía a cocina…» y nunca que ya está en cocina.
 9. El carrito se vacía, pero la conversación y la comanda siguen abiertas.
-10. Cada ronda aparece en el detalle de la mesa como «Sin enviar»; Cocina (KDS) la ve recién cuando el mozo pulsa «Enviar comanda». Quien la envía queda como responsable de la mesa y cada WhatsApp que pidió esa ronda recibe «⏳ Tu pedido ya está en preparación.».
+10. Cada ronda aparece en el detalle de la mesa como «Sin enviar»; Cocina (KDS) la ve recién cuando el mozo pulsa «Enviar comanda». Quien la envía queda como responsable de la mesa y cada WhatsApp que pidió esa ronda recibe «⏳ Tu pedido fue recibido en cocina y pronto entrará en preparación.».
 
 ## Cuenta
 
@@ -256,21 +256,39 @@ saluda por su nombre al cliente conocido. Desde ahí sigue el flujo de delivery 
 recojo de siempre. La memoria del último local queda en ese enlace, así que un
 chat posterior sin QR vuelve a tomar delivery de ese local.
 
-## Aviso «en preparación»
+## Aviso «recibido en cocina» (`order_sent`)
 
 Los pedidos del bot esperan «Enviar comanda» del personal (mozo en mesa; caja en
-mostrador, recojo y delivery). Al enviarlo, foods-backend deja un aviso `order_sent`
-por ronda y WhatsApp, y el cliente recibe, en texto plano y sin el modelo:
+mostrador, recojo y delivery). Al enviarlo (pasa a «Por preparar» en Cocina),
+foods-backend deja un aviso `order_sent` por ronda y conversación, y el cliente
+recibe, en texto plano y sin el modelo:
 
 ```
-⏳ Tu pedido ya está en preparación.
+⏳ Tu pedido fue recibido en cocina y pronto entrará en preparación.
 En breve te lo llevamos a la mesa.
 ```
 
-Sin mesa lleva el código («⏳ Tu pedido PED-0142 ya está en preparación.») y cierra
-con «Te lo enviaremos apenas esté listo.» (delivery), «Te avisaremos cuando esté
-listo para recoger.» (recojo) o «…listo en el mostrador.» (mostrador). Usa la misma
-bandeja, ventana de 24 h y reintentos que «pedido listo».
+Sin mesa lleva el código («⏳ Tu pedido PED-0142 fue recibido en cocina y pronto
+entrará en preparación.») y cierra con «Te lo enviaremos apenas esté listo.»
+(delivery), «Te avisaremos cuando esté listo para recoger.» (recojo) o «…listo
+en el mostrador.» (mostrador). Usa la misma bandeja, ventana de 24 h y reintentos
+que «pedido listo».
+
+## Aviso de pedido cancelado (`order_cancelled`)
+
+Si el personal cancela un pedido desde el local (por ejemplo en Caja mientras
+sigue en «Por preparar» y sin pagos registrados), foods-backend deja un aviso
+`order_cancelled` por conversación participante y el cliente recibe:
+
+```
+❌ Tu pedido PED-0142 fue cancelado.
+¿Deseas hacer un nuevo pedido?
+```
+
+En mesa omite el código («❌ Tu pedido fue cancelado.»). Al procesarlo, Concierge
+limpia `last_order_id`, `confirmed_delivery`, `cart` y cualquier confirmación
+pendiente para que «Mi pedido» y «Seguir pedido» se reinicien de inmediato en
+el chat web.
 
 ## Aviso de pedido listo
 

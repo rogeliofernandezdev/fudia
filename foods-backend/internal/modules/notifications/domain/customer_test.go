@@ -57,3 +57,20 @@ func TestOrderCompletedForCustomerDeduplicatesPerConversation(t *testing.T) {
 		t.Fatal("empty order must not notify")
 	}
 }
+
+func TestOrderCancelledForCustomerDeduplicatesPerConversation(t *testing.T) {
+	in, ok := OrderCancelledForCustomer(" o1 ", " 51911111111 ", " conv-1 ")
+	if !ok || in.Kind != CustomerOrderCancelled || in.OrderID != "o1" || in.CustomerPhone != "51911111111" || in.ConversationID != "conv-1" || in.DedupeKey != "conv-1" {
+		t.Fatalf("cancelled notice: %+v %v", in, ok)
+	}
+	web, ok := OrderCancelledForCustomer("o1", "", "web-conv")
+	if !ok || web.Kind != CustomerOrderCancelled || web.CustomerPhone != "" || web.DedupeKey != "web-conv" {
+		t.Fatalf("web chat cancelled notice must allow empty phone: %+v %v", web, ok)
+	}
+	if _, ok := OrderCancelledForCustomer("o1", "51911111111", ""); ok {
+		t.Fatal("order without conversation must not notify")
+	}
+	if _, ok := OrderCancelledForCustomer("", "51911111111", "conv-1"); ok {
+		t.Fatal("empty order must not notify")
+	}
+}

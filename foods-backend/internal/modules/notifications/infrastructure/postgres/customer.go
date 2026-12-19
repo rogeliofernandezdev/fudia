@@ -21,7 +21,8 @@ func (r *Notices) InsertCustomer(ctx context.Context, s scope, in domain.Custome
 }
 
 // ClaimCustomer reserva por 60 s los avisos pendientes de las últimas 2 horas
-// (como máximo 5 intentos) de pedidos no cancelados. SKIP LOCKED permite varios
+// (como máximo 5 intentos) de pedidos no cancelados, o el propio aviso
+// order_cancelled sobre un pedido cancelado. SKIP LOCKED permite varios
 // workers de Concierge sin entregar el mismo aviso dos veces a la vez.
 func (r *Notices) ClaimCustomer(ctx context.Context, limit int) ([]domain.CustomerNotice, error) {
 	rows, err := r.db(ctx).Query(ctx, `
@@ -29,7 +30,8 @@ func (r *Notices) ClaimCustomer(ctx context.Context, limit int) ([]domain.Custom
 		  SELECT n.id FROM customer_notices n
 		  JOIN orders o ON o.id=n.order_id AND o.organization_id=n.organization_id
 		  WHERE n.status='pending' AND n.next_attempt_at<=now() AND n.attempts<5 AND n.created_at>now()-interval '2 hours'
-		    AND (n.claimed_until IS NULL OR n.claimed_until<now()) AND o.status<>'cancelado'
+		    AND (n.claimed_until IS NULL OR n.claimed_until<now())
+		    AND (o.status<>'cancelado' OR n.kind='order_cancelled')
 		  ORDER BY n.created_at,n.id
 		  LIMIT $1
 		  FOR UPDATE OF n SKIP LOCKED
@@ -63,7 +65,7 @@ func (r *Notices) ClaimCustomer(ctx context.Context, limit int) ([]domain.Custom
 			return nil, err
 		}
 		item.Fulfillment = domain.FulfillmentFor(channel)
-		if item.Kind == domain.CustomerOrderSent || item.Kind == domain.CustomerOrderOnTheWay || item.Kind == domain.CustomerOrderCompleted {
+		if item.Kind == domain.CustomerOrderSent || item.Kind == domain.CustomerOrderOnTheWay || item.Kind == domain.CustomerOrderCompleted || item.Kind == domain.CustomerOrderCancelled {
 			item.Fulfillment = domain.ChannelFulfillment(channel)
 		}
 		item.CreatedAt = created.UTC().Format(time.RFC3339)

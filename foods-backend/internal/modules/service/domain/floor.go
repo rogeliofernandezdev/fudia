@@ -73,6 +73,7 @@ type TableQR struct {
 	Zone             string      `json:"zone"`
 	OrgName          string      `json:"organizationName"`
 	LocName          string      `json:"locationName"`
+	LocationPhone    string      `json:"locationPhone"`
 	ConciergeEnabled bool        `json:"conciergeEnabled"`
 	ServiceType      ServiceType `json:"serviceType"`
 }

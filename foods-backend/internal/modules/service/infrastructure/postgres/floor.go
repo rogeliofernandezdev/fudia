@@ -198,7 +198,7 @@ func (r *Floor) RegenerateQR(ctx context.Context, s scope, id string) (domain.Ta
 func (r *Floor) TableQR(ctx context.Context, token string) (domain.TableQR, error) {
 	var v domain.TableQR
 	err := r.db(ctx).QueryRow(ctx, `
-		SELECT t.name,t.seats,t.zone,o.trade_name,l.name,
+		SELECT t.name,t.seats,t.zone,o.trade_name,l.name,COALESCE(btrim(l.phone),''),
 		       COALESCE(om.active,false),t.service_type,COALESCE(fp.country_code::text,''),o.id::text,l.id::text
 		FROM tables t
 		JOIN organizations o ON o.id=t.organization_id AND o.active
@@ -213,7 +213,7 @@ func (r *Floor) TableQR(ctx context.Context, token string) (domain.TableQR, erro
 		WHERE t.qr_token=$1 AND t.active=true AND t.qr_enabled=true
 		UNION ALL
 		-- Enlace de delivery del local: no es una mesa.
-		SELECT 'Delivery',0,'',o.trade_name,l.name,COALESCE(om.active,false),'delivery',COALESCE(fp.country_code::text,''),o.id::text,l.id::text
+		SELECT 'Delivery',0,'',o.trade_name,l.name,COALESCE(btrim(l.phone),''),COALESCE(om.active,false),'delivery',COALESCE(fp.country_code::text,''),o.id::text,l.id::text
 		FROM location_delivery_links d
 		JOIN organizations o ON o.id=d.organization_id AND o.active
 		JOIN locations l ON l.id=d.location_id AND l.organization_id=d.organization_id AND l.active
@@ -223,7 +223,7 @@ func (r *Floor) TableQR(ctx context.Context, token string) (domain.TableQR, erro
 		 AND om.module_key='whatsapp_bot'
 		WHERE d.qr_token=$1 AND d.active
 		LIMIT 1
-	`, token).Scan(&v.Name, &v.Seats, &v.Zone, &v.OrgName, &v.LocName, &v.ConciergeEnabled, &v.ServiceType, &v.CountryCode, &v.OrganizationID, &v.LocationID)
+	`, token).Scan(&v.Name, &v.Seats, &v.Zone, &v.OrgName, &v.LocName, &v.LocationPhone, &v.ConciergeEnabled, &v.ServiceType, &v.CountryCode, &v.OrganizationID, &v.LocationID)
 	return v, serviceError(err)
 }
 

@@ -467,6 +467,11 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 			return result, err
 		}
 	}
+	if in.Status == "cancelado" {
+		if err = a.noticeCancelled(tx.Context(), s, id); err != nil {
+			return result, err
+		}
+	}
 	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
 	}

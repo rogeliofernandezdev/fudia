@@ -219,10 +219,14 @@ class OrderTools:
                                     else "order_not_appendable"
                                 )
                             )
+                            phone = (
+                                (session.venue.locationPhone if session.venue else "")
+                                or (session.table.locationPhone if session.table else "")
+                            )
                             return {
                                 "ok": False,
                                 "code": code,
-                                "message": unappendable_order_message(previous),
+                                "message": unappendable_order_message(previous, phone),
                             }
                 delivery = delivery_summary(session)
                 if "customerName" in delivery["missing"]:

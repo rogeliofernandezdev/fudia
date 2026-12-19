@@ -27,6 +27,7 @@ from src.services.customer_notices import (
     NOTICE_MESSAGE_PREFIX,
     NoticeRelay,
     notice_text,
+    order_cancelled_text,
     order_completed_text,
     order_ready_text,
     order_sent_text,
@@ -55,10 +56,12 @@ def notice(**changes: object) -> CustomerNotice:
 
 def test_order_sent_text_tells_the_diner_it_is_cooking() -> None:
     assert order_sent_text(notice(kind="order_sent", fulfillment="table", orderCode="")) == (
-        "⏳ Tu pedido ya está en preparación.\nEn breve te lo llevamos a la mesa."
+        "⏳ Tu pedido fue recibido en cocina y pronto entrará en preparación.\n"
+        "En breve te lo llevamos a la mesa."
     )
     assert order_sent_text(notice(kind="order_sent", fulfillment="delivery")) == (
-        "⏳ Tu pedido PED-0142 ya está en preparación.\nTe lo enviaremos apenas esté listo."
+        "⏳ Tu pedido PED-0142 fue recibido en cocina y pronto entrará en preparación.\n"
+        "Te lo enviaremos apenas esté listo."
     )
     assert order_sent_text(notice(kind="order_sent", fulfillment="pickup")).endswith("listo para recoger.")
     assert order_sent_text(notice(kind="order_sent")).endswith("listo en el mostrador.")
@@ -128,6 +131,20 @@ def test_order_completed_text_thanks_the_diner_for_table_and_remote_orders() -> 
     )
     for fulfillment in ("table", "pickup", "counter", "delivery"):
         text = order_completed_text(notice(kind="order_completed", fulfillment=fulfillment))
+        assert "*" not in text
+
+
+def test_order_cancelled_text_informs_diner_and_offers_new_order() -> None:
+    table_text = order_cancelled_text(notice(kind="order_cancelled", fulfillment="table"))
+    assert table_text == "❌ Tu pedido fue cancelado.\n¿Deseas hacer un nuevo pedido?"
+    assert notice_text(notice(kind="order_cancelled", fulfillment="table")) == table_text
+    pickup_text = order_cancelled_text(notice(kind="order_cancelled", fulfillment="pickup"))
+    assert pickup_text == "❌ Tu pedido PED-0142 fue cancelado.\n¿Deseas hacer un nuevo pedido?"
+    assert order_cancelled_text(
+        notice(kind="order_cancelled", fulfillment="pickup", orderCode="")
+    ) == "❌ Tu pedido fue cancelado.\n¿Deseas hacer un nuevo pedido?"
+    for fulfillment in ("table", "pickup", "counter", "delivery"):
+        text = order_cancelled_text(notice(kind="order_cancelled", fulfillment=fulfillment))
         assert "*" not in text
 
 
@@ -319,3 +336,75 @@ async def test_order_ready_and_completed_notices_clear_stale_confirmed_order_and
     assert not session.awaiting_confirmation and session.pending_order_request_id is None
     assert registered_items(session) == []
     assert order_summary(session, "delivery").total == "0.00"
+
+
+@pytest.mark.asyncio
+async def test_order_cancelled_notice_clears_confirmed_order_cart_and_tracking() -> None:
+    store = MemoryConversationStore()
+    confirmed = OrderStatus(
+        orderId="o1",
+        code="PED-36F332A6",
+        channel="recojo",
+        status="confirmado",
+        subtotal=Decimal("15.00"),
+        deliveryFee=Decimal("0.00"),
+        total=Decimal("15.00"),
+        paymentStatus="pending",
+        active=True,
+        supportsAdditions=True,
+        items=[
+            RegisteredOrderItem(
+                productId="p1",
+                name="Sopa de menestron",
+                qty=1,
+                unitPrice=Decimal("15.00"),
+            )
+        ],
+    )
+    await store.save(
+        ConversationSession(
+            phone=PHONE,
+            provider="FUDIA_WEB",
+            mode="delivery",
+            delivery=DeliveryDetails(fulfillment="pickup", customer_name="Ana Quispe"),
+            last_order_id="o1",
+            confirmed_delivery=confirmed,
+            cart=[
+                CartLine(
+                    product_id="p2",
+                    name="Arroz con Mariscos",
+                    quantity=1,
+                    unit_price=Decimal("20.00"),
+                )
+            ],
+            awaiting_confirmation=True,
+            pending_order_request_id="req-old",
+            last_activity_at=NOW - 60,
+        )
+    )
+    service = ConciergeService(store, FakeFudia(), QuietAgent(), clock=lambda: NOW)  # type: ignore[arg-type]
+
+    cancelled_msg = InboundMessage(
+        message_id="notice:cancel-1",
+        phone=PHONE,
+        text="",
+        received_at=NOW,
+        notice=notice(
+            id="cancel-1",
+            kind="order_cancelled",
+            fulfillment="pickup",
+            orderId="o1",
+            orderCode="PED-36F332A6",
+        ),
+    )
+    record = await service.process_inbound(cancelled_msg)
+    assert record.reply == "❌ Tu pedido PED-36F332A6 fue cancelado.\n¿Deseas hacer un nuevo pedido?"
+    session = await store.get(PHONE)
+    assert session is not None
+    assert session.last_order_id is None and not trackable(session)
+    assert session.confirmed_delivery is None
+    assert session.cart == []
+    assert not session.awaiting_confirmation and session.pending_order_request_id is None
+    assert registered_items(session) == []
+    summary = order_summary(session, "delivery")
+    assert not summary.addingToOrder and summary.total == "0.00"

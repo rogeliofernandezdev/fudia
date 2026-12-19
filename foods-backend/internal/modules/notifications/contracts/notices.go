@@ -46,4 +46,6 @@ var (
 	DeliveryContactForCustomer = domain.DeliveryContactForCustomer
 	// OrderCompletedForCustomer devuelve false si falta la conversación del pedido cerrado.
 	OrderCompletedForCustomer = domain.OrderCompletedForCustomer
+	// OrderCancelledForCustomer devuelve false si falta la conversación del pedido cancelado.
+	OrderCancelledForCustomer = domain.OrderCancelledForCustomer
 )

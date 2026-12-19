@@ -291,10 +291,18 @@ def _round_state(session: ConversationSession) -> list[str]:
     return lines
 
 
+def _venue_phone(session: ConversationSession) -> str:
+    return (
+        (session.venue.locationPhone if session.venue else "")
+        or (session.table.locationPhone if session.table else "")
+    ).strip()
+
+
 def _attention_message(session: ConversationSession, user_message: str) -> str:
     """Every turn carries the current state of the attention (table or
     delivery, cart, pending confirmation) so the agent reads each message in
     context instead of in isolation."""
+    phone = _venue_phone(session)
     if session.mode == "counter":
         table = session.table
         place = f" en {table.organizationName} - {table.locationName}" if table else ""
@@ -305,6 +313,10 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
             "independiente, se recoge en el mostrador y se paga en caja; no "
             "hay cuenta abierta ni delivery.",
             f"Nombre del cliente: {name or 'pendiente (pídelo antes de confirmar)'}.",
+        ]
+        if phone:
+            lines.append(f"Teléfono del local: {phone}.")
+        lines += [
             *_round_state(session),
             "",
             "Mensaje del cliente:",
@@ -319,8 +331,10 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
             "[Estado de la atención (no lo copies textual)]",
             f"Modo: mesa abierta, {table_label(table.name)} en "
             f"{table.organizationName} - {table.locationName}.",
-            *_round_state(session),
         ]
+        if phone:
+            lines.append(f"Teléfono del local: {phone}.")
+        lines += _round_state(session)
         if session.handoff_pending:
             lines.append("El personal del local ya fue avisado y está en camino.")
         lines += ["", "Mensaje del cliente:", user_message]
@@ -355,12 +369,36 @@ def _attention_message(session: ConversationSession, user_message: str) -> str:
         f"Tipo de entrega: {fulfillment}.",
         f"Nombre del cliente: {customer_label}.",
     ]
+    if phone:
+        lines.append(f"Teléfono del local: {phone}.")
     if summary["fulfillment"] == "delivery":
-        lines += [
-            f"Ubicación: {location}.",
-            f"Dirección escrita: {summary.get('address') or 'pendiente'}.",
-            f"Referencia: {summary.get('reference') or 'sin referencia'}.",
-        ]
+        if summary.get("locationShared"):
+            lines += [
+                f"Ubicación: {location}.",
+                "Referencia exacta de entrega: "
+                + (
+                    str(summary.get("address"))
+                    if summary.get("address")
+                    else (
+                        "pendiente (pedir solo una referencia exacta para el repartidor; "
+                        "la ubicación ya fue compartida)"
+                    )
+                )
+                + ".",
+            ]
+            if summary.get("reference"):
+                lines.append(f"Referencia adicional: {summary['reference']}.")
+        else:
+            lines += [
+                f"Ubicación: {location}.",
+                "Referencia exacta de entrega: "
+                + (
+                    str(summary.get("address"))
+                    if summary.get("address")
+                    else "se pedirá al final, después de compartir la ubicación"
+                )
+                + ".",
+            ]
     if summary["missing"] and not (local and not session.cart):
         lines.append("Falta: " + ", ".join(summary["missing"]) + ".")
     lines += _round_state(session)
@@ -758,7 +796,7 @@ class ConciergeService:
             )
             return record
         reply = notice_text(notice)
-        if notice.kind in {"order_ready", "order_on_the_way", "order_completed"}:
+        if notice.kind in {"order_ready", "order_on_the_way", "order_completed", "order_cancelled"}:
             matches_confirmed = session.confirmed_delivery is not None and (
                 not notice.orderId or session.confirmed_delivery.orderId == notice.orderId
             )
@@ -768,7 +806,7 @@ class ConciergeService:
             # En delivery sin motorizado asignado, «listo» aún puede recibir
             # adiciones en el mismo envío; en recojo/mostrador ya cierra edición.
             clears_confirmed = (
-                notice.kind in {"order_on_the_way", "order_completed"}
+                notice.kind in {"order_on_the_way", "order_completed", "order_cancelled"}
                 or notice.fulfillment != "delivery"
             )
             if matches_confirmed and clears_confirmed:
@@ -776,8 +814,10 @@ class ConciergeService:
                 session.awaiting_confirmation = False
                 session.pending_order_request_id = None
                 session.order_submission_started = False
-            if notice.kind == "order_completed" and (matches_last or matches_confirmed):
-                # Al finalizar y cobrarse el pedido, el siguiente pedido arranca
+            if notice.kind in {"order_completed", "order_cancelled"} and (
+                matches_last or matches_confirmed
+            ):
+                # Al finalizar o cancelarse el pedido, el siguiente pedido arranca
                 # desde cero sin arrastrar borradores ni seguimiento del anterior.
                 session.last_order_id = None
                 session.confirmed_delivery = None
@@ -1306,6 +1346,7 @@ class ConciergeService:
                 locationId=table.locationId,
                 organizationName=table.organizationName,
                 locationName=table.locationName,
+                locationPhone=table.locationPhone,
             )
             session.delivery = DeliveryDetails(customer_name=session.delivery.customer_name)
             session.last_order_id = None
@@ -1452,6 +1493,7 @@ class ConciergeService:
                 venue = session.venue or VenueContext(
                     organizationName=session.table.organizationName,
                     locationName=session.table.locationName,
+                    locationPhone=session.table.locationPhone,
                 )
                 self._open_delivery(session, message, venue, session.delivery.customer_name)
                 notice = (
@@ -1877,6 +1919,7 @@ class ConciergeService:
             locationId=table.locationId,
             organizationName=table.organizationName,
             locationName=table.locationName,
+            locationPhone=table.locationPhone,
         )
         profile = await self._customer_profile(token, session.profile_phone)
         session.qr_token = token
@@ -1993,7 +2036,10 @@ class ConciergeService:
             f"cuesta {symbol} {quote.fee.quantize(Decimal('0.01'))}.".replace("  ", " ")
         ]
         if not session.delivery.address:
-            lines.append("Escríbeme la dirección exacta y una referencia para el repartidor.")
+            lines.append(
+                "Escríbeme una referencia exacta para el repartidor "
+                "(por ejemplo, número de casa/depto o punto de referencia)."
+            )
         if not full_customer_name(session.delivery.customer_name):
             lines.append(CUSTOMER_NAME_PROMPT)
         if not session.cart:

@@ -274,7 +274,10 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                 },
                 "address": {
                     "type": "string",
-                    "description": "Dirección exacta escrita por el cliente.",
+                    "description": (
+                        "Referencia exacta o dirección de entrega escrita por el cliente "
+                        "(número de casa/depto o punto de referencia)."
+                    ),
                 },
                 "reference": {
                     "type": "string",

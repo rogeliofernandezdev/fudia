@@ -277,7 +277,7 @@ export function RestaurantChat({qr,scan=""}:{qr:string;scan?:string}) {
             </>:<div className="restaurant-chat-total"><span>Total</span><strong>{currency} {state.cart.total}</strong></div>}
           </div>
           {state.confirmationRef
-            ?<button type="button" className="restaurant-chat-primary" disabled={disabled||(state.mode==="delivery"&&orderSummary?.total==null)} onClick={()=>act({name:"confirm_order",confirmation_ref:state.confirmationRef!})}>Confirmar pedido</button>
+            ?<><p className="restaurant-chat-cart-hint">{state.context.locationPhone?.trim()?`Una vez enviado, cualquier cambio o cancelación se coordina con el local al ${state.context.locationPhone.trim()}.`:"Una vez enviado, cualquier cambio o cancelación se coordina con el personal del local."}</p><button type="button" className="restaurant-chat-primary" disabled={disabled||(state.mode==="delivery"&&orderSummary?.total==null)} onClick={()=>act({name:"confirm_order",confirmation_ref:state.confirmationRef!})}>Confirmar pedido</button></>
             :state.cart.items.length>0&&<button type="button" className="restaurant-chat-primary" disabled={disabled} onClick={()=>act({name:"prepare_confirmation"})}>Revisar pedido</button>}
         </>}
       </section>}

@@ -84,7 +84,12 @@ test("Mi pedido no prepara confirmación automáticamente al abrirse; solo ofrec
  const item={productId:"p1",name:"Arroz con leche",quantity:1,unitPrice:"12.00",lineTotal:"12.00",note:"miel",modifiers:[],selections:[]};
  const ready=render({mode:"delivery",orderSummary:{subtotal:"12.00",deliveryFee:"5.00",total:"17.00",currencySymbol:"S/",fulfillment:"delivery"},cart:{items:[item],total:"12.00"},confirmationRef:"conf-1"});
  assert.match(ready,/>Confirmar pedido<\/button>/);
+ assert.match(ready,/Una vez enviado, cualquier cambio o cancelación se coordina con el personal del local\./);
  assert.doesNotMatch(ready,/Completa los datos solicitados/);
+ const withPhone=render({context:{organizationName:"La Rosa Chorrillana",locationName:"sede central",locationPhone:"014445555",name:"Delivery",serviceType:"delivery"},mode:"delivery",orderSummary:{subtotal:"12.00",deliveryFee:"5.00",total:"17.00",currencySymbol:"S/",fulfillment:"delivery"},cart:{items:[item],total:"12.00"},confirmationRef:"conf-1"});
+ assert.match(withPhone,/Una vez enviado, cualquier cambio o cancelación se coordina con el local al 014445555\./);
+ const draft=render({mode:"delivery",orderSummary:{subtotal:"12.00",deliveryFee:"5.00",total:"17.00",currencySymbol:"S/",fulfillment:"delivery"},cart:{items:[item],total:"12.00"},confirmationRef:null});
+ assert.doesNotMatch(draft,/cualquier cambio o cancelación se coordina/);
 });
 
 test("Llamar mozo está siempre disponible en QR de mesa y cambia a Mozo avisado mientras está pendiente",()=>{

@@ -139,7 +139,10 @@ def missing_delivery_reply(missing: list[str]) -> str:
         "customerName": CUSTOMER_NAME_PROMPT,
         "location": "Comparte tu ubicación para calcular el costo de envío.",
         "locationInRange": "Comparte una ubicación dentro de la cobertura o elige recojo en el local.",
-        "address": "Escríbeme la dirección exacta de entrega.",
+        "address": (
+            "Escríbeme una referencia exacta para el repartidor "
+            "(número de casa/depto o punto de referencia)."
+        ),
     }
     return " ".join(prompts[key] for key in missing if key in prompts) or (
         "Revisa los datos de entrega para continuar."

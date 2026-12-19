@@ -60,11 +60,14 @@ def order_ready_text(notice: CustomerNotice) -> str:
 
 
 def order_sent_text(notice: CustomerNotice) -> str:
-    """El personal envió el pedido a cocina; en mesa lo lleva el mozo."""
+    """El personal envió el pedido a cocina (Por preparar); en mesa lo lleva el mozo."""
     if notice.fulfillment == "table":
-        return "⏳ Tu pedido ya está en preparación.\nEn breve te lo llevamos a la mesa."
+        return (
+            "⏳ Tu pedido fue recibido en cocina y pronto entrará en preparación.\n"
+            "En breve te lo llevamos a la mesa."
+        )
     order = f"Tu pedido {notice.orderCode}" if notice.orderCode.strip() else "Tu pedido"
-    first = f"⏳ {order} ya está en preparación."
+    first = f"⏳ {order} fue recibido en cocina y pronto entrará en preparación."
     if notice.fulfillment == "delivery":
         return f"{first}\nTe lo enviaremos apenas esté listo."
     if notice.fulfillment == "pickup":
@@ -107,6 +110,14 @@ def order_completed_text(notice: CustomerNotice) -> str:
     return f"✅ ¡Pago registrado con éxito para {order}!\n{thanks}"
 
 
+def order_cancelled_text(notice: CustomerNotice) -> str:
+    """Pedido cancelado por el personal del local: avisa e invita a hacer uno nuevo."""
+    if notice.fulfillment == "table":
+        return "❌ Tu pedido fue cancelado.\n¿Deseas hacer un nuevo pedido?"
+    order = f"Tu pedido {notice.orderCode}" if notice.orderCode.strip() else "Tu pedido"
+    return f"❌ {order} fue cancelado.\n¿Deseas hacer un nuevo pedido?"
+
+
 def notice_text(notice: CustomerNotice) -> str:
     if notice.kind == "order_sent":
         return order_sent_text(notice)
@@ -116,6 +127,8 @@ def notice_text(notice: CustomerNotice) -> str:
         return delivery_contact_request_text(notice)
     if notice.kind == "order_completed":
         return order_completed_text(notice)
+    if notice.kind == "order_cancelled":
+        return order_cancelled_text(notice)
     return order_ready_text(notice)
 
 

@@ -78,36 +78,47 @@ def can_append_order(status: OrderStatus) -> bool:
     return True
 
 
-def unappendable_order_message(status: OrderStatus) -> str:
+def unappendable_order_message(status: OrderStatus, location_phone: str = "") -> str:
     """Clear explanation when a previous order can no longer receive additions."""
+    phone = location_phone.strip()
+    contact = (
+        f"Coordínalo con el personal del local al {phone}."
+        if phone
+        else "Coordínalo con el personal del local."
+    )
+    extra_contact = (
+        f"Si necesitas algo adicional, coordínalo con el personal del local al {phone}."
+        if phone
+        else "Si necesitas algo adicional, coordínalo con el personal del local."
+    )
     if not status.supportsAdditions:
         return (
             "No podemos agregar productos a tu pedido anterior desde el chat. "
-            "Coordínalo con el personal del local."
+            f"{contact}"
         )
     if status.paymentStatus in {"paid", "partial"}:
         return (
             "Tu pedido anterior ya tiene un pago registrado y no podemos agregarle "
-            "más productos desde el chat. Coordínalo con el personal del local."
+            f"más productos desde el chat. {contact}"
         )
     if status.status == "en_camino":
         return (
             "Tu pedido anterior ya salió con el motorizado y no podemos agregarle más productos. "
-            "Si necesitas algo adicional, coordínalo con el personal del local."
+            f"{extra_contact}"
         )
     if status.status == "listo":
         if status.channel == "recojo":
             return (
                 "Tu pedido anterior ya está listo para recoger y no podemos agregarle "
-                "más productos. Coordínalo con el personal del local."
+                f"más productos. {contact}"
             )
         return (
             "El envío de tu pedido anterior ya está coordinado con un motorizado y no podemos "
-            "agregarle más productos. Si necesitas algo adicional, coordínalo con el personal del local."
+            f"agregarle más productos. {extra_contact}"
         )
     return (
         "El envío de tu pedido anterior ya está coordinado y no podemos agregarle más productos. "
-        "Si necesitas algo adicional, coordínalo con el personal del local."
+        f"{extra_contact}"
     )
 
 
@@ -139,7 +150,7 @@ def missing_details(session: ConversationSession) -> list[str]:
             missing.append("location")
         elif not delivery.covered:
             missing.append("locationInRange")
-        if not delivery.address:
+        elif not delivery.address:
             missing.append("address")
     return missing
 
@@ -305,7 +316,10 @@ class DeliveryTools:
         if address:
             delivery.address = address
         if reference:
-            delivery.reference = reference
+            if not delivery.address:
+                delivery.address = reference
+            else:
+                delivery.reference = reference
         return await self._changed()
 
     async def _set_counter_name(self, args: dict[str, Any]) -> dict[str, Any]:

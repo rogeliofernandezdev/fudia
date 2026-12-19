@@ -171,8 +171,13 @@ class ServiceTools:
             session.last_order_id,
             session.conversation_id,
         )
+        phone = (
+            (session.venue.locationPhone if session.venue else "")
+            or (session.table.locationPhone if session.table else "")
+        )
         return {
             "ok": True,
+            "locationPhone": phone,
             "order": {
                 "code": status.code,
                 "channel": status.channel,

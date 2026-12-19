@@ -95,6 +95,26 @@ func (a *Orders) noticeCompleted(ctx context.Context, s scope, orderID string) e
 	return nil
 }
 
+// noticeCancelled avisa a cada conversación de Concierge del pedido que fue
+// cancelado por el personal del local para limpiar su sesión y seguimiento.
+func (a *Orders) noticeCancelled(ctx context.Context, s scope, orderID string) error {
+	if a.notices == nil {
+		return nil
+	}
+	recipients, err := a.repo.ConciergeOrderRecipients(ctx, s, orderID)
+	if err != nil {
+		return err
+	}
+	for _, recipient := range recipients {
+		if customer, ok := noticecontracts.OrderCancelledForCustomer(orderID, recipient.Phone, recipient.ConversationID); ok {
+			if err = a.notices.PublishCustomer(ctx, s, customer); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // noticeReady persists staff and customer notices in the caller's transaction.
 // Customer delivery uses the existing durable customer_notices outbox.
 func (a *Orders) noticeReady(ctx context.Context, s scope, orderID, ticketID, station string) error {

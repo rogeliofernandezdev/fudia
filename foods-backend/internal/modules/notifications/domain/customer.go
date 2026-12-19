@@ -22,6 +22,10 @@ const CustomerDeliveryContact = "delivery_contact_request"
 // cierra la atención con un agradecimiento.
 const CustomerOrderCompleted = "order_completed"
 
+// CustomerOrderCancelled avisa al cliente que su pedido fue cancelado por el
+// local para cerrar el seguimiento y permitirle hacer un nuevo pedido.
+const CustomerOrderCancelled = "order_cancelled"
+
 // Formas de entrega de los avisos al cliente.
 // «Pedido listo» avisa en mostrador, recojo y delivery; «en preparación» también en mesa.
 const (
@@ -137,5 +141,13 @@ func OrderCompletedForCustomer(orderID, phone, conversationID string) (CustomerI
 	}
 	ok := in.OrderID != "" && len(in.CustomerPhone) <= 32 &&
 		in.ConversationID != "" && len(in.ConversationID) <= 160
+	return in, ok
+}
+
+// OrderCancelledForCustomer arma el aviso cuando el personal cancela un pedido;
+// deduplica por conversación para avisar una vez a cada chat participante.
+func OrderCancelledForCustomer(orderID, phone, conversationID string) (CustomerInput, bool) {
+	in, ok := OrderCompletedForCustomer(orderID, phone, conversationID)
+	in.Kind = CustomerOrderCancelled
 	return in, ok
 }

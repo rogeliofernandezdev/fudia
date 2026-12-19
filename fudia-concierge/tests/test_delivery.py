@@ -303,7 +303,8 @@ async def test_location_pin_is_quoted_by_backend_without_the_model() -> None:
     assert fudia.quote_calls == [(-12.12, -77.03)]
     assert engine.messages == []
     assert "4.20 km" in record.reply and "S/ 8.00" in record.reply
-    assert "dirección exacta" in record.reply
+    assert "referencia exacta" in record.reply
+    assert "dirección exacta" not in record.reply
     session = await store.get(PHONE)
     assert session is not None
     assert session.delivery.fulfillment == "delivery"
@@ -443,12 +444,62 @@ async def test_bill_and_staff_are_not_available_without_a_table() -> None:
 
 async def test_order_status_reads_backend() -> None:
     session = delivery_session(last_order_id="d1")
+    assert session.venue is not None
+    session.venue.locationPhone = "014445555"
     result = await ConciergeTools(DeliveryFudia(), session, "¿y mi pedido?").execute(
         "check_order_status", {}
     )
     assert result["ok"] is True
+    assert result["locationPhone"] == "014445555"
     assert result["order"]["statusLabel"] == "en preparación"
     assert result["order"]["deliveryInProgress"] is False
+
+
+async def test_delivery_asks_location_before_reference_and_accepts_reference_only() -> None:
+    fudia = DeliveryFudia()
+    session = delivery_session()
+    tools = ConciergeTools(fudia, session, "quiero delivery")
+    await tools.execute("add_item", {"productId": "p1", "quantity": 1, "note": ""})
+    await tools.execute("set_fulfillment", {"type": "delivery"})
+    await tools.execute(
+        "set_delivery_details",
+        {"customerName": "Ana Quispe", "address": "", "reference": ""},
+    )
+
+    # Sin pin GPS aún, solo debe pedir ubicación (nunca dirección/referencia antes).
+    missing = await tools.execute("prepare_confirmation", {})
+    assert missing["code"] == "delivery_details_required"
+    assert missing["missing"] == ["location"]
+
+    quote = await fudia.quote_delivery("a" * 32, PIN.latitude, PIN.longitude)
+    from src.services.delivery_tools import apply_quote
+
+    apply_quote(session, PIN, quote)
+    missing_after_pin = await tools.execute("prepare_confirmation", {})
+    assert missing_after_pin["code"] == "delivery_details_required"
+    assert missing_after_pin["missing"] == ["address"]
+
+    # Al guardar solo referencia exacta (tras compartir pin), completa la dirección de entrega.
+    saved = await tools.execute(
+        "set_delivery_details",
+        {"customerName": "", "address": "", "reference": "Casa blanca 245, frente al parque"},
+    )
+    assert saved["ok"] is True
+    assert session.delivery.address == "Casa blanca 245, frente al parque"
+    assert session.delivery.reference == ""
+    prepared = await tools.execute("prepare_confirmation", {})
+    assert prepared["ok"] is True
+
+
+def test_unappendable_message_includes_real_location_phone_when_present() -> None:
+    from src.services.delivery_tools import unappendable_order_message
+
+    paid = OrderStatus(
+        orderId="d1", code="PED-1", channel="delivery", status="preparando",
+        total=Decimal("20.00"), paymentStatus="paid", active=True, supportsAdditions=True,
+    )
+    assert "014445555" in unappendable_order_message(paid, "014445555")
+    assert "personal del local." in unappendable_order_message(paid, "")
 
 
 async def test_delivery_on_the_way_is_flagged_as_not_cancellable() -> None:

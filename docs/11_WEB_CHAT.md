@@ -299,6 +299,25 @@ menos de 15 minutos; si no hay, el chat lo dice («El repartidor aún no compart
 su ubicación») sin inventar una posición. Sin cambios de migración en
 Concierge; desplegar backend (000125) antes que Concierge y frontend.
 
+### Cancelación desde el local y nota previa a confirmar (2026-12-19)
+
+Antes de pulsar **Confirmar pedido**, la tarjeta **Tu pedido** muestra una nota
+breve indicando que una vez enviado cualquier cambio o cancelación se coordina
+con el personal del local (incluyendo el teléfono real del local, `locationPhone`,
+cuando está configurado en `locations.phone`). En delivery, el chat pide primero
+compartir la ubicación para cotizar el envío y solo al final solicita una
+referencia exacta para el repartidor, sin volver a pedir la dirección completa.
+Asimismo, `TableQR` / `PublicTableContext` expone `locationPhone` para que el
+asistente y los avisos de coordinación compartan el teléfono real del local
+cuando corresponde. Cuando el personal cancela un pedido en Caja,
+`foods-backend` publica el aviso `order_cancelled` (migración `000203`) a cada
+conversación participante; Concierge informa al cliente que su pedido fue
+cancelado, le ofrece hacer uno nuevo y limpia `last_order_id`,
+`confirmed_delivery`, `cart` y la confirmación pendiente para que **Mi pedido**
+y **Seguir pedido** se vacíen en vivo sin esperar otro mensaje ni hacer polling.
+El aviso `order_sent` (al pulsar *Enviar comanda*, estado *Por preparar*) indica
+que el pedido fue recibido en cocina y pronto entrará en preparación.
+
 ## Transporte de eventos (2026-12-10)
 
 La migración a Cloud Tasks y Firestore sustituye el worker continuo de Concierge

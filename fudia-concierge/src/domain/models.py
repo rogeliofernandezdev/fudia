@@ -31,6 +31,7 @@ class TableContext(BaseModel):
     zone: str = ""
     organizationName: str
     locationName: str
+    locationPhone: str = ""
     conciergeEnabled: bool = False
     serviceType: ServiceType = "table"
 
@@ -196,6 +197,7 @@ class VenueContext(BaseModel):
     locationId: str = ""
     organizationName: str
     locationName: str
+    locationPhone: str = ""
 
 
 class CustomerMemory(BaseModel):
@@ -413,13 +415,15 @@ class CustomerNotice(BaseModel):
     # order_sent: el personal envió a cocina lo que pidió; order_ready: está
     # listo; order_on_the_way: el delivery salió del local;
     # delivery_contact_request: el repartidor llegó y no ubica al cliente;
-    # order_completed: pago registrado y atención cerrada.
+    # order_completed: pago registrado y atención cerrada;
+    # order_cancelled: pedido cancelado por el personal del local.
     kind: Literal[
         "order_ready",
         "order_sent",
         "order_on_the_way",
         "delivery_contact_request",
         "order_completed",
+        "order_cancelled",
     ] = "order_ready"
     orderId: str = ""
     orderCode: str = ""
