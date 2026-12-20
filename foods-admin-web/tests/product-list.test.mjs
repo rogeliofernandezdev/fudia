@@ -16,7 +16,7 @@ const regional=compile("shared/i18n/regional-format.ts",require);
 const categoryFilters=compile("modules/menu/products/domain/category-filters.ts",require);
 function nodes(tree,result=[]){if(Array.isArray(tree)){tree.forEach(node=>nodes(node,result));return result}if(tree&&typeof tree==="object"){result.push(tree);nodes(tree.props?.children,result);nodes(tree.props?.action,result)}return result}
 const base={id:"p1",sku:"P1",name:"Ají de gallina",description:"Descripción que no debe mostrarse",categoryName:"Segundos",price:"15",active:true,quantityControl:"portions",availableQuantity:12,inventoryUnit:null};
-function mount({items=[base],loading=false,locationId="local-a",canManage=true,tab="products",categories=[],states={}}={}){
+function mount({items=[base],loading=false,locationId="local-a",canManage=true,tab="products",categories=[],states={},deliveryCatalog}={}){
  const queries=[],updates=[];
  let stateIndex=0;
  const {CatalogManager}=compile("modules/menu/products/presentation/catalog-manager.tsx",name=>{
@@ -27,10 +27,14 @@ function mount({items=[base],loading=false,locationId="local-a",canManage=true,t
   if(name==="@/providers/session-context")return{useSession:()=>({can:permission=>permission==="menu.manage"?canManage:true,canAccess:()=>true,location:{id:locationId,country:"PE"}})};
   if(name==="@/providers/settings-context")return{useSettings:()=>({currencyPosition:"before",currencySymbol:"S/",currencyDecimals:2})};
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
+  if(name==="@/modules/delivery-catalog")return{
+   useDeliveryCatalog:(_locationId,enabled)=>({data:enabled?deliveryCatalog:undefined}),
+   PublishWariGooDialog:"PublishWariGooDialog",WariGooStatus:"WariGooStatus",
+  };
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/i18n/regional-format")return regional;
   if(name==="../domain/category-filters")return categoryFilters;
-  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","EmptyState","ErrorState","FormField","Input","PageHeader","Pagination","RowActionButton","SearchField","Select","Status","Icon","Dialog","ConfirmDialog","RemoteModalSkeleton","Tabs","TabsBar"].map(key=>[key,key]));
+  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","EmptyState","ErrorState","FormField","Input","PageHeader","Pagination","RowActionButton","SearchField","Select","Status","Icon","IconButton","Dialog","ConfirmDialog","RemoteModalSkeleton","Tabs","TabsBar"].map(key=>[key,key]));
   if(name.startsWith("../"))return{};
   return require(name);
  });
@@ -46,6 +50,21 @@ test("productos: nombre sin descripción, disponibles del backend y paginación 
  assert.equal(view.filter(node=>node.type==="Pagination").length,1);
  const edit=view.find(node=>node.type==="RowActionButton"&&node.props.action==="edit");
  assert.ok(edit,"La edición sigue disponible y conserva la descripción en el borrador");
+});
+
+test("WariGoo muestra el estado de publicación únicamente en el local vinculado",()=>{
+ const deliveryCatalog={
+  enabled:true,
+  connections:[{id:"link",provider:"warigoo"}],
+  publications:[{connectionId:"link",productId:base.id,status:"published"}],
+ };
+ const connected=mount({deliveryCatalog,items:[base,{...base,id:"sin-publicar"}]}).view;
+ assert.ok(connected.some(node=>node.type==="th"&&node.props.children==="WariGoo"));
+ assert.ok(connected.some(node=>node.type==="WariGooStatus"&&node.props.status==="published"));
+ assert.ok(connected.some(node=>node.props.children==="Sin publicar"));
+ const unlinked=mount({deliveryCatalog:{...deliveryCatalog,connections:[],publications:[]}}).view;
+ assert.ok(!unlinked.some(node=>node.type==="th"&&node.props.children==="WariGoo"));
+ assert.ok(!unlinked.some(node=>node.type==="IconButton"&&node.props.label==="Publicación en WariGoo"));
 });
 
 test("productos: cero agotado, inventario con unidad y sin control sin cantidad inventada",()=>{

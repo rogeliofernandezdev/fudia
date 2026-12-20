@@ -1,0 +1,116 @@
+paths:
+  workspace:
+    get:
+      operationId: getDeliveryCatalogWorkspace
+      summary: Consultar la integración de delivery del local
+      description: Requiere uno de los permisos third_parties.read, third_parties.manage o menu.manage.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: productId
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 100
+            items: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Conexiones del local y estados de los platos solicitados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, connections, publications]
+                properties:
+                  enabled: { type: boolean }
+                  connections: { type: array, items: { $ref: "#/components/schemas/Connection" } }
+                  publications: { type: array, items: { $ref: "#/components/schemas/Publication" } }
+  connection:
+    post:
+      operationId: connectWariGooDeliveryCompany
+      summary: Vincular el local activo con el negocio de WariGoo
+      description: Requiere third_parties.manage y una empresa externa activa clasificada como Delivery.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: companyId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pairingCode]
+              properties:
+                pairingCode: { type: string, format: password, minLength: 43, maxLength: 43 }
+      responses:
+        "200":
+          description: Local vinculado
+          content: { application/json: { schema: { $ref: "#/components/schemas/Connection" } } }
+        "409": { description: Código rechazado o conflicto con una conexión existente }
+  publications:
+    post:
+      operationId: publishWariGooCatalogProduct
+      summary: Enviar o reintentar la publicación de un plato
+      description: Requiere menu.manage. Los reintentos conservan el identificador y el precio de la publicación original.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, appPrice]
+              properties:
+                productId: { type: string, format: uuid }
+                appPrice: { type: string, example: "23.00", description: Precio WariGoo en soles y múltiplos de S/ 0.10 }
+      responses:
+        "200":
+          description: Publicación procesada
+          content: { application/json: { schema: { $ref: "#/components/schemas/Publication" } } }
+        "202":
+          description: Publicación pendiente de confirmación
+          content: { application/json: { schema: { $ref: "#/components/schemas/Publication" } } }
+  confirmation:
+    post:
+      operationId: receiveWariGooPublicationResult
+      summary: Confirmar el registro o la publicación desde WariGoo
+      description: Una confirmación duplicada se acepta sin cambiar el resultado.
+      security: [{ warigooCallback: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connectionId, publicationId, externalProductId, status]
+              properties:
+                connectionId: { type: string, format: uuid }
+                publicationId: { type: string, format: uuid }
+                externalProductId: { type: string, format: uuid }
+                status: { type: string, enum: [registered, published] }
+      responses:
+        "204": { description: Confirmación registrada }
+        "401": { description: Identidad de WariGoo inválida }
+        "404": { description: Publicación no encontrada }
+components:
+  schemas:
+    Connection:
+      type: object
+      required: [id, companyId, provider, businessName]
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        provider: { type: string, enum: [warigoo] }
+        businessName: { type: string }
+    Publication:
+      type: object
+      required: [id, connectionId, productId, appPrice, status]
+      properties:
+        id: { type: string, format: uuid }
+        connectionId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        appPrice: { type: string }
+        status: { type: string, enum: [pending, registered, published, failed] }

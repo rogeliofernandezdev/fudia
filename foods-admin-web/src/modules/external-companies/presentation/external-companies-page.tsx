@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Button, ConfirmDialog, DataTable, EmptyState, ErrorState, Icon, InlineNotice, Input, PageHeader,
+  Button, ConfirmDialog, DataTable, EmptyState, ErrorState, Icon, IconButton, InlineNotice, Input, PageHeader,
   Pagination, RowActionButton, Select, Status, TableSkeleton, Tabs, TabsBar, Tag,
 } from "@/design-system";
 import { useFeedback, useSession } from "@/providers";
+import { ConnectWariGooDialog, useDeliveryCatalog } from "@/modules/delivery-catalog";
 import { newOperationKey } from "@/shared/api/idempotency";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { cacheConfirmedQuery, refreshQueriesAfterWrite } from "@/shared/live/confirmed-queries";
@@ -34,7 +35,7 @@ function Profile({ name, status }: { name: string; status: ProfileStatus }) {
 }
 
 export function ExternalCompaniesPage() {
-  const { can } = useSession();
+  const { can, location } = useSession();
   const { notify } = useFeedback();
   const queryClient = useQueryClient();
   const canManage = can("third_parties.manage");
@@ -45,11 +46,14 @@ export function ExternalCompaniesPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [company, setCompany] = useState<ExternalCompany | "new" | null>(null);
+  const [pairing, setPairing] = useState<{ company: ExternalCompany; locationId: string } | null>(null);
   const [classification, setClassification] = useState<Classification | "new" | null>(null);
   const [target, setTarget] = useState<ExternalCompany | Classification | null>(null);
   const [statusKey, setStatusKey] = useState(newOperationKey);
   const q = useDebouncedValue(search.trim());
   const filters = { page, pageSize: size, q, status, options: true };
+  const deliveryCatalog = useDeliveryCatalog(location?.id, tab === "companies" && canManage);
+  const wariGoo = deliveryCatalog.data?.connections.find(({ provider }) => provider === "warigoo");
   const companies = useQuery({
     queryKey: ["external-companies", filters],
     queryFn: ({ signal }) => getExternalCompanies(filters, signal),
@@ -170,10 +174,15 @@ export function ExternalCompaniesPage() {
               <td><div className="external-companies-profiles">
                 {item.supplierStatus && <Profile name="Proveedor" status={item.supplierStatus} />}
                 {item.deliveryStatus && <Profile name="Delivery" status={item.deliveryStatus} />}
+                {wariGoo?.companyId === item.id && <Status tone="green">WariGoo conectado</Status>}
                 {!item.supplierStatus && !item.deliveryStatus && <span className="external-companies-muted">—</span>}
               </div></td>
               <td><Status active={item.active}>{item.active ? "Activa" : "Inactiva"}</Status></td>
               {canManage && <td><div className="table-actions">
+                {location && deliveryCatalog.data?.enabled && !wariGoo && item.active &&
+                  item.types.some((type) => type.system && type.active && type.name.toLowerCase() === "delivery") &&
+                  <IconButton icon="link" label="Conectar con WariGoo"
+                    onClick={() => setPairing({ company: item, locationId: location.id })} />}
                 <RowActionButton action="edit" onClick={() => setCompany(item)} />
                 <RowActionButton action={item.active ? "deactivate" : "activate"} stateLabel={`Estado de ${item.name}`} onClick={() => openStatus(item)} />
               </div></td>}
@@ -205,6 +214,8 @@ export function ExternalCompaniesPage() {
         </DataTable>}
     </section>}
 
+    {canManage && location && pairing?.locationId === location.id &&
+      <ConnectWariGooDialog company={pairing.company} locationName={location.name} close={() => setPairing(null)} />}
     {company && companies.data && <CompanyEditor
       initial={company === "new" ? undefined : company} canClassify={canClassify}
       countries={companies.data.countries} types={companies.data.types}

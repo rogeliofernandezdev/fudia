@@ -4,6 +4,13 @@ import "net/http"
 
 func (a *API) Routes() *http.ServeMux {
 	m := http.NewServeMux()
+	if h := a.handlers.DeliveryCatalog; h != nil {
+		m.Handle("GET /v1/admin/delivery-integrations", a.auth(a.requireAnyPermission([]string{"third_parties.read", "third_parties.manage", "menu.manage"}, http.HandlerFunc(h.Workspace))))
+		m.Handle("POST /v1/admin/third-parties/{companyId}/delivery-integration", a.auth(a.requirePermission("third_parties.manage", http.HandlerFunc(h.Connect))))
+		m.Handle("POST /v1/admin/delivery-integrations/{id}/publications", a.auth(a.requirePermission("menu.manage", http.HandlerFunc(h.Publish))))
+		m.HandleFunc("POST /v1/integrations/warigoo/catalog/publication-results", h.Confirm)
+		m.HandleFunc("POST /internal/tasks/warigoo/catalog", h.Process)
+	}
 	if h := a.handlers.ThirdParties; h != nil {
 		m.Handle("GET /v1/admin/third-parties", a.auth(http.HandlerFunc(h.List)))
 		m.Handle("GET /v1/admin/third-parties/{id}", a.auth(http.HandlerFunc(h.Detail)))

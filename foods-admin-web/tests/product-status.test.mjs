@@ -35,6 +35,7 @@ function mount({kind="products",active=false,canManage=true,pending=false,activa
    }}),
   };
   if(name==="@/providers/feedback-provider")return {useFeedback:()=>({notify:message=>notifications.push(message)})};
+  if(name==="@/modules/delivery-catalog")return {useDeliveryCatalog:()=>({})};
   if(name==="@/providers/session-context")return {useSession:()=>({can:()=>canManage})};
   if(name==="@/providers/settings-context")return {useSettings:()=>({currencyDecimals:2,currencySymbol:"S/",currencyPosition:"before"})};
   if(name==="@/shared/hooks/use-debounced-value")return {useDebouncedValue:value=>value};

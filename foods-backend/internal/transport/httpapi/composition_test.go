@@ -18,6 +18,10 @@ import (
 	deliveryapp "github.com/foods-platform/foods-backend/internal/modules/delivery/application"
 	deliverypg "github.com/foods-platform/foods-backend/internal/modules/delivery/infrastructure/postgres"
 	deliveryhttp "github.com/foods-platform/foods-backend/internal/modules/delivery/transport/http"
+	deliverycatalogapp "github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/application"
+	deliverycatalogpg "github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/infrastructure/postgres"
+	deliverycataloghttp "github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/transport/http"
+	deliverycatalogwarigoo "github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/transport/warigoo"
 	einvoicingapp "github.com/foods-platform/foods-backend/internal/modules/einvoicing/application"
 	einvoicingpg "github.com/foods-platform/foods-backend/internal/modules/einvoicing/infrastructure/postgres"
 	"github.com/foods-platform/foods-backend/internal/modules/einvoicing/jurisdictions/pe"
@@ -130,6 +134,10 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	fiscalSettings := einvoicingapp.NewSettings(einvoicingpg.New(db), database.NewUnitOfWork(db), auditpg.New(db), access, registry).WithCipher(keyring)
 	payments := billingapp.NewPayments(billingpg.NewPayments(db), database.NewUnitOfWork(db), auditpg.New(db), billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db)), orders).WithAuthorization(identityService).WithTips(tips).WithFiscal(fiscal).WithDeposits(billingpg.NewPayments(db))
 	thirdParties := thirdpartyapp.New(thirdpartypg.New(db), database.NewUnitOfWork(db), identityService, auditpg.New(db))
+	menuCatalog := menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), menufiles.Images{Directory: "./uploads/products"}).
+		WithRecipeUnits(inventoryapp.NewRecipeUnits(inventorypg.NewStock(db)))
+	warigoo := deliverycatalogwarigoo.New("http://127.0.0.1:1", "integration-test-token-to-warigoo", "integration-test-token-to-fudia-callback")
+	deliveryCatalog := deliverycatalogapp.New(deliverycatalogpg.New(db), menuCatalog, warigoo, false)
 	benefits := billingapp.NewBenefits(billingpg.NewBenefits(billingpg.NewPayments(db)), payments, orders, database.NewUnitOfWork(db), identityService).WithExternalDirectory(thirdParties)
 	reservations := serviceapp.NewReservations(servicepg.NewReservations(db), database.NewUnitOfWork(db), auditpg.New(db)).WithNotices(notices).WithDeposits(payments)
 	platform := platformapp.New(platformpg.New(db), database.NewUnitOfWork(db), orgapp.New(orgpg.New(db), database.NewUnitOfWork(db), subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)), subscriptionapp.New(subscriptionpg.New(db), database.NewUnitOfWork(db), auditpg.New(db)), credentials.Credentials{}, platformdiag.Diagnostics{}, platformdiag.Diagnostics{}).WithTips(tips)
@@ -150,10 +158,11 @@ func New(db *pgxpool.Pool) *integrationAPI {
 		Platform:               platformhttp.New(platform),
 		Concierge:              conciergehttp.New(concierge, func() string { return os.Getenv("FUDIA_CONCIERGE_API_KEY") }).WithReplayStore(database.NewRequestSignatures(db)),
 		ConciergeUsage:         conciergehttp.NewUsage(conciergeapp.NewUsage(conciergepg.NewUsage(db), conciergepg.New(db), database.NewUnitOfWork(db), auditpg.New(db)).WithTableGuard(concierge).WithOrigins(conciergepg.NewUsage(db), platform)),
-		MenuCatalog:            menuhttp.NewCatalog(menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), menufiles.Images{Directory: "./uploads/products"}).WithRecipeUnits(inventoryapp.NewRecipeUnits(inventorypg.NewStock(db)))),
+		MenuCatalog:            menuhttp.NewCatalog(menuCatalog),
 		Payments:               billinghttp.NewPayments(payments),
 		Benefits:               billinghttp.NewBenefits(benefits),
 		ThirdParties:           thirdpartyhttp.New(thirdParties),
+		DeliveryCatalog:        deliverycataloghttp.New(deliveryCatalog, "", "", ""),
 		PayDetect:              paydetecthttp.New(paydetectapp.NewPayDevices(paydetectpg.New(db)), paydetectapp.NewDetector(paydetectpg.New(db), database.NewUnitOfWork(db)).WithNotices(notices), paydetectapp.NewNotifications(paydetectpg.New(db)).WithOrderLooker(orderpg.New(db)).WithPaymentRegisterer(payments)),
 		Cash:                   billinghttp.NewCash(billingapp.NewCash(billingpg.NewPayments(db), database.NewUnitOfWork(db)).WithTips(tips)),
 		PaymentMethods:         billinghttp.NewMethods(billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db))),

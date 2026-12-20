@@ -46,11 +46,13 @@ var locationScoped = map[string]bool{
 	"location": true, "order": true, "cashshift": true, "cashregister": true, "reservation": true,
 	"table": true, "zone": true, "paynotification": true, "notice": true, "fiscaldoc": true,
 	"expense": true, "purchaseorder": true, "purchasereceipt": true, "payment": true, "handoff": true,
-	"kitchenbatch": true,
+	"kitchenbatch": true, "deliveryconnection": true,
 }
 
 // isolationRoutes classifies every route pattern with path values.
 var isolationRoutes = map[string]string{
+	"POST /v1/admin/third-parties/{companyId}/delivery-integration":                  "thirdparty",
+	"POST /v1/admin/delivery-integrations/{id}/publications":                         "deliveryconnection",
 	"GET /v1/admin/third-parties/{id}":                                               "thirdparty",
 	"PATCH /v1/admin/third-parties/{id}":                                             "thirdparty",
 	"PATCH /v1/admin/third-parties/{id}/status":                                      "thirdparty",
@@ -390,6 +392,13 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	one("product", `INSERT INTO products(organization_id,name,price,sku,category_id) VALUES($1,$2,12.5,$3,$4) RETURNING id`, org, "Plato "+isolationMarker, fmt.Sprintf("SKU-%d", nonce), out["category"])
 	one("customer", `INSERT INTO customers(organization_id,display_name,email,phone) VALUES($1,$2,$3,'+51999888777') RETURNING id`, org, "Cliente "+isolationMarker, fmt.Sprintf("cliente-%d@secreto.test", nonce))
 	one("thirdparty", `INSERT INTO third_parties(organization_id,name) VALUES($1,$2) RETURNING id`, org, "Empresa externa "+isolationMarker)
+	if _, err := api.db.Exec(ctx, `SELECT assign_third_party_system_type($1,$2,'DELIVERY')`, org, out["thirdparty"]); err != nil {
+		t.Fatal(err)
+	}
+	one("deliveryconnection", `INSERT INTO delivery_catalog_connections
+		(organization_id,location_id,third_party_id,provider,external_connection_id,business_name)
+		VALUES($1,$2,$3,'warigoo',gen_random_uuid(),$4) RETURNING id`,
+		org, location, out["thirdparty"], "Negocio "+isolationMarker)
 	one("benefitgroup", `INSERT INTO benefit_groups(organization_id,name,percentage,created_by,updated_by) VALUES($1,$2,10,$3,$3) RETURNING id`, org, "Grupo "+isolationMarker+fmt.Sprint(nonce), user)
 	one("thirdpartytype", `INSERT INTO third_party_types(organization_id,code,name) VALUES($1,$2,$3) RETURNING id`, org, fmt.Sprintf("TEST_%d", nonce), "Clasificación "+isolationMarker+fmt.Sprint(nonce))
 	one("supplier", `INSERT INTO suppliers(organization_id,name) VALUES($1,$2) RETURNING id`, org, fmt.Sprintf("Proveedor %s %d", isolationMarker, nonce))
@@ -433,6 +442,7 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	t.Cleanup(func() {
 		c := context.Background()
 		for _, q := range []string{
+			`DELETE FROM delivery_catalog_connections WHERE organization_id=$1`,
 			`DELETE FROM delivery_dispatches WHERE organization_id=$1`,
 			`DELETE FROM note_shortcuts WHERE organization_id=$1`,
 			`DELETE FROM kitchen_batch_allocations WHERE organization_id=$1`, `DELETE FROM kitchen_batches WHERE organization_id=$1`,
@@ -537,6 +547,17 @@ func attackBody(method string) any {
 		return nil
 	}
 	return map[string]any{}
+}
+
+func isolationBody(pattern, method string, victim map[string]string) any {
+	switch pattern {
+	case "POST /v1/admin/third-parties/{companyId}/delivery-integration":
+		return map[string]string{"pairingCode": strings.Repeat("a", 43)}
+	case "POST /v1/admin/delivery-integrations/{id}/publications":
+		return map[string]string{"productId": victim["product"], "appPrice": "12.50"}
+	default:
+		return attackBody(method)
+	}
 }
 
 func assertIsolated(t *testing.T, label, method, path string, rec *httptest.ResponseRecorder, victim map[string]string) {
@@ -653,12 +674,13 @@ func TestTenantIsolationAcrossOrganizationsAndLocations(t *testing.T) {
 		}
 		// Across companies: company administrator of A against B's resources.
 		method, path := isolationPath(pattern, kind, victimB)
-		assertIsolated(t, "company admin A -> B", method, path, adminA(method, path, attackBody(method)), victimB)
+		assertIsolated(t, "company admin A -> B", method, path, adminA(method, path, isolationBody(pattern, method, victimB)), victimB)
 		// Across locals: manager and waiter of A1 against resources of A2.
 		if locationScoped[kind] {
 			method, path = isolationPath(pattern, kind, victimA2)
-			assertIsolated(t, "manager A1 -> A2", method, path, manager(method, path, attackBody(method)), victimA2)
-			assertIsolated(t, "waiter A1 -> A2", method, path, waiter(method, path, attackBody(method)), victimA2)
+			body := isolationBody(pattern, method, victimA2)
+			assertIsolated(t, "manager A1 -> A2", method, path, manager(method, path, body), victimA2)
+			assertIsolated(t, "waiter A1 -> A2", method, path, waiter(method, path, body), victimA2)
 		}
 	}
 	for _, reportKey := range []string{"sales", "products", "waiters", "cash", "cancellations", "inventory", "customers_fiscal"} {

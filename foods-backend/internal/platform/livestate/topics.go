@@ -42,6 +42,8 @@ func Topics(path string) []string {
 		return []string{"catalog", "attendance", "purchases", "access"}
 	case "third-parties":
 		return []string{"catalog", "purchases", "delivery", "access"}
+	case "delivery-integrations":
+		return []string{"catalog", "access"}
 	case "third-party-types":
 		return []string{"catalog", "access"}
 	case "staff":

@@ -217,7 +217,8 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports}, mailingpg.NewAlertStates(db), work)
 
 	return httpapi.NewWithHandlers(httpapi.Handlers{
-		Attendance: attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
+		DeliveryCatalog: newDeliveryCatalog(db, menu),
+		Attendance:      attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).
 			WithOperators(operators, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithLive(live),

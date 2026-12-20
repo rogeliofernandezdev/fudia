@@ -47,6 +47,15 @@ func filterWebChatSignals(next asyncsignals.Sender) asyncsignals.Sender {
 
 func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool) (*asyncsignals.Dispatcher, error) {
 	d := &asyncsignals.Dispatcher{DB: db, Senders: map[string]asyncsignals.Sender{}}
+	if queue, target, identity := deliveryCatalogTasksConfig(); queue != "" && warigooCatalogClient().Enabled() {
+		tasks, err := asyncsignals.NewTasks(ctx, queue, target, identity)
+		if err != nil {
+			return nil, err
+		}
+		tasks.Path = "/internal/tasks/warigoo/catalog"
+		tasks.IncludeSignals = true
+		d.Senders["delivery_catalog"] = tasks
+	}
 	conciergeQueue := os.Getenv("CONCIERGE_CLOUD_TASKS_QUEUE")
 	conciergeTarget := os.Getenv("CONCIERGE_CLOUD_TASKS_TARGET")
 	identity := os.Getenv("CONCIERGE_CLOUD_TASKS_IDENTITY")
