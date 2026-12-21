@@ -154,6 +154,7 @@ test("Publicación masiva selecciona empresas y envía un lote por destino segú
  visit(tree);
  assert.equal(queryOptions.initialPageParam,1);
  assert.equal(queryOptions.gcTime,0);
+ assert.equal(queryOptions.meta?.live,undefined,"buscar platos no registra lecturas en vivo");
  assert.equal(queryOptions.getNextPageParam({page:1,hasMore:true}),2);
  assert.equal(queryOptions.getNextPageParam({page:2,hasMore:false}),undefined);
  assert.deepEqual(Array.from(queryOptions.queryKey[1].connectionIds),["conn-1","conn-2"]);

@@ -98,6 +98,8 @@ export function BulkPublishDeliveryDialog({
   const filters = { connectionIds: chosen.map(({ connection }) => connection.id).sort(), q: debouncedSearch, categoryId: category, status: filter };
   const connectionKey = filters.connectionIds.join(",");
   const queryKey = [...deliveryCandidatesKey, filters];
+  // Not live on purpose: this short-lived picker must not register every search
+  // term in Firestore. The catalogue list keeps publication status up to date.
   const candidates = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) => listDeliveryCandidates(filters, pageParam, signal),
@@ -105,7 +107,6 @@ export function BulkPublishDeliveryDialog({
     getNextPageParam: (last) => last.hasMore ? last.page + 1 : undefined,
     enabled: chosen.length > 0,
     gcTime: 0,
-    meta: { live: ["catalog", "access"] },
   });
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = candidates;
   const loading = candidates.isPending || search.trim() !== debouncedSearch;
