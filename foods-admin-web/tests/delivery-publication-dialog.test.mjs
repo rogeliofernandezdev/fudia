@@ -112,7 +112,7 @@ test("Publicación masiva selecciona empresas y envía un lote por destino segú
  const pageItems=products.map((item,index)=>({productId:item.productId,name:item.name,price:item.price,categoryName:item.categoryName,destinations:[{...item,connectionId:"conn-1"},{...other[index],connectionId:"conn-2"}]}));
  const stateValues=[["conn-1","conn-2"],"","","all",pageItems.slice(0,4).map(item=>({...item,destinations:item.destinations.map(destination=>({target:targets.find(({connection})=>connection.id===destination.connectionId),item:destination}))}))];
  let queryOptions;
- const {BulkPublishDeliveryDialog}=compile("modules/delivery-catalog/presentation/bulk-publish-dialog.tsx",name=>{
+ const {BulkPublishDeliveryDialog,deliverySearchTerm}=compile("modules/delivery-catalog/presentation/bulk-publish-dialog.tsx",name=>{
   if(name.endsWith(".css"))return {};
   if(name==="react")return {useState:initial=>{const index=stateIdx++;return [stateValues[index]??initial,value=>{if(index===4)savedSelection=value}]},useEffect:()=>{},useRef:()=>({current:null})};
   if(name==="@tanstack/react-query")return {
@@ -141,6 +141,7 @@ test("Publicación masiva selecciona empresas y envía un lote por destino segú
   };
   return require(name);
  });
+ assert.deepEqual(["","l","lom"," lom ","lomo"," lomo saltado "].map(deliverySearchTerm),["","","","","lomo","lomo saltado"],"solo busca desde 4 letras");
  const tree=BulkPublishDeliveryDialog({
   targets,categories:[],currencySymbol:"S/",currencyPosition:"before",currencyDecimals:2,country:"PE",close:()=>{},
  });

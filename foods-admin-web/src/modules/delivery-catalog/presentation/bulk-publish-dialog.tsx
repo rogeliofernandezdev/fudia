@@ -24,6 +24,13 @@ type Product = Omit<DeliveryPublicationCandidate, "destinations"> & { destinatio
 type PublicationBatch = { target: Target; products: Product[] };
 
 const batchLimit = 200;
+const minSearchLength = 4;
+
+/** Shorter texts keep the unfiltered list and never reach the API. */
+export function deliverySearchTerm(value: string) {
+  const term = value.trim();
+  return term.length >= minSearchLength ? term : "";
+}
 
 function isSelectable(item: DeliveryCandidateDestination) {
   return item.eligible && (!item.status || item.status === "failed");
@@ -91,7 +98,9 @@ export function BulkPublishDeliveryDialog({
   const [selected, setSelected] = useState<Product[]>([]);
   const moreRef = useRef<HTMLDivElement>(null);
   const productsRef = useRef<HTMLElement>(null);
-  const debouncedSearch = useDebouncedValue(search.trim(), 150);
+  const searchTerm = deliverySearchTerm(search);
+  const searchTooShort = Boolean(search.trim()) && !searchTerm;
+  const debouncedSearch = useDebouncedValue(searchTerm, 150);
   const client = useQueryClient();
   const { notify } = useFeedback();
   const chosen = targets.filter(({ connection }) => destinations.includes(connection.id));
@@ -109,7 +118,7 @@ export function BulkPublishDeliveryDialog({
     gcTime: 0,
   });
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = candidates;
-  const loading = candidates.isPending || search.trim() !== debouncedSearch;
+  const loading = candidates.isPending || searchTerm !== debouncedSearch;
   const ready = chosen.length > 0 && !loading && (!candidates.isError || candidates.isFetchNextPageError);
 
   useEffect(() => {
@@ -217,7 +226,9 @@ export function BulkPublishDeliveryDialog({
           <h3 className="modal-section-title">Platos de la carta</h3>
           {!chosen.length ? <EmptyState icon="motorbike" title="Elige una empresa de delivery" text="Selecciona uno o varios destinos para consultar los platos y su estado de publicación." /> : <>
             <div className="bulk-publish-controls">
-              <SearchField label="Buscar platos para publicar" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar plato..." />
+              <SearchField label="Buscar platos para publicar" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar plato..."
+                aria-describedby={searchTooShort ? "bulk-publish-search-hint" : undefined} />
+              {searchTooShort && <p id="bulk-publish-search-hint" className="bulk-publish-note" role="status">Escribe al menos {minSearchLength} letras para buscar.</p>}
               <div className="bulk-publish-filters">
                 <FormField label="Categoría"><Select aria-label="Categoría" value={category} onChange={(event) => setCategory(event.target.value)}>
                   <option value="">Todas</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}<option value="uncategorized">Sin categoría</option>
