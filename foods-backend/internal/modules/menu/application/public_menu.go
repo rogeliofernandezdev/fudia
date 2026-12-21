@@ -74,6 +74,51 @@ func (a *Catalog) PublicMenu(ctx context.Context, s scope, q, productID string) 
 	}
 	return items, nil
 }
+
+// PublicMenuByIDs resuelve disponibilidad y metadatos en lote para un conjunto explícito de productos
+// sin límite de 30 filas ni firmado de imágenes (usado en publicaciones masivas de delivery).
+func (a *Catalog) PublicMenuByIDs(ctx context.Context, s scope, productIDs []string) ([]domain.PublicMenuItem, error) {
+	if len(productIDs) == 0 {
+		return []domain.PublicMenuItem{}, nil
+	}
+	day, err := a.repo.BusinessDate(ctx, s)
+	if err != nil {
+		return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos determinar la fecha operativa.")
+	}
+	raw, err := a.repo.PublicMenuByIDs(ctx, s, productIDs, day)
+	if err != nil {
+		return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos cargar la carta.")
+	}
+	recipesOn, err := a.recipesEnabled(ctx, s)
+	if err != nil {
+		return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos validar las recetas.")
+	}
+	capacities := map[string]domain.RecipeCapacity{}
+	if recipesOn && len(raw) > 0 {
+		ids := make([]string, 0, len(raw))
+		for _, v := range raw {
+			ids = append(ids, v.Item.ProductID)
+		}
+		capacities, err = a.repo.RecipeCapacities(ctx, s, ids)
+		if err != nil {
+			return nil, menuFailure(apperror.Unavailable, "concierge_unavailable", "No pudimos validar las recetas.")
+		}
+	}
+	items := make([]domain.PublicMenuItem, 0, len(raw))
+	for _, v := range raw {
+		item := v.Item
+		if cap, ok := capacities[item.ProductID]; ok {
+			c := cap
+			v.Availability.HasRecipe = true
+			v.Availability.RecipeCapacity = &c
+		}
+		resolved := domain.ResolveAvailability(v.Availability, day.Format("2006-01-02"))
+		item.Status = resolved.Status
+		item.Remaining = resolved.Remaining
+		items = append(items, item)
+	}
+	return items, nil
+}
 func (a *Catalog) PublicCombo(ctx context.Context, s scope, id string) (domain.PublicComboDetail, error) {
 	var result domain.PublicComboDetail
 	id = strings.TrimSpace(id)

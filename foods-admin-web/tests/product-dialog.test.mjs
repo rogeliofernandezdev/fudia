@@ -35,7 +35,7 @@ function mount({save=async()=>{},draft={...validDraft},busy=false,categories=[],
   if(name==="../domain/product-schema")return schema;
   if(name==="./product-image-field")return {ProductImageField:"ProductImageField"};
   if(name.endsWith(".css"))return {};
-  if(name==="@/design-system")return {Button:"Button",FormDisclosure:"FormDisclosure",FormField:"FormField",InlineNotice:"InlineNotice",Input:"input",Select:"select",ModalHeader:"ModalHeader",ModalForm:"form",ModalBody:"ModalBody",ModalFooter:"ModalFooter",Skeleton:"Skeleton"};
+  if(name==="@/design-system")return {Button:"Button",FormDisclosure:"FormDisclosure",FormField:"FormField",InlineNotice:"InlineNotice",Input:"input",MoneyInput:"MoneyInput",Select:"select",ModalHeader:"ModalHeader",ModalForm:"form",ModalBody:"ModalBody",ModalFooter:"ModalFooter",Skeleton:"Skeleton"};
   if(name==="@/design-system/dialog")return {Dialog:"Dialog"};
   if(name==="@/design-system/icons")return {Icon:"Icon"};
   if(name==="@/design-system/rich-text-editor")return {RichTextEditor:"RichTextEditor"};
@@ -227,4 +227,12 @@ test("el esquema rechaza la categoría vacía o con espacios",()=>{
   assert.equal(result.error.issues.find(issue=>issue.path[0]==="categoryId")?.message,"Selecciona una categoría.");
  }
  assert.equal(schema.productSchema.safeParse(validDraft).success,true);
+});
+
+test("Precio de venta y Precio de costo usan MoneyInput del sistema de diseño",()=>{
+ const {nodes}=mount({draft:{...validDraft,prepMinutes:"10"}});
+ const price=nodes.find(node=>node.type==="MoneyInput"&&node.props.name==="price");
+ const cost=nodes.find(node=>node.type==="MoneyInput"&&node.props.name==="costPrice");
+ assert.equal(price?.props.symbol,"S/");
+ assert.equal(cost?.props.symbol,"S/");
 });

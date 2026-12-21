@@ -4,17 +4,33 @@ import (
 	"context"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/application"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
+	"github.com/foods-platform/foods-backend/internal/platform/database"
+	"github.com/jackc/pgx/v5/pgtype"
+	"math/big"
 	"strings"
 )
 
 func (r *Orders) CreateOrder(ctx context.Context, s scope, in domain.OrderInput, customerID *string, tableID *string, subtotal float64, total float64, initialStatus string) (domain.Order, error) {
+	return r.createOrder(ctx, s, in, customerID, tableID, subtotal, in.DeliveryFee, total, initialStatus)
+}
+
+func minorNumeric(minor int64) pgtype.Numeric {
+	return pgtype.Numeric{Int: big.NewInt(minor), Exp: -2, Valid: true}
+}
+
+func (r *Orders) CreatePricedOrder(ctx context.Context, s scope, in domain.OrderInput, totalMinor int64) (domain.Order, error) {
+	total := minorNumeric(totalMinor)
+	return r.createOrder(ctx, s, in, nil, nil, total, minorNumeric(0), total, "confirmado")
+}
+
+func (r *Orders) createOrder(ctx context.Context, s scope, in domain.OrderInput, customerID, tableID *string, subtotal, deliveryFee, total any, initialStatus string) (domain.Order, error) {
 	o, err := scanOrder(r.db(ctx).QueryRow(ctx, `
 		INSERT INTO orders(organization_id,location_id,channel,customer_id,customer_name,customer_phone,address,reference,table_id,notes,subtotal,delivery_fee,total,status,created_by,waiter_id,delivery_latitude,delivery_longitude,delivery_distance_km)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,CASE WHEN $3='salon' AND $9::uuid IS NOT NULL AND EXISTS(SELECT 1 FROM users u WHERE u.id=$15::uuid AND u.organization_id=$1::uuid) THEN $15::uuid ELSE NULL END,$16,$17,$18)
 		RETURNING `+orderColumns,
 		s.OrganizationID, s.LocationID, in.Channel, customerID, in.CustomerName,
 		strings.TrimSpace(in.CustomerPhone), strings.TrimSpace(in.Address), strings.TrimSpace(in.Reference),
-		tableID, strings.TrimSpace(in.Notes), subtotal, in.DeliveryFee, total, initialStatus, s.UserID,
+		tableID, strings.TrimSpace(in.Notes), subtotal, deliveryFee, total, initialStatus, database.UUIDArg(s.UserID),
 		in.DeliveryLatitude, in.DeliveryLongitude, in.DeliveryDistanceKm))
 	return o, orderError(err)
 }

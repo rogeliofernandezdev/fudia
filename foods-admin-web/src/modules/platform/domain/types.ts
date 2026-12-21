@@ -217,3 +217,17 @@ export type ConciergeUsageDetail=ConciergeUsageSummary&{
 
 export type ConciergeLimitOverride={limitSource:ConciergeLimitSource;maxConversations:number|null};
 export type ConciergeLimitDraft={limitSource:ConciergeLimitSource;maxConversations:string};
+
+export type CatalogProviderSettings = {
+  verification?: import("@/modules/delivery-catalog").ConnectionVerification;
+  code: string;
+  name: string;
+  origin: string;
+  enabled: boolean;
+  priceStepCents: number;
+};
+
+export type CatalogProviderDraft = CatalogProviderSettings & {
+  outboundToken: string;
+  callbackToken: string;
+};

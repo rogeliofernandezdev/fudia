@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {PageHeader,Tabs,TabsBar} from "@/design-system";
+import {DeliveryCatalogProviders} from "@/modules/platform/presentation/delivery-catalog-providers";
 import {DeliveryPartnersAdmin} from "@/modules/platform/presentation/delivery-partners-admin";
 import {deliveryTabFrom,deliveryTabPath,deliveryTabs,type DeliveryTab} from "../domain/board";
 import {DeliveryFeesPanel} from "./delivery-fees-panel";
@@ -25,6 +26,7 @@ export function DeliveryPage({initialTab}:{initialTab?:string}){
     <PageHeader title="Delivery" description="Centrales, tarifas de envío e incidencias del local activo."/>
     <TabsBar><Tabs className="delivery-tabs" label="Delivery" value={tab} onChange={change} items={deliveryTabs.map(({value,label,icon})=>({value,label,icon}))}/></TabsBar>
     {tab==="providers"&&<DeliveryPartnersAdmin/>}
+    {tab==="catalog"&&<DeliveryCatalogProviders/>}
     {tab==="fees"&&<DeliveryFeesPanel/>}
     {tab==="failed"&&<FailedDeliveries/>}
   </>;

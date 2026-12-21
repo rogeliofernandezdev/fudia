@@ -7,7 +7,8 @@ import {legacyPageRedirects} from "./src/shared/routing/page-routes";
 // Next load only the exports each route uses; otherwise a server page importing
 // `@/modules/operations` registers every client view of the module (POS, Salón,
 // Cocina, Caja…) in that route's bundle.
-const moduleBarrels=readdirSync(join(process.cwd(),"src/modules"),{withFileTypes:true}).filter(entry=>entry.isDirectory()&&existsSync(join(process.cwd(),"src/modules",entry.name,"index.ts"))).map(entry=>`@/modules/${entry.name}`);
+// El optimizador de Webpack puede omitir los diálogos de este barrel en dev.
+const moduleBarrels=readdirSync(join(process.cwd(),"src/modules"),{withFileTypes:true}).filter(entry=>entry.isDirectory()&&entry.name!=="delivery-catalog"&&existsSync(join(process.cwd(),"src/modules",entry.name,"index.ts"))).map(entry=>`@/modules/${entry.name}`);
 
 const nextConfig: NextConfig = {
   output:"standalone",

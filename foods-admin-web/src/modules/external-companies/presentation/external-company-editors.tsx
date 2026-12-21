@@ -23,13 +23,14 @@ function companyDraft(company?: ExternalCompany): CompanyDraft {
 }
 
 export function CompanyEditor({
-  initial, countries, types, defaultCountry, canClassify, close, saved,
+  initial, countries, types, defaultCountry, canClassify, connectDelivery, close, saved,
 }: {
   initial?: ExternalCompany;
   countries: Country[];
   types: Classification[];
   defaultCountry: string;
   canClassify: boolean;
+  connectDelivery?: () => void;
   close: () => void;
   saved: (company: ExternalCompany) => void;
 }) {
@@ -215,6 +216,11 @@ export function CompanyEditor({
             </div> : <p className="field-help">No hay clasificaciones disponibles.</p>}
           </div>
 
+          {connectDelivery && <div>
+            <Button kind="secondary" icon="link" disabled={formState.isDirty || blocked || busy}
+              onClick={connectDelivery}>Conectar delivery</Button>
+            {formState.isDirty && <p className="field-help">Guarda los cambios de la empresa para continuar.</p>}
+          </div>}
           {save.error && <InlineNotice tone="danger">{save.error.message}</InlineNotice>}
         </div>
       </ModalBody>

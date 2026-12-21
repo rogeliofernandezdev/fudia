@@ -1,0 +1,1619 @@
+openapi: 3.1.0
+info:
+  title: Fudia External Integrations
+  version: 1.0.0
+  description: >-
+    Contrato de integraciones de restaurantes. Las operaciones opcionales se anuncian por capacidad. Los endpoints
+    públicos se alojan en el servidor indicado por x-implemented-by.
+servers:
+  - url: https://fudia.example
+x-transport-rules:
+  https: HTTPS con certificados válidos. No se siguen redirecciones. El path principal de la conexión pertenece al origen del proveedor registrado.
+  timeout: Fudia limita cada solicitud saliente del estándar a 12 segundos. El cuerpo entrante se limita a 64 KiB.
+  retries: >-
+    Reintentar fallos de red, HTTP 408, 429 y 5xx con backoff y los mismos identificadores; respetar Retry-After
+    cuando la plataforma pueda aplicarlo.
+  layering: >-
+    Declarar una operación no equivale a homologarla; la verificación funcional se realiza con datos controlados y
+    un ambiente autorizado.
+paths:
+  /api/v1/integrations/fudia/capabilities:
+    get:
+      operationId: getProviderCapabilities
+      summary: Verificar versión y capacidades
+      description: >-
+        Lectura sin efectos comerciales. Con connectionId, autenticar la petición y confirmar ese comercio
+        devolviendo la misma identidad. Fudia requiere versión mayor 1 y las capacidades connections.confirm y
+        catalog.publish.
+      x-implemented-by: provider
+      x-direction: Fudia → proveedor
+      servers:
+        - url: https://proveedor.example
+      security:
+        - OutboundBearer: []
+      parameters:
+        - in: query
+          name: connectionId
+          schema:
+            type: string
+            format: uuid
+          required: false
+      responses:
+        "200":
+          description: Contrato declarado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesReply"
+              example:
+                data:
+                  version: 1.0.0
+                  operations:
+                    - connections.confirm
+                    - catalog.publish
+                    - inventory.availability
+                  connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/integrations/delivery-catalog/{provider}/capabilities:
+    get:
+      operationId: getFudiaCapabilities
+      summary: Consultar capacidades de Fudia
+      description: >-
+        Valida el token de Fudia de la conexión indicada por connectionId, o el token de confirmación global del proveedor.
+        Devuelve solamente capacidades de entrada disponibles con credenciales válidas.
+      x-implemented-by: fudia
+      x-direction: Proveedor → Fudia
+      security:
+        - CallbackBearer: []
+        - ConnectionBearer: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+        - in: query
+          name: connectionId
+          required: false
+          description: Identidad de la conexión, necesaria con el token de Fudia del local.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Capacidades disponibles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesReply"
+              example:
+                data:
+                  version: 1.0.0
+                  operations:
+                    - catalog.result
+                    - orders.receive
+                    - orders.accept
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/integrations/fudia/connections/confirm:
+    post:
+      operationId: confirmProviderConnection
+      summary: Vincular un local usando un código
+      description: >-
+        El proveedor emite un código con expiración y lo vincula al local. Un reintento con el mismo código y
+        local devuelve la misma conexión; un cambio de local o código vencido se rechaza.
+      x-implemented-by: provider
+      x-direction: Fudia → proveedor
+      servers:
+        - url: https://proveedor.example
+      security:
+        - OutboundBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Pair"
+            example:
+              pairingCode: abcdefgh12345678
+              externalLocationId: f9588fc0-1464-4d98-9ed7-20f7ea6ecf15
+        x-invalid-example:
+          pairingCode: "?"
+          externalLocationId: f9588fc0-1464-4d98-9ed7-20f7ea6ecf15
+      responses:
+        "200":
+          description: Vinculación confirmada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairReply"
+              example:
+                data:
+                  connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+                  businessName: Restaurante de prueba
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/integrations/fudia/catalog/publications:
+    post:
+      operationId: publishProduct
+      summary: Publicar un plato simple
+      description: >-
+        El identificador externalProductId procede de Fudia y debe conservarse. publicationId es la clave
+        idempotente; el proveedor devuelve el resultado al endpoint de confirmaciones después de registrar o
+        publicar el producto. El precio corresponde al canal externo.
+      x-implemented-by: provider
+      x-direction: Fudia → proveedor
+      servers:
+        - url: https://proveedor.example
+      security:
+        - OutboundBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Publication"
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              externalLocationId: f9588fc0-1464-4d98-9ed7-20f7ea6ecf15
+              publicationId: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+              externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+              name: Lomo saltado
+              appPrice: "23.00"
+              isAvailable: true
+        x-invalid-example:
+          connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+          appPrice: -23
+      responses:
+        "200":
+          description: Solicitud recibida; la confirmación de catálogo establece el estado
+        "202":
+          description: Solicitud aceptada para procesamiento
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/integrations/delivery-catalog/{provider}/publication-results:
+    post:
+      operationId: recordPublicationResult
+      summary: Confirmar una publicación
+      description: >-
+        El resultado se busca por proveedor, conexión, publicación y producto. Los duplicados se aceptan y un
+        resultado registrado tardío no regresa un estado publicado. providerProductId es una referencia del
+        proveedor opcional y estable. El token de Fudia del local autentica únicamente su propia conexión.
+      x-implemented-by: fudia
+      x-direction: Proveedor → Fudia
+      security:
+        - CallbackBearer: []
+        - ConnectionBearer: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicationResult"
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              publicationId: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+              externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+              status: published
+        x-invalid-example:
+          connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+          publicationId: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+          externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+          status: deleted
+      responses:
+        "204":
+          description: Estado registrado o confirmación duplicada
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/integrations/fudia/inventory/availability:
+    put:
+      operationId: setProductAvailability
+      summary: Aplicar inventario versionado
+      description: >-
+        Operación inventory.availability. El proveedor compara atómicamente la versión por conexión y producto.
+        Aplica una mayor, conserva el resultado de una igual y descarta una menor. Son valores absolutos.
+        Disponible y cantidad son datos distintos; null significa cantidad no controlada o desconocida. El 202 no
+        confirma inventario.
+      x-implemented-by: provider
+      x-direction: Fudia → proveedor
+      servers:
+        - url: https://proveedor.example
+      security:
+        - OutboundBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Stock"
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+              version: "42"
+              available: true
+              quantity: "5"
+              unit: portion
+        x-invalid-example:
+          connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+          externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+          version: "0"
+          available: true
+          quantity: "5"
+          unit: portion
+      responses:
+        "200":
+          description: Confirmación explícita de aplicación, duplicado o reemplazo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockReply"
+              example:
+                data:
+                  version: "42"
+                  status: applied
+        "202":
+          description: Aún pendiente de aplicación
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/integrations/delivery-catalog/{provider}/orders:
+    post:
+      operationId: receiveExternalOrder
+      summary: Recibir una solicitud de pedido
+      description: >-
+        La recepción conserva el pedido y sus importes bajo (conexión, externalOrderId). Enviar el mismo contenido
+        devuelve el resultado previo; cambiar el contenido da 409. Los platos deben estar publicados en esa
+        conexión. Queda recibido hasta que el personal decida; el HTTP 201 no reserva stock ni confirma cocina.
+        Los importes son enteros en unidades menores. totalMinor suma líneas a precio aplicado, menos descuentos,
+        más entrega, propina y cargos. taxIncludedMinor ya está incluido. Comisiones y cobro o liquidación del
+        restaurante son independientes.
+      x-implemented-by: fudia
+      x-direction: Proveedor → Fudia
+      security:
+        - ConnectionBearer: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Order"
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              externalOrderId: MARKET-1234
+              customerName: Cliente de prueba
+              createdAt: "2026-12-20T15:30:00Z"
+              lines:
+                - externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+                  quantity: 1
+                  originalUnitMinor: 2000
+                  unitMinor: 2300
+              amounts:
+                currency: PEN
+                totalMinor: 2800
+                deliveryMinor: 500
+                commissionMinor: 230
+                commissionTaxMinor: 41
+                restaurantCollectMinor: 2300
+                restaurantReceivableMinor: 2029
+        x-invalid-example:
+          connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+          externalOrderId: MARKET-1234
+          customerName: Cliente de prueba
+          createdAt: "2026-12-20T15:30:00Z"
+          lines:
+            - externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+              quantity: 0
+              unitMinor: 23.5
+          amounts:
+            currency: PEN
+            totalMinor: 2800
+            deliveryMinor: 500
+            commissionMinor: 230
+            commissionTaxMinor: 41
+            restaurantCollectMinor: 2300
+            restaurantReceivableMinor: 2029
+      responses:
+        "200":
+          description: Recepción previamente registrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+              example:
+                id: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+                status: received
+                businessName: Restaurante de prueba
+                receivedAt: "2026-12-20T15:30:00Z"
+                order:
+                  connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+                  externalOrderId: MARKET-1234
+                  customerName: Cliente de prueba
+                  createdAt: "2026-12-20T15:30:00Z"
+                  lines:
+                    - externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+                      quantity: 1
+                      originalUnitMinor: 2000
+                      unitMinor: 2300
+                  amounts:
+                    currency: PEN
+                    totalMinor: 2800
+                    deliveryMinor: 500
+                    commissionMinor: 230
+                    commissionTaxMinor: 41
+                    restaurantCollectMinor: 2300
+                    restaurantReceivableMinor: 2029
+        "201":
+          description: Pedido recibido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+              example:
+                id: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+                status: received
+                businessName: Restaurante de prueba
+                receivedAt: "2026-12-20T15:30:00Z"
+                order:
+                  connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+                  externalOrderId: MARKET-1234
+                  customerName: Cliente de prueba
+                  createdAt: "2026-12-20T15:30:00Z"
+                  lines:
+                    - externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+                      quantity: 1
+                      originalUnitMinor: 2000
+                      unitMinor: 2300
+                  amounts:
+                    currency: PEN
+                    totalMinor: 2800
+                    deliveryMinor: 500
+                    commissionMinor: 230
+                    commissionTaxMinor: 41
+                    restaurantCollectMinor: 2300
+                    restaurantReceivableMinor: 2029
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/integrations/delivery-catalog/{provider}/orders/{externalId}:
+    get:
+      operationId: readExternalOrder
+      summary: Consultar un pedido recibido
+      description: >-
+        Consulta puntual por la misma conexión. status corresponde a la recepción. orderStatus refleja el estado
+        nativo del pedido Fudia después de aceptarlo. Respetar el ámbito de la credencial.
+      x-implemented-by: fudia
+      x-direction: Proveedor → Fudia
+      security:
+        - ConnectionBearer: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+        - in: path
+          name: externalId
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+        - in: query
+          name: connectionId
+          schema:
+            type: string
+            format: uuid
+          required: true
+      responses:
+        "200":
+          description: Estado del pedido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+              example:
+                id: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+                status: received
+                businessName: Restaurante de prueba
+                receivedAt: "2026-12-20T15:30:00Z"
+                order:
+                  connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+                  externalOrderId: MARKET-1234
+                  customerName: Cliente de prueba
+                  createdAt: "2026-12-20T15:30:00Z"
+                  lines:
+                    - externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+                      quantity: 1
+                      originalUnitMinor: 2000
+                      unitMinor: 2300
+                  amounts:
+                    currency: PEN
+                    totalMinor: 2800
+                    deliveryMinor: 500
+                    commissionMinor: 230
+                    commissionTaxMinor: 41
+                    restaurantCollectMinor: 2300
+                    restaurantReceivableMinor: 2029
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/integrations/delivery-catalog/{provider}/orders/{externalId}/cancel:
+    post:
+      operationId: cancelPendingExternalOrder
+      summary: Cancelar un pedido recibido
+      description: >-
+        Cancela solicitudes recibidas y pedidos aceptados cuando las reglas de caja y cocina permiten la cancelación.
+        Un reintento con el mismo motivo se acepta. Un pago o una liquidación incompatible devuelve 409. Si la recepción aún no existe, el proveedor puede reintentar después de
+        entregarla.
+      x-implemented-by: fudia
+      x-direction: Proveedor → Fudia
+      security:
+        - ConnectionBearer: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+        - in: path
+          name: externalId
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Cancellation"
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              reason: El cliente retiró el pedido.
+        x-invalid-example:
+          connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+          reason: ""
+      responses:
+        "204":
+          description: Cancelación registrada o repetida
+        "400":
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        "401":
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        "404":
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        "429":
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/integrations/fudia/catalog/prices:
+    put:
+      operationId: setProductPrice
+      summary: Aplicar precio externo versionado
+      description: >-
+        Operación catalog.price. El proveedor aplica un precio absoluto por conexión y producto, respetando sus
+        reglas comerciales y la versión. El precio confirmado de Fudia cambia al recibir applied.
+      x-implemented-by: provider
+      x-direction: Fudia → proveedor
+      servers:
+        - url: https://proveedor.example
+      security:
+        - OutboundBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - connectionId
+                - externalProductId
+                - version
+                - appPrice
+              properties:
+                connectionId:
+                  type: string
+                  format: uuid
+                externalProductId:
+                  type: string
+                  format: uuid
+                version:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+                appPrice:
+                  type: string
+                  pattern: ^\d{1,10}(?:\.\d{1,2})?$
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+              version: '42'
+              appPrice: '23.00'
+      responses:
+        '200':
+          description: Confirmación explícita de aplicación, duplicado o reemplazo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReply'
+              example:
+                data:
+                  version: '42'
+                  status: applied
+        '202':
+          description: Aún pendiente de aplicación
+        '400':
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        '401':
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        '404':
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        '429':
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/integrations/fudia/orders/{externalId}/status:
+    put:
+      operationId: setOrderProgress
+      summary: Aplicar estado del restaurante
+      description: >-
+        Operación orders.status. El proveedor valida el comercio, conserva la revisión mayor y aplica sus
+        transiciones de preparación sin alterar estados propios del repartidor. inventoryVersions identifica las
+        revisiones de disponibilidad que incorporan el consumo de cada plato.
+      x-implemented-by: provider
+      x-direction: Fudia → proveedor
+      servers:
+        - url: https://proveedor.example
+      security:
+        - OutboundBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - connectionId
+                - externalOrderId
+                - version
+                - status
+              properties:
+                connectionId:
+                  type: string
+                  format: uuid
+                externalOrderId:
+                  type: string
+                  maxLength: 128
+                version:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+                status:
+                  type: string
+                  enum:
+                    - accepted
+                    - preparing
+                    - ready
+                    - dispatched
+                    - delivered
+                    - closed
+                    - cancelled
+                    - rejected
+                reason:
+                  type: string
+                  maxLength: 300
+                inventoryVersions:
+                  type: object
+                  additionalProperties:
+                    type: string
+                    pattern: ^[1-9][0-9]{0,18}$
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+              externalOrderId: 22735e81-8f64-4a71-b24d-a6c489eacc07
+              version: '43'
+              status: accepted
+              inventoryVersions:
+                bd9d3257-4d41-4ac8-953d-d91c189cb189: '42'
+      responses:
+        '200':
+          description: Confirmación explícita de aplicación, duplicado o reemplazo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockReply'
+              example:
+                data:
+                  version: '42'
+                  status: applied
+        '202':
+          description: Aún pendiente de aplicación
+        '400':
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        '401':
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        '404':
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        '429':
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+        - in: path
+          name: externalId
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+  /v1/integrations/delivery-catalog/{provider}/orders/{externalId}/accept:
+    post:
+      operationId: acceptExternalOrder
+      summary: Aprobar un pedido recibido
+      description: >-
+        Autoriza el pedido pendiente, crea una única orden nativa y descuenta disponibilidad dentro de la
+        transacción. Repetir la aprobación devuelve la misma recepción. Las reglas operativas pueden devolver
+        409.
+      x-implemented-by: fudia
+      x-direction: Proveedor → Fudia
+      security:
+        - ConnectionBearer: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+        - in: path
+          name: externalId
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - connectionId
+              properties:
+                connectionId:
+                  type: string
+                  format: uuid
+            example:
+              connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+      responses:
+        '200':
+          description: Estado del pedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+              example:
+                id: b9ebb664-6368-4aaa-bf8e-ce2811492bb5
+                status: received
+                businessName: Restaurante de prueba
+                receivedAt: '2026-12-20T15:30:00Z'
+                order:
+                  connectionId: ed645725-11a0-4853-904a-876a2deb3b82
+                  externalOrderId: MARKET-1234
+                  customerName: Cliente de prueba
+                  createdAt: '2026-12-20T15:30:00Z'
+                  lines:
+                    - externalProductId: bd9d3257-4d41-4ac8-953d-d91c189cb189
+                      quantity: 1
+                      originalUnitMinor: 2000
+                      unitMinor: 2300
+                  amounts:
+                    currency: PEN
+                    totalMinor: 2800
+                    deliveryMinor: 500
+                    commissionMinor: 230
+                    commissionTaxMinor: 41
+                    restaurantCollectMinor: 2300
+                    restaurantReceivableMinor: 2029
+        '400':
+          description: Datos o esquema inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_delivery_payload
+                message: Revisa los datos de la integración.
+        '401':
+          description: Credencial ausente o inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_delivery_credentials
+                message: Identidad de integración inválida.
+        '404':
+          description: Conexión, operación o pedido no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Estado o identidad incompatibles con la operación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: external_order_conflict
+                message: El pedido ya existe con otros datos o su estado cambió.
+        '429':
+          description: Límite temporal del proveedor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Servicio o integración temporalmente no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    OutboundBearer:
+      type: http
+      scheme: bearer
+      description: Token entregado por el proveedor para que Fudia acceda a su API.
+    CallbackBearer:
+      type: http
+      scheme: bearer
+      description: Credencial del proveedor para confirmaciones y capacidades de Fudia.
+    ConnectionBearer:
+      type: http
+      scheme: bearer
+      description: Token de Fudia exclusivo de un comercio y local para las operaciones de su conexión.
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          maxLength: 128
+        message:
+          type: string
+          maxLength: 500
+        correlationId:
+          type: string
+          maxLength: 128
+    Capabilities:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - operations
+      properties:
+        version:
+          type: string
+          pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+          maxLength: 20
+        operations:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+          uniqueItems: true
+        connectionId:
+          type: string
+          format: uuid
+    CapabilitiesReply:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Capabilities"
+    Pair:
+      type: object
+      additionalProperties: false
+      required:
+        - pairingCode
+        - externalLocationId
+      properties:
+        pairingCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+        externalLocationId:
+          type: string
+          format: uuid
+    PairReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - connectionId
+        - businessName
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        businessName:
+          type: string
+          minLength: 1
+    PairReply:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/PairReceipt"
+    Publication:
+      type: object
+      additionalProperties: false
+      required:
+        - connectionId
+        - externalLocationId
+        - publicationId
+        - externalProductId
+        - name
+        - appPrice
+        - isAvailable
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        externalLocationId:
+          type: string
+          format: uuid
+        publicationId:
+          type: string
+          format: uuid
+        externalProductId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: \S
+        description:
+          type: string
+          maxLength: 500
+        appPrice:
+          type: string
+          pattern: ^[0-9]{1,10}(?:\.[0-9]{1,2})?$
+        isAvailable:
+          type: boolean
+    PublicationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - connectionId
+        - publicationId
+        - externalProductId
+        - status
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        publicationId:
+          type: string
+          format: uuid
+        externalProductId:
+          type: string
+          format: uuid
+        providerProductId:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+        status:
+          type: string
+          enum:
+            - registered
+            - published
+    Stock:
+      type: object
+      additionalProperties: false
+      required:
+        - connectionId
+        - externalProductId
+        - version
+        - available
+        - quantity
+        - unit
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        externalProductId:
+          type: string
+          format: uuid
+        version:
+          type: string
+          maxLength: 19
+          pattern: ^[1-9][0-9]{0,18}$
+        available:
+          type: boolean
+        quantity:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]+(?:\.[0-9]+)?$
+        unit:
+          type:
+            - string
+            - "null"
+          maxLength: 60
+    StockReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - status
+      properties:
+        version:
+          type: string
+          maxLength: 19
+          pattern: ^[1-9][0-9]{0,18}$
+        status:
+          type: string
+          enum:
+            - applied
+            - already_applied
+            - superseded
+    StockReply:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/StockReceipt"
+    OrderLine:
+      type: object
+      additionalProperties: false
+      required:
+        - externalProductId
+        - quantity
+        - unitMinor
+      properties:
+        externalProductId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+        unitMinor:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        originalUnitMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        discountMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        note:
+          type: string
+          maxLength: 300
+    Amounts:
+      type: object
+      additionalProperties: false
+      required:
+        - currency
+        - totalMinor
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        totalMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        discountMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        taxIncludedMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        deliveryMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        tipMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        feeMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        commissionMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        commissionTaxMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        restaurantCollectMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        restaurantReceivableMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+        restaurantPayableMinor:
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+    Order:
+      type: object
+      additionalProperties: false
+      required:
+        - connectionId
+        - externalOrderId
+        - createdAt
+        - lines
+        - amounts
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        externalOrderId:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+        createdAt:
+          type: string
+          format: date-time
+        customerName:
+          type: string
+          maxLength: 120
+        notes:
+          type: string
+          maxLength: 500
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        amounts:
+          $ref: "#/components/schemas/Amounts"
+    Receipt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - receivedAt
+        - order
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - received
+            - accepted
+            - rejected
+            - cancelled
+        orderId:
+          type: string
+          format: uuid
+        orderStatus:
+          type: string
+          maxLength: 128
+        reason:
+          type: string
+          maxLength: 300
+        businessName:
+          type: string
+          maxLength: 128
+        productNames:
+          type: array
+          items:
+            type: string
+        productLocalPrices:
+          type: array
+          description: Precio de carta local congelado al recibir el pedido, en moneda menor. null indica que no existía una instantánea histórica.
+          items:
+            oneOf:
+              - type: integer
+                minimum: 0
+              - type: 'null'
+        receivedAt:
+          type: string
+          format: date-time
+        order:
+          $ref: "#/components/schemas/Order"
+    Cancellation:
+      type: object
+      additionalProperties: false
+      required:
+        - connectionId
+        - reason
+      properties:
+        connectionId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+          pattern: \S

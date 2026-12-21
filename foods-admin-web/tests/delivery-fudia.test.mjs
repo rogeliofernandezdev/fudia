@@ -81,7 +81,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const boardOrder=(overrides={})=>({status:"preparando",failedDelivery:false,dispatchStatus:"accepted",pickupWaitSeconds:0,pickupAlert:"",...overrides});
 
 test("Delivery: una sola opción del menú, solo de Plataforma, con Proveedores, Tarifas y Entregas fallidas",()=>{
- assert.deepEqual(plain(board.deliveryTabs.map(tab=>tab.value)),["providers","fees","failed"]);
+ assert.deepEqual(plain(board.deliveryTabs.map(tab=>tab.value)),["providers","catalog","fees","failed"]);
  assert.equal(board.visibleDeliveryTabs,undefined,"las pestañas ya no dependen de módulos");
  assert.equal(board.deliveryTabFrom("fees"),"fees");
  assert.equal(board.deliveryTabFrom("apps"),"providers","Apps de delivery ya no es una pestaña");

@@ -12,6 +12,7 @@ import {newOperationKey} from "@/shared/api/idempotency";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {createManualOrder,getOrder,listOrders,quoteDelivery,sendOrder,updateOrderStatus} from "../infrastructure/orders-api";
 import type {ManualOrderDraft} from "../domain/manual-order-schema";
+const ExternalOrdersDialog=dynamic(()=>import("@/modules/delivery-catalog").then(module=>module.ExternalOrdersDialog),{ssr:false});
 const ManualOrderDialog=dynamic(()=>import("./manual-order-dialog").then(module=>module.ManualOrderDialog),{ssr:false});
 import {useFeedback} from "@/providers/feedback-provider";
 import {useSettings} from "@/providers/settings-context";
@@ -64,7 +65,10 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const clearFilters=()=>{setQ("");setChannel("");setStatus("");setPage(1);if(attention)pickAttention(false)};
  const loading=detail.isLoading;
  const closeDetail=()=>setDetailId(null);
- return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}/>
+ const[externalOpen,setExternalOpen]=useState(false);
+ return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<>{location&&<Button kind="secondary" icon="receipt" onClick={()=>setExternalOpen(true)}>Pedidos externos</Button>}<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button></>:undefined}/>
+ {canManage&&location&&externalOpen&&<ExternalOrdersDialog key={location.id} locationId={location.id}
+   close={()=>setExternalOpen(false)} onAccepted={(id)=>{setExternalOpen(false);setDetailId(id)}}/>}
  <section className="panel management standardized-management orders-panel" aria-busy={list.isFetching&&list.isPlaceholderData}>
   {/* Como Dinely (2026-12-05): las pestañas de canal encabezan la tarjeta y los filtros van debajo. */}
   <div className="orders-card-tabs">

@@ -1,0 +1,203 @@
+.bulk-publish-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: var(--space-5);
+  min-width: 0;
+  padding-top: var(--space-4);
+}
+
+.bulk-publish-destinations,
+.bulk-publish-products {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.bulk-publish-note {
+  margin: 0;
+  color: var(--ink-500);
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-normal);
+}
+
+.bulk-publish-targets {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.bulk-publish-target {
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border: var(--stroke-1) solid var(--line);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.bulk-publish-target[data-selected="true"] {
+  border-color: var(--primary-200);
+  background: var(--primary-50);
+}
+
+.bulk-publish-controls {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.bulk-publish-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5);
+}
+
+.bulk-publish-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--ink-600);
+  font-size: var(--font-size-label);
+}
+
+.bulk-publish-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--stroke-1) solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+}
+
+.bulk-publish-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 31%);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) 0 var(--space-1);
+}
+
+.bulk-publish-row + .bulk-publish-row {
+  border-top: var(--stroke-1) solid var(--line);
+}
+
+.bulk-publish-price {
+  color: var(--ink-900);
+  font-size: var(--font-size-control);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bulk-publish-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.bulk-publish-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  color: var(--ink-600);
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  padding-block: var(--space-0-5);
+}
+
+.bulk-publish-status .status {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.bulk-publish-status > small {
+  flex-basis: 100%;
+  color: var(--ink-500);
+  font-size: var(--font-size-label);
+}
+
+.bulk-publish-reason {
+  grid-column: 1 / -1;
+  margin-left: var(--size-48);
+  padding-bottom: var(--space-1);
+  color: var(--ink-500);
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+}
+
+.bulk-publish-skeleton {
+  display: grid;
+  gap: var(--space-2-5);
+}
+
+.bulk-publish-more {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+@media (width >= 760px) {
+  .bulk-publish-body {
+    grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  }
+
+  .bulk-publish-destinations {
+    position: sticky;
+    top: 0;
+    padding-bottom: var(--space-3);
+  }
+
+  .bulk-publish-row {
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 11rem);
+  }
+
+  .bulk-publish-list[data-multiple="true"] .bulk-publish-row {
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 45%);
+  }
+}
+
+@media (width < 760px) {
+  .bulk-publish-row {
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 27%);
+    gap: var(--space-1);
+    padding-inline: 0 var(--space-2);
+  }
+
+  .bulk-publish-row .radio-check-copy,
+  .bulk-publish-price {
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-tight);
+  }
+
+  .bulk-publish-list[data-multiple="true"] .bulk-publish-row {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 0 var(--space-2);
+  }
+
+  .bulk-publish-list[data-multiple="true"] .bulk-publish-statuses {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: 1 / -1;
+    margin-left: var(--size-48);
+    padding-bottom: var(--space-1);
+  }
+
+  .bulk-publish-list[data-multiple="true"] .bulk-publish-status {
+    justify-content: space-between;
+    padding-block: 0;
+  }
+}
+
+@media (width <= 600px) {
+  .bulk-publish-action-detail {
+    display: none;
+  }
+}

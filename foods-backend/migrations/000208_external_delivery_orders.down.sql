@@ -1,0 +1,3 @@
+DROP INDEX delivery_order_token_unique;
+DROP TABLE delivery_external_orders;
+ALTER TABLE delivery_catalog_connections DROP COLUMN order_token_digest;

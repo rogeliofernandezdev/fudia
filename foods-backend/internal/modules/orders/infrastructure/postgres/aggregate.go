@@ -161,7 +161,11 @@ func (r *Orders) insertItems(ctx context.Context, s scope, orderID, roundID stri
 		if err != nil {
 			return err
 		}
-		batch.Queue(insertItemSQL, s.OrganizationID, orderID, it.ProductID, it.Name, it.Qty, it.UnitPrice, it.Note, it.ItemType, roundID, rawSelections, rawModifiers, rawTargets)
+		price := any(it.UnitPrice)
+		if it.ExactUnitMinor != nil {
+			price = minorNumeric(*it.ExactUnitMinor)
+		}
+		batch.Queue(insertItemSQL, s.OrganizationID, orderID, it.ProductID, it.Name, it.Qty, price, it.Note, it.ItemType, roundID, rawSelections, rawModifiers, rawTargets)
 	}
 	results := r.db(ctx).SendBatch(ctx, batch)
 	for range batch.Len() {

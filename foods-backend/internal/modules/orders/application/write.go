@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	deliverycontracts "github.com/foods-platform/foods-backend/internal/modules/delivery/contracts"
+	"github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/idempotency"
@@ -11,6 +12,28 @@ import (
 )
 
 func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (domain.Order, error) {
+	return a.create(ctx, s, in, nil)
+}
+
+type externalOrderRepository interface {
+	CreatePricedOrder(context.Context, scope, domain.OrderInput, int64) (domain.Order, error)
+}
+
+func (a *Orders) CreateExternalPickup(ctx context.Context, s scope, in contracts.ExternalPickup) (domain.Order, error) {
+	if len(in.Lines) == 0 || len(in.Lines) > 50 || in.Reference == "" || in.BeforeCommit == nil {
+		return domain.Order{}, orderFailure(apperror.Invalid, "invalid_external_order", "El pedido externo no es válido.")
+	}
+	order := domain.OrderInput{Channel: "recojo", CustomerName: in.CustomerName, Notes: in.Notes, SendToKitchen: true}
+	for _, line := range in.Lines {
+		if line.Quantity < 1 || line.Quantity > 99 || line.UnitMinor < 0 || line.UnitMinor > 99999999999 {
+			return domain.Order{}, orderFailure(apperror.Invalid, "invalid_external_order", "Revisa la cantidad y el precio del pedido.")
+		}
+		order.Items = append(order.Items, domain.OrderItemInput{ProductID: line.ProductID, Qty: float64(line.Quantity), Note: line.Note})
+	}
+	return a.create(ctx, s, order, &in)
+}
+
+func (a *Orders) create(ctx context.Context, s scope, in domain.OrderInput, external *contracts.ExternalPickup) (domain.Order, error) {
 	var result domain.Order
 	// `mostrador` registra una venta por mostrador (sin mesa); se conserva para
 	// distinguir su origen y se lee como Recojo en local.
@@ -29,7 +52,11 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	if code, message := domain.TableRequirement(in.Channel, in.TableID, ""); code != "" {
 		return result, orderFailure(apperror.Invalid, code, message)
 	}
-	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, "orders.create", in)
+	operation, payload := "orders.create", any(in)
+	if external != nil {
+		operation, payload = "orders.create.external_pickup", external
+	}
+	tx, err := idempotency.Begin[domain.Order](ctx, a.work, s, operation, payload)
 	if err != nil {
 		return result, err
 	}
@@ -83,7 +110,27 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	}
 
 	var o domain.Order
-	o, err = a.repo.CreateOrder(tx.Context(), s, in, customerID, tableID, subtotal, total, initialStatus)
+	if external == nil {
+		o, err = a.repo.CreateOrder(tx.Context(), s, in, customerID, tableID, subtotal, total, initialStatus)
+	} else {
+		priced, ok := a.repo.(externalOrderRepository)
+		if !ok {
+			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos crear el pedido externo.")
+		}
+		var totalMinor int64
+		for i, line := range external.Lines {
+			if prepared[i].ItemType == "combo" || len(prepared[i].Modifiers) > 0 || len(prepared[i].Selections) > 0 {
+				return result, orderFailure(apperror.Conflict, "external_order_options_unsupported", "Revisa los platos con variantes u opciones.")
+			}
+			minor := line.UnitMinor
+			prepared[i].ExactUnitMinor = &minor
+			totalMinor += int64(line.Quantity) * minor
+		}
+		if totalMinor > 999999999999 {
+			return result, orderFailure(apperror.Invalid, "invalid_external_order", "El total supera el importe permitido.")
+		}
+		o, err = priced.CreatePricedOrder(tx.Context(), s, in, totalMinor)
+	}
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar el pedido.")
 	}
@@ -119,6 +166,11 @@ func (a *Orders) Create(ctx context.Context, s scope, in domain.OrderInput) (dom
 	}
 	if err = a.paymentSummary(tx.Context(), s, &o); err != nil {
 		return result, err
+	}
+	if external != nil {
+		if err = external.BeforeCommit(tx.Context(), o); err != nil {
+			return result, err
+		}
 	}
 	if err = tx.CommitResult(ctx, o); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos guardar el pedido.")
@@ -293,6 +345,15 @@ func (a *Orders) Update(ctx context.Context, s scope, id string, in domain.Order
 
 }
 func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStatusInput) (domain.Order, error) {
+	return a.setStatus(ctx, s, id, in, nil)
+}
+func (a *Orders) CancelExternalPickup(ctx context.Context, s scope, id string, hook contracts.BeforeCommit) (domain.Order, error) {
+	if hook == nil {
+		return domain.Order{}, orderFailure(apperror.Invalid, "invalid_external_order", "El pedido externo requiere una confirmación transaccional.")
+	}
+	return a.setStatus(ctx, s, id, OrderStatusInput{Status: "cancelado"}, hook)
+}
+func (a *Orders) setStatus(ctx context.Context, s scope, id string, in OrderStatusInput, externalHook contracts.BeforeCommit) (domain.Order, error) {
 	var result domain.Order
 	if !domain.ValidOrderStatus(in.Status) {
 		return result, orderFailure(apperror.Invalid, "invalid_status", "El estado no es válido.")
@@ -320,6 +381,24 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 	}
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
+	}
+	if externalHook != nil {
+		if channel != "recojo" {
+			return result, orderFailure(apperror.Conflict, "external_order_channel_invalid", "El pedido no corresponde a un recojo externo.")
+		}
+		if current == "cancelado" {
+			out, err := a.Get(tx.Context(), s, id)
+			if err != nil {
+				return result, err
+			}
+			if err = externalHook(tx.Context(), out); err != nil {
+				return result, err
+			}
+			if err = tx.CommitResult(ctx, out); err != nil {
+				return result, err
+			}
+			return out, nil
+		}
 	}
 	if !domain.CanManageOrderService(s.UserID, channel, waiterID) {
 		return result, orderFailure(apperror.Forbidden, "order_assigned_to_another_waiter", "Esta mesa está siendo atendida por otro mozo. Solo puedes consultar su detalle.")
@@ -469,6 +548,11 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 	}
 	if in.Status == "cancelado" {
 		if err = a.noticeCancelled(tx.Context(), s, id); err != nil {
+			return result, err
+		}
+	}
+	if externalHook != nil {
+		if err = externalHook(tx.Context(), o); err != nil {
 			return result, err
 		}
 	}

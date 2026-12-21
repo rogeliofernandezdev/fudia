@@ -191,3 +191,164 @@ test("usa el país fiscal del local cuando la empresa no tiene país registrado"
   await expect(editor.getByLabel("País fiscal")).toHaveCount(0);
   await expect(editor.getByLabel("Número de documento fiscal")).toHaveValue("0012345-K");
 });
+
+test("abre Conectar delivery y permite elegir el proveedor antes de ingresar el código", async ({ page }) => {
+  const deliveryType = { id: "delivery", name: "Delivery", active: true, system: true };
+  const company = {
+    id: "test-company", name: "Empresa delivery de prueba", tradeName: "", country: "PE",
+    documentType: "", documentNumber: "", active: true, version: "1", types: [deliveryType],
+  };
+  await page.route("**/api/admin/**", async (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case "/api/admin/context":
+        await route.fulfill({ json: {
+          user: { id: "test-admin", name: "Pruebas", platformAdmin: false },
+          organization: { id: "test-org", name: "Restaurante de prueba" },
+          location: { id: "test-location", name: "Local de prueba", country: "PE", timezone: "America/Lima" },
+          modules: { locales: true }, menuAccess: ["empresas_externas"],
+          permissions: ["third_parties.read", "third_parties.manage"], setupRequired: false,
+        } });
+        return;
+      case "/api/admin/third-parties":
+        await route.fulfill({ json: {
+          items: [company], total: 1, defaultCountry: "PE", types: [deliveryType],
+          countries: [{ code: "PE", name: "Perú", documentType: "RUC" }],
+        } });
+        return;
+      case "/api/admin/delivery-integrations":
+        await route.fulfill({ json: {
+          enabled: true, connections: [], publications: [],
+          providers: [
+            { code: "delivery-a", name: "Delivery A", priceStepCents: 10 },
+            { code: "delivery-b", name: "Delivery B", priceStepCents: 1 },
+          ],
+        } });
+        return;
+      default:
+        await route.fulfill({ status: 503, json: { message: "Servicio ajeno a esta prueba." } });
+    }
+  });
+
+  await page.goto("/settings/external-companies");
+  const row = page.getByRole("row").filter({ hasText: company.name });
+  await row.getByRole("button", { name: "Conectar delivery", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Conectar delivery", exact: true });
+  const provider = dialog.getByLabel("Proveedor de delivery");
+  const code = dialog.getByLabel("Código de vinculación");
+  await expect(dialog).toBeVisible();
+  await expect(code).toBeDisabled();
+  await provider.selectOption({ label: "Delivery B" });
+  await expect(code).toBeEnabled();
+  await code.fill("codigo-de-prueba");
+  await expect(dialog.getByRole("button", { name: "Conectar", exact: true })).toBeEnabled();
+});
+
+test("prueba la conexión desde Credenciales después de guardar el path y token", async ({ page }) => {
+  const deliveryType = { id: "delivery", name: "Delivery", active: true, system: true };
+  const company = {
+    id: "test-company", name: "Empresa delivery de prueba", tradeName: "", country: "PE",
+    documentType: "", documentNumber: "", active: true, version: "1", types: [deliveryType],
+  };
+  const connection = {
+    id: "test-connection", companyId: company.id, provider: "warigoo", businessName: company.name,
+    active: true, stockEnabled: false, outboundConfigured: true, orderCredentialConfigured: true,
+    basePath: "https://provider.example/api",
+  };
+  const path = "http://127.0.0.1:8082/api/v1/integrations/fudia";
+  const token = "synthetic-delivery-token-for-browser-test";
+  const verification = {
+    level: "declared", code: "ok", checkedAt: "2026-12-21T12:00:00Z",
+    contract: { version: "1.0.0", operations: ["inventory.availability"] },
+  };
+  let saved = false;
+  let tested = false;
+  let reads = 0;
+  await page.route("**/api/admin/**", async (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case "/api/admin/context":
+        await route.fulfill({ json: {
+          user: { id: "test-admin", name: "Pruebas", platformAdmin: false },
+          organization: { id: "test-org", name: "Restaurante de prueba" },
+          location: { id: "test-location", name: "Local de prueba", country: "PE", timezone: "America/Lima" },
+          modules: { locales: true }, menuAccess: ["empresas_externas"],
+          permissions: ["third_parties.read", "third_parties.manage"], setupRequired: false,
+        } });
+        return;
+      case "/api/admin/third-parties":
+        await route.fulfill({ json: { items: [company], total: 1, defaultCountry: "PE", types: [deliveryType], countries: [] } });
+        return;
+      case "/api/admin/delivery-integrations":
+        reads++;
+        await route.fulfill({ json: {
+          enabled: true, providers: [{ code: "warigoo", name: "WariGoo", priceStepCents: 1 }], publications: [],
+          connections: [{ ...connection, basePath: saved ? path : connection.basePath, ...(tested ? { verification } : {}) }],
+        } });
+        return;
+      case "/api/admin/delivery-integrations/test-connection/outbound-credential":
+        expect(route.request().method()).toBe("PUT");
+        expect(route.request().postDataJSON()).toEqual({ basePath: path, token });
+        saved = true;
+        await route.fulfill({ status: 204 });
+        return;
+      case "/api/admin/delivery-integrations/test-connection/test":
+        expect(route.request().method()).toBe("POST");
+        const body = route.request().postDataJSON();
+        if (body) {
+          expect(saved).toBe(false);
+          expect(body).toEqual({ basePath: path, token });
+        } else {
+          expect(saved).toBe(true);
+          tested = true;
+        }
+        await route.fulfill({ json: verification });
+        return;
+      default:
+        await route.fulfill({ status: 503, json: { message: "Servicio ajeno a esta prueba." } });
+    }
+  });
+  for (const width of [1280, 390]) {
+    saved = false;
+    tested = false;
+    reads = 0;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/settings/external-companies");
+    await page.getByRole("row").filter({ hasText: company.name }).getByRole("button", { name: "Administrar integración" }).click();
+    const modal = page.getByRole("dialog", { name: "Integración de delivery" });
+    await expect(modal.getByRole("button", { name: "Probar conexión" })).toHaveCount(0);
+    await modal.getByRole("tab", { name: "Credenciales" }).click();
+    const testButton = modal.getByRole("button", { name: "Probar conexión", exact: true });
+    const saveButton = modal.getByRole("button", { name: "Guardar", exact: true });
+    const pathInput = modal.getByLabel("Path principal del proveedor");
+    const tokenInput = modal.getByLabel(/Token del proveedor/);
+    await expect(testButton).toBeVisible();
+    const readsBeforeWrite = reads;
+    await pathInput.fill(path);
+    await expect(testButton).toBeEnabled();
+    await expect(saveButton).toBeDisabled();
+    await tokenInput.fill("corto");
+    await expect(testButton).toBeDisabled();
+    await tokenInput.fill(` ${token} `);
+    await expect(testButton).toBeEnabled();
+    await expect(saveButton).toBeEnabled();
+    if (width === 1280) {
+      await testButton.click();
+      await expect(modal.getByText("Contrato compatible", { exact: false })).toBeVisible();
+      expect(saved).toBe(false);
+      await expect(tokenInput).toHaveValue(` ${token} `);
+      await saveButton.click();
+      await expect(tokenInput).toHaveValue("");
+      await expect.poll(() => reads).toBe(readsBeforeWrite + 1);
+    } else {
+      await saveButton.click();
+      await expect(tokenInput).toHaveValue("");
+      await expect.poll(() => reads).toBe(readsBeforeWrite + 1);
+      await testButton.click();
+      await expect(modal.getByText("Contrato compatible", { exact: false })).toBeVisible();
+      await expect.poll(() => reads).toBe(readsBeforeWrite + 2);
+    }
+    expect(await modal.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await modal.getByRole("tab", { name: "General" }).click();
+    await expect(modal.getByText("Compatible (v1.0.0)")).toBeVisible();
+    await expect(modal.getByRole("button", { name: "Probar conexión" })).toHaveCount(0);
+  }
+});

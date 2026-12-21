@@ -2,7 +2,7 @@ import type {IconName} from "@/design-system";
 import type {DeliveryBoardOrder,PickupAlert} from "./types";
 
 /** Pestañas de Delivery; el valor viaja en `?tab=`. */
-export type DeliveryTab="providers"|"fees"|"failed";
+export type DeliveryTab="providers"|"catalog"|"fees"|"failed";
 type TabDefinition={value:DeliveryTab;label:string;icon:IconName};
 
 /**
@@ -12,6 +12,7 @@ type TabDefinition={value:DeliveryTab;label:string;icon:IconName};
  */
 export const deliveryTabs:readonly TabDefinition[]=[
   {value:"providers",label:"Proveedores",icon:"motorbike"},
+  {value:"catalog",label:"Integraciones de catálogo",icon:"link"},
   {value:"fees",label:"Tarifas de envío",icon:"route"},
   {value:"failed",label:"Entregas fallidas",icon:"alert"},
 ];

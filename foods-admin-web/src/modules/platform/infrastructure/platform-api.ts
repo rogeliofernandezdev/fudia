@@ -1,3 +1,4 @@
+import type {CatalogProviderDraft,CatalogProviderSettings} from "../domain/types";
 import {captureLiveReadOwner,liveReadToken,readLiveResponse,rememberLiveResponse,shouldProjectRead} from "@/shared/live/live-responses";
 import {ApiClientError,apiFetch} from "@/shared/api/client";
 import {beginPendingOperation,idempotencyHeader,settlePendingOperation} from "@/shared/api/idempotency";
@@ -190,3 +191,33 @@ export async function deleteSpecialTaxRate(id:string){return platformFetch<void>
 
 export async function linkPlatformWhatsApp(countryCode:string,sessionRef?:string){if(sessionRef)return platformFetch<WhatsAppConnection>(`whatsapp-link-sessions/${encodeURIComponent(sessionRef)}`);return platformFetch<WhatsAppConnection>("whatsapp-channels/link",{method:"POST",headers:{"X-Fudia-Live":"1"},cache:"no-store",body:JSON.stringify({countryCode,sessionRef})});}
 export async function listWhatsAppChannelHistory(id:string){return platformFetch<{items:WhatsAppChannelHistory[]}>(`whatsapp-channels/${encodeURIComponent(id)}/history`,{cache:"no-store"});}
+
+export function listCatalogProviders() {
+ return platformFetch<CatalogProviderSettings[]>("delivery-catalog-providers");
+}
+
+export function saveCatalogProvider(draft:CatalogProviderDraft, editing:boolean) {
+ const path = editing ? "delivery-catalog-providers/" + encodeURIComponent(draft.code) : "delivery-catalog-providers";
+ return platformFetch<CatalogProviderSettings>(path, {
+  method: editing ? "PUT" : "POST",
+  body: JSON.stringify(draft),
+ });
+}
+
+export function testCatalogProvider(code:string) {
+ return platformFetch<import("@/modules/delivery-catalog").ConnectionVerification>(
+  "delivery-catalog-providers/" + encodeURIComponent(code) + "/test", {method:"POST"},
+ );
+}
+
+export function testCatalogProviderDraft(input:{origin:string;outboundToken:string}) {
+ return platformFetch<import("@/modules/delivery-catalog").ConnectionVerification>(
+  "delivery-catalog-providers/test", {method:"POST",body:JSON.stringify(input)},
+ );
+}
+
+export function testDeliveryVendor(adapter:"pedidosya"|"rappi", data:{account:string;secret:string;store:string}) {
+  return platformFetch<{state:string;httpStatus?:number}>("delivery-catalog-adapters/"+adapter+"/test",{
+    method:"POST",body:JSON.stringify(data),
+  });
+}

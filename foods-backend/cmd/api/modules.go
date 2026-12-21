@@ -217,7 +217,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports}, mailingpg.NewAlertStates(db), work)
 
 	return httpapi.NewWithHandlers(httpapi.Handlers{
-		DeliveryCatalog: newDeliveryCatalog(db, menu),
+		DeliveryCatalog: newDeliveryCatalog(db, menu, orders),
 		Attendance:      attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).

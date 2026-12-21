@@ -71,6 +71,58 @@ func (r *Catalog) PublicMenu(ctx context.Context, s scope, terms []string, produ
 	}
 	return items, rows.Err()
 }
+func (r *Catalog) PublicMenuByIDs(ctx context.Context, s scope, productIDs []string, day time.Time) ([]domain.PublicMenuSnapshot, error) {
+	if len(productIDs) == 0 {
+		return []domain.PublicMenuSnapshot{}, nil
+	}
+	rows, err := r.db(ctx).Query(ctx, `
+		SELECT p.id::text,p.name,p.description,p.price::text,c.name,p.image_url,p.quantity_control,
+		       pa.portion_quantity,COALESCE(pa.sold_quantity,0),COALESCE(pa.manual_status,'available'),
+		       (p.available_from IS NULL OR now() >= p.available_from)
+		       AND (p.available_until IS NULL OR now() <= p.available_until)
+		       AND (p.available_days IS NULL OR extract(dow FROM now() AT TIME ZONE l.timezone)::integer = ANY(p.available_days))
+		       AND (p.available_until_time IS NULL OR (now() AT TIME ZONE l.timezone)::time <= p.available_until_time),
+		       EXISTS(SELECT 1 FROM menu_combos mc WHERE mc.product_id=p.id AND mc.organization_id=p.organization_id),
+		       EXISTS(SELECT 1 FROM product_modifier_groups pmg WHERE pmg.product_id=p.id AND pmg.organization_id=p.organization_id),
+		       COALESCE(sb.quantity,0)::float8,COALESCE(ii.minimum_stock,0)::float8,p.featured
+		FROM products p
+		JOIN locations l ON l.id=$2 AND l.organization_id=p.organization_id AND l.active
+		LEFT JOIN menu_categories c ON c.id=p.category_id AND c.organization_id=p.organization_id AND c.active
+		LEFT JOIN product_availability pa
+		  ON pa.organization_id=p.organization_id AND pa.location_id=$2
+		 AND pa.product_id=p.id AND pa.business_date=$3
+		LEFT JOIN inventory_items ii
+		  ON ii.organization_id=p.organization_id AND ii.product_id=p.id AND ii.active
+		LEFT JOIN stock_balances sb
+		  ON sb.organization_id=p.organization_id AND sb.location_id=$2 AND sb.inventory_item_id=ii.id
+		WHERE p.organization_id=$1 AND p.active AND p.id=ANY($4::text[]::uuid[])
+		ORDER BY c.sort_order NULLS LAST,c.name NULLS LAST,p.name
+	`, s.OrganizationID, s.LocationID, day.Format("2006-01-02"), productIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	items := []domain.PublicMenuSnapshot{}
+	for rows.Next() {
+		var item domain.PublicMenuItem
+		var quantityControl, manualStatus string
+		var portionQuantity *int
+		var soldQuantity int
+		var scheduleAvailable, isCombo bool
+		var inventoryQuantity, minimumStock float64
+		if err := rows.Scan(
+			&item.ProductID, &item.Name, &item.Description, &item.Price, &item.CategoryName, &item.ImageURL,
+			&quantityControl, &portionQuantity, &soldQuantity, &manualStatus, &scheduleAvailable, &isCombo,
+			&item.HasModifiers, &inventoryQuantity, &minimumStock, &item.Recommended,
+		); err != nil {
+			return nil, err
+		}
+		item.IsCombo = isCombo
+		items = append(items, domain.PublicMenuSnapshot{Item: item, Availability: domain.AvailabilitySnapshot{Item: domain.AvailabilityItem{ProductID: item.ProductID, QuantityControl: quantityControl, PortionQuantity: portionQuantity, SoldQuantity: soldQuantity}, ManualStatus: manualStatus, ScheduleAvailable: scheduleAvailable, IsCombo: isCombo, InventoryQuantity: inventoryQuantity, MinimumStock: minimumStock}})
+	}
+	return items, rows.Err()
+}
 func (r *Catalog) PublicCombo(ctx context.Context, s scope, id string, day time.Time) (domain.PublicComboDetail, bool, error) {
 	var out domain.PublicComboDetail
 	var available bool

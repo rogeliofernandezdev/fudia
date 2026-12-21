@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"time"
 
@@ -125,13 +126,14 @@ func (r *Registry) Capture(next http.Handler, onRegistered func(context.Context)
 		for k, values := range out.Header() {
 			w.Header()[k] = values
 		}
+		var dispatch func()
 		if out.Code == 200 && admission.Scope.UserID != "" && len(out.Body.Bytes()) <= MaxPayloadBytes && json.Valid(out.Body.Bytes()) {
 			registerCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
 			source := request.URL.RequestURI()
 			if pairing {
 				source = out.Header().Get("X-Fudia-Live-Canonical-Source")
 				if !strings.HasPrefix(source, "/v1/platform/whatsapp-link-sessions/") {
-					cancel()
 					w.WriteHeader(out.Code)
 					_, _ = w.Write(out.Body.Bytes())
 					return
@@ -143,14 +145,27 @@ func (r *Registry) Capture(next http.Handler, onRegistered func(context.Context)
 				w.Header().Set("X-Fudia-Live-Source", model.ID)
 				w.Header().Set("X-Fudia-Live-Version", formatVersion(model.Version))
 				if onRegistered != nil {
-					onRegistered(registerCtx)
+					dispatch = func() { onRegistered(registerCtx) }
 				}
 			}
-			cancel()
 		}
-		w.WriteHeader(out.Code)
-		_, _ = w.Write(out.Body.Bytes())
+		writeCapturedResponse(w, out, dispatch)
 	})
+}
+
+// Registration has already persisted the read model and its wakeup. Deliver
+// the complete response before dispatching remote tasks, which may otherwise
+// delay a search despite the database read having finished.
+func writeCapturedResponse(w http.ResponseWriter, out *httptest.ResponseRecorder, dispatch func()) {
+	if dispatch != nil {
+		w.Header().Set("Content-Length", strconv.Itoa(out.Body.Len()))
+	}
+	w.WriteHeader(out.Code)
+	_, _ = w.Write(out.Body.Bytes())
+	if dispatch != nil {
+		_ = http.NewResponseController(w).Flush()
+		dispatch()
+	}
 }
 
 type Renewal struct {

@@ -46,13 +46,16 @@ var locationScoped = map[string]bool{
 	"location": true, "order": true, "cashshift": true, "cashregister": true, "reservation": true,
 	"table": true, "zone": true, "paynotification": true, "notice": true, "fiscaldoc": true,
 	"expense": true, "purchaseorder": true, "purchasereceipt": true, "payment": true, "handoff": true,
-	"kitchenbatch": true, "deliveryconnection": true,
+	"kitchenbatch": true, "deliveryconnection": true, "externalorder": true,
 }
 
 // isolationRoutes classifies every route pattern with path values.
 var isolationRoutes = map[string]string{
 	"POST /v1/admin/third-parties/{companyId}/delivery-integration":                  "thirdparty",
+	"PUT /v1/admin/delivery-integrations/{id}/publications/{publicationId}/price":    "deliveryconnection",
 	"POST /v1/admin/delivery-integrations/{id}/publications":                         "deliveryconnection",
+	"GET /v1/admin/delivery-integrations/{id}/candidates":                            "deliveryconnection",
+	"POST /v1/admin/delivery-integrations/{id}/publications/batch":                   "deliveryconnection",
 	"GET /v1/admin/third-parties/{id}":                                               "thirdparty",
 	"PATCH /v1/admin/third-parties/{id}":                                             "thirdparty",
 	"PATCH /v1/admin/third-parties/{id}/status":                                      "thirdparty",
@@ -221,6 +224,25 @@ var isolationRoutes = map[string]string{
 	"POST /v1/platform/organizations/{id}/profile/images/{imageId}/complete":         classPlatform,
 	"GET /v1/platform/organizations/{id}/profile/images/{imageId}":                   classPlatform,
 	"PATCH /v1/platform/plans/{id}":                                                  classPlatform,
+	"POST /v1/platform/delivery-catalog-adapters/{adapter}/test":                     classPlatform,
+	"POST /v1/platform/delivery-catalog-providers/test":                              classPlatform,
+	"POST /v1/platform/delivery-catalog-providers/{provider}/test":                   classPlatform,
+	"POST /v1/admin/delivery-integrations/{id}/test":                                 "deliveryconnection",
+	"GET /v1/admin/delivery-integrations/{id}/settlements":                           "deliveryconnection",
+	"POST /v1/admin/delivery-integrations/{id}/settlements/{receiptId}":              "deliveryconnection",
+	"PUT /v1/admin/delivery-integrations/{id}/outbound-credential":                   "deliveryconnection",
+	"PUT /v1/admin/delivery-integrations/{id}/orders-credential":                     "deliveryconnection",
+	"POST /v1/admin/external-delivery-orders/{id}/decision":                          "externalorder",
+	"POST /v1/integrations/delivery-catalog/{provider}/orders":                       classExternal,
+	"GET /v1/integrations/delivery-catalog/{provider}/orders/{externalId}":           classExternal,
+	"POST /v1/integrations/delivery-catalog/{provider}/orders/{externalId}/accept":   classExternal,
+	"POST /v1/integrations/delivery-catalog/{provider}/orders/{externalId}/cancel":   classExternal,
+	"POST /v1/admin/delivery-integrations/{id}/stock/retry":                          "deliveryconnection",
+	"GET /v1/admin/delivery-integrations/{id}/stock":                                 "deliveryconnection",
+	"PATCH /v1/admin/delivery-integrations/{id}/settings":                            "deliveryconnection",
+	"GET /v1/integrations/delivery-catalog/{provider}/capabilities":                  classExternal,
+	"PUT /v1/platform/delivery-catalog-providers/{provider}":                         classPlatform,
+	"POST /v1/integrations/delivery-catalog/{provider}/publication-results":          classExternal,
 	"POST /v1/integrations/concierge/notices/{id}/dispatched":                        classExternal,
 	"GET /v1/public/delivery-courier/{token}":                                        classExternal,
 	"GET /v1/public/delivery-courier/{token}/events":                                 classExternal,
@@ -399,6 +421,8 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 		(organization_id,location_id,third_party_id,provider,external_connection_id,business_name)
 		VALUES($1,$2,$3,'warigoo',gen_random_uuid(),$4) RETURNING id`,
 		org, location, out["thirdparty"], "Negocio "+isolationMarker)
+	one("externalorder", `INSERT INTO delivery_external_orders(connection_id,organization_id,location_id,external_order_id,payload,payload_digest)
+	VALUES($1,$2,$3,$4,'{}',decode(repeat('00',32),'hex')) RETURNING id`, out["deliveryconnection"], org, location, "test-order")
 	one("benefitgroup", `INSERT INTO benefit_groups(organization_id,name,percentage,created_by,updated_by) VALUES($1,$2,10,$3,$3) RETURNING id`, org, "Grupo "+isolationMarker+fmt.Sprint(nonce), user)
 	one("thirdpartytype", `INSERT INTO third_party_types(organization_id,code,name) VALUES($1,$2,$3) RETURNING id`, org, fmt.Sprintf("TEST_%d", nonce), "Clasificación "+isolationMarker+fmt.Sprint(nonce))
 	one("supplier", `INSERT INTO suppliers(organization_id,name) VALUES($1,$2) RETURNING id`, org, fmt.Sprintf("Proveedor %s %d", isolationMarker, nonce))
@@ -442,6 +466,8 @@ func seedVictimResources(t *testing.T, api *integrationAPI, tenant *isolationTen
 	t.Cleanup(func() {
 		c := context.Background()
 		for _, q := range []string{
+			`DELETE FROM delivery_order_settlements WHERE external_order_id IN (SELECT id FROM delivery_external_orders WHERE organization_id=$1)`,
+			`DELETE FROM delivery_external_orders WHERE organization_id=$1`,
 			`DELETE FROM delivery_catalog_connections WHERE organization_id=$1`,
 			`DELETE FROM delivery_dispatches WHERE organization_id=$1`,
 			`DELETE FROM note_shortcuts WHERE organization_id=$1`,
@@ -554,7 +580,9 @@ func isolationBody(pattern, method string, victim map[string]string) any {
 	case "POST /v1/admin/third-parties/{companyId}/delivery-integration":
 		return map[string]string{"pairingCode": strings.Repeat("a", 43)}
 	case "POST /v1/admin/delivery-integrations/{id}/publications":
-		return map[string]string{"productId": victim["product"], "appPrice": "12.50"}
+		return map[string]string{"productId": victim["product"]}
+	case "POST /v1/admin/delivery-integrations/{id}/publications/batch":
+		return map[string]any{"productIds": []string{victim["product"]}}
 	default:
 		return attackBody(method)
 	}

@@ -1,0 +1,11 @@
+DROP TRIGGER delivery_stock_from_connection ON delivery_catalog_connections;
+DROP TRIGGER delivery_stock_from_publication ON delivery_catalog_publications;
+DROP TRIGGER delivery_stock_from_product ON products;
+DROP TRIGGER delivery_stock_from_batches ON kitchen_batches;
+DROP TRIGGER delivery_stock_from_availability ON product_availability;
+DROP TRIGGER delivery_stock_from_balance ON stock_balances;
+DROP FUNCTION wake_delivery_catalog_stock();
+DROP FUNCTION enqueue_delivery_catalog_stock(uuid,uuid,uuid[],uuid);
+DELETE FROM async_signals WHERE channel='delivery_stock';
+DROP TABLE delivery_catalog_stock_state;
+ALTER TABLE delivery_catalog_connections DROP COLUMN stock_sync_enabled;

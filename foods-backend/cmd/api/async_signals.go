@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -47,14 +48,47 @@ func filterWebChatSignals(next asyncsignals.Sender) asyncsignals.Sender {
 
 func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool) (*asyncsignals.Dispatcher, error) {
 	d := &asyncsignals.Dispatcher{DB: db, Senders: map[string]asyncsignals.Sender{}}
-	if queue, target, identity := deliveryCatalogTasksConfig(); queue != "" && warigooCatalogClient().Enabled() {
+	if queue, target, identity := deliveryCatalogTasksConfig(); queue != "" {
 		tasks, err := asyncsignals.NewTasks(ctx, queue, target, identity)
 		if err != nil {
 			return nil, err
 		}
-		tasks.Path = "/internal/tasks/warigoo/catalog"
+		tasks.Path = "/internal/tasks/delivery-catalog"
 		tasks.IncludeSignals = true
 		d.Senders["delivery_catalog"] = tasks
+		stockTasks := *tasks
+		stockTasks.Path = "/internal/tasks/delivery-stock"
+		d.Senders["delivery_stock"] = asyncsignals.SenderFunc(func(ctx context.Context, signals []asyncsignals.Signal) error {
+			var errs []error
+			for _, signal := range signals {
+				if err := stockTasks.Enqueue(ctx, signal.Payload); err != nil {
+					errs = append(errs, err)
+				}
+			}
+			return errors.Join(errs...)
+		})
+		orderStatusTasks := *tasks
+		orderStatusTasks.Path = "/internal/tasks/delivery-order-status"
+		d.Senders["delivery_order_status"] = asyncsignals.SenderFunc(func(ctx context.Context, signals []asyncsignals.Signal) error {
+			var errs []error
+			for _, signal := range signals {
+				if err := orderStatusTasks.Enqueue(ctx, signal.Payload); err != nil {
+					errs = append(errs, err)
+				}
+			}
+			return errors.Join(errs...)
+		})
+		priceTasks := *tasks
+		priceTasks.Path = "/internal/tasks/delivery-price"
+		d.Senders["delivery_price"] = asyncsignals.SenderFunc(func(ctx context.Context, signals []asyncsignals.Signal) error {
+			var errs []error
+			for _, signal := range signals {
+				if err := priceTasks.Enqueue(ctx, signal.Payload); err != nil {
+					errs = append(errs, err)
+				}
+			}
+			return errors.Join(errs...)
+		})
 	}
 	conciergeQueue := os.Getenv("CONCIERGE_CLOUD_TASKS_QUEUE")
 	conciergeTarget := os.Getenv("CONCIERGE_CLOUD_TASKS_TARGET")

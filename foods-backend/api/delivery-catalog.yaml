@@ -1,10 +1,55 @@
 paths:
+  publicationPrice:
+    put:
+      operationId: updateDeliveryPublicationPrice
+      summary: Actualizar precio externo
+      description: >-
+        Requiere menu.manage, publicación confirmada y capacidad catalog.price verificada. La solicitud queda
+        pendiente de confirmación.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: publicationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - appPrice
+              properties:
+                appPrice:
+                  type: string
+                  pattern: ^\d{1,10}(?:\.\d{1,2})?$
+            example:
+              appPrice: '24.00'
+      responses:
+        '202':
+          description: Actualización programada
+        '409':
+          description: Capacidad o publicación incompatible
+        '503':
+          description: Integración temporalmente no disponible
   workspace:
     get:
       operationId: getDeliveryCatalogWorkspace
       summary: Consultar la integración de delivery del local
       description: Requiere uno de los permisos third_parties.read, third_parties.manage o menu.manage.
-      security: [{ sessionCookie: [] }]
+      security:
+        - sessionCookie: []
       parameters:
         - name: productId
           in: query
@@ -13,7 +58,9 @@ paths:
           schema:
             type: array
             maxItems: 100
-            items: { type: string, format: uuid }
+            items:
+              type: string
+              format: uuid
       responses:
         "200":
           description: Conexiones del local y estados de los platos solicitados
@@ -21,38 +68,726 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [enabled, connections, publications]
+                required:
+                  - enabled
+                  - providers
+                  - connections
+                  - publications
                 properties:
-                  enabled: { type: boolean }
-                  connections: { type: array, items: { $ref: "#/components/schemas/Connection" } }
-                  publications: { type: array, items: { $ref: "#/components/schemas/Publication" } }
+                  enabled:
+                    type: boolean
+                  providers:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Provider"
+                  connections:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Connection"
+                  publications:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Publication"
   connection:
     post:
-      operationId: connectWariGooDeliveryCompany
-      summary: Vincular el local activo con el negocio de WariGoo
+      operationId: connectDeliveryCompany
+      summary: Vincular el local con el negocio del proveedor
       description: Requiere third_parties.manage y una empresa externa activa clasificada como Delivery.
-      security: [{ sessionCookie: [] }]
+      security:
+        - sessionCookie: []
       parameters:
-        - { name: companyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [pairingCode]
+              required:
+                - provider
+                - pairingCode
               properties:
-                pairingCode: { type: string, format: password, minLength: 43, maxLength: 43 }
+                provider:
+                  type: string
+                pairingCode:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 128
+                basePath:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                  description: Path principal del proveedor, junto con su token específico del comercio.
+                token:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 32
+                  maxLength: 512
       responses:
         "200":
           description: Local vinculado
-          content: { application/json: { schema: { $ref: "#/components/schemas/Connection" } } }
-        "409": { description: Código rechazado o conflicto con una conexión existente }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "409":
+          description: Código rechazado o conflicto con una conexión existente
   publications:
     post:
-      operationId: publishWariGooCatalogProduct
+      operationId: publishDeliveryCatalogProduct
       summary: Enviar o reintentar la publicación de un plato
-      description: Requiere menu.manage. Los reintentos conservan el identificador y el precio de la publicación original.
+      description: >-
+        Requiere menu.manage. Toma el precio actual del producto en Fudia; el proveedor aplica sus propias reglas
+        comerciales. Los reintentos actualizan los datos del plato mientras la publicación siga pendiente o fallida.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - productId
+              properties:
+                productId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Publicación procesada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Publication"
+        "202":
+          description: Publicación pendiente de confirmación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Publication"
+  candidates:
+    get:
+      operationId: listDeliveryCatalogCandidates
+      summary: Listar platos elegibles y estado de publicación para una conexión
+      description: Requiere menu.manage. Devuelve hasta diez platos activos del local con su elegibilidad y estado actual en el proveedor, aplicando los filtros en la base de datos.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 200}
+        - name: categoryId
+          in: query
+          schema: {type: string}
+        - name: status
+          in: query
+          schema: {type: string, enum: [all, unpublished, published], default: all}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+      responses:
+        "200":
+          description: Catálogo de platos evaluados para la conexión
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - page
+                  - hasMore
+                properties:
+                  page: {type: integer, minimum: 1}
+                  hasMore: {type: boolean}
+                  items:
+                    type: array
+                    maxItems: 10
+                    items:
+                      $ref: "#/components/schemas/PublicationCandidate"
+  candidatePage:
+    get:
+      operationId: listDeliveryCatalogCandidatePage
+      summary: Consultar platos paginados para varias conexiones de delivery
+      description: Requiere menu.manage. Valida todas las conexiones activas del local y aplica los filtros antes de cargar hasta diez platos con sus estados y elegibilidad por destino.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: connectionId
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            uniqueItems: true
+            minItems: 1
+            maxItems: 100
+            items: {type: string, format: uuid}
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 200}
+        - name: categoryId
+          in: query
+          description: UUID de la categoría; uncategorized incluye platos sin categoría activa.
+          schema: {type: string}
+        - name: status
+          in: query
+          schema: {type: string, enum: [all, unpublished, published], default: all}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+      responses:
+        "200":
+          description: Página de platos y disponibilidad de la siguiente página
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, hasMore]
+                properties:
+                  page: {type: integer, minimum: 1}
+                  hasMore: {type: boolean}
+                  items:
+                    type: array
+                    maxItems: 10
+                    items:
+                      type: object
+                      required: [productId, name, price, destinations]
+                      properties:
+                        productId: {type: string, format: uuid}
+                        name: {type: string}
+                        categoryName: {type: string}
+                        price: {type: string}
+                        destinations:
+                          type: array
+                          items:
+                            type: object
+                            required: [connectionId, eligible]
+                            properties:
+                              connectionId: {type: string, format: uuid}
+                              eligible: {type: boolean}
+                              reason: {type: string}
+                              status: {type: string, enum: [pending, registered, published, failed]}
+        "400": {description: Filtros inválidos}
+        "404": {description: Alguna conexión no pertenece al local o está inactiva}
+  publicationsBatch:
+    post:
+      operationId: publishDeliveryCatalogProductsBatch
+      summary: Publicar varios platos en lote
+      description: Requiere menu.manage. Toma el precio actual de cada plato en Fudia, guarda el lote en una operación y devuelve resultados y omitidos.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - productIds
+              properties:
+                productIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: Publicaciones procesadas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchPublishResult"
+        "202":
+          description: Una o más publicaciones pendientes de confirmación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchPublishResult"
+  confirmation:
+    post:
+      operationId: receiveDeliveryPublicationResult
+      summary: Confirmar el registro o la publicación desde el proveedor
+      description: Una confirmación duplicada se acepta sin cambiar el resultado. Se admite el token de Fudia del local para su propia conexión o la credencial global de confirmación del proveedor.
+      security:
+        - deliveryCatalogCallback: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - connectionId
+                - publicationId
+                - externalProductId
+                - status
+              properties:
+                connectionId:
+                  type: string
+                  format: uuid
+                publicationId:
+                  type: string
+                  format: uuid
+                externalProductId:
+                  type: string
+                  format: uuid
+                status:
+                  type: string
+                  enum:
+                    - registered
+                    - published
+                providerProductId:
+                  type: string
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+      responses:
+        "204":
+          description: Confirmación registrada
+        "401":
+          description: Identidad del proveedor inválida
+        "404":
+          description: Publicación no encontrada
+  providers:
+    get:
+      operationId: listDeliveryCatalogProviders
+      summary: Listar proveedores externos de catálogo
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Proveedores sin credenciales. Requiere administrador de plataforma.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProviderSettings"
+    post:
+      operationId: createDeliveryCatalogProvider
+      summary: Registrar un proveedor externo de catálogo
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ProviderInput"
+                - required:
+                    - code
+                    - outboundToken
+                    - callbackToken
+      responses:
+        "201":
+          description: Proveedor registrado. Requiere administrador de plataforma.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSettings"
+  provider:
+    put:
+      operationId: updateDeliveryCatalogProvider
+      summary: Actualizar el proveedor o sustituir sus credenciales
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderInput"
+      responses:
+        "200":
+          description: Proveedor actualizado. Requiere administrador de plataforma.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSettings"
+  providerDraftTest:
+    post:
+      operationId: testDeliveryProviderDraft
+      summary: Probar conexión con el proveedor antes de guardar
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [origin, outboundToken]
+              properties:
+                origin:
+                  type: string
+                  format: uri
+                outboundToken:
+                  type: string
+                  minLength: 32
+                  maxLength: 512
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+  providerTest:
+    post:
+      operationId: testDeliveryProvider
+      summary: Probar conexión con el proveedor
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: provider
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z][a-z0-9-]{1,39}$
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                origin:
+                  type: string
+                  format: uri
+                outboundToken:
+                  type: string
+                  minLength: 32
+                  maxLength: 512
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  connectionTest:
+    post:
+      operationId: testDeliveryConnection
+      summary: Probar la integración del local
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                basePath:
+                  type: string
+                  format: uri
+                  maxLength: 2048
+                token:
+                  type: string
+                  minLength: 32
+                  maxLength: 512
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  connectionSettings:
+    patch:
+      operationId: updateDeliveryConnectionSettings
+      summary: Activar o pausar la integración y el stock
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                active:
+                  type: boolean
+                stockEnabled:
+                  type: boolean
+              minProperties: 1
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  stockSummary:
+    get:
+      operationId: getDeliveryStockStatus
+      summary: Consultar sincronizaciones de inventario del local
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  orderCredential:
+    put:
+      operationId: replaceOrderConnectionCredential
+      summary: Rotar la credencial de pedidos del local
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  format: password
+                  minLength: 32
+                  maxLength: 512
+                  writeOnly: true
+      responses:
+        "204":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  orders:
+    get:
+      operationId: getPendingExternalOrders
+      summary: Consultar pedidos externos pendientes del local
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  orderDecision:
+    post:
+      operationId: decideExternalOrder
+      summary: Aceptar o rechazar un pedido externo
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - decision
+              properties:
+                decision:
+                  enum:
+                    - accept
+                    - reject
+                reason:
+                  type: string
+                  maxLength: 300
+      responses:
+        "200":
+          description: Operación completada
+        "400":
+          description: Solicitud inválida
+        "401":
+          description: Sesión requerida
+        "403":
+          description: Permiso insuficiente
+        "404":
+          description: Registro fuera del alcance autorizado
+        "409":
+          description: El recurso cambió o no admite la operación
+  vendorTest:
+    post:
+      operationId: testDeliveryVendorSandbox
+      summary: Probar las credenciales de un proveedor en su sandbox oficial
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: adapter
+          in: path
+          required: true
+          schema: { enum: [pedidosya, rappi] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [account, secret]
+              properties:
+                account: { type: string, maxLength: 200 }
+                secret: { type: string, format: password, maxLength: 512, writeOnly: true }
+                store: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: Resultado de la prueba sin credenciales.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { enum: [authenticated, authentication_failed, invalid_response, store_verified, stores_unconfirmed, store_not_found, unreachable] }
+                  httpStatus: { type: integer }
+        "403": { description: Requiere administrador de plataforma }
+        "404": { description: Adaptador desconocido }
+  stockRetry:
+    post:
+      operationId: rescheduleExternalStock
+      summary: Reenviar las existencias vigentes al proveedor habilitado
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202": { description: Revisión vigente enviada al outbox }
+        "403": { description: Permiso insuficiente }
+        "404": { description: Conexión no encontrada en el local }
+        "409": { description: Conexión o sincronización deshabilitada }
+  connectionOutboundCredential:
+    put:
+      operationId: changeDeliveryConnectionOutboundCredential
+      summary: Configurar el path principal y el token de la conexión
+      description: >
+        Al enviar basePath y token juntos, el token se usa para las operaciones
+        hacia la API del proveedor. La credencial de recepción de Fudia se
+        administra de forma independiente.
+        El path debe pertenecer al origen HTTPS registrado para el proveedor.
+        Las solicitudes anteriores solo con token mantienen su comportamiento.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -62,55 +797,239 @@ paths:
           application/json:
             schema:
               type: object
-              required: [productId, appPrice]
+              additionalProperties: false
               properties:
-                productId: { type: string, format: uuid }
-                appPrice: { type: string, example: "23.00", description: Precio WariGoo en soles y múltiplos de S/ 0.10 }
+                basePath: { type: string, format: uri, maxLength: 2048 }
+                token: { type: string, format: password, writeOnly: true, minLength: 32, maxLength: 512 }
+                useProviderDefault: { type: boolean }
+              oneOf:
+                - required: [token]
+                - required: [useProviderDefault]
+                  not:
+                    anyOf:
+                      - required: [basePath]
+                      - required: [token]
       responses:
-        "200":
-          description: Publicación procesada
-          content: { application/json: { schema: { $ref: "#/components/schemas/Publication" } } }
-        "202":
-          description: Publicación pendiente de confirmación
-          content: { application/json: { schema: { $ref: "#/components/schemas/Publication" } } }
-  confirmation:
+        "204": { description: Credencial actualizada; la verificación anterior queda invalidada }
+        "400": { description: Credenciales inválidas }
+        "403": { description: Permiso insuficiente }
+        "404": { description: Conexión fuera del local autorizado }
+  settlements:
+    get:
+      operationId: listDeliverySettlements
+      summary: Consultar liquidaciones de los pedidos externos aceptados
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: Página de pedidos e importes de liquidación }
+        "403": { description: Requiere permiso de caja }
+        "404": { description: La conexión no pertenece al local }
+  settlementConfirmation:
     post:
-      operationId: receiveWariGooPublicationResult
-      summary: Confirmar el registro o la publicación desde WariGoo
-      description: Una confirmación duplicada se acepta sin cambiar el resultado.
-      security: [{ warigooCallback: [] }]
+      operationId: recordDeliverySettlement
+      summary: Registrar una liquidación confirmada con su referencia
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: receiptId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [connectionId, publicationId, externalProductId, status]
+              required: [currency, confirmedMinor, reference]
+              additionalProperties: false
               properties:
-                connectionId: { type: string, format: uuid }
-                publicationId: { type: string, format: uuid }
-                externalProductId: { type: string, format: uuid }
-                status: { type: string, enum: [registered, published] }
+                currency: { type: string, pattern: "^[A-Z]{3}$" }
+                confirmedMinor: { type: integer, minimum: 0, maximum: 999999999999 }
+                adjustmentMinor: { type: integer, minimum: -999999999999, maximum: 999999999999 }
+                reference: { type: string, minLength: 1, maxLength: 120 }
       responses:
-        "204": { description: Confirmación registrada }
-        "401": { description: Identidad de WariGoo inválida }
-        "404": { description: Publicación no encontrada }
+        "200": { description: Liquidación registrada o recuperada }
+        "400": { description: Datos inválidos }
+        "403": { description: Requiere gestión de caja }
+        "409": { description: Importe incompatible o liquidación previamente confirmada }
 components:
   schemas:
+    Provider:
+      type: object
+      required:
+        - code
+        - name
+        - priceStepCents
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{1,39}$
+        name:
+          type: string
+        priceStepCents:
+          type: integer
+          minimum: 1
+          maximum: 100
+        basePath:
+          type: string
+          description: Path principal predeterminado del proveedor.
+    ProviderSettings:
+      allOf:
+        - $ref: "#/components/schemas/Provider"
+        - type: object
+          required:
+            - origin
+            - enabled
+          properties:
+            origin:
+              type: string
+              format: uri
+            enabled:
+              type: boolean
+    ProviderInput:
+      type: object
+      required:
+        - name
+        - origin
+        - enabled
+        - priceStepCents
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        origin:
+          type: string
+          format: uri
+        enabled:
+          type: boolean
+        priceStepCents:
+          type: integer
+          minimum: 1
+          maximum: 100
+        outboundToken:
+          type: string
+          format: password
+          writeOnly: true
+        callbackToken:
+          type: string
+          format: password
+          writeOnly: true
     Connection:
       type: object
-      required: [id, companyId, provider, businessName]
+      required:
+        - id
+        - companyId
+        - provider
+        - businessName
       properties:
-        id: { type: string, format: uuid }
-        companyId: { type: string, format: uuid }
-        provider: { type: string, enum: [warigoo] }
-        businessName: { type: string }
+        id:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        businessName:
+          type: string
+        basePath:
+          type: string
+          description: Path principal HTTPS efectivo de la conexión.
+        outboundConfigured:
+          type: boolean
+        orderCredentialConfigured:
+          type: boolean
+        active:
+          type: boolean
+        stockEnabled:
+          type: boolean
     Publication:
       type: object
-      required: [id, connectionId, productId, appPrice, status]
+      required:
+        - id
+        - connectionId
+        - productId
+        - appPrice
+        - status
       properties:
-        id: { type: string, format: uuid }
-        connectionId: { type: string, format: uuid }
-        productId: { type: string, format: uuid }
-        appPrice: { type: string }
-        status: { type: string, enum: [pending, registered, published, failed] }
+        id:
+          type: string
+          format: uuid
+        connectionId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        pendingAppPrice:
+          type: string
+        priceSyncStatus:
+          type: string
+        appPrice:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - registered
+            - published
+            - failed
+    PublicationCandidate:
+      type: object
+      required:
+        - productId
+        - name
+        - price
+        - eligible
+      properties:
+        productId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        categoryName:
+          type: string
+        price:
+          type: string
+        eligible:
+          type: boolean
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+            - ""
+            - pending
+            - registered
+            - published
+            - failed
+    BatchPublishResult:
+      type: object
+      required:
+        - publications
+        - skipped
+      properties:
+        publications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Publication"
+        skipped:
+          type: array
+          items:
+            type: object
+            required:
+              - productId
+              - code
+              - message
+            properties:
+              productId:
+                type: string
+                format: uuid
+              code:
+                type: string
+              message:
+                type: string

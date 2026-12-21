@@ -133,14 +133,15 @@ type ComboOptionUsage struct {
 	Existing, External float64
 }
 type PreparedOrderItem struct {
-	ProductID  *string
-	Name       string
-	Qty        float64
-	UnitPrice  float64
-	Note       string
-	ItemType   string
-	Selections []PreparedOrderSelection
-	Modifiers  []PreparedOrderModifier
+	ExactUnitMinor *int64
+	ProductID      *string
+	Name           string
+	Qty            float64
+	UnitPrice      float64
+	Note           string
+	ItemType       string
+	Selections     []PreparedOrderSelection
+	Modifiers      []PreparedOrderModifier
 }
 type OrderInput struct {
 	Channel       string           `json:"channel"`

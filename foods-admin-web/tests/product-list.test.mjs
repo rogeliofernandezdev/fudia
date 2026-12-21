@@ -29,7 +29,8 @@ function mount({items=[base],loading=false,locationId="local-a",canManage=true,t
   if(name==="@/providers/feedback-provider")return{useFeedback:()=>({notify:()=>{}})};
   if(name==="@/modules/delivery-catalog")return{
    useDeliveryCatalog:(_locationId,enabled)=>({data:enabled?deliveryCatalog:undefined}),
-   PublishWariGooDialog:"PublishWariGooDialog",WariGooStatus:"WariGooStatus",
+   BulkPublishDeliveryDialog:"BulkPublishDeliveryDialog",
+   PublishDeliveryDialog:"PublishDeliveryDialog",DeliveryPublicationSummary:"DeliveryPublicationSummary",
   };
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/i18n/regional-format")return regional;
@@ -52,19 +53,24 @@ test("productos: nombre sin descripción, disponibles del backend y paginación 
  assert.ok(edit,"La edición sigue disponible y conserva la descripción en el borrador");
 });
 
-test("WariGoo muestra el estado de publicación únicamente en el local vinculado",()=>{
+test("Delivery resume el estado de los proveedores únicamente en el local vinculado",()=>{
  const deliveryCatalog={
   enabled:true,
-  connections:[{id:"link",provider:"warigoo"}],
-  publications:[{connectionId:"link",productId:base.id,status:"published"}],
+  providers:[{code:"warigoo",name:"WariGoo"},{code:"otro",name:"Otro proveedor"}],
+  connections:[{id:"link",provider:"warigoo"},{id:"other",provider:"otro"}],
+  publications:[{connectionId:"link",productId:base.id,status:"published"},{connectionId:"other",productId:base.id,status:"pending"}],
  };
  const connected=mount({deliveryCatalog,items:[base,{...base,id:"sin-publicar"}]}).view;
- assert.ok(connected.some(node=>node.type==="th"&&node.props.children==="WariGoo"));
- assert.ok(connected.some(node=>node.type==="WariGooStatus"&&node.props.status==="published"));
- assert.ok(connected.some(node=>node.props.children==="Sin publicar"));
+ assert.ok(connected.some(node=>node.type==="th"&&node.props.children==="Delivery"));
+ const summaries=connected.filter(node=>node.type==="DeliveryPublicationSummary");
+ assert.deepEqual(summaries.map(node=>Array.from(node.props.statuses)),[["published","pending"],[undefined,undefined]]);
+ assert.ok(!connected.some(node=>node.type==="small"&&["WariGoo","Otro proveedor"].includes(node.props.children)));
+ assert.ok(connected.some(node=>node.type==="Button"&&node.props.children==="Publicar en delivery"));
+ assert.ok(!connected.some(node=>node.type==="IconButton"&&node.props.label==="Publicación en delivery"));
  const unlinked=mount({deliveryCatalog:{...deliveryCatalog,connections:[],publications:[]}}).view;
- assert.ok(!unlinked.some(node=>node.type==="th"&&node.props.children==="WariGoo"));
- assert.ok(!unlinked.some(node=>node.type==="IconButton"&&node.props.label==="Publicación en WariGoo"));
+ assert.ok(!unlinked.some(node=>node.type==="th"&&node.props.children==="Delivery"));
+ assert.ok(!unlinked.some(node=>node.type==="IconButton"&&node.props.label==="Publicación en delivery"));
+ assert.ok(!unlinked.some(node=>node.type==="Button"&&node.props.children==="Publicar en delivery"));
 });
 
 test("productos: cero agotado, inventario con unidad y sin control sin cantidad inventada",()=>{

@@ -7,7 +7,7 @@ import {
   Pagination, RowActionButton, Select, Status, TableSkeleton, Tabs, TabsBar, Tag,
 } from "@/design-system";
 import { useFeedback, useSession } from "@/providers";
-import { ConnectWariGooDialog, useDeliveryCatalog } from "@/modules/delivery-catalog";
+import { ConnectDeliveryDialog, ConnectionSettingsDialog, useDeliveryCatalog } from "@/modules/delivery-catalog";
 import { newOperationKey } from "@/shared/api/idempotency";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { cacheConfirmedQuery, refreshQueriesAfterWrite } from "@/shared/live/confirmed-queries";
@@ -47,13 +47,31 @@ export function ExternalCompaniesPage() {
   const [status, setStatus] = useState("");
   const [company, setCompany] = useState<ExternalCompany | "new" | null>(null);
   const [pairing, setPairing] = useState<{ company: ExternalCompany; locationId: string } | null>(null);
+  const [integration, setIntegration] = useState<{ company: ExternalCompany; locationId: string } | null>(null);
   const [classification, setClassification] = useState<Classification | "new" | null>(null);
   const [target, setTarget] = useState<ExternalCompany | Classification | null>(null);
   const [statusKey, setStatusKey] = useState(newOperationKey);
   const q = useDebouncedValue(search.trim());
   const filters = { page, pageSize: size, q, status, options: true };
   const deliveryCatalog = useDeliveryCatalog(location?.id, tab === "companies" && canManage);
-  const wariGoo = deliveryCatalog.data?.connections.find(({ provider }) => provider === "warigoo");
+  const connections = deliveryCatalog.data?.connections ?? [];
+  const providers = deliveryCatalog.data?.providers ?? [];
+  const linkedCompanies = new Map(connections.map((link) => [link.companyId,link]));
+  const managedConnection = integration && location?.id === integration.locationId ? linkedCompanies.get(integration.company.id) : undefined;
+  const linkedProviders = new Set(connections.map(({ provider }) => provider));
+  const availableProviders = providers.filter(({ code }) => !linkedProviders.has(code));
+  const deliveryAvailability = deliveryCatalog.isError ? "error"
+    : deliveryCatalog.isPending ? "checking"
+    : availableProviders.length ? "available" : providers.length ? "linked" : "disabled";
+
+  const canPairCompany = (item: ExternalCompany) => canManage && !linkedCompanies.has(item.id) && item.active &&
+    item.types.some((type) => type.system && type.active && type.name.toLowerCase() === "delivery");
+
+  const openPairing = (item: ExternalCompany) => {
+    if (!location || !canPairCompany(item)) return;
+    setCompany(null);
+    setPairing({ company: item, locationId: location.id });
+  };
   const companies = useQuery({
     queryKey: ["external-companies", filters],
     queryFn: ({ signal }) => getExternalCompanies(filters, signal),
@@ -174,15 +192,14 @@ export function ExternalCompaniesPage() {
               <td><div className="external-companies-profiles">
                 {item.supplierStatus && <Profile name="Proveedor" status={item.supplierStatus} />}
                 {item.deliveryStatus && <Profile name="Delivery" status={item.deliveryStatus} />}
-                {wariGoo?.companyId === item.id && <Status tone="green">WariGoo conectado</Status>}
+                {linkedCompanies.has(item.id) && <Status active={linkedCompanies.get(item.id)?.active !== false}>{linkedCompanies.get(item.id)?.active === false ? "Integración pausada" : "Delivery conectado"}</Status>}
                 {!item.supplierStatus && !item.deliveryStatus && <span className="external-companies-muted">—</span>}
               </div></td>
               <td><Status active={item.active}>{item.active ? "Activa" : "Inactiva"}</Status></td>
               {canManage && <td><div className="table-actions">
-                {location && deliveryCatalog.data?.enabled && !wariGoo && item.active &&
-                  item.types.some((type) => type.system && type.active && type.name.toLowerCase() === "delivery") &&
-                  <IconButton icon="link" label="Conectar con WariGoo"
-                    onClick={() => setPairing({ company: item, locationId: location.id })} />}
+                {location && canPairCompany(item) &&
+                  <IconButton icon="link" label="Conectar delivery" onClick={() => openPairing(item)} />}
+                {location && linkedCompanies.has(item.id) && <IconButton icon="link" label="Administrar integración" onClick={() => setIntegration({company:item, locationId:location.id})}/> }
                 <RowActionButton action="edit" onClick={() => setCompany(item)} />
                 <RowActionButton action={item.active ? "deactivate" : "activate"} stateLabel={`Estado de ${item.name}`} onClick={() => openStatus(item)} />
               </div></td>}
@@ -214,10 +231,14 @@ export function ExternalCompaniesPage() {
         </DataTable>}
     </section>}
 
-    {canManage && location && pairing?.locationId === location.id &&
-      <ConnectWariGooDialog company={pairing.company} locationName={location.name} close={() => setPairing(null)} />}
+    {canManage && managedConnection && integration && <ConnectionSettingsDialog connection={managedConnection}
+      companyName={integration.company.name} close={() => setIntegration(null)} />}
+    {canManage && location && pairing?.locationId === location.id && !linkedCompanies.has(pairing.company.id) &&
+      <ConnectDeliveryDialog company={pairing.company} locationName={location.name}
+        availability={deliveryAvailability} providers={availableProviders} close={() => setPairing(null)} />}
     {company && companies.data && <CompanyEditor
       initial={company === "new" ? undefined : company} canClassify={canClassify}
+      connectDelivery={location && company !== "new" && canPairCompany(company) ? () => openPairing(company) : undefined}
       countries={companies.data.countries} types={companies.data.types}
       defaultCountry={companies.data.defaultCountry}
       close={() => setCompany(null)} saved={(saved) => { companySaved(saved); setCompany(null); }} />}

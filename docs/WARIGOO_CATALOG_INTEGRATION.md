@@ -4,24 +4,22 @@ La primera etapa permite vincular un local de Fudia con un negocio aprobado en W
 
 ## Configuración
 
-Usa un par de servicios y bases de desarrollo. Ejecuta las migraciones de cada repositorio antes de iniciar sus APIs. En una base WariGoo vacía, ejecuta también `pnpm prisma:seed` para cargar la configuración base que usa la carta pública. Las variables de integración quedan vacías en los entornos donde se desea deshabilitarla.
+Aplica las migraciones de Fudia y WariGoo en sus respectivas bases de desarrollo. Fudia usa la migración `000205` para registrar proveedores. En una base WariGoo vacía, ejecuta también `pnpm prisma:seed` para cargar la configuración base de la carta pública.
 
-| Valor | Backend Fudia | API WariGoo |
-| --- | --- | --- |
-| Origen HTTP de la otra API | `WARIGOO_API_URL` | `FUDIA_API_URL` |
-| Credencial de Fudia hacia WariGoo | `WARIGOO_INTEGRATION_TOKEN` | `FUDIA_INTEGRATION_TOKEN` |
-| Credencial de WariGoo hacia Fudia | `WARIGOO_CALLBACK_TOKEN` | `FUDIA_CALLBACK_TOKEN` |
+Fudia usa una sola clave de cifrado `FUDIA_DELIVERY_CATALOG_MASTER_KEY` (32 bytes en base64) en el gestor de secretos del entorno. Permite almacenar las credenciales de todos los proveedores. Un administrador de plataforma registra y activa cada proveedor en **Delivery → Integraciones de catálogo**, con el origen HTTPS de su API, el incremento de precio y dos credenciales distintas de al menos 32 caracteres.
 
-Configura dos credenciales independientes, cada una de al menos 32 caracteres, y orígenes HTTPS. Para pruebas locales se admite HTTP en `127.0.0.1` o `localhost`. Los orígenes llevan únicamente el host y el puerto.
+Para WariGoo, registra el identificador `warigoo` y un incremento de 10 céntimos. La credencial para enviar corresponde a `FUDIA_INTEGRATION_TOKEN` en WariGoo. La credencial para recibir corresponde a `FUDIA_CALLBACK_TOKEN`. WariGoo usa `FUDIA_API_URL` para llegar a Fudia. Fudia se conecta a un origen HTTPS público, también en desarrollo.
 
-Si configuras Cloud Tasks en Fudia, usa `WARIGOO_CATALOG_TASKS_QUEUE`, `LIVE_TASKS_TARGET` y `CONCIERGE_CLOUD_TASKS_IDENTITY`. El envío parte de un evento en la base de Fudia. WariGoo confirma con una llamada de servidor a servidor, y Fudia proyecta el estado en la carta por su canal en vivo. En local sin cola, Fudia intenta el envío al guardar la publicación y permite reintentar si queda pendiente.
+Los proveedores compatibles implementan `POST /api/v1/integrations/fudia/connections/confirm` y `POST /api/v1/integrations/fudia/catalog/publications`. Confirman con `POST /v1/integrations/delivery-catalog/{provider}/publication-results`. La ruta de confirmación existente de WariGoo sigue disponible con el identificador `warigoo`.
+
+Si configuras Cloud Tasks en Fudia, usa `DELIVERY_CATALOG_TASKS_QUEUE`, `LIVE_TASKS_TARGET` y `CONCIERGE_CLOUD_TASKS_IDENTITY`. El envío parte de un evento en la base de Fudia. Sin cola, se intenta al guardar la publicación y se puede reintentar si queda pendiente. El proveedor confirma mediante HTTP y Fudia muestra el estado por su canal en vivo.
 
 ## Prueba de la primera etapa
 
 1. Genera un código como administrador de WariGoo con `POST /api/v1/integrations/fudia/businesses/{businessId}/pairing-code` para un negocio aprobado. El código nuevo dura 15 minutos y solo vincula un local.
-2. En Fudia selecciona el local. En **Empresas externas**, crea o selecciona una empresa activa clasificada como **Delivery** y abre **Conectar con WariGoo**. Introduce el código y verifica el nombre del negocio vinculado.
-3. En **Carta y productos**, selecciona un plato activo sin combos ni modificadores y abre **Publicación en WariGoo**. Indica el precio de venta en WariGoo en soles y confirma. Por ejemplo, el precio local puede ser S/ 20.00 y el precio publicado S/ 23.00.
+2. En Fudia selecciona el local. En **Empresas externas**, crea o selecciona una empresa activa clasificada como **Delivery** y abre **Conectar delivery**. Selecciona WariGoo e introduce el código y verifica el nombre del negocio vinculado.
+3. En **Carta y productos**, selecciona un plato activo sin combos ni modificadores y abre **Publicación en delivery**. Fudia envía automáticamente el precio actual del producto en la carta y WariGoo aplica sus propias reglas comerciales sobre ese precio.
 4. La carta muestra **Publicado** cuando WariGoo confirma el alta. Si la respuesta se interrumpe, reintenta desde el mismo plato. Fudia reutiliza la publicación y WariGoo devuelve el resultado del mismo producto.
-5. Cambia a un local sin vincular y comprueba que el catálogo local se puede gestionar y que la columna de WariGoo solo aparece en el local conectado.
+5. Cambia a un local sin vincular y comprueba que el catálogo local se puede gestionar y que la columna de Delivery solo aparece en el local conectado.
 
-La publicación transfiere el nombre, la descripción, el precio de venta y la disponibilidad inicial. WariGoo aplica sus propias reglas comerciales al operar sobre su catálogo. La sincronización continua de cantidades, las fotos, las opciones de platos, los pedidos y la liquidación corresponden a etapas posteriores.
+La publicación transfiere el nombre, la descripción, el precio actual del producto en Fudia y la disponibilidad inicial (en envío individual o masivo). WariGoo aplica sus propias reglas comerciales al operar sobre su catálogo y administra de forma independiente su propio nombre y descripción comercial tras el alta inicial. Si después cambia el precio o la disponibilidad del producto en Fudia, se encola automáticamente su sincronización para las conexiones publicadas con las capacidades correspondientes (`catalog.price`, `inventory.availability`). Las fotos, las opciones de platos y combos corresponden a etapas posteriores.

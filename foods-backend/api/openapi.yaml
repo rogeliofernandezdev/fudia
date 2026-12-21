@@ -2,13 +2,51 @@ openapi: 3.1.0
 info: { title: Foods API, version: 0.15.0, description: API operativa y administrativa multiempresa. }
 servers: [{ url: http://localhost:8080 }]
 paths:
+  /v1/admin/delivery-integrations/{id}/publications/{publicationId}/price:
+    $ref: './delivery-catalog.yaml#/paths/publicationPrice'
+  /v1/admin/delivery-integrations/{id}/settlements:
+    $ref: './delivery-catalog.yaml#/paths/settlements'
+  /v1/admin/delivery-integrations/{id}/settlements/{receiptId}:
+    $ref: './delivery-catalog.yaml#/paths/settlementConfirmation'
+  /v1/admin/delivery-integrations/{id}/outbound-credential:
+    $ref: './delivery-catalog.yaml#/paths/connectionOutboundCredential'
+  /v1/admin/delivery-integrations/{id}/stock/retry:
+    $ref: './delivery-catalog.yaml#/paths/stockRetry'
+  /v1/platform/delivery-catalog-adapters/{adapter}/test:
+    $ref: './delivery-catalog.yaml#/paths/vendorTest'
+  /v1/platform/delivery-catalog-providers/test:
+    $ref: './delivery-catalog.yaml#/paths/providerDraftTest'
+  /v1/platform/delivery-catalog-providers/{provider}/test:
+    $ref: './delivery-catalog.yaml#/paths/providerTest'
+  /v1/admin/delivery-integrations/{id}/test:
+    $ref: './delivery-catalog.yaml#/paths/connectionTest'
+  /v1/admin/delivery-integrations/{id}/settings:
+    $ref: './delivery-catalog.yaml#/paths/connectionSettings'
+  /v1/admin/delivery-integrations/{id}/stock:
+    $ref: './delivery-catalog.yaml#/paths/stockSummary'
+  /v1/admin/delivery-integrations/{id}/orders-credential:
+    $ref: './delivery-catalog.yaml#/paths/orderCredential'
+  /v1/admin/external-delivery-orders:
+    $ref: './delivery-catalog.yaml#/paths/orders'
+  /v1/admin/external-delivery-orders/{id}/decision:
+    $ref: './delivery-catalog.yaml#/paths/orderDecision'
   /v1/admin/delivery-integrations:
     $ref: './delivery-catalog.yaml#/paths/workspace'
   /v1/admin/delivery-integrations/{id}/publications:
     $ref: './delivery-catalog.yaml#/paths/publications'
+  /v1/admin/delivery-integrations/{id}/candidates:
+    $ref: './delivery-catalog.yaml#/paths/candidates'
+  /v1/admin/delivery-integrations/candidates:
+    $ref: './delivery-catalog.yaml#/paths/candidatePage'
+  /v1/admin/delivery-integrations/{id}/publications/batch:
+    $ref: './delivery-catalog.yaml#/paths/publicationsBatch'
   /v1/admin/third-parties/{companyId}/delivery-integration:
     $ref: './delivery-catalog.yaml#/paths/connection'
-  /v1/integrations/warigoo/catalog/publication-results:
+  /v1/platform/delivery-catalog-providers:
+    $ref: './delivery-catalog.yaml#/paths/providers'
+  /v1/platform/delivery-catalog-providers/{provider}:
+    $ref: './delivery-catalog.yaml#/paths/provider'
+  /v1/integrations/delivery-catalog/{provider}/publication-results:
     $ref: './delivery-catalog.yaml#/paths/confirmation'
   /v1/admin/third-parties:
     $ref: './third-parties.yaml#/paths/companies'
@@ -4015,7 +4053,7 @@ paths:
         "200": { description: Totales, desgloses por grupo/beneficiario/cajero/local/día/productos/motivos y detalle }
         "403": { $ref: "#/components/responses/Forbidden" }
 components:
-  securitySchemes: { warigooCallback: { type: http, scheme: bearer, description: Credencial privada de confirmaciones de catálogo WariGoo. }, googleTaskOIDC: { type: http, scheme: bearer, bearerFormat: JWT, description: "Token OIDC de Google: firma, expiración, audiencia del servicio y cuenta de invocación exacta verificadas en backend. No acepta sesiones ni tokens Firebase." }, operationsKey: { type: apiKey, in: header, name: X-Fudia-Operations-Key, description: "Credencial operativa privada de al menos 32 caracteres." }, sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
+  securitySchemes: { deliveryCatalogCallback: { type: http, scheme: bearer, description: Credencial privada de confirmaciones de catálogo del proveedor. }, googleTaskOIDC: { type: http, scheme: bearer, bearerFormat: JWT, description: "Token OIDC de Google: firma, expiración, audiencia del servicio y cuenta de invocación exacta verificadas en backend. No acepta sesiones ni tokens Firebase." }, operationsKey: { type: apiKey, in: header, name: X-Fudia-Operations-Key, description: "Credencial operativa privada de al menos 32 caracteres." }, sessionCookie: { type: apiKey, in: cookie, name: foods_session }, partnerSessionCookie: { type: apiKey, in: cookie, name: fudia_partner_session, description: "Sesión de 12 horas del operador de una central de Delivery Fudia." }, conciergeServiceKey: { type: apiKey, in: header, name: X-Fudia-Concierge-Key }, workerKey: { type: apiKey, in: header, name: X-Fudia-Worker-Key }, deviceToken: { type: http, scheme: bearer, description: "Credencial del dispositivo de Fudia Pay; revocable desde Caja." } }
   parameters:
     OrderAttention:
       in: query
