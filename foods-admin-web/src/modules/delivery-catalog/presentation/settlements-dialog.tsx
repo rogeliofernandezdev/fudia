@@ -6,12 +6,11 @@ import {
   Button,DataTable,EmptyState,ErrorState,FormField,InlineNotice,Input,Modal,ModalBody,ModalCancel,ModalFooter,
   Pagination,Status,TableSkeleton,
 } from "@/design-system";
+import {useSession} from "@/providers";
+import {formatRegionalDateTime,formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {confirmSettlement,getSettlements,settlementsKey,type SettlementEntry,type SettlementInput} from "../infrastructure/settlements-api";
 
-function display(amount:number|null|undefined,currency:string) {
-  return amount==null?"Por confirmar":new Intl.NumberFormat("es-PE",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount/100);
-}
 function asMinor(value:string) {
   const normalized=value.trim().replace(",",".");
   if(!/^-?\d{1,10}(?:\.\d{1,2})?$/.test(normalized)) return null;
@@ -24,6 +23,11 @@ export function SettlementsDialog({connectionId,companyName,canConfirm,close}:{
   connectionId:string;companyName:string;canConfirm:boolean;close:()=>void;
 }) {
   const client=useQueryClient();
+  const {location}=useSession();
+  const display=(value:number|null|undefined,code:string)=>value==null?"Por confirmar"
+    :formatRegionalNumber(value/100,location?.country,{style:"currency",currency:code,minimumFractionDigits:2,maximumFractionDigits:2});
+  // El día es el del local, no el de la computadora que lo consulta.
+  const day=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{day:"numeric",month:"numeric",year:"numeric"});
   const [page,setPage]=useState(1);
   const [size,setSize]=useState(20);
   const [selected,setSelected]=useState<string|null>(null);
@@ -62,7 +66,7 @@ export function SettlementsDialog({connectionId,companyName,canConfirm,close}:{
     <ModalBody>
       <p><strong>{companyName}</strong></p>
       {row ? <>
-        <p><strong>{row.orderCode}</strong> · {new Date(row.receivedAt).toLocaleDateString("es-PE")}</p>
+        <p><strong>{row.orderCode}</strong> · {day(row.receivedAt)}</p>
         <DataTable label="Detalle de platos">
           <thead><tr><th>Plato</th><th>Cantidad</th><th>Precio local de referencia</th><th>Venta externa</th></tr></thead>
           <tbody>{row.lines.map((line,index)=><tr key={index}>
@@ -91,7 +95,7 @@ export function SettlementsDialog({connectionId,companyName,canConfirm,close}:{
         : <>
           <DataTable label="Liquidaciones de delivery"><thead><tr>{columns.map((label)=><th key={label}>{label}</th>)}</tr></thead>
             <tbody>{query.data.items.map((entry)=><tr key={entry.id}>
-              <td><strong>{entry.orderCode}</strong><small>{new Date(entry.receivedAt).toLocaleDateString("es-PE")}</small></td>
+              <td><strong>{entry.orderCode}</strong><small>{day(entry.receivedAt)}</small></td>
               <td>{display(entry.amounts.commissionMinor,entry.amounts.currency)}</td>
               <td>{display(entry.recorded?0:entry.estimatedMinor,entry.amounts.currency)}</td>
               <td><Status tone={entry.recorded?"green":"orange"}>{entry.recorded?"Liquidado":"Pendiente"}</Status></td>
