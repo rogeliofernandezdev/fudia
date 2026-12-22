@@ -16,6 +16,7 @@ import {newOperationKey} from "@/shared/api/idempotency";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {pageRoutes} from "@/shared/routing/page-routes";
+import {platformPaymentMethod} from "../domain/types";
 import type {POSCollectionShift,Payment,PaymentDraft,PaymentMethodOption,POSOrderDetail,POSOrderSummary} from "../domain/types";
 import {createPayment,getPOSCollectionAccess,getPOSOrder,listPOSOrders,listSalesPaymentMethods,refundPayment} from "../infrastructure/pos-api";
 import {collectionShift} from "../domain/collection-shift";
@@ -204,7 +205,7 @@ export function POSPage({initialOrderId=""}:{initialOrderId?:string}){
       {!orders.isLoading&&!orders.isError&&<Pagination page={page} size={size} total={orders.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/>}
     </section>
 
-    {paymentOrderId&&paymentOrder.data&&<PayCollectionRegistration order={{id:paymentOrderId,code:paymentOrder.data.order.code,pending:paymentOrder.data.remainingAmount,...(shift?{shiftId:shift.id}:{})}}/>}
+    {paymentOrderId&&paymentOrder.data&&!paymentOrder.data.order.externalPrepaid&&<PayCollectionRegistration order={{id:paymentOrderId,code:paymentOrder.data.order.code,pending:paymentOrder.data.remainingAmount,...(shift?{shiftId:shift.id}:{})}}/>}
     {paymentOrderId&&<POSPaymentEntry key={paymentOrderId}
       loading={/* Solo la apertura espera una lectura actual; luego se conserva el formulario. */paymentOrder.isPending||(!paymentOrder.isFetchedAfterMount&&paymentOrder.isFetching)}
       error={paymentOrder.error?.message}
@@ -270,6 +271,9 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
   const formatTime=(value:string)=>formatRegionalDateTime(value,{country:location?.country,timeZone:location?.timezone},{timeStyle:"short"});
   let state:{title:string;text:string;icon?:IconName;retry?:()=>void;cash?:boolean}|undefined;
   let form:React.ReactNode;
+  // Pagado en la app: solo se registra ese pago, por el total y sin descuentos ni propina.
+  const prepaid=Boolean(data?.order.externalPrepaid);
+  const available=prepaid?[platformPaymentMethod(data?.order.externalProviderName)]:methods;
   if(!canCollect)state={title:"No puedes registrar cobros",text:"Necesitas permiso de cobro o una asignación activa a un turno abierto.",icon:"lock"};
   else if(error)state={title:"No pudimos cargar el pedido",text:error,retry:retryOrder};
   else if(shiftError)state={title:"No pudimos validar tu caja",text:shiftError,retry:retryShift};
@@ -281,20 +285,21 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
     else if(data.order.completedAt||data.order.status==="cancelado")state={title:"El pedido está cerrado",text:"No se pueden registrar nuevos cobros.",icon:"lock"};
     else if(!canChargeAccount(data.order))state=tableAccount(data.order)?{title:"Cuenta no disponible para cobro",text:"El mozo debe entregar todos los productos y cerrar la cuenta antes de cobrar.",icon:"clock"}:{title:"Pedido no listo",text:"El pedido todavía no está listo para cobrar.",icon:"clock"};
     else if(!shiftName&&!shiftOptions.length)state={title:"Necesitas un turno de caja",text:"Abre un turno o únete a una caja para registrar el cobro.",icon:"register",cash:true};
-    else if(!methods?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
+    else if(!available?.length)state={title:"Sin medios de pago para ventas",text:"Activa al menos un medio para ventas en Configuración › Medios de pago.",icon:"wallet"};
     else {
       const benefitNeedsReview=Boolean(benefitDraft&&(benefitDraft.input.version!==data.order.version||Number(data.paidAmount)>0||data.fiscalDocument));
       const preview=benefitNeedsReview?undefined:benefitDraft?.preview;
       const setBenefit=(draft:BenefitDraft|undefined)=>{setBenefitDraft(draft);clearPaymentError?.()};
       form=<PaymentForm
-        benefits={<CheckoutBenefits data={data} draft={benefitDraft} needsReview={benefitNeedsReview} onDraftChange={setBenefit} onVoided={next=>{setBenefit(undefined);setConfirmedBenefitBalance(next.remainingAmount)}}/>}
+        prepaid={prepaid}
+        benefits={prepaid?undefined:<CheckoutBenefits data={data} draft={benefitDraft} needsReview={benefitNeedsReview} onDraftChange={setBenefit} onVoided={next=>{setBenefit(undefined);setConfirmedBenefitBalance(next.remainingAmount)}}/>}
         sourceBalance={data.remainingAmount} confirmedBenefitBalance={confirmedBenefitBalance}
         benefitCoversAccount={preview?.total==="0.00"} benefitNeedsReview={benefitNeedsReview} paymentError={paymentError}
-        key={data.order.id} payableItems={preview?preview.payableItems:data.payableItems} itemPaymentIssue={preview?preview.itemPaymentIssue:data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={methods}
+        key={data.order.id} payableItems={prepaid?undefined:preview?preview.payableItems:data.payableItems} itemPaymentIssue={prepaid?undefined:preview?preview.itemPaymentIssue:data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={available}
         order={{...data.order,total:preview?.total??data.order.total,paidAmount:data.paidAmount,remainingAmount:preview?.total??data.remainingAmount,paymentStatus:data.paymentStatus}}
         shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close}
         save={draft=>save(preview&&benefitDraft?{...draft,benefit:benefitDraft.input}:draft,operationKey)}
-        tipPolicy={data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={data.deposits} formatTime={formatTime}/>;
+        tipPolicy={prepaid?undefined:data.tipPolicy} registeredTip={data.tip} fiscalOptions={fiscal.data?.enabled?fiscal.data:undefined} fiscalIssue={fiscal.data&&!fiscal.data.enabled?fiscal.data.issue:undefined} deposits={prepaid?undefined:data.deposits} formatTime={formatTime}/>;
     }
   }
   return <div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className={"crud-modal pos-payment-modal modal-panel-in"+(state?"":" pos-checkout-modal")} role="dialog" aria-modal="true" aria-labelledby="pos-payment-entry-title" aria-busy={busy||(!state&&!form)}>

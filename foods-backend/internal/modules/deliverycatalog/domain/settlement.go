@@ -23,7 +23,10 @@ type SettlementEntry struct {
 	ProductNames       []string            `json:"productNames"`
 	ProductLocalPrices []*int64            `json:"productLocalPrices"`
 	EstimatedMinor     *int64              `json:"estimatedMinor"`
-	Recorded           *RecordedSettlement `json:"recorded,omitempty"`
+	// PlatformOwes: el cliente pagó en la app y la plataforma le debe al local; si
+	// es false, el local cobró y le debe la comisión a la plataforma.
+	PlatformOwes bool                `json:"platformOwes"`
+	Recorded     *RecordedSettlement `json:"recorded,omitempty"`
 }
 
 type SettlementPage struct {

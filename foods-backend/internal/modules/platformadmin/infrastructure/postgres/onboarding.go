@@ -140,7 +140,7 @@ func (r *Platform) SeedPaymentMethods(ctx context.Context, organizationID string
 		  )='PE' THEN 'PE' ELSE '' END
 		AND NOT EXISTS(SELECT 1 FROM payment_methods p WHERE p.organization_id=$1 AND p.code=t.code)
 		ORDER BY t.sort_order,t.code
-		LIMIT GREATEST($2-(SELECT count(*) FROM payment_methods WHERE organization_id=$1),0)
+		LIMIT GREATEST($2-(SELECT count(*) FROM payment_methods WHERE organization_id=$1 AND NOT system),0)
 		ON CONFLICT (organization_id,code) DO NOTHING
 	`, organizationID, billingcontracts.MaxPaymentMethods)
 	return err

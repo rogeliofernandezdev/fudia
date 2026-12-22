@@ -170,6 +170,29 @@ func (r *Payments) PaidForOrder(ctx context.Context, s scope, in domain.PaymentI
 	`, in.OrderID, s.OrganizationID, s.LocationID).Scan(&paid)
 	return paid, billingError(err)
 }
+
+// platformPaidSQL reconoce el pedido externo que el cliente ya pagó en la app: la
+// plataforma informa de forma explícita que el local no debe cobrar nada.
+const platformPaidSQL = `EXISTS(SELECT 1 FROM delivery_external_orders e
+		  WHERE e.order_id=o.id AND e.organization_id=o.organization_id AND e.location_id=o.location_id
+		    AND e.payload->'amounts'->>'restaurantCollectMinor'='0')`
+
+func (r *Payments) PlatformPaidOrder(ctx context.Context, s scope, orderID string) (bool, error) {
+	var paid bool
+	err := r.db(ctx).QueryRow(ctx, `SELECT `+platformPaidSQL+` FROM orders o WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3`,
+		orderID, s.OrganizationID, s.LocationID).Scan(&paid)
+	return paid, billingError(err)
+}
+
+// EnsurePlatformMethod crea el medio del sistema la primera vez que se usa.
+func (r *Payments) EnsurePlatformMethod(ctx context.Context, s scope) error {
+	_, err := r.db(ctx).Exec(ctx, `
+		INSERT INTO payment_methods(organization_id,code,name,description,active,sales_enabled,expenses_enabled,affects_cash,sort_order,system)
+		VALUES($1,$2,$3,'Pagado por el cliente en la app de delivery',true,false,false,false,9999,true)
+		ON CONFLICT (organization_id,code) DO NOTHING
+	`, s.OrganizationID, domain.PlatformPaymentMethod, domain.PlatformPaymentMethodName)
+	return billingError(err)
+}
 func (r *Payments) CreatePayment(ctx context.Context, s scope, in domain.PaymentInput, shiftID string) (string, error) {
 	var id string
 	err := r.db(ctx).QueryRow(ctx, `
@@ -305,7 +328,8 @@ func (r *Payments) POSOrders(ctx context.Context, s scope, f application.POSFilt
 		filter = " AND o.paid_amount >= o.total"
 	}
 	if f.Ready {
-		filter += posPaymentReadySQL
+		// Un pago detectado nunca corresponde a un pedido ya pagado en la app.
+		filter += posPaymentReadySQL + ` AND NOT ` + platformPaidSQL
 	}
 
 	// Ventas fecha cada pedido por su último cobro, el mismo criterio con que el

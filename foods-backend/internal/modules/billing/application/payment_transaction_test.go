@@ -39,6 +39,7 @@ type paymentProjectionRepo struct {
 	PaymentRepository
 	projectionErr error
 	seenContext   context.Context
+	platformPaid  bool
 }
 
 func (*paymentProjectionRepo) CurrentShift(context.Context, requestscope.Scope) (string, error) {
@@ -46,6 +47,12 @@ func (*paymentProjectionRepo) CurrentShift(context.Context, requestscope.Scope) 
 }
 func (*paymentProjectionRepo) LockPaymentOrder(context.Context, requestscope.Scope, domain.PaymentInput) (string, string, float64, bool, string, bool, error) {
 	return "ORDER-1", "listo", 20, false, "recojo", false, nil
+}
+func (r *paymentProjectionRepo) PlatformPaidOrder(context.Context, requestscope.Scope, string) (bool, error) {
+	return r.platformPaid, nil
+}
+func (*paymentProjectionRepo) EnsurePlatformMethod(context.Context, requestscope.Scope) error {
+	return nil
 }
 func (*paymentProjectionRepo) PaidForOrder(context.Context, requestscope.Scope, domain.PaymentInput) (float64, error) {
 	return 0, nil
@@ -114,4 +121,32 @@ func (*paymentProjectionRepo) CanReadAllShifts(context.Context, scope) (bool, er
 }
 func (*paymentProjectionRepo) IsPlatformAdmin(context.Context, scope) (bool, error) {
 	return false, nil
+}
+
+// El pedido de la prueba es de 20.00 y está listo.
+func TestPlatformPaidOrderOnlyAcceptsItsOwnPayment(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		platformPaid bool
+		in           domain.PaymentInput
+		ok           bool
+	}{
+		{"prepaid order registers the platform payment", true, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, true},
+		{"prepaid order is never charged again", true, domain.PaymentInput{Method: "card", Amount: 20}, false},
+		{"prepaid order is registered in full", true, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 10}, false},
+		{"prepaid order has no tip at the register", true, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20, Tip: &domain.TipInput{}}, false},
+		{"other orders cannot use the platform method", false, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, false},
+		{"other orders are charged as always", false, domain.PaymentInput{Method: "card", Amount: 20}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &paymentProjectionTx{}
+			repo := &paymentProjectionRepo{platformPaid: tc.platformPaid}
+			svc := NewPayments(repo, paymentProjectionWork{tx}, nil, paymentProjectionMethods{}, paymentProjectionOrders{}).WithAuthorization(collectionPermissions{allowed: map[string]bool{"cash.manage": true}})
+			tc.in.OrderID = "order-1"
+			_, err := svc.Create(context.Background(), requestscope.Scope{OrganizationID: "org", LocationID: "loc", UserID: "user"}, tc.in)
+			if (err == nil) != tc.ok || tx.committed != tc.ok {
+				t.Fatalf("err=%v committed=%t; want ok=%t", err, tx.committed, tc.ok)
+			}
+		})
+	}
 }

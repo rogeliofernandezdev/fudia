@@ -48,6 +48,7 @@ function mountPage({canManage=true,shift=true,busy=false,initialOrderId="order-1
   if(name==="@/shared/hooks/use-debounced-value")return{useDebouncedValue:value=>value};
   if(name==="@/shared/routing/page-routes")return{pageRoutes:{cash:"/cash"}};
   if(name.endsWith("collection-shift"))return compile("../domain/collection-shift.ts",require);
+  if(name==="../domain/types")return compile("../domain/types.ts",require);
   if(name.endsWith("service-flow"))return serviceFlowExports;
   if(name.endsWith("order-meta"))return orderMetaExports;
   if(name.endsWith("order-channel"))return{OrderChannel:"OrderChannel"};
@@ -479,4 +480,18 @@ test("cada medio de pago tiene color propio sin depender de su nombre",()=>{
  assert.equal(tones.a,"brand","el efectivo es verde");
  assert.equal(new Set([tones.b,tones.c,tones.d]).size,3,"los demás medios no comparten tono");
  assert.equal([tones.b,tones.c,tones.d].includes("brand"),false);
+});
+
+test("un pedido pagado en la app solo ofrece registrar ese pago, sin propina, garantías ni descuentos",()=>{
+ const view=mountPage();
+ const extras={tipPolicy:{mode:"collect"},deposits:[{paymentId:"d"}],payableItems:[{orderItemId:"i"}]};
+ const formFor=order=>nodes(view.POSPaymentEntry({...view.entry.props,methods:catalog,data:{...detail,...extras,order:{...detail.order,...order}}})).find(node=>node.type==="PaymentForm").props;
+ const prepaid=formFor({externalPrepaid:true,externalProviderName:"WariGoo"});
+ assert.equal(prepaid.prepaid,true);
+ assert.deepEqual(Array.from(prepaid.methods,method=>[method.code,method.name,method.affectsCash]),[["delivery_platform","Pagado en WariGoo",false]]);
+ for(const key of ["benefits","tipPolicy","deposits","payableItems"])assert.equal(prepaid[key],undefined,key);
+ const normal=formFor({});
+ assert.equal(normal.prepaid,false);
+ assert.equal(normal.methods.length,catalog.length);
+ for(const key of ["benefits","tipPolicy","deposits","payableItems"])assert.ok(normal[key],key);
 });

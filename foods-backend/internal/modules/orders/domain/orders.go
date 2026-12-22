@@ -76,26 +76,28 @@ type Order struct {
 	DeliveryPartnerFee string `json:"deliveryPartnerFee,omitempty"`
 	// ExternalOrderID, ExternalProviderName y ExternalPending identifican un pedido
 	// recibido desde una plataforma externa de delivery (p. ej. WariGoo).
-	ExternalOrderID      string                  `json:"externalOrderId,omitempty"`
-	ExternalProviderName string                  `json:"externalProviderName,omitempty"`
-	ExternalPending      bool                    `json:"externalPending,omitempty"`
-	TableID              string                  `json:"tableId"`
-	TableName          string                  `json:"tableName"`
-	WaiterID           string                  `json:"waiterId"`
-	WaiterName         string                  `json:"waiterName"`
-	CollectedByNames   []string                `json:"collectedByNames"`
-	Notes              string                  `json:"notes"`
-	Subtotal           string                  `json:"subtotal"`
-	DeliveryFee        string                  `json:"deliveryFee"`
-	Total              string                  `json:"total"`
-	CreatedAt          string                  `json:"createdAt"`
-	UpdatedAt          string                  `json:"updatedAt"`
-	ItemCount          int                     `json:"itemCount"`
-	Items              []OrderItem             `json:"items,omitempty"`
-	PaidAmount         string                  `json:"paidAmount,omitempty"`
-	RemainingAmount    string                  `json:"remainingAmount,omitempty"`
-	PaymentStatus      string                  `json:"paymentStatus,omitempty"`
-	PaymentReferences  []OrderPaymentReference `json:"paymentReferences,omitempty"`
+	ExternalOrderID      string `json:"externalOrderId,omitempty"`
+	ExternalProviderName string `json:"externalProviderName,omitempty"`
+	ExternalPending      bool   `json:"externalPending,omitempty"`
+	// ExternalPrepaid: el cliente ya pagó en la app; el local no debe cobrarle.
+	ExternalPrepaid   bool                    `json:"externalPrepaid,omitempty"`
+	TableID           string                  `json:"tableId"`
+	TableName         string                  `json:"tableName"`
+	WaiterID          string                  `json:"waiterId"`
+	WaiterName        string                  `json:"waiterName"`
+	CollectedByNames  []string                `json:"collectedByNames"`
+	Notes             string                  `json:"notes"`
+	Subtotal          string                  `json:"subtotal"`
+	DeliveryFee       string                  `json:"deliveryFee"`
+	Total             string                  `json:"total"`
+	CreatedAt         string                  `json:"createdAt"`
+	UpdatedAt         string                  `json:"updatedAt"`
+	ItemCount         int                     `json:"itemCount"`
+	Items             []OrderItem             `json:"items,omitempty"`
+	PaidAmount        string                  `json:"paidAmount,omitempty"`
+	RemainingAmount   string                  `json:"remainingAmount,omitempty"`
+	PaymentStatus     string                  `json:"paymentStatus,omitempty"`
+	PaymentReferences []OrderPaymentReference `json:"paymentReferences,omitempty"`
 }
 type OrderItemSelectionInput struct {
 	GroupID   string `json:"groupId"`

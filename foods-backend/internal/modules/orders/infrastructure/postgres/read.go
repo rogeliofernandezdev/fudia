@@ -30,14 +30,15 @@ const pendingExternalOrdersSQL = `
 	  COALESCE(NULLIF(btrim(e.payload->>'customerName'),''),'Cliente'),
 	  COALESCE(e.payload->>'notes',''),
 	  round(COALESCE(
-	    (e.payload->'amounts'->>'restaurantCollectMinor')::numeric,
+	    NULLIF((e.payload->'amounts'->>'restaurantCollectMinor')::numeric,0),
 	    (SELECT COALESCE(sum(((line->>'quantity')::numeric * (line->>'unitMinor')::numeric) - COALESCE((line->>'discountMinor')::numeric,0)),0)
 	     FROM jsonb_array_elements(e.payload->'lines') line)
 	  ) / 100.0, 2)::text,
 	  to_char(e.received_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 	  to_char(e.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 	  to_char(e.received_at,'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'),
-	  COALESCE(NULLIF(btrim(cfg.name),''),NULLIF(btrim(t.name),''),c.provider)
+	  COALESCE(NULLIF(btrim(cfg.name),''),NULLIF(btrim(t.name),''),c.provider),
+	  COALESCE(e.payload->'amounts'->>'restaurantCollectMinor','')='0'
 	FROM delivery_external_orders e
 	JOIN delivery_catalog_connections c ON c.id=e.connection_id
 	LEFT JOIN delivery_catalog_providers cfg ON cfg.code=c.provider
@@ -164,7 +165,8 @@ func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (appli
 	pending := []domain.Order{}
 	for pendingRows.Next() {
 		var extID, customerName, notes, dishTotal, createdAt, updatedAt, attentionSince, providerName string
-		if err = pendingRows.Scan(&extID, &customerName, &notes, &dishTotal, &createdAt, &updatedAt, &attentionSince, &providerName); err != nil {
+		var prepaid bool
+		if err = pendingRows.Scan(&extID, &customerName, &notes, &dishTotal, &createdAt, &updatedAt, &attentionSince, &providerName, &prepaid); err != nil {
 			pendingRows.Close()
 			return out, err
 		}
@@ -174,6 +176,7 @@ func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (appli
 			Subtotal: dishTotal, DeliveryFee: "0.00", Total: dishTotal,
 			CreatedAt: createdAt, UpdatedAt: updatedAt,
 			ExternalOrderID: extID, ExternalProviderName: providerName, ExternalPending: true,
+			ExternalPrepaid:  prepaid,
 			CollectedByNames: []string{},
 		}
 		if f.Attention {

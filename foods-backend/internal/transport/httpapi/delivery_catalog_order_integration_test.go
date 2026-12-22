@@ -310,4 +310,27 @@ func TestDeliveryCatalogExternalOrderAndStockOutbox(t *testing.T) {
 		t.Fatalf("handover to courier: %+v %v", handed, err)
 	}
 
+	// Pagado en la app: la plataforma informa que el local no cobra nada.
+	none := int64(0)
+	body.ExternalID = "DEMO-789"
+	body.Amounts.RestaurantCollectMinor = &none
+	if out := post(token, body); out.Code != 201 {
+		t.Fatalf("prepaid receipt: %d %s", out.Code, out.Body)
+	}
+	if list := user("GET", "/v1/admin/orders?channel=delivery", nil); !strings.Contains(list.Body.String(), `"externalPrepaid":true`) || !strings.Contains(list.Body.String(), `"total":"23.00"`) {
+		t.Fatalf("a prepaid order keeps the price of its dishes: %s", list.Body)
+	}
+	delete(request, "reason")
+	prepaidOut := peer("accept", request)
+	var prepaid domain.ExternalOrder
+	if err := json.Unmarshal(prepaidOut.Body.Bytes(), &prepaid); err != nil || prepaid.Status != "accepted" {
+		t.Fatalf("prepaid approval: %d %s", prepaidOut.Code, prepaidOut.Body)
+	}
+	if detail := user("GET", "/v1/admin/orders/"+prepaid.OrderID, nil); !strings.Contains(detail.Body.String(), `"externalPrepaid":true`) || !strings.Contains(detail.Body.String(), `"remainingAmount":"23.00"`) {
+		t.Fatalf("prepaid detail: %s", detail.Body)
+	}
+	owed := user("GET", settlementPath, nil)
+	if !strings.Contains(owed.Body.String(), `"platformOwes":true`) {
+		t.Fatalf("the platform owes a prepaid order: %s", owed.Body)
+	}
 }

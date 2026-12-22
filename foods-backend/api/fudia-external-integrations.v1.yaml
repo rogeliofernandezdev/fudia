@@ -1513,6 +1513,10 @@ components:
           minimum: 0
           maximum: 999999999999
         restaurantCollectMinor:
+          description: >-
+            Lo que el local debe cobrar al entregar. Igual a la suma de los platos cuando paga el repartidor o el
+            cliente al recoger. Cero, enviado de forma explícita, cuando el cliente ya pagó en la app: el local no
+            cobra y el proveedor le debe restaurantReceivableMinor. Sin este campo el pedido no puede aprobarse.
           type: integer
           minimum: 0
           maximum: 999999999999

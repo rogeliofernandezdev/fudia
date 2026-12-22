@@ -110,3 +110,15 @@ test("Solo los pedidos de plataformas externas abren su modal; los propios usan 
   const manager=read("src/modules/operations/orders/presentation/orders-manager.tsx");
   assert.match(manager,/isExternalOrder\(detail\.data\)\?<ExternalOrderContent[\s\S]*:<OrderDetailContent/);
 });
+
+test("Pagado en la app: no se cobra; caja registra el pago con su comprobante y luego se entrega",()=>{
+  const prepaid=(status,paid)=>({...accepted(status,paid),externalPrepaid:true});
+  assert.match(renderExternal({...pendingOrder,externalPrepaid:true,externalProviderName:"Superfood"}),/Pagado en Superfood/);
+  const ready=renderExternal(prepaid("listo",0));
+  for(const text of ["Pagado en WariGoo","Emitir comprobante","El cliente ya pagó en la app"])assert.ok(ready.includes(text),text);
+  assert.doesNotMatch(ready,/Cobrar saldo|Saldo pendiente|Falta cobrar|Entregar al repartidor/);
+  assert.doesNotMatch(renderExternal(prepaid("preparando",0)),/Emitir comprobante/,"el comprobante espera a que cocina termine");
+  const registered=renderExternal(prepaid("listo",80));
+  assert.match(registered,/Entregar al repartidor/);
+  assert.doesNotMatch(registered,/Emitir comprobante/);
+});

@@ -58,7 +58,7 @@ export function SettlementsDialog({connectionId,companyName,canConfirm,close}:{
     ["Comisión",row.amounts.commissionMinor],
     ["Impuesto de comisión",row.amounts.commissionTaxMinor],
     ["Neto informado del restaurante",row.amounts.restaurantReceivableMinor],
-    ["Importe pendiente de liquidar",row.recorded?0:row.estimatedMinor],
+    [row.platformOwes?"La plataforma te debe":"Debes a la plataforma",row.recorded?0:row.estimatedMinor],
     ["Importe confirmado",row.recorded?.confirmedMinor],
     ["Ajuste",row.recorded?.adjustmentMinor],
   ] as const:[];
@@ -97,7 +97,7 @@ export function SettlementsDialog({connectionId,companyName,canConfirm,close}:{
             <tbody>{query.data.items.map((entry)=><tr key={entry.id}>
               <td><strong>{entry.orderCode}</strong><small>{day(entry.receivedAt)}</small></td>
               <td>{display(entry.amounts.commissionMinor,entry.amounts.currency)}</td>
-              <td>{display(entry.recorded?0:entry.estimatedMinor,entry.amounts.currency)}</td>
+              <td>{display(entry.recorded?0:entry.estimatedMinor,entry.amounts.currency)}{!entry.recorded&&<small>{entry.platformOwes?"Te deben":"Debes"}</small>}</td>
               <td><Status tone={entry.recorded?"green":"orange"}>{entry.recorded?"Liquidado":"Pendiente"}</Status></td>
               <td><Button kind="secondary" onClick={()=>review(entry)}>Ver detalle</Button></td>
             </tr>)}</tbody>

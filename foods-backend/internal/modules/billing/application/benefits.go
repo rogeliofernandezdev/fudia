@@ -262,6 +262,9 @@ func (a *Benefits) prepare(ctx context.Context, s scope, id string, in domain.Be
 	if err != nil {
 		return o, member, calculation, "", "", false, err
 	}
+	if o.ExternalPrepaid {
+		return o, member, calculation, "", "", false, benefitError("El cliente ya pagó este pedido en la app: no admite descuentos ni cortesías.")
+	}
 	if in.Version == "" || in.Version != o.Version {
 		return o, member, calculation, "", "", false, benefitError("El pedido cambió. Revisa sus cantidades antes de confirmar.")
 	}

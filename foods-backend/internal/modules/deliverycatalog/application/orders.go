@@ -155,7 +155,7 @@ func (s *Service) ReceiveOrder(ctx context.Context, provider, auth string, in do
 			products += line.Quantity
 			dishMinor += int64(line.Quantity)*minorAmount(line.UnitMinor) - minorAmount(line.DiscountMinor)
 		}
-		if in.Amounts.RestaurantCollectMinor != nil {
+		if in.Amounts.RestaurantCollectMinor != nil && !in.Amounts.PrepaidOnPlatform() {
 			dishMinor = *in.Amounts.RestaurantCollectMinor
 		}
 		total := noticecontracts.Money(order.CurrencySymbol, fmt.Sprintf("%.2f", float64(dishMinor)/100))
@@ -262,7 +262,8 @@ func (s *Service) approveOrder(ctx context.Context, scope requestscope.Scope, in
 			ProductID: line.ProductID, Quantity: line.Quantity, UnitMinor: minorAmount(line.UnitMinor), Note: line.Note,
 		})
 	}
-	if a.RestaurantCollectMinor == nil || goods != *a.RestaurantCollectMinor {
+	// El local cobra todos los platos o ninguno, si el cliente ya pagó en la app.
+	if a.RestaurantCollectMinor == nil || goods != *a.RestaurantCollectMinor && !a.PrepaidOnPlatform() {
 		return unhandledPayment()
 	}
 	request.BeforeCommit = func(tx context.Context, order orders.Order) error {

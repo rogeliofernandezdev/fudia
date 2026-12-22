@@ -35,6 +35,12 @@ type ExternalAmounts struct {
 	RestaurantPayableMinor    *int64 `json:"restaurantPayableMinor,omitempty"`
 }
 
+// PrepaidOnPlatform reconoce el pedido que el cliente ya pagó en la app: la
+// plataforma informa cero de forma explícita. Un importe ausente es desconocido.
+func (a ExternalAmounts) PrepaidOnPlatform() bool {
+	return a.RestaurantCollectMinor != nil && *a.RestaurantCollectMinor == 0
+}
+
 type ExternalOrderInput struct {
 	ConnectionID string              `json:"connectionId"`
 	ExternalID   string              `json:"externalOrderId"`

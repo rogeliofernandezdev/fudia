@@ -33,7 +33,7 @@ export function paymentMethodTones(methods:PaymentMethodOption[]){
   return Object.fromEntries(methods.map(method=>[method.code,method.affectsCash?"brand":digitalTones[digital++%digitalTones.length]])) as Record<string,IconTileTone>;
 }
 
-export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,benefitCoversAccount=false,benefitNeedsReview=false,paymentError,order,methods,shiftName,shiftOptions=[],selectedShiftId="",selectShift,busy,formatMoney,currency,close,save,tipPolicy,registeredTip,fiscalOptions,fiscalIssue,deposits=[],formatTime,payableItems=[],itemPaymentIssue,hasItemPayments=false}:{benefits?:React.ReactNode;sourceBalance?:string;confirmedBenefitBalance?:string;benefitCoversAccount?:boolean;benefitNeedsReview?:boolean;paymentError?:string;payableItems?:PayableItem[];itemPaymentIssue?:string;hasItemPayments?:boolean;order:POSOrderSummary&Pick<POSOrder,"waiterName"|"items">;methods:PaymentMethodOption[];shiftName:string;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;busy:boolean;formatMoney:(value:number)=>string;currency:{symbol:string;position:"before"|"after"};close:()=>void;save:(draft:PaymentDraft)=>void;tipPolicy?:TipPolicy;registeredTip?:TipReceipt;fiscalOptions?:CheckoutOptions;/** Module active but this location cannot issue yet: explained instead of hiding the receipt. */fiscalIssue?:string;/** Garantías de reserva que la cuenta puede descontar. */deposits?:DepositOption[];formatTime?:(value:string)=>string}){
+export function PaymentForm({prepaid=false,benefits,sourceBalance,confirmedBenefitBalance,benefitCoversAccount=false,benefitNeedsReview=false,paymentError,order,methods,shiftName,shiftOptions=[],selectedShiftId="",selectShift,busy,formatMoney,currency,close,save,tipPolicy,registeredTip,fiscalOptions,fiscalIssue,deposits=[],formatTime,payableItems=[],itemPaymentIssue,hasItemPayments=false}:{/** El cliente ya pagó en la app de delivery: se registra ese pago completo. */prepaid?:boolean;benefits?:React.ReactNode;sourceBalance?:string;confirmedBenefitBalance?:string;benefitCoversAccount?:boolean;benefitNeedsReview?:boolean;paymentError?:string;payableItems?:PayableItem[];itemPaymentIssue?:string;hasItemPayments?:boolean;order:POSOrderSummary&Pick<POSOrder,"waiterName"|"items">;methods:PaymentMethodOption[];shiftName:string;shiftOptions?:POSCollectionShift[];selectedShiftId?:string;selectShift?:(id:string)=>void;busy:boolean;formatMoney:(value:number)=>string;currency:{symbol:string;position:"before"|"after"};close:()=>void;save:(draft:PaymentDraft)=>void;tipPolicy?:TipPolicy;registeredTip?:TipReceipt;fiscalOptions?:CheckoutOptions;/** Module active but this location cannot issue yet: explained instead of hiding the receipt. */fiscalIssue?:string;/** Garantías de reserva que la cuenta puede descontar. */deposits?:DepositOption[];formatTime?:(value:string)=>string}){
   const[payByItems,setByItems]=useState(false);
   const byItems=payByItems&&!benefitCoversAccount;
   const[quantities,setQuantities]=useState<Record<string,string>>({});
@@ -145,7 +145,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
       <ModalBody className="pos-payment-body pos-checkout">
         <aside className="pos-checkout-summary" aria-label="Resumen del cobro">
           <div className="pos-checkout-due">
-            <span>{byItems?"Total de este cobro":adjusted?"Total a cobrar":"Saldo a cobrar"}</span>
+            <span>{prepaid?"Pagado en la app":byItems?"Total de este cobro":adjusted?"Total a cobrar":"Saldo a cobrar"}</span>
             <strong>{formatMoney(adjusted?collected:remaining)}</strong>
             {facts.map(fact=><small key={fact}>{fact}</small>)}
             {pending>0&&<p className={"pos-checkout-pending"+(byItems?" pos-checkout-pending-items":"")}>Queda <b>{formatMoney(pending)}</b> pendiente</p>}
@@ -156,6 +156,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
           {order.waiterName&&<p className="pos-checkout-row pos-checkout-person"><span>Atendió</span><b><span className="pos-checkout-avatar" aria-hidden="true">{initials(order.waiterName)}</span><span>{order.waiterName}</span></b></p>}
         </aside>
         <div className="pos-checkout-main">
+          {prepaid&&<InlineNotice tone="info">El cliente ya pagó este pedido. No recibas dinero: no suma efectivo a la caja y la plataforma lo liquida después.</InlineNotice>}
           {benefitNeedsReview&&<InlineNotice tone="warning">El pedido cambió. Revisa el beneficio antes de cobrar.</InlineNotice>}
           {!benefitNeedsReview&&!busy&&balanceChanged&&<p role="status" className="form-help">El saldo del pedido cambió. Revisa el importe antes de cobrar.</p>}
           {paymentError&&<InlineNotice tone="danger">{paymentError}</InlineNotice>}
@@ -193,7 +194,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
                 {suggestions.map((value,index)=><button key={value} type="button" className={"pos-tender-option"+(tendered===value?" active":"")} aria-pressed={tendered===value} onClick={()=>setTender(value.toFixed(decimals))} disabled={busy}>{index===0?"Exacto":formatMoney(value)}</button>)}
               </div>}
           </div>}
-          {selected&&!selected.affectsCash&&<FormField label="Número de operación" error={errors.reference?.message}>
+          {!prepaid&&selected&&!selected.affectsCash&&<FormField label="Número de operación" error={errors.reference?.message}>
             <Input icon="invoice" maxLength={120} {...register("reference")} placeholder="Ej. 356723774"/>
           </FormField>}
           <div className="pos-checkout-options">
@@ -208,7 +209,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
               </div>
             </FormDisclosure>}
             {registeredTip&&<p className="pos-tip-help">Propina ya registrada: {formatMoney(Number(registeredTip.amount))}. No se vuelve a cobrar.</p>}
-            {!byItems&&!hasItemPayments&&<FormDisclosure title="Cobrar solo una parte" summary={pending>0?`Queda ${formatMoney(pending)}`:"Opcional"} open={showPartial} onToggle={()=>setPartial(!showPartial)}>
+            {!prepaid&&!byItems&&!hasItemPayments&&<FormDisclosure title="Cobrar solo una parte" summary={pending>0?`Queda ${formatMoney(pending)}`:"Opcional"} open={showPartial} onToggle={()=>setPartial(!showPartial)}>
               <FormField label="Monto de este cobro" help="El saldo restante queda pendiente para otro pago." error={errors.amount?.message}>
                 <MoneyInput symbol={currency.symbol} position={currency.position} {...register("amount",{onChange:()=>setManualAmount(true)})} aria-invalid={Boolean(errors.amount)}/>
               </FormField>
@@ -219,7 +220,7 @@ export function PaymentForm({benefits,sourceBalance,confirmedBenefitBalance,bene
           {!benefitCoversAccount&&!offerFiscal&&settles&&fiscalIssue&&<InlineNotice tone="warning" title="Boleta y factura no disponibles">{fiscalIssue}</InlineNotice>}
         </div>
       </ModalBody>
-      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||benefitNeedsReview||(byItems&&(!selection.items.length||Boolean(selection.error)))} loading={busy}>{busy?"Cobrando…":"Cobrar"}</Button></ModalFooter>
+      <ModalFooter><Button type="button" action="cancel" onClick={close} disabled={busy}>Cancelar</Button><Button type="submit" disabled={busy||benefitNeedsReview||(byItems&&(!selection.items.length||Boolean(selection.error)))} loading={busy}>{prepaid?busy?"Registrando…":"Registrar pago":busy?"Cobrando…":"Cobrar"}</Button></ModalFooter>
     </ModalForm>;
 }
 

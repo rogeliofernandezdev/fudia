@@ -5657,6 +5657,7 @@ components:
         externalOrderId: { type: string, format: uuid, readOnly: true, description: "Identificador del recibo de delivery externo (p. ej. WariGoo) asociado al pedido." }
         externalProviderName: { type: string, readOnly: true, description: "Nombre de la plataforma externa de delivery que originó el pedido." }
         externalPending: { type: boolean, readOnly: true, description: "true mientras el pedido externo espera aceptación o rechazo en Pedidos." }
+        externalPrepaid: { type: boolean, readOnly: true, description: "true si el cliente ya pagó el pedido en la app de la plataforma. El local no lo cobra: solo registra ese pago con el medio del sistema `delivery_platform`, por el total y sin propina, y emite el comprobante." }
         tableId: { type: string }
         tableName: { type: string }
         waiterId: { type: string, readOnly: true, description: "Usuario que tomó la comanda de Salón, derivado de la sesión al crearla. Vacío si no hay asignación. No se admite en altas ni ediciones." }

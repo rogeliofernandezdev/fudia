@@ -206,18 +206,20 @@ func (r *Orders) Detail(ctx context.Context, s scope, id string) (domain.Order, 
 func (r *Orders) externalDetail(ctx context.Context, s scope, id string) (domain.Order, float64, error) {
 	var extID, extStatus, linkedOrderID, customerName, notes, dishTotal, createdAt, updatedAt, providerName string
 	var itemsRaw []byte
+	var prepaid bool
 	err := r.db(ctx).QueryRow(ctx, `
 		SELECT e.id::text, e.status, COALESCE(e.order_id::text,''),
 		  COALESCE(NULLIF(btrim(e.payload->>'customerName'),''),'Cliente'),
 		  COALESCE(e.payload->>'notes',''),
 		  round(COALESCE(
-		    (e.payload->'amounts'->>'restaurantCollectMinor')::numeric,
+		    NULLIF((e.payload->'amounts'->>'restaurantCollectMinor')::numeric,0),
 		    (SELECT COALESCE(sum(((line->>'quantity')::numeric * (line->>'unitMinor')::numeric) - COALESCE((line->>'discountMinor')::numeric,0)),0)
 		     FROM jsonb_array_elements(e.payload->'lines') line)
 		  ) / 100.0, 2)::text,
 		  to_char(e.received_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 		  to_char(e.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
 		  COALESCE(NULLIF(btrim(cfg.name),''),NULLIF(btrim(t.name),''),c.provider),
+		  COALESCE(e.payload->'amounts'->>'restaurantCollectMinor','')='0',
 		  COALESCE((SELECT jsonb_agg(jsonb_build_object(
 		    'id', line.ordinality::text,
 		    'productId', COALESCE(line.value->>'externalProductId',''),
@@ -234,7 +236,7 @@ func (r *Orders) externalDetail(ctx context.Context, s scope, id string) (domain
 		LEFT JOIN delivery_catalog_providers cfg ON cfg.code=c.provider
 		LEFT JOIN third_parties t ON t.id=c.third_party_id AND t.organization_id=c.organization_id
 		WHERE e.id=$1 AND e.organization_id=$2 AND e.location_id=$3`,
-		id, s.OrganizationID, s.LocationID).Scan(&extID, &extStatus, &linkedOrderID, &customerName, &notes, &dishTotal, &createdAt, &updatedAt, &providerName, &itemsRaw)
+		id, s.OrganizationID, s.LocationID).Scan(&extID, &extStatus, &linkedOrderID, &customerName, &notes, &dishTotal, &createdAt, &updatedAt, &providerName, &prepaid, &itemsRaw)
 	if err != nil {
 		return domain.Order{}, 0, orderError(err)
 	}
@@ -257,7 +259,7 @@ func (r *Orders) externalDetail(ctx context.Context, s scope, id string) (domain
 		Subtotal: dishTotal, DeliveryFee: "0.00", Total: dishTotal,
 		CreatedAt: createdAt, UpdatedAt: updatedAt, Items: items,
 		ExternalOrderID: extID, ExternalProviderName: providerName, ExternalPending: extStatus == "received",
-		CollectedByNames: []string{},
+		CollectedByNames: []string{}, ExternalPrepaid: prepaid,
 	}, 0, nil
 }
 

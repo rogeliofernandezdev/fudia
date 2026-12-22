@@ -31,7 +31,16 @@ var PaymentMethodCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 var reservedPaymentMethodCodes = map[string]bool{
 	"order":       true,
 	"operational": true,
+	// Medio del sistema: no pertenece al catálogo de la empresa.
+	PlatformPaymentMethod: true,
 }
+
+// PlatformPaymentMethod registra lo que el cliente ya pagó en la app de una
+// plataforma de delivery. No mueve efectivo: la plataforma lo liquida después.
+const (
+	PlatformPaymentMethod     = "delivery_platform"
+	PlatformPaymentMethodName = "Pagado en plataforma"
+)
 
 // Inactive entries retain their history and still consume a catalog slot.
 const MaxPaymentMethods = 4

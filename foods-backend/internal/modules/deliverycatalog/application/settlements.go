@@ -21,6 +21,33 @@ func (s *Service) WithSettlements(repo SettlementRepository) *Service {
 	return s
 }
 
+// platformDebt es lo que la plataforma le debe al local por un pedido pagado en
+// la app: los platos menos su comisión. nil si los importes no permiten saberlo.
+func platformDebt(entry domain.SettlementEntry) *int64 {
+	a := entry.Amounts
+	if a.RestaurantReceivableMinor == nil || minorAmount(a.RestaurantPayableMinor) != 0 {
+		return nil
+	}
+	var goods int64
+	for _, line := range entry.Lines {
+		goods += int64(line.Quantity)*minorAmount(line.UnitMinor) - minorAmount(line.DiscountMinor)
+	}
+	if a.CommissionMinor == nil || a.CommissionTaxMinor == nil || goods-*a.CommissionMinor-*a.CommissionTaxMinor != *a.RestaurantReceivableMinor {
+		return nil
+	}
+	return a.RestaurantReceivableMinor
+}
+
+// estimate completa quién debe a quién y cuánto se espera liquidar.
+func estimate(entry *domain.SettlementEntry) {
+	entry.PlatformOwes = entry.Amounts.PrepaidOnPlatform()
+	if entry.PlatformOwes {
+		entry.EstimatedMinor = platformDebt(*entry)
+		return
+	}
+	entry.EstimatedMinor = expectedSettlement(entry.Amounts)
+}
+
 func expectedSettlement(a domain.ExternalAmounts) *int64 {
 	if a.RestaurantPayableMinor != nil {
 		return a.RestaurantPayableMinor
@@ -47,7 +74,7 @@ func (s *Service) Settlements(ctx context.Context, scope requestscope.Scope, id 
 		out.Items = []domain.SettlementEntry{}
 	}
 	for i := range out.Items {
-		out.Items[i].EstimatedMinor = expectedSettlement(out.Items[i].Amounts)
+		estimate(&out.Items[i])
 	}
 	return out, err
 }
@@ -65,11 +92,12 @@ func (s *Service) ConfirmSettlement(ctx context.Context, scope requestscope.Scop
 	if err != nil {
 		return entry, externalOrderError(err)
 	}
-	expected := expectedSettlement(entry.Amounts)
+	estimate(&entry)
+	expected := entry.EstimatedMinor
 	if in.Currency != entry.Amounts.Currency || expected != nil && *in.ConfirmedMinor != *expected+in.AdjustmentMinor {
 		return entry, apperror.New(apperror.Conflict, "delivery_settlement_mismatch", "El importe debe coincidir con la liquidación y su ajuste.")
 	}
 	out, err := s.settlements.ConfirmSettlement(ctx, scope, id, order, in)
-	out.EstimatedMinor = expectedSettlement(out.Amounts)
+	estimate(&out)
 	return out, externalOrderError(err)
 }

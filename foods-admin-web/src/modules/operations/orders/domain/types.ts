@@ -50,6 +50,8 @@ export type Order={
   externalOrderId?:string;
   externalProviderName?:string;
   externalPending?:boolean;
+  /** El cliente ya pagó en la app: el local registra ese pago, no lo cobra. */
+  externalPrepaid?:boolean;
   tableId:string;
   tableName:string;
   waiterId?:string;

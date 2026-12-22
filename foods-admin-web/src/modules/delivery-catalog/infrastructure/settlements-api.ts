@@ -8,6 +8,8 @@ type Line={quantity:number;unitMinor:number;originalUnitMinor?:number;discountMi
 export type SettlementInput={currency:string;confirmedMinor:number;adjustmentMinor:number;reference:string};
 export type SettlementEntry={
   id:string;orderCode:string;receivedAt:string;amounts:MoneyBreakdown;lines:Line[];productNames:string[];productLocalPrices:(number|null)[];
+  /** El cliente pagó en la app: la plataforma le debe al local, y no al revés. */
+  platformOwes?:boolean;
   estimatedMinor:number|null;recorded?:SettlementInput&{confirmedAt:string};
 };
 export const settlementsKey=["external-delivery-settlements"];

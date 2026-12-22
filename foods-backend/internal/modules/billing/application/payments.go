@@ -109,6 +109,9 @@ type PaymentRepository interface {
 	Payment(ctx context.Context, s scope, id string) (domain.PaymentView, error)
 	LockPaymentOrder(ctx context.Context, s scope, in domain.PaymentInput) (string, string, float64, bool, string, bool, error)
 	PaidForOrder(ctx context.Context, s scope, in domain.PaymentInput) (float64, error)
+	// PlatformPaidOrder dice si el cliente ya pagó el pedido en la app de delivery.
+	PlatformPaidOrder(ctx context.Context, s scope, orderID string) (bool, error)
+	EnsurePlatformMethod(ctx context.Context, s scope) error
 	CreatePayment(ctx context.Context, s scope, in domain.PaymentInput, shiftID string) (string, error)
 	SaleMovement(ctx context.Context, s scope, in domain.PaymentInput, shiftID string, id string, orderCode string) (int64, error)
 	LockRefundPayment(ctx context.Context, s scope, id string) (bool, string, string, float64, bool, bool, float64, error)
@@ -190,7 +193,11 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 		return tx.Result, nil
 	}
 
-	methodDef, err := a.methods.Find(tx.Context(), s.OrganizationID, in.Method, "sales")
+	in.Method = strings.TrimSpace(in.Method)
+	methodDef := domain.PaymentMethodView{Code: domain.PlatformPaymentMethod, Name: domain.PlatformPaymentMethodName}
+	if in.Method != domain.PlatformPaymentMethod {
+		methodDef, err = a.methods.Find(tx.Context(), s.OrganizationID, in.Method, "sales")
+	}
 	if errors.Is(err, ErrNotFound) {
 		return result, paymentFailure(apperror.Invalid, "invalid_payment_method", "Selecciona un medio de pago activo.")
 	}
@@ -230,6 +237,13 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 	if err := a.requireCollectionOrder(tx.Context(), s, in.OrderID); err != nil {
 		return result, err
 	}
+	platformPaid, err := a.requirePlatformMethod(tx.Context(), s, in.OrderID, in.Method)
+	if err != nil {
+		return result, err
+	}
+	if platformPaid && (withDeposit || in.Tip != nil || len(in.Items) > 0 || benefit != nil) {
+		return result, paymentFailure(apperror.Conflict, "platform_payment_only", "El cliente ya pagó este pedido en la app: solo puedes registrar ese pago completo.")
+	}
 	if err = func() error { var err error; paid, err = a.repo.PaidForOrder(tx.Context(), s, in); return err }(); err != nil {
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar el saldo pendiente.")
 	}
@@ -259,6 +273,9 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 	}
 	if in.Amount > remaining+0.00001 {
 		return result, paymentFailure(apperror.Conflict, "payment_exceeds_remaining", "El cobro supera el saldo pendiente del pedido.")
+	}
+	if platformPaid && in.Amount+0.00001 < remaining {
+		return result, paymentFailure(apperror.Conflict, "platform_payment_only", "El cliente ya pagó este pedido en la app: solo puedes registrar ese pago completo.")
 	}
 	if in.Amount == 0 && remaining > 0.00001 {
 		return result, paymentFailure(apperror.Invalid, "invalid_payment", "Revisa los datos del cobro.")
@@ -323,6 +340,27 @@ func (a *Payments) create(ctx context.Context, s scope, in domain.PaymentInput, 
 	a.dispatchFiscal(fiscal)
 	return item, nil
 
+}
+
+// requirePlatformMethod une cada pedido con su forma de pago: lo pagado en la app
+// solo se registra con el medio de plataforma, y ese medio no sirve para otro pedido.
+func (a *Payments) requirePlatformMethod(ctx context.Context, s scope, orderID, method string) (bool, error) {
+	paid, err := a.repo.PlatformPaidOrder(ctx, s, orderID)
+	if err != nil {
+		return false, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar cómo se pagó el pedido.")
+	}
+	if paid && method != domain.PlatformPaymentMethod {
+		return paid, paymentFailure(apperror.Conflict, "order_paid_on_platform", "El cliente ya pagó este pedido en la app. No lo cobres en caja.")
+	}
+	if !paid && method == domain.PlatformPaymentMethod {
+		return paid, paymentFailure(apperror.Invalid, "invalid_payment_method", "Selecciona un medio de pago activo.")
+	}
+	if paid {
+		if err := a.repo.EnsurePlatformMethod(ctx, s); err != nil {
+			return paid, paymentFailure(apperror.Unavailable, "payment_methods_unavailable", "No pudimos preparar el pago de la plataforma.")
+		}
+	}
+	return paid, nil
 }
 func (a *Payments) Refund(ctx context.Context, s scope, id string, in domain.RefundInput) error {
 	if in.Amount <= 0 {
@@ -476,6 +514,11 @@ func (a *Payments) CreateBatch(ctx context.Context, s scope, in domain.PaymentBa
 		return result, paymentFailure(apperror.Unavailable, "payments_unavailable", "No pudimos validar el pedido.")
 	}
 	if err := a.requireCollectionOrder(tx.Context(), s, in.OrderID); err != nil {
+		return result, err
+	}
+	// El medio de plataforma no está en el catálogo, así que un lote nunca lo trae:
+	// basta con impedir que se cobre de nuevo un pedido ya pagado en la app.
+	if _, err := a.requirePlatformMethod(tx.Context(), s, in.OrderID, ""); err != nil {
 		return result, err
 	}
 	if err = func() error { var err error; paid, err = a.repo.BatchPaid(tx.Context(), s, in); return err }(); err != nil {
