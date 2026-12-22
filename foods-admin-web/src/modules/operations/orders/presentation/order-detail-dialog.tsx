@@ -26,7 +26,8 @@ import {OrderAccountActions,OrderItemService,accountLabel,accountTone} from "./o
 /**
  * Detalle compartido de Pedidos y Salón. `table` presenta la mesa (título «Mesa 04»,
  * tiempo de apertura y edición de comanda); `order` presenta el pedido con su fecha
- * de registro. Cabecera, cuenta y acciones son idénticas en ambos contextos.
+ * de registro. Cabecera, cuenta y acciones son idénticas en ambos contextos. Un pedido
+ * externo por aceptar no llega aquí: usa `ExternalOrderContent` hasta que se acepta.
  */
 export type OrderDetailVariant="table"|"order";
 export const orderDetailTitleId="order-detail-title";
@@ -55,10 +56,9 @@ type ContentProps<T extends Order>={
   cancel:(order:T)=>void;
   edit?:(order:T)=>void;
   transfer?:(order:T)=>void;
-  decideExternal?:(input:{id:string;decision:"accept"|"reject";reason:string})=>Promise<void>;
 };
 
-export function OrderDetailContent<T extends Order>({variant,order,error,retrying=false,canManage:hasPermission,busy,close,retry,advance,add,cancel,edit,transfer,decideExternal}:ContentProps<T>){
+export function OrderDetailContent<T extends Order>({variant,order,error,retrying=false,canManage:hasPermission,busy,close,retry,advance,add,cancel,edit,transfer}:ContentProps<T>){
   const{location,user,can,cashCollection}=useSession();
   const{notify}=useFeedback();
   const qc=useQueryClient();
@@ -67,8 +67,6 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
   const[tab,setTab]=useState<"products"|"tracking">("products");
   const[cancelTarget,setCancelTarget]=useState<OrderItem|null>(null);
   const[cancelReason,setCancelReason]=useState("");
-  const[rejectOpen,setRejectOpen]=useState(false);
-  const[rejectReason,setRejectReason]=useState("");
   const cancelItem=useMutation({
     mutationFn:({orderId,item,reason}:{orderId:string;item:OrderItem;reason:string})=>
       cancelOrderItem(orderId,item.id,reason.trim(),intents.keyFor(`cancel-item:${orderId}:${item.id}`)),
@@ -99,8 +97,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
   // El resumen no repite el importe principal: el desglose solo aparece cuando explica una diferencia
   // (delivery, o pagos registrados que dejan saldo); sin nada que explicar queda solo la franja.
   const breakdown=hasDelivery||(pending&&hasPayments);
-  const externalPending=Boolean(order?.externalPending);
-  const canCharge=Boolean(order&&!externalPending&&canCollectOrder(order,user,can("cash.manage"),cashCollection)&&canChargeAccount(order)&&remaining>0.00001);
+  const canCharge=Boolean(order&&canCollectOrder(order,user,can("cash.manage"),cashCollection)&&canChargeAccount(order)&&remaining>0.00001);
   const canCancel=Boolean(order&&canCancelOrder(order));
   const canTransfer=Boolean(transfer&&order&&canTransferOrderTable(order));
   const editable=Boolean(edit&&order&&isEditableOrder(order)&&(!(order.serviceItems?.length)||order.status==="nuevo"));
@@ -127,7 +124,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
             {pending&&hasPayments&&<><div className="modal-summary-line"><span>Total</span><b>{money(order.total)}</b></div>
             <div className="modal-summary-line order-detail-paid has-payment"><span>Pagado neto</span><b>{money(paid)}</b></div></>}
           </div>}
-          <div className="modal-summary-total"><span>{externalPending?"Total del pedido":pending?"Saldo pendiente":"Total pagado"}</span><strong>{money(externalPending?order.total:pending?remaining:order.total)}</strong></div>
+          <div className="modal-summary-total"><span>{pending?"Saldo pendiente":"Total pagado"}</span><strong>{money(pending?remaining:order.total)}</strong></div>
         </section>
       }>
       <div className="modal-body order-detail-body" tabIndex={0} aria-label="Productos y datos del pedido">
@@ -163,12 +160,12 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
             {paymentReferences.map((payment,index)=><DetailFacts key={index} items={[{label:"Número de operación",wide:true,value:<>{payment.reference}<small>{payment.methodName}</small></>}]}/>)}
           </section>}
 
-          {!externalPending&&<Tabs className="order-detail-tabs" label="Información del pedido" value={tab} onChange={setTab} items={[
+          <Tabs className="order-detail-tabs" label="Información del pedido" value={tab} onChange={setTab} items={[
             {value:"products",label:"Productos",icon:"dish",tone:"primary",count:items.length},
             {value:"tracking",label:"Seguimiento",icon:"route",tone:"indigo"},
-          ]}/>}
+          ]}/>
 
-          <div className="order-detail-panel" role="tabpanel" aria-labelledby="order-detail-products-title" hidden={!externalPending&&tab!=="products"}>
+          <div className="order-detail-panel" role="tabpanel" aria-labelledby="order-detail-products-title" hidden={tab!=="products"}>
             <h3 id="order-detail-products-title" className="sr-only">Productos del pedido</h3>
             <section className="order-detail-consumption" aria-labelledby="order-detail-products-title">
               <ModalItemList className="order-detail-items">
@@ -179,20 +176,14 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
             {order.notes&&<section className="modal-detail-notes order-detail-notes" aria-labelledby="order-detail-notes-title"><span><Icon name="edit" size={16}/></span><div><h3 id="order-detail-notes-title">Notas generales</h3><p>{order.notes}</p></div></section>}
           </div>
 
-          {!externalPending&&<div className="order-detail-panel" role="tabpanel" aria-label="Seguimiento" hidden={tab!=="tracking"}>
+          <div className="order-detail-panel" role="tabpanel" aria-label="Seguimiento" hidden={tab!=="tracking"}>
             <OrderTimeline order={order} country={location?.country} timeZone={location?.timezone}/>
-          </div>}
+          </div>
         </div>
       </div>
       </ModalWorkspace>
 
       {(canManage||canCharge)&&<ModalFooter className="order-detail-actions">
-        {externalPending&&canManage&&decideExternal&&order.externalOrderId?<div className="order-detail-buttons modal-action-layout" role="group" aria-label="Acciones del pedido">
-          <div className="order-detail-secondary-actions modal-action-subgroup">
-            <Button action="cancel-record" className="order-detail-cancel" disabled={effectiveBusy} onClick={()=>{setRejectReason("");setRejectOpen(true)}}>Rechazar</Button>
-          </div>
-          <Button icon="chefHat" className="order-detail-primary modal-action-main" disabled={effectiveBusy} aria-busy={effectiveBusy} onClick={()=>void decideExternal({id:order.externalOrderId!,decision:"accept",reason:""})}>Aceptar y enviar a cocina</Button>
-        </div>:<>
         {order.status==="entregado"&&!canCharge&&<p className="order-detail-notice is-success" role="status"><Icon name="circleCheck" size={18}/><span>{order.completedAt?(order.channel==="salon"?"Mesa liberada":"Pedido completado"):"Pedido entregado"}</span></p>}
         {awaitingDispatchPayment(order)&&<p className="order-detail-notice" role="note"><Icon name="cash" size={18}/><span>Falta cobrar en caja: sale cuando su saldo esté en cero.</span></p>}
         {(order.status==="nuevo"||order.status==="confirmado")&&hasPayments&&<p className="order-detail-notice" role="note"><Icon name="info" size={18}/><span>Devuelve los pagos en POS antes de cancelar.</span></p>}
@@ -207,24 +198,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
           {canCharge?<Link href={`${pageRoutes.pos}?orderId=${order.id}`} className="button primary order-detail-pay modal-action-main" aria-disabled={busy} aria-busy={busy} tabIndex={busy?-1:undefined} onClick={event=>{if(busy)event.preventDefault();}}><Icon name="payment" size={18}/><span>Cobrar saldo</span></Link>
           :canManage&&action&&<Button icon={actionIcon} className="order-detail-primary modal-action-main" disabled={busy} aria-busy={busy} onClick={()=>advance(action.status)}>{action.label}</Button>}
         </div>
-        </>}
       </ModalFooter>}
-      <ConfirmDialog
-        open={rejectOpen}
-        title="Rechazar pedido"
-        subject={order?{label:"Cliente",name:order.customerName||"Cliente"}:undefined}
-        description="El pedido externo será rechazado y no se enviará a cocina."
-        tone="danger"
-        confirmLabel="Confirmar rechazo"
-        pending={effectiveBusy}
-        confirmDisabled={!rejectReason.trim()||effectiveBusy}
-        onCancel={()=>{if(!effectiveBusy){setRejectOpen(false);setRejectReason("")}}}
-        onConfirm={()=>{if(order?.externalOrderId&&decideExternal&&rejectReason.trim()){void decideExternal({id:order.externalOrderId,decision:"reject",reason:rejectReason.trim()}).then(()=>{setRejectOpen(false);setRejectReason("")})}}}
-      >
-        <FormField label="Motivo del rechazo">
-          <Input value={rejectReason} maxLength={300} disabled={effectiveBusy} placeholder="Ej. Producto agotado" onChange={event=>setRejectReason(event.target.value)}/>
-        </FormField>
-      </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(cancelTarget)}
         title="Cancelar plato"
