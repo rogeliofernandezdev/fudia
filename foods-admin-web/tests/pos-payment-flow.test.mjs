@@ -493,6 +493,12 @@ test("un pedido pagado en la app solo ofrece registrar ese pago, sin propina, ga
  const courier=formFor({externalOrderId:"e1",externalProviderName:"WariGoo"});
  assert.equal(courier.fullOnly,true,"el repartidor paga el pedido completo");
  assert.equal(courier.payableItems,undefined,"sin «Solo algunos productos»");
+ assert.equal(courier.benefits,undefined,"sin descuentos ni cortesías");
+ extras.benefits=[{id:"b",voided:true}];
+ assert.equal(formFor({externalOrderId:"e1"}).benefits,undefined,"un beneficio anulado no lo vuelve a mostrar");
+ extras.benefits=[{id:"b",voided:false}];
+ assert.ok(formFor({externalOrderId:"e1"}).benefits,"uno ya aplicado se puede anular");
+ delete extras.benefits;
  assert.equal(courier.methods.length,catalog.length,"conserva los medios de pago del local");
  const normal=formFor({});
  assert.equal(normal.prepaid,false);

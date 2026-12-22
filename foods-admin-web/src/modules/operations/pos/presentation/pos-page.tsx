@@ -275,6 +275,8 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
   const prepaid=Boolean(data?.order.externalPrepaid);
   // El repartidor de una plataforma paga el pedido completo en un solo cobro.
   const fullOnly=Boolean(data?.order.externalOrderId);
+  // Sin beneficios: el precio lo acordó la plataforma. Uno ya aplicado sigue visible para poder anularlo.
+  const showBenefits=!prepaid&&(!fullOnly||Boolean(data?.benefits?.some(benefit=>!benefit.voided)));
   const available=prepaid?[platformPaymentMethod(data?.order.externalProviderName)]:methods;
   if(!canCollect)state={title:"No puedes registrar cobros",text:"Necesitas permiso de cobro o una asignación activa a un turno abierto.",icon:"lock"};
   else if(error)state={title:"No pudimos cargar el pedido",text:error,retry:retryOrder};
@@ -294,7 +296,7 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
       const setBenefit=(draft:BenefitDraft|undefined)=>{setBenefitDraft(draft);clearPaymentError?.()};
       form=<PaymentForm
         prepaid={prepaid} fullOnly={fullOnly}
-        benefits={prepaid?undefined:<CheckoutBenefits data={data} draft={benefitDraft} needsReview={benefitNeedsReview} onDraftChange={setBenefit} onVoided={next=>{setBenefit(undefined);setConfirmedBenefitBalance(next.remainingAmount)}}/>}
+        benefits={!showBenefits?undefined:<CheckoutBenefits data={data} draft={benefitDraft} needsReview={benefitNeedsReview} onDraftChange={setBenefit} onVoided={next=>{setBenefit(undefined);setConfirmedBenefitBalance(next.remainingAmount)}}/>}
         sourceBalance={data.remainingAmount} confirmedBenefitBalance={confirmedBenefitBalance}
         benefitCoversAccount={preview?.total==="0.00"} benefitNeedsReview={benefitNeedsReview} paymentError={paymentError}
         key={data.order.id} payableItems={prepaid||fullOnly?undefined:preview?preview.payableItems:data.payableItems} itemPaymentIssue={prepaid||fullOnly?undefined:preview?preview.itemPaymentIssue:data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={available}
