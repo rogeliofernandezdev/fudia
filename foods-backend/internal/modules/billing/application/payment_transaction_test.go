@@ -39,7 +39,7 @@ type paymentProjectionRepo struct {
 	PaymentRepository
 	projectionErr error
 	seenContext   context.Context
-	platformPaid  bool
+	terms         domain.ExternalOrderTerms
 }
 
 func (*paymentProjectionRepo) CurrentShift(context.Context, requestscope.Scope) (string, error) {
@@ -48,8 +48,8 @@ func (*paymentProjectionRepo) CurrentShift(context.Context, requestscope.Scope) 
 func (*paymentProjectionRepo) LockPaymentOrder(context.Context, requestscope.Scope, domain.PaymentInput) (string, string, float64, bool, string, bool, error) {
 	return "ORDER-1", "listo", 20, false, "recojo", false, nil
 }
-func (r *paymentProjectionRepo) PlatformPaidOrder(context.Context, requestscope.Scope, string) (bool, error) {
-	return r.platformPaid, nil
+func (r *paymentProjectionRepo) ExternalOrderTerms(context.Context, requestscope.Scope, string) (domain.ExternalOrderTerms, error) {
+	return r.terms, nil
 }
 func (*paymentProjectionRepo) EnsurePlatformMethod(context.Context, requestscope.Scope) error {
 	return nil
@@ -124,23 +124,29 @@ func (*paymentProjectionRepo) IsPlatformAdmin(context.Context, scope) (bool, err
 }
 
 // El pedido de la prueba es de 20.00 y está listo.
-func TestPlatformPaidOrderOnlyAcceptsItsOwnPayment(t *testing.T) {
+func TestExternalOrderPaymentTerms(t *testing.T) {
+	own := domain.ExternalOrderTerms{}
+	courier := domain.ExternalOrderTerms{External: true}
+	prepaid := domain.ExternalOrderTerms{External: true, PlatformPaid: true}
 	for _, tc := range []struct {
-		name         string
-		platformPaid bool
-		in           domain.PaymentInput
-		ok           bool
+		name  string
+		terms domain.ExternalOrderTerms
+		in    domain.PaymentInput
+		ok    bool
 	}{
-		{"prepaid order registers the platform payment", true, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, true},
-		{"prepaid order is never charged again", true, domain.PaymentInput{Method: "card", Amount: 20}, false},
-		{"prepaid order is registered in full", true, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 10}, false},
-		{"prepaid order has no tip at the register", true, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20, Tip: &domain.TipInput{}}, false},
-		{"other orders cannot use the platform method", false, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, false},
-		{"other orders are charged as always", false, domain.PaymentInput{Method: "card", Amount: 20}, true},
+		{"prepaid order registers the platform payment", prepaid, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, true},
+		{"prepaid order is never charged again", prepaid, domain.PaymentInput{Method: "card", Amount: 20}, false},
+		{"prepaid order is registered in full", prepaid, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 10}, false},
+		{"prepaid order has no tip at the register", prepaid, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20, Tip: &domain.TipInput{}}, false},
+		{"courier pays the whole order", courier, domain.PaymentInput{Method: "card", Amount: 20}, true},
+		{"courier cannot pay in parts", courier, domain.PaymentInput{Method: "card", Amount: 10}, false},
+		{"courier order cannot use the platform method", courier, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, false},
+		{"other orders cannot use the platform method", own, domain.PaymentInput{Method: domain.PlatformPaymentMethod, Amount: 20}, false},
+		{"other orders can still be paid in parts", own, domain.PaymentInput{Method: "card", Amount: 10}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tx := &paymentProjectionTx{}
-			repo := &paymentProjectionRepo{platformPaid: tc.platformPaid}
+			repo := &paymentProjectionRepo{terms: tc.terms}
 			svc := NewPayments(repo, paymentProjectionWork{tx}, nil, paymentProjectionMethods{}, paymentProjectionOrders{}).WithAuthorization(collectionPermissions{allowed: map[string]bool{"cash.manage": true}})
 			tc.in.OrderID = "order-1"
 			_, err := svc.Create(context.Background(), requestscope.Scope{OrganizationID: "org", LocationID: "loc", UserID: "user"}, tc.in)

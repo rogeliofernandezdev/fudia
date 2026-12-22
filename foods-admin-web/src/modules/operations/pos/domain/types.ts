@@ -53,6 +53,8 @@ export type POSOrderItem={
 export type POSOrder={
  /** Pedido externo que el cliente ya pagó en la app de la plataforma. */
  externalPrepaid?:boolean;externalProviderName?:string;
+ /** Pedido de una plataforma de delivery: se cobra completo, no en partes. */
+ externalOrderId?:string;
  version?:string;subtotal?:string;discountTotal?:string;courtesyTotal?:string;courtesyClosedAt?:string;
   waiterId?:string;
   waiterName?:string;

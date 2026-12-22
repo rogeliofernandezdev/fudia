@@ -490,8 +490,18 @@ test("un pedido pagado en la app solo ofrece registrar ese pago, sin propina, ga
  assert.equal(prepaid.prepaid,true);
  assert.deepEqual(Array.from(prepaid.methods,method=>[method.code,method.name,method.affectsCash]),[["delivery_platform","Pagado en WariGoo",false]]);
  for(const key of ["benefits","tipPolicy","deposits","payableItems"])assert.equal(prepaid[key],undefined,key);
+ const courier=formFor({externalOrderId:"e1",externalProviderName:"WariGoo"});
+ assert.equal(courier.fullOnly,true,"el repartidor paga el pedido completo");
+ assert.equal(courier.payableItems,undefined,"sin «Solo algunos productos»");
+ assert.equal(courier.methods.length,catalog.length,"conserva los medios de pago del local");
  const normal=formFor({});
  assert.equal(normal.prepaid,false);
+ assert.equal(normal.fullOnly,false);
  assert.equal(normal.methods.length,catalog.length);
  for(const key of ["benefits","tipPolicy","deposits","payableItems"])assert.ok(normal[key],key);
+});
+
+test("el cobro por monto parcial solo se oculta cuando el pedido se paga completo",()=>{
+ const source=readFileSync(new URL("pos-dialogs.tsx",root),"utf8");
+ assert.match(source,/!fullOnly&&!byItems&&!hasItemPayments&&<FormDisclosure title="Cobrar solo una parte"/);
 });

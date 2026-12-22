@@ -177,11 +177,13 @@ const platformPaidSQL = `EXISTS(SELECT 1 FROM delivery_external_orders e
 		  WHERE e.order_id=o.id AND e.organization_id=o.organization_id AND e.location_id=o.location_id
 		    AND e.payload->'amounts'->>'restaurantCollectMinor'='0')`
 
-func (r *Payments) PlatformPaidOrder(ctx context.Context, s scope, orderID string) (bool, error) {
-	var paid bool
-	err := r.db(ctx).QueryRow(ctx, `SELECT `+platformPaidSQL+` FROM orders o WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3`,
-		orderID, s.OrganizationID, s.LocationID).Scan(&paid)
-	return paid, billingError(err)
+func (r *Payments) ExternalOrderTerms(ctx context.Context, s scope, orderID string) (domain.ExternalOrderTerms, error) {
+	var terms domain.ExternalOrderTerms
+	err := r.db(ctx).QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM delivery_external_orders e
+		  WHERE e.order_id=o.id AND e.organization_id=o.organization_id AND e.location_id=o.location_id),`+platformPaidSQL+`
+		FROM orders o WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3`,
+		orderID, s.OrganizationID, s.LocationID).Scan(&terms.External, &terms.PlatformPaid)
+	return terms, billingError(err)
 }
 
 // EnsurePlatformMethod crea el medio del sistema la primera vez que se usa.

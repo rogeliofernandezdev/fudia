@@ -273,6 +273,8 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
   let form:React.ReactNode;
   // Pagado en la app: solo se registra ese pago, por el total y sin descuentos ni propina.
   const prepaid=Boolean(data?.order.externalPrepaid);
+  // El repartidor de una plataforma paga el pedido completo en un solo cobro.
+  const fullOnly=Boolean(data?.order.externalOrderId);
   const available=prepaid?[platformPaymentMethod(data?.order.externalProviderName)]:methods;
   if(!canCollect)state={title:"No puedes registrar cobros",text:"Necesitas permiso de cobro o una asignación activa a un turno abierto.",icon:"lock"};
   else if(error)state={title:"No pudimos cargar el pedido",text:error,retry:retryOrder};
@@ -291,11 +293,11 @@ function POSPaymentEntry({loading,error,data,shiftLoading,shiftError,shiftName,s
       const preview=benefitNeedsReview?undefined:benefitDraft?.preview;
       const setBenefit=(draft:BenefitDraft|undefined)=>{setBenefitDraft(draft);clearPaymentError?.()};
       form=<PaymentForm
-        prepaid={prepaid}
+        prepaid={prepaid} fullOnly={fullOnly}
         benefits={prepaid?undefined:<CheckoutBenefits data={data} draft={benefitDraft} needsReview={benefitNeedsReview} onDraftChange={setBenefit} onVoided={next=>{setBenefit(undefined);setConfirmedBenefitBalance(next.remainingAmount)}}/>}
         sourceBalance={data.remainingAmount} confirmedBenefitBalance={confirmedBenefitBalance}
         benefitCoversAccount={preview?.total==="0.00"} benefitNeedsReview={benefitNeedsReview} paymentError={paymentError}
-        key={data.order.id} payableItems={prepaid?undefined:preview?preview.payableItems:data.payableItems} itemPaymentIssue={prepaid?undefined:preview?preview.itemPaymentIssue:data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={available}
+        key={data.order.id} payableItems={prepaid||fullOnly?undefined:preview?preview.payableItems:data.payableItems} itemPaymentIssue={prepaid||fullOnly?undefined:preview?preview.itemPaymentIssue:data.itemPaymentIssue} hasItemPayments={data.hasItemPayments} methods={available}
         order={{...data.order,total:preview?.total??data.order.total,paidAmount:data.paidAmount,remainingAmount:preview?.total??data.remainingAmount,paymentStatus:data.paymentStatus}}
         shiftName={shiftName??""} shiftOptions={shiftOptions} selectedShiftId={selectedShiftId} selectShift={selectShift} busy={busy} formatMoney={formatMoney} currency={currency} close={close}
         save={draft=>save(preview&&benefitDraft?{...draft,benefit:benefitDraft.input}:draft,operationKey)}

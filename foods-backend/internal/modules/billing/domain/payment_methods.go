@@ -35,6 +35,14 @@ var reservedPaymentMethodCodes = map[string]bool{
 	PlatformPaymentMethod: true,
 }
 
+// ExternalOrderTerms son las condiciones de cobro de un pedido según su origen.
+type ExternalOrderTerms struct {
+	// External: llegó de una plataforma de delivery; se cobra completo, no en partes.
+	External bool
+	// PlatformPaid: además, el cliente ya lo pagó en la app.
+	PlatformPaid bool
+}
+
 // PlatformPaymentMethod registra lo que el cliente ya pagó en la app de una
 // plataforma de delivery. No mueve efectivo: la plataforma lo liquida después.
 const (
