@@ -11,15 +11,16 @@ import (
 const orderProgressEnabled = `c.active AND cfg.enabled AND cfg.config_revision=c.verified_provider_revision AND c.verification->>'level'='declared'
  AND (c.verification #> '{contract,operations}') ? 'orders.status'`
 
+// OrderProgress lee el avance que se informa a la plataforma. «Entregado» en
+// Fudia significa entregado al repartidor, no al cliente: se informa como
+// 'dispatched' y desde ahí el recorrido y la entrega final son de la plataforma.
 func (r *Repository) OrderProgress(ctx context.Context, id string, revision int64) (domain.OrderProgressWork, error) {
 	var out domain.OrderProgressWork
 	err := r.db.QueryRow(ctx, `SELECT c.id::text,c.provider,c.external_connection_id::text,e.external_order_id,st.desired_revision::text,
  CASE
    WHEN e.status='rejected' THEN 'rejected'
    WHEN e.status='cancelled' OR o.status='cancelado' THEN 'cancelled'
-   WHEN o.status='entregado' AND o.completed_at IS NOT NULL THEN 'closed'
-   WHEN o.status='entregado' THEN 'delivered'
-   WHEN o.status='en_camino' THEN 'dispatched'
+   WHEN o.status IN ('entregado','en_camino') THEN 'dispatched'
    WHEN o.status='listo' THEN 'ready'
    WHEN o.status='preparando' THEN 'preparing'
    ELSE 'accepted'

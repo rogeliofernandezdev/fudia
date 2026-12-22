@@ -66,7 +66,7 @@ export function nextOrderAction(order:OperationalOrder):OrderAction|null{
   if(partnerHandlesDelivery(order)&&(order.status==="listo"||order.status==="en_camino"))return null;
   if(order.status==="listo"){
     // Delivery externo (p. ej. WariGoo): el repartidor pertenece a la plataforma; el local solo entrega.
-    if(order.externalOrderId)return awaitingPayment(order)?null:{status:"entregado",label:"Entregar",icon:"check"};
+    if(order.externalOrderId)return awaitingPayment(order)?null:{status:"entregado",label:"Entregar al repartidor",icon:"check"};
     // Todo delivery se cobra en caja antes de salir (2026-11-25): sin saldo en cero no hay «En camino».
     if(order.channel==="delivery")return awaitingPayment(order)?null:{status:"en_camino",label:"En camino",icon:"truck"};
     if(tableAccount(order))return{status:"entregado",label:"Confirmar entrega",icon:"check"};

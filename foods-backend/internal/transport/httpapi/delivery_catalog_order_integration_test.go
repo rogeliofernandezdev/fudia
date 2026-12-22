@@ -301,5 +301,13 @@ func TestDeliveryCatalogExternalOrderAndStockOutbox(t *testing.T) {
 	if err := db.QueryRow(ctx, "SELECT status FROM orders WHERE id=$1", peerReceipt.OrderID).Scan(&cancelled); err != nil || cancelled != "cancelado" {
 		t.Fatalf("native cancellation: %s %v", cancelled, err)
 	}
+	// Entregado en Fudia es entregado al repartidor: la plataforma sigue el recorrido.
+	exec("UPDATE orders SET status='entregado',completed_at=now() WHERE id=$1", accepted.OrderID)
+	if err := db.QueryRow(ctx, "SELECT desired_revision FROM delivery_order_status_state WHERE receipt_id=$1", accepted.ID).Scan(&revision); err != nil {
+		t.Fatal(err)
+	}
+	if handed, err := repo.OrderProgress(ctx, accepted.ID, revision); err != nil || handed.Snapshot.Status != "dispatched" {
+		t.Fatalf("handover to courier: %+v %v", handed, err)
+	}
 
 }

@@ -6,7 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {detailComponents,exampleOrder} from "./helpers/order-detail-fixture.mjs";
+import {detailComponents,exampleOrder,renderDetail} from "./helpers/order-detail-fixture.mjs";
 
 const require=createRequire(import.meta.url);
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),"utf8");
@@ -53,7 +53,7 @@ test("Acciones operativas: delivery externo pasa directo de listo a Entregar sin
   // Delivery externo aceptado, listo y pagado: entrega directa al repartidor externo (sin En camino).
   assert.deepEqual(
     JSON.parse(JSON.stringify(actions.nextOrderAction({channel:"delivery",status:"listo",remainingAmount:"0.00",externalOrderId:"e1",externalProviderName:"WariGoo"}))),
-    {status:"entregado",label:"Entregar",icon:"check"},
+    {status:"entregado",label:"Entregar al repartidor",icon:"check"},
   );
   // Sin cobrar aún: no habilita entregar.
   assert.equal(actions.nextOrderAction({channel:"delivery",status:"listo",remainingAmount:"23.00",externalOrderId:"e1",externalProviderName:"WariGoo"}),null);
@@ -88,4 +88,10 @@ test("Al aceptarse, el pedido externo pasa al detalle normal de Fudia",()=>{
   assert.equal(isPendingExternalOrder(undefined),false);
   const manager=read("src/modules/operations/orders/presentation/orders-manager.tsx");
   assert.match(manager,/isPendingExternalOrder\(detail\.data\)\?<ExternalOrderContent[\s\S]*:<OrderDetailContent/);
+});
+
+test("Entregado en un pedido externo significa entregado al repartidor, no al cliente",()=>{
+  const delivered={...pendingOrder,externalPending:false,externalProviderName:"WariGoo",status:"entregado",completedAt:"2026-12-22T13:00:00-05:00",paidAmount:"80",remainingAmount:"0"};
+  assert.match(renderDetail({order:delivered}),/Entregado al repartidor/);
+  assert.doesNotMatch(renderDetail({order:{...delivered,externalOrderId:undefined,externalProviderName:undefined}}),/Entregado al repartidor/);
 });

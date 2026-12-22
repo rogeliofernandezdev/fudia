@@ -987,7 +987,10 @@ paths:
       description: >-
         Operación orders.status. El proveedor valida el comercio, conserva la revisión mayor y aplica sus
         transiciones de preparación sin alterar estados propios del repartidor. inventoryVersions identifica las
-        revisiones de disponibilidad que incorporan el consumo de cada plato.
+        revisiones de disponibilidad que incorporan el consumo de cada plato. Fudia informa accepted, preparing,
+        ready, dispatched, cancelled y rejected. dispatched es su último avance y significa que el local entregó
+        el pedido al repartidor, no al cliente: la llegada al local, el recorrido y la entrega al cliente los
+        gestiona el proveedor. Fudia no emite delivered ni closed; se conservan en el esquema por compatibilidad.
       x-implemented-by: provider
       x-direction: Fudia → proveedor
       servers:
