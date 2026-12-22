@@ -87,11 +87,12 @@ func (h *Handler) Publish(w http.ResponseWriter, r *http.Request) {
 	scope, ok := shared.Scope(w, r)
 	var input struct {
 		ProductID string `json:"productId"`
+		AppPrice  string `json:"appPrice,omitempty"`
 	}
 	if !ok || !decode(w, r, &input) {
 		return
 	}
-	out, err := h.service.Publish(r.Context(), scope, r.PathValue("id"), input.ProductID)
+	out, err := h.service.Publish(r.Context(), scope, r.PathValue("id"), input.ProductID, input.AppPrice)
 	if err != nil {
 		shared.WriteError(w, err)
 		return
@@ -141,8 +142,12 @@ func (h *Handler) candidatePage(w http.ResponseWriter, r *http.Request, connecti
 		items := make([]domain.PublicationCandidate, 0, len(out.Items))
 		for _, product := range out.Items {
 			destination := product.Destinations[0]
-			items = append(items, domain.PublicationCandidate{ProductID: product.ProductID, Name: product.Name, CategoryName: product.CategoryName,
-				Price: product.Price, Eligible: destination.Eligible, Reason: destination.Reason, Status: destination.Status})
+			items = append(items, domain.PublicationCandidate{
+				ProductID: product.ProductID, Name: product.Name, CategoryName: product.CategoryName,
+				Price: product.Price, Eligible: destination.Eligible, Reason: destination.Reason, Status: destination.Status,
+				PublicationID: destination.PublicationID, AppPrice: destination.AppPrice,
+				PendingAppPrice: destination.PendingAppPrice, PriceSyncStatus: destination.PriceSyncStatus,
+			})
 		}
 		shared.WriteJSON(w, http.StatusOK, domain.CandidateList{Items: items, Page: out.Page, HasMore: out.HasMore})
 		return
@@ -153,12 +158,24 @@ func (h *Handler) candidatePage(w http.ResponseWriter, r *http.Request, connecti
 func (h *Handler) PublishBatch(w http.ResponseWriter, r *http.Request) {
 	scope, ok := shared.Scope(w, r)
 	var input struct {
-		ProductIDs []string `json:"productIds"`
+		ProductIDs []string                  `json:"productIds,omitempty"`
+		Items      []domain.BatchPublishItem `json:"items,omitempty"`
 	}
 	if !ok || !decode(w, r, &input) {
 		return
 	}
-	out, err := h.service.PublishBatch(r.Context(), scope, r.PathValue("id"), input.ProductIDs)
+	if len(input.Items) > 0 && len(input.ProductIDs) > 0 {
+		shared.Fail(w, http.StatusBadRequest, "invalid_delivery_payload", "Envía los platos usando items o productIds, pero no ambos.")
+		return
+	}
+	items := input.Items
+	if len(items) == 0 && len(input.ProductIDs) > 0 {
+		items = make([]domain.BatchPublishItem, len(input.ProductIDs))
+		for i, id := range input.ProductIDs {
+			items[i] = domain.BatchPublishItem{ProductID: id}
+		}
+	}
+	out, err := h.service.PublishBatch(r.Context(), scope, r.PathValue("id"), items)
 	if err != nil {
 		shared.WriteError(w, err)
 		return
@@ -564,6 +581,29 @@ func (h *Handler) UpdatePrice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	shared.WriteJSON(w, http.StatusAccepted, map[string]bool{"queued": true})
+}
+
+func (h *Handler) UpdatePricesBatch(w http.ResponseWriter, r *http.Request) {
+	scope, ok := shared.Scope(w, r)
+	var in struct {
+		Items []domain.BatchPriceItem `json:"items"`
+	}
+	if !ok || !decode(w, r, &in) {
+		return
+	}
+	out, err := h.service.UpdatePricesBatch(r.Context(), scope, r.PathValue("id"), in.Items)
+	if err != nil {
+		shared.WriteError(w, err)
+		return
+	}
+	status := http.StatusOK
+	for _, pub := range out.Updated {
+		if pub.PriceSyncStatus == "pending" || pub.PriceSyncStatus == "retrying" {
+			status = http.StatusAccepted
+			break
+		}
+	}
+	shared.WriteJSON(w, status, out)
 }
 func (h *Handler) ProcessPrice(w http.ResponseWriter, r *http.Request) {
 	if !h.authorizeTask(w, r) {

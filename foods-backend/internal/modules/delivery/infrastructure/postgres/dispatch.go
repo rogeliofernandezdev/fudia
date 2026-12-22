@@ -16,7 +16,11 @@ func (r *Repository) OrderFacts(ctx context.Context, s scope, orderID string) (a
 	var f application.OrderFacts
 	err := r.db(ctx).QueryRow(ctx, `
 		SELECT o.id::text,o.code,o.channel,o.status,o.customer_name,o.completed_at IS NOT NULL,
-		       CASE WHEN COALESCE(ds.enabled,false) THEN 'fudia' ELSE 'own' END,o.paid_amount>0
+		       CASE
+		         WHEN EXISTS (SELECT 1 FROM delivery_external_orders e WHERE e.order_id=o.id) THEN 'external'
+		         WHEN COALESCE(ds.enabled,false) THEN 'fudia'
+		         ELSE 'own'
+		       END,o.paid_amount>0
 		FROM orders o
 		LEFT JOIN organization_delivery_settings ds ON ds.organization_id=o.organization_id
 		WHERE o.id=$1 AND o.organization_id=$2 AND o.location_id=$3 FOR UPDATE OF o`,
@@ -335,6 +339,7 @@ func (r *Repository) DueOrders(ctx context.Context, limit int) ([]application.Or
 		  WHERE o.channel='delivery' AND o.status IN ('preparando','listo') AND o.completed_at IS NULL
 		    AND o.created_at>now()-interval '12 hours'
 		    AND NOT EXISTS (SELECT 1 FROM delivery_dispatches d WHERE d.order_id=o.id)
+		    AND NOT EXISTS (SELECT 1 FROM delivery_external_orders e WHERE e.order_id=o.id)
 		  UNION ALL
 		  SELECT d.organization_id,d.location_id,d.order_id
 		  FROM delivery_dispatches d

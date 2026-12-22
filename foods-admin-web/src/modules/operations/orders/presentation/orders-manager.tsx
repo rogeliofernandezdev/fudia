@@ -12,7 +12,7 @@ import {newOperationKey} from "@/shared/api/idempotency";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
 import {createManualOrder,getOrder,listOrders,quoteDelivery,sendOrder,updateOrderStatus} from "../infrastructure/orders-api";
 import type {ManualOrderDraft} from "../domain/manual-order-schema";
-const ExternalOrdersDialog=dynamic(()=>import("@/modules/delivery-catalog").then(module=>module.ExternalOrdersDialog),{ssr:false});
+import {decideExternalOrder} from "@/modules/delivery-catalog";
 const ManualOrderDialog=dynamic(()=>import("./manual-order-dialog").then(module=>module.ManualOrderDialog),{ssr:false});
 import {useFeedback} from "@/providers/feedback-provider";
 import {useSettings} from "@/providers/settings-context";
@@ -52,6 +52,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const cancel=useMutation({mutationFn:(o:Order)=>updateOrderStatus(o.id,"cancelado",intents.keyFor(`status:${o.id}:cancelado`)),onSuccess:(order,o)=>{cacheConfirmedOrder(qc,order);intents.settle(`status:${o.id}:cancelado`);setCancelTarget(null);invalidate(order);notify({tone:"success",title:"Pedido cancelado",message:"El pedido quedó marcado como cancelado."})},onError:e=>notify({tone:"danger",title:"No se pudo cancelar el pedido",message:e.message})});
  const append=useMutation({mutationFn:(draft:Draft)=>addOrderConsumption(adding!.order.id,draft,adding!.requestKey),onSuccess:order=>{const pages=cacheConfirmedOrder(qc,order);setAdding(null);setDetailId(order.id);void invalidate(order,pages)},onError:error=>notify({tone:"danger",title:"No se pudieron agregar los productos",message:error.message})});
  const transfer=useMutation({mutationFn:({orderId,tableId,key}:{orderId:string;tableId:string;key:string})=>transferOrderTable(orderId,tableId,key),onSuccess:moved=>{setTransferTarget(null);setTransferKey("");cacheConfirmedOrder(qc,moved);void invalidate(moved);notify({tone:"success",title:"Mesa cambiada",message:`La cuenta ahora está en ${moved.tableName||"la nueva mesa"}.`})},onError:error=>{void qc.invalidateQueries({queryKey:["salon-floor"]});notify({tone:"danger",title:"No se pudo cambiar de mesa",message:error.message})}});
+ const decideExternal=useMutation({mutationFn:({id,decision,reason}:{id:string;decision:"accept"|"reject";reason:string})=>decideExternalOrder(id,decision,reason),onSuccess:(result,v)=>{void invalidate();if(v.decision==="accept"){if(result.orderId)setDetailId(result.orderId);notify({tone:"success",title:"Pedido aceptado",message:"El pedido fue enviado a Cocina. Puedes seguir su avance en Pedidos y registrar el cobro en Cobros."})}else{setDetailId(null);notify({tone:"success",title:"Pedido rechazado",message:"El pedido externo fue rechazado."})}},onError:error=>notify({tone:"danger",title:"No se pudo responder el pedido",message:error.message})});
  const openTransfer=(order:Order)=>{setTransferKey(newOperationKey());setTransferTarget(order)};
  const addProducts=(order:Order)=>{setAdding({order,requestKey:crypto.randomUUID(),draft:{channel:"salon",tableId:order.tableId,customerName:order.customerName,customerPhone:"",address:"",reference:"",notes:"",deliveryFee:"0",lines:[],expectedVersion:order.version}})};
  const items=list.data?.items??[];const counts=list.data?.channelCounts??{};const channelOptions=list.data?.channelOptions??[];
@@ -65,10 +66,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const clearFilters=()=>{setQ("");setChannel("");setStatus("");setPage(1);if(attention)pickAttention(false)};
  const loading=detail.isLoading;
  const closeDetail=()=>setDetailId(null);
- const[externalOpen,setExternalOpen]=useState(false);
- return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<>{location&&<Button kind="secondary" icon="receipt" onClick={()=>setExternalOpen(true)}>Pedidos externos</Button>}<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button></>:undefined}/>
- {canManage&&location&&externalOpen&&<ExternalOrdersDialog key={location.id} locationId={location.id}
-   close={()=>setExternalOpen(false)} onAccepted={(id)=>{setExternalOpen(false);setDetailId(id)}}/>}
+ return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}/>
  <section className="panel management standardized-management orders-panel" aria-busy={list.isFetching&&list.isPlaceholderData}>
   {/* Como Dinely (2026-12-05): las pestañas de canal encabezan la tarjeta y los filtros van debajo. */}
   <div className="orders-card-tabs">
@@ -93,11 +91,11 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
        {secondary&&<small>{secondary}</small>}
        {attention&&o.attention&&<small>{o.attention.label}</small>}
        {service==="salon"&&<small className="order-staff">Mozo: {o.waiterName||"Sin asignar"}</small>}
-       {o.origin!=="counter"&&<small className="order-mobile-channel">{channelLabel(service)}{o.channel==="whatsapp"?" · vía WhatsApp":""}</small>}
+       {o.origin!=="counter"&&<small className="order-mobile-channel">{channelLabel(service)}{o.channel==="whatsapp"?" · vía WhatsApp":o.externalProviderName?` · vía ${o.externalProviderName}`:""}</small>}
        {o.origin==="counter"&&<small className="order-mobile-origin">{originLabel(o.origin)}</small>}
        <small className="order-mobile-registered"><time dateTime={o.createdAt}>{registeredAt(o.createdAt,location?.country,location?.timezone)}</time></small>
       </td>
-      <td><OrderChannel channel={o.channel} origin={o.origin} label={channelLabel(service)}/></td>
+      <td><OrderChannel channel={o.channel} origin={o.origin} label={channelLabel(service)} externalProviderName={o.externalProviderName}/></td>
       <td><Status tone={meta.tone}>{meta.label}</Status></td>
       <td><time className="order-registered" dateTime={o.createdAt}>{registeredAt(o.createdAt,location?.country,location?.timezone)}</time></td>
       <td><b className={`order-table-total table-amount${o.status==="cancelado"?" is-cancelled":""}`}>{money(o.total)}</b></td>
@@ -110,7 +108,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  {detailId&&<div className="modal-backdrop modal-overlay-in" hidden={Boolean(adding)} inert={Boolean(adding)} aria-hidden={adding?true:undefined}>
   <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
    {loading?<OrderDetailSkeleton variant="order" close={closeDetail} preview={list.data?.items.find(item=>item.id===detailId)}/>
-   :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} transfer={openTransfer} cancel={o=>setCancelTarget(o)}/>}
+   :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending||decideExternal.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} transfer={openTransfer} cancel={o=>setCancelTarget(o)} decideExternal={v=>decideExternal.mutateAsync(v).then(()=>{}).catch(()=>{})}/>}
   </Dialog>
  </div>}
  {adding&&<ComandaView mode="append" initial={adding.draft} externalChange={Boolean(adding.order.version&&detail.data?.version&&adding.order.version!==detail.data.version)} allTables={[{id:adding.order.tableId,name:adding.order.tableName,zone:"",seats:0,order:null}]} busy={append.isPending} close={()=>{setAdding(null);setDetailId(null)}} save={draft=>append.mutateAsync(draft).then(()=>{}).catch(()=>{})} notify={notify}/>}

@@ -15,9 +15,12 @@ function compile(path,resolve){
  return exports;
 }
 
+const pricing=compile("modules/delivery-catalog/domain/pricing.ts",require);
+
 test("El resumen de delivery usa una sola etiqueta y mantiene pendientes y errores explícitos",()=>{
  const {DeliveryPublicationSummary}=compile("modules/delivery-catalog/presentation/delivery-catalog-dialogs.tsx",name=>{
   if(name==="@/design-system")return {Status:"Status"};
+  if(name==="../domain/pricing")return pricing;
   if(name==="@/providers/feedback-provider"||name==="@/shared/live/confirmed-queries"||name==="../infrastructure/api")return {};
   return require(name);
  });
@@ -31,26 +34,37 @@ test("El resumen de delivery usa una sola etiqueta y mantiene pendientes y error
  assert.equal(single.type(single.props).props.children,"Publicado");
 });
 
-function mount({publication,product={id:"prod-1",name:"Risotto Italiano",price:"S/ 10.00",active:true}}={}){
- const calls=[];
- let mutationFn;
+function mount({publication,product={id:"prod-1",name:"Risotto Italiano",price:"S/ 10.00",active:true},initialPrice}={}){
+ const publishCalls=[];
+ const priceCalls=[];
+ const mutations=[];
+ let stateIdx=0;
  const {PublishDeliveryDialog}=compile("modules/delivery-catalog/presentation/delivery-catalog-dialogs.tsx",name=>{
-  if(name==="react")return {useState:v=>[v,()=>{}]};
+  if(name==="react")return {
+   useState:initial=>{
+    const index=stateIdx++;
+    if(index===1&&initialPrice!==undefined)return [initialPrice,()=>{}];
+    return [initial,()=>{}];
+   },
+  };
   if(name==="@tanstack/react-query")return {
    useQueryClient:()=>({}),
    useMutation:options=>{
-    mutationFn=options.mutationFn;
-    return {isPending:false,error:null,data:undefined,mutate:()=>options.mutationFn()};
+    const entry={isPending:false,error:null,data:undefined,mutate:arg=>options.mutationFn(arg),fn:options.mutationFn};
+    mutations.push(entry);
+    return entry;
    },
   };
-  if(name==="@/design-system")return Object.fromEntries(["Button","FormField","InlineNotice","Input","Modal","ModalBody","ModalCancel","ModalFooter","ModalForm","Select","Status"].map(k=>[k,k]));
+  if(name==="@/design-system")return Object.fromEntries(["Button","FormField","InlineNotice","Input","Modal","ModalBody","ModalCancel","ModalFooter","ModalForm","MoneyInput","Select","Status"].map(k=>[k,k]));
   if(name==="@/providers/feedback-provider")return {useFeedback:()=>({notify:()=>{}})};
   if(name==="@/shared/live/confirmed-queries")return {refreshQueriesAfterWrite:async()=>{}};
+  if(name==="../domain/pricing")return pricing;
   if(name==="../infrastructure/api")return {
    deliveryCatalogKey:["delivery-integrations"],
    deliveryCandidatesKey:["delivery-integration-candidates"],
    connectDeliveryProvider:async()=>({}),
-   publishDeliveryProduct:async(...args)=>{calls.push(args);return {id:"pub-1",connectionId:"conn-1",productId:"prod-1",appPrice:"10.00",status:"pending"}},
+   publishDeliveryProduct:async(...args)=>{publishCalls.push(args);return {id:"pub-1",connectionId:"conn-1",productId:"prod-1",appPrice:args[2]??"10.00",status:"pending"}},
+   updateDeliveryPublicationPrice:async(...args)=>{priceCalls.push(args);return {queued:true}},
   };
   return require(name);
  });
@@ -69,48 +83,69 @@ function mount({publication,product={id:"prod-1",name:"Risotto Italiano",price:"
   visit(node.props?.children);
  }
  visit(tree);
- return {nodes,calls,triggerPublish:()=>mutationFn()};
+ return {nodes,publishCalls,priceCalls,form:nodes.find(node=>node.type==="ModalForm")};
 }
 
-test("Publicación en delivery envía el precio de Fudia sin pedir un precio manual para WariGoo",async()=>{
- const {nodes,calls,triggerPublish}=mount();
- assert.equal(nodes.some(node=>node.type==="Input"),false,"no debe pedir un precio manual de WariGoo");
+test("Publicación en delivery permite definir un precio propio para WariGoo y valida múltiplos",async()=>{
+ const {nodes,publishCalls,form}=mount({initialPrice:"12.5"});
+ const priceInput=nodes.find(node=>node.type==="MoneyInput");
+ assert.ok(priceInput,"muestra MoneyInput para el precio de WariGoo");
+ assert.equal(priceInput.props.value,"12.5");
  const publishButton=nodes.find(node=>node.type==="Button"&&node.props.children==="Publicar");
  assert.ok(publishButton);
- assert.equal(publishButton.props.disabled,false,"Publicar está habilitado directamente si el producto está activo");
- await triggerPublish();
- assert.deepEqual(calls,[["conn-1","prod-1"]]);
+ assert.equal(publishButton.props.disabled,false);
+ form.props.onSubmit({preventDefault(){}});
+ assert.deepEqual(publishCalls,[["conn-1","prod-1","12.50"]]);
+
+ const invalid=mount({initialPrice:"12.05"});
+ const invalidButton=invalid.nodes.find(node=>node.type==="Button"&&node.props.children==="Publicar");
+ assert.equal(invalidButton.props.disabled,true,"rechaza precios fuera del múltiplo permitido");
 });
 
-test("Publicación confirmada informa estado de sincronización de precio sin input manual",()=>{
- const {nodes}=mount({
+test("Publicación confirmada permite actualizar el precio en WariGoo cuando catalog.price está verificado",async()=>{
+ const {nodes,priceCalls,form}=mount({
   publication:{id:"pub-1",connectionId:"conn-1",productId:"prod-1",appPrice:"10.00",pendingAppPrice:"12.00",priceSyncStatus:"pending",status:"published"},
+  initialPrice:"14.50",
  });
- assert.equal(nodes.some(node=>node.type==="Input"),false);
- assert.equal(nodes.some(node=>node.type==="Button"&&node.props.children==="Actualizar precio"),false);
+ const priceInput=nodes.find(node=>node.type==="MoneyInput");
+ assert.ok(priceInput);
+ const updateButton=nodes.find(node=>node.type==="Button"&&node.props.children==="Actualizar precio");
+ assert.ok(updateButton);
+ assert.equal(updateButton.props.disabled,false);
  const status=nodes.find(node=>node.type==="Status"&&node.props.children==="Pendiente de confirmación");
  assert.ok(status);
+ form.props.onSubmit({preventDefault(){}});
+ assert.deepEqual(priceCalls,[["conn-1","pub-1","14.50"]]);
 });
 
-test("Publicación masiva selecciona empresas y envía un lote por destino según su elegibilidad",async()=>{
- const calls=[];
+test("Publicación masiva envía precios propios por destino y actualiza precios de platos publicados",async()=>{
+ const publishCalls=[];
+ const priceUpdateCalls=[];
  let pending;
  let savedSelection;
+ const verified={level:"declared",code:"ok",checkedAt:"2026-12-21T00:00:00Z",contract:{version:"1.0.0",operations:["connections.confirm","catalog.publish","catalog.price"]}};
  const targets=[
-  {connection:{id:"conn-1",provider:"warigoo",businessName:"Restaurante Centro"},provider:{code:"warigoo",name:"WariGoo",priceStepCents:10}},
-  {connection:{id:"conn-2",provider:"other",businessName:"Restaurante Centro"},provider:{code:"other",name:"Otro operador",priceStepCents:1}},
+  {connection:{id:"conn-1",provider:"warigoo",businessName:"Restaurante Centro",verification:verified},provider:{code:"warigoo",name:"WariGoo",priceStepCents:10}},
+  {connection:{id:"conn-2",provider:"other",businessName:"Restaurante Centro",verification:verified},provider:{code:"other",name:"Otro operador",priceStepCents:1}},
  ];
  let stateIdx=0;
  const products=[
   {productId:"prod-1",name:"Risotto Italiano",categoryName:"Pastas",price:"10.00",eligible:true,status:""},
-  {productId:"prod-2",name:"Lomo Saltado",categoryName:"Fondos",price:"28.00",eligible:true,status:"failed"},
-  {productId:"prod-3",name:"Ceviche",categoryName:"Entradas",price:"30.00",eligible:true,status:"published"},
+  {productId:"prod-2",name:"Lomo Saltado",categoryName:"Fondos",price:"28.00",eligible:true,status:"failed",appPrice:"31.00"},
+  {productId:"prod-3",name:"Ceviche",categoryName:"Entradas",price:"30.00",eligible:true,status:"published",publicationId:"pub-3",appPrice:"33.00"},
   {productId:"prod-4",name:"Combo Dúo",categoryName:"Combos",price:"40.00",eligible:false,reason:"Combos y platos con opciones aún no están disponibles.",status:""},
   {productId:"prod-5",name:"Chaufa",categoryName:"Fondos",price:"25.00",eligible:true,status:"pending"},
  ];
- const other=products.map(item=>item.productId==="prod-1"?{...item,status:"published"}:item.productId==="prod-3"?{...item,status:""}:item);
+ const other=products.map(item=>item.productId==="prod-1"?{...item,status:"published",publicationId:"pub-1-other",appPrice:"10.00"}:item.productId==="prod-3"?{...item,status:"",publicationId:undefined,appPrice:undefined}:item);
  const pageItems=products.map((item,index)=>({productId:item.productId,name:item.name,price:item.price,categoryName:item.categoryName,destinations:[{...item,connectionId:"conn-1"},{...other[index],connectionId:"conn-2"}]}));
- const stateValues=[["conn-1","conn-2"],"","","all",pageItems.slice(0,4).map(item=>({...item,destinations:item.destinations.map(destination=>({target:targets.find(({connection})=>connection.id===destination.connectionId),item:destination}))}))];
+ const initialPriceDrafts={"prod-1/conn-1":"13.50","prod-3/conn-1":"36.00"};
+ const initialEditedPublished={"prod-3/conn-1":{productId:"prod-3",productName:"Ceviche",connectionId:"conn-1",publicationId:"pub-3",savedPrice:"33.00"}};
+ const stateValues=[
+  ["conn-1","conn-2"],"","","all",
+  pageItems.slice(0,4).map(item=>({...item,destinations:item.destinations.map(destination=>({target:targets.find(({connection})=>connection.id===destination.connectionId),item:destination}))})),
+  initialPriceDrafts,
+  initialEditedPublished,
+ ];
  let queryOptions;
  const {BulkPublishDeliveryDialog,deliverySearchTerm}=compile("modules/delivery-catalog/presentation/bulk-publish-dialog.tsx",name=>{
   if(name.endsWith(".css"))return {};
@@ -121,22 +156,27 @@ test("Publicación masiva selecciona empresas y envía un lote por destino segú
     queryOptions=options;
     return {isPending:false,isError:false,isFetching:false,refetch:async()=>{},data:{pages:[{items:pageItems,page:1,hasMore:false}]}};
    },
-   useMutation:options=>({isPending:false,error:null,mutate:batches=>{pending=options.mutationFn(batches).then(async results=>{await options.onSuccess(results);return results})}}),
+   useMutation:options=>({isPending:false,error:null,mutate:work=>{pending=options.mutationFn(work).then(async results=>{await options.onSuccess(results);return results})}}),
   };
-  if(name==="@/design-system")return Object.fromEntries(["Button","EmptyState","ErrorState","FormField","InlineNotice","Modal","ModalBody","ModalCancel","ModalFooter","ModalForm","RadioCheck","SearchField","Select","Skeleton","Status"].map(k=>[k,k]));
+  if(name==="@/design-system")return Object.fromEntries(["Button","EmptyState","ErrorState","FormField","InlineNotice","Modal","ModalBody","ModalCancel","ModalFooter","ModalForm","MoneyInput","RadioCheck","SearchField","Select","Skeleton","Status"].map(k=>[k,k]));
   if(name==="@/providers/feedback-provider")return {useFeedback:()=>({notify:()=>{}})};
   if(name==="@/shared/i18n/regional-format")return {formatRegionalNumber:v=>Number(v).toFixed(2)};
   if(name==="@/shared/hooks/use-debounced-value")return {useDebouncedValue:value=>value};
   if(name==="@/shared/live/confirmed-queries")return {refreshQueriesAfterWrite:async()=>{}};
+  if(name==="../domain/pricing")return pricing;
   if(name==="./delivery-catalog-dialogs")return {DeliveryPublicationStatus:"DeliveryPublicationStatus"};
   if(name==="../infrastructure/api")return {
    deliveryCatalogKey:["delivery-integrations"],
    deliveryCandidatesKey:["delivery-integration-candidates"],
    listDeliveryCandidates:async()=>({items:[]}),
-   publishDeliveryProductsBatch:async(connectionId,ids)=>{
-    calls.push([connectionId,Array.from(ids)]);
+   publishDeliveryProductsBatch:async(connectionId,items)=>{
+    publishCalls.push([connectionId,items.map(item=>({productId:item.productId,appPrice:item.appPrice}))]);
     if(connectionId==="conn-2")throw Error("Conexión interrumpida");
-    return {publications:ids.map(productId=>({productId,status:"pending"})),skipped:[]};
+    return {publications:items.map(({productId,appPrice})=>({productId,appPrice,status:"pending"})),skipped:[]};
+   },
+   updateDeliveryPublicationPricesBatch:async(connectionId,items)=>{
+    priceUpdateCalls.push([connectionId,items.map(item=>({publicationId:item.publicationId,appPrice:item.appPrice}))]);
+    return {updated:items.map(({publicationId,appPrice})=>({id:publicationId,pendingAppPrice:appPrice,priceSyncStatus:"pending",status:"published"})),skipped:[]};
    },
   };
   return require(name);
@@ -166,14 +206,29 @@ test("Publicación masiva selecciona empresas y envía un lote por destino segú
  assert.equal(checks[3].props.disabled,false,"fallido es seleccionable para reintento");
  assert.equal(checks[4].props.disabled,false,"publicado en un operador puede enviarse al otro");
  assert.equal(checks[5].props.disabled,true,"no elegible queda deshabilitado");
- assert.equal(checks[6].props.disabled,true,"pendiente de confirmación evita duplicar envío");
+ assert.equal(checks[6].props.disabled,false,"permite reintentar individualmente un envío pendiente");
+ const moneyInputs=nodes.filter(node=>node.type==="MoneyInput");
+ assert.ok(moneyInputs.some(input=>input.props["aria-label"]==="Precio de Risotto Italiano en WariGoo"&&input.props.value==="13.50"));
+ assert.ok(moneyInputs.some(input=>input.props["aria-label"]==="Precio de Ceviche en WariGoo"&&input.props.value==="36.00"));
+ checks[6].props.onChange(true);
+ const manualRetry=savedSelection([]);
+ assert.equal(manualRetry[0].productId,"prod-5");
+ assert.ok(manualRetry[0].destinations.every(destination=>destination.retryPending),"el reintento del pendiente requiere selección explícita");
  assert.ok(nodes.some(node=>node.props.children===products[3].reason));
  const submit=nodes.find(node=>node.type==="Button"&&node.props.type==="submit");
  assert.equal(submit.props.disabled,false);
+ assert.equal(submit.props.children,"Guardar y publicar");
  nodes.find(node=>node.type==="ModalForm").props.onSubmit({preventDefault(){}});
  const results=await pending;
- assert.deepEqual(calls,[["conn-1",["prod-1","prod-2"]],["conn-2",["prod-2","prod-3"]]]);
+ assert.deepEqual(JSON.parse(JSON.stringify(publishCalls)),[
+  ["conn-1",[{productId:"prod-1",appPrice:"13.50"},{productId:"prod-2",appPrice:"31.00"}]],
+  ["conn-2",[{productId:"prod-2",appPrice:"31.00"},{productId:"prod-3",appPrice:"30.00"}]],
+ ]);
+ assert.deepEqual(JSON.parse(JSON.stringify(priceUpdateCalls)),[
+  ["conn-1",[{publicationId:"pub-3",appPrice:"36.00"}]],
+ ]);
  assert.equal(results[0].sent,2);
- assert.deepEqual(Array.from(results[1].retry),["prod-2","prod-3"]);
+ assert.equal(results[0].pricesUpdated,1);
+ assert.deepEqual(Array.from(results[1].retryPublish),["prod-2","prod-3"]);
  assert.deepEqual(Array.from(savedSelection,product=>[product.productId,Array.from(product.destinations,({target})=>target.connection.id)]),[["prod-2",["conn-2"]],["prod-3",["conn-2"]]]);
 });

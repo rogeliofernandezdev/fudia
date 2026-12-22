@@ -28,6 +28,7 @@ type Handlers struct {
 		RetryStock(http.ResponseWriter, *http.Request)
 		ProcessOrderProgress(http.ResponseWriter, *http.Request)
 		UpdatePrice(http.ResponseWriter, *http.Request)
+		UpdatePricesBatch(http.ResponseWriter, *http.Request)
 		ProcessPrice(http.ResponseWriter, *http.Request)
 		OrderCredential(http.ResponseWriter, *http.Request)
 		OutboundCredential(http.ResponseWriter, *http.Request)

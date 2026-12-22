@@ -16,9 +16,13 @@ import (
 const receiptSource = ` FROM delivery_external_orders e
  JOIN delivery_catalog_connections c ON c.id=e.connection_id
  JOIN organizations org ON org.id=e.organization_id
+ LEFT JOIN delivery_catalog_providers cfg ON cfg.code=c.provider
+ LEFT JOIN third_parties t ON t.id=c.third_party_id AND t.organization_id=c.organization_id
+ LEFT JOIN locations loc ON loc.id=e.location_id AND loc.organization_id=e.organization_id
+ LEFT JOIN organization_fiscal_profiles fp ON fp.id=loc.fiscal_profile_id AND fp.organization_id=loc.organization_id AND fp.active
  LEFT JOIN orders o ON o.id=e.order_id AND o.organization_id=e.organization_id AND o.location_id=e.location_id `
 const receiptFields = `e.id::text,e.status,COALESCE(e.order_id::text,''),COALESCE(o.status,''),
- COALESCE(e.decision_reason,''),c.business_name,org.currency,e.received_at,e.payload,e.payload_digest,e.organization_id::text,e.location_id::text,
+ COALESCE(e.decision_reason,''),c.business_name,COALESCE(NULLIF(btrim(cfg.name),''),NULLIF(btrim(t.name),''),c.provider),org.currency,COALESCE(fp.currency_symbol,org.currency),e.received_at,e.payload,e.payload_digest,e.organization_id::text,e.location_id::text,
  COALESCE((SELECT jsonb_agg(COALESCE(e.product_snapshots->(line.value->>'externalProductId')->>'name',p.name,'') ORDER BY line.ordinality)
  FROM jsonb_array_elements(e.payload->'lines') WITH ORDINALITY line(value,ordinality)
  LEFT JOIN products p ON p.organization_id=e.organization_id AND p.id=(line.value->>'externalProductId')::uuid),'[]'::jsonb),
@@ -147,7 +151,7 @@ func (r *Repository) CancelExternalOrder(ctx context.Context, link, id, reason s
 func readExternalOrder(row pgx.Row) (domain.ExternalOrder, []byte, error) {
 	var out domain.ExternalOrder
 	var digest []byte
-	err := row.Scan(&out.ID, &out.Status, &out.OrderID, &out.OrderStatus, &out.Reason, &out.Business, &out.Currency, &out.ReceivedAt, &out.Input, &digest, &out.OrganizationID, &out.LocationID, &out.ProductNames, &out.ProductLocalPrices)
+	err := row.Scan(&out.ID, &out.Status, &out.OrderID, &out.OrderStatus, &out.Reason, &out.Business, &out.ProviderName, &out.Currency, &out.CurrencySymbol, &out.ReceivedAt, &out.Input, &digest, &out.OrganizationID, &out.LocationID, &out.ProductNames, &out.ProductLocalPrices)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil, domain.ErrNotFound
 	}

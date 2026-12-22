@@ -15,7 +15,9 @@ COALESCE((SELECT d.status FROM delivery_dispatches d WHERE d.order_id=orders.id 
 COALESCE((SELECT p.name FROM delivery_dispatches d JOIN delivery_partners p ON p.id=COALESCE(d.accepted_partner_id,(
   SELECT f.partner_id FROM delivery_dispatch_offers f WHERE f.dispatch_id=d.id AND f.status='pending' ORDER BY f.created_at DESC LIMIT 1))
   WHERE d.order_id=orders.id AND d.organization_id=orders.organization_id),''),
-COALESCE((SELECT d.partner_fee::text FROM delivery_dispatches d WHERE d.order_id=orders.id AND d.organization_id=orders.organization_id AND d.fee_released),''),revision::text,discount_total::text,courtesy_total::text,COALESCE(courtesy_closed_at::text,'')`
+COALESCE((SELECT d.partner_fee::text FROM delivery_dispatches d WHERE d.order_id=orders.id AND d.organization_id=orders.organization_id AND d.fee_released),''),revision::text,discount_total::text,courtesy_total::text,COALESCE(courtesy_closed_at::text,''),
+COALESCE((SELECT e.id::text FROM delivery_external_orders e WHERE e.order_id=orders.id AND e.organization_id=orders.organization_id),''),
+COALESCE((SELECT COALESCE(NULLIF(btrim(cfg.name),''),NULLIF(btrim(t.name),''),c.provider) FROM delivery_external_orders e JOIN delivery_catalog_connections c ON c.id=e.connection_id LEFT JOIN delivery_catalog_providers cfg ON cfg.code=c.provider LEFT JOIN third_parties t ON t.id=c.third_party_id AND t.organization_id=c.organization_id WHERE e.order_id=orders.id AND e.organization_id=orders.organization_id),'')`
 const netPaidSQL = `
 	COALESCE((
 	  SELECT sum(
@@ -30,7 +32,7 @@ const netPaidSQL = `
 func scanOrder(row pgx.Row, extra ...any) (domain.Order, error) {
 	var o domain.Order
 	columns := []any{&o.ID, &o.Code, &o.Channel, &o.Status, &o.CustomerID, &o.CustomerName, &o.CustomerPhone, &o.Address, &o.Reference, &o.TableID, &o.TableName, &o.Notes, &o.Subtotal, &o.DeliveryFee, &o.Total, &o.CreatedAt, &o.UpdatedAt, &o.CompletedAt, &o.WaiterID, &o.WaiterName, &o.CollectedByNames, &o.BillClosedAt, &o.DeliveryLatitude, &o.DeliveryLongitude, &o.DeliveryDistanceKm, &o.DeliveryDispatchStatus, &o.DeliveryPartnerName, &o.DeliveryPartnerFee}
-	columns = append(columns, &o.Version, &o.DiscountTotal, &o.CourtesyTotal, &o.CourtesyClosedAt)
+	columns = append(columns, &o.Version, &o.DiscountTotal, &o.CourtesyTotal, &o.CourtesyClosedAt, &o.ExternalOrderID, &o.ExternalProviderName)
 	err := row.Scan(append(columns, extra...)...)
 	o.Origin = domain.Origin(o.Channel)
 	o.Channel = domain.NormalizeChannel(o.Channel)

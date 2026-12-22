@@ -39,6 +39,10 @@ export type DeliveryCandidateDestination = {
   eligible: boolean;
   reason?: string;
   status?: "" | "pending" | "registered" | "published" | "failed";
+  publicationId?: string;
+  appPrice?: string;
+  pendingAppPrice?: string;
+  priceSyncStatus?: DeliveryPublication["priceSyncStatus"];
 };
 
 export type DeliveryPublicationCandidate = {
@@ -52,9 +56,24 @@ export type DeliveryPublicationCandidate = {
 export type DeliveryCandidatePage = { items: DeliveryPublicationCandidate[]; page: number; hasMore: boolean };
 export type DeliveryCandidateFilters = { connectionIds: string[]; q: string; categoryId: string; status: "all" | "unpublished" | "published" };
 
+export type BatchPublishItem = {
+  productId: string;
+  appPrice?: string;
+};
+
 export type BatchPublishResult = {
   publications: DeliveryPublication[];
   skipped: Array<{ productId: string; code: string; message: string }>;
+};
+
+export type BatchPriceItem = {
+  publicationId: string;
+  appPrice: string;
+};
+
+export type BatchPriceResult = {
+  updated: DeliveryPublication[];
+  skipped: Array<{ publicationId: string; code: string; message: string }>;
 };
 
 type DeliveryCatalog = {
@@ -90,10 +109,10 @@ export function connectDeliveryProvider(companyId: string, provider: string, pai
   });
 }
 
-export function publishDeliveryProduct(connectionId: string, productId: string) {
+export function publishDeliveryProduct(connectionId: string, productId: string, appPrice?: string) {
   return apiFetch<DeliveryPublication>(`delivery-integrations/${connectionId}/publications`, {
     method: "POST",
-    body: JSON.stringify({ productId }),
+    body: JSON.stringify(appPrice ? { productId, appPrice } : { productId }),
   });
 }
 
@@ -103,10 +122,24 @@ export function listDeliveryCandidates(filters: DeliveryCandidateFilters, page: 
   return apiFetch<DeliveryCandidatePage>(`delivery-integrations/candidates?${query}`, { signal });
 }
 
-export function publishDeliveryProductsBatch(connectionId: string, productIds: string[]) {
+export function publishDeliveryProductsBatch(connectionId: string, items: BatchPublishItem[]) {
   return apiFetch<BatchPublishResult>(`delivery-integrations/${connectionId}/publications/batch`, {
     method: "POST",
-    body: JSON.stringify({ productIds }),
+    body: JSON.stringify({ items }),
+  });
+}
+
+export function updateDeliveryPublicationPrice(connectionId: string, publicationId: string, appPrice: string) {
+  return apiFetch<{ queued: boolean }>(`delivery-integrations/${connectionId}/publications/${publicationId}/price`, {
+    method: "PUT",
+    body: JSON.stringify({ appPrice }),
+  });
+}
+
+export function updateDeliveryPublicationPricesBatch(connectionId: string, items: BatchPriceItem[]) {
+  return apiFetch<BatchPriceResult>(`delivery-integrations/${connectionId}/publications/prices`, {
+    method: "PUT",
+    body: JSON.stringify({ items }),
   });
 }
 

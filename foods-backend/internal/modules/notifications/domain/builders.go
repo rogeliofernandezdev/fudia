@@ -42,6 +42,19 @@ func RemoteOrder(channel, orderID, code, customer string, products int, total st
 	}
 }
 
+// ExternalDeliveryOrder avisa a caja de un pedido de delivery recibido desde una plataforma externa.
+func ExternalDeliveryOrder(externalID, provider, customer string, products int, total string) Input {
+	title := "Nuevo pedido de delivery"
+	if provider = strings.TrimSpace(provider); provider != "" {
+		title = "Nuevo pedido de " + provider
+	}
+	return Input{
+		Kind: KindDelivery, Audience: AudienceCashier, Title: title,
+		Detail:    Join(customer, Products(products), total),
+		DedupeKey: dedupe("external-order", externalID, ""),
+	}
+}
+
 // BillRequested avisa a mozos y caja de que una mesa pidió la cuenta.
 func BillRequested(tableID, tableName, orderID, remaining, requestID string) Input {
 	key, detail := "", ""

@@ -46,9 +46,11 @@ func filterWebChatSignals(next asyncsignals.Sender) asyncsignals.Sender {
 	})
 }
 
-func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool) (*asyncsignals.Dispatcher, error) {
+func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool, localDelivery localDeliveryProcessor) (*asyncsignals.Dispatcher, error) {
 	d := &asyncsignals.Dispatcher{DB: db, Senders: map[string]asyncsignals.Sender{}}
-	if queue, target, identity := deliveryCatalogTasksConfig(); queue != "" {
+	if localWarigooBasePathFromEnv() != "" && localDelivery != nil {
+		registerLocalDeliverySenders(d.Senders, localDelivery)
+	} else if queue, target, identity := deliveryCatalogTasksConfig(); queue != "" {
 		tasks, err := asyncsignals.NewTasks(ctx, queue, target, identity)
 		if err != nil {
 			return nil, err

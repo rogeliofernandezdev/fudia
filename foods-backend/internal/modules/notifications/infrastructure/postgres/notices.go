@@ -47,6 +47,12 @@ const pending = visible + ` AND NOT (
 		WHERE h.organization_id=n.organization_id AND h.location_id=n.location_id
 		  AND 'handoff:'||h.id::text=n.dedupe_key AND h.status='resolved'
 	)
+) AND NOT (
+	n.kind='delivery_order' AND n.dedupe_key LIKE 'external-order:%' AND NOT EXISTS (
+		SELECT 1 FROM delivery_external_orders e
+		WHERE e.organization_id=n.organization_id AND e.location_id=n.location_id
+		  AND 'external-order:'||e.id::text=n.dedupe_key AND e.status='received'
+	)
 ) AND NOT EXISTS (
 	SELECT 1 FROM orders o
 	WHERE o.id=n.order_id AND o.organization_id=n.organization_id
@@ -104,6 +110,15 @@ const payNotification = `CASE WHEN n.kind='pay_detected' THEN COALESCE((
 	  AND lower(n.dedupe_key)=lower(left('pay-detected:'||p.event_key||':'||p.provider,200))
 	ORDER BY p.created_at DESC LIMIT 1),'') ELSE '' END`
 
+const noticeOrderID = `CASE
+	WHEN n.order_id IS NOT NULL THEN n.order_id::text
+	WHEN n.kind='delivery_order' AND n.dedupe_key LIKE 'external-order:%' THEN COALESCE((
+		SELECT COALESCE(e.order_id, e.id)::text FROM delivery_external_orders e
+		WHERE e.organization_id=n.organization_id AND e.location_id=n.location_id
+		  AND 'external-order:'||e.id::text=n.dedupe_key
+		LIMIT 1),'')
+	ELSE '' END`
+
 // Feed lee el contador de no leídos y los avisos en una sola ida y vuelta: la
 // campana se refresca cada 15 s en cada sesión abierta.
 func (r *Notices) Feed(ctx context.Context, s scope, audiences []string, limit int) (domain.Feed, error) {
@@ -114,7 +129,7 @@ func (r *Notices) Feed(ctx context.Context, s scope, audiences []string, limit i
 		WHERE `+pending+` AND NOT EXISTS (SELECT 1 FROM staff_notice_reads nr WHERE nr.notice_id=n.id AND nr.user_id=$4)`,
 		s.OrganizationID, s.LocationID, audiences, s.UserID)
 	batch.Queue(`
-		SELECT n.id::text,n.kind,n.title,n.detail,COALESCE(n.order_id::text,''),COALESCE(n.table_id::text,''),`+payNotification+`,n.created_at,
+		SELECT n.id::text,n.kind,n.title,n.detail,`+noticeOrderID+`,COALESCE(n.table_id::text,''),`+payNotification+`,n.created_at,
 		       EXISTS (SELECT 1 FROM staff_notice_reads nr WHERE nr.notice_id=n.id AND nr.user_id=$4)
 		FROM staff_notices n
 		WHERE `+pending+`

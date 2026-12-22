@@ -35,6 +35,7 @@ func (a *API) Routes() *http.ServeMux {
 		m.HandleFunc("POST /v1/integrations/delivery-catalog/{provider}/orders/{externalId}/accept", h.AcceptOrder)
 		m.HandleFunc("POST /v1/integrations/delivery-catalog/{provider}/orders/{externalId}/cancel", h.CancelOrder)
 		m.HandleFunc("POST /internal/tasks/delivery-stock", h.ProcessStock)
+		m.Handle("PUT /v1/admin/delivery-integrations/{id}/publications/prices", a.auth(a.requirePermission("menu.manage", http.HandlerFunc(h.UpdatePricesBatch))))
 		m.Handle("PUT /v1/admin/delivery-integrations/{id}/publications/{publicationId}/price", a.auth(a.requirePermission("menu.manage", http.HandlerFunc(h.UpdatePrice))))
 		m.HandleFunc("POST /internal/tasks/delivery-order-status", h.ProcessOrderProgress)
 		m.HandleFunc("POST /internal/tasks/delivery-price", h.ProcessPrice)

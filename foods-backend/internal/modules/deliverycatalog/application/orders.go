@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/domain"
+	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	orders "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
@@ -29,6 +31,11 @@ type IncomingRepository interface {
 
 func (s *Service) WithIncoming(repo IncomingRepository, writer orders.ExternalPickupWriter) *Service {
 	s.incoming, s.orders = repo, writer
+	return s
+}
+
+func (s *Service) WithNotices(notices noticecontracts.Publisher) *Service {
+	s.notices = notices
 	return s
 }
 
@@ -138,7 +145,24 @@ func (s *Service) ReceiveOrder(ctx context.Context, provider, auth string, in do
 	}
 	digest := sha256.Sum256(body)
 	order, created, err := s.incoming.ReceiveExternalOrder(ctx, link, token, in, digest[:])
-	return order, created, externalOrderError(err)
+	if err != nil {
+		return order, created, externalOrderError(err)
+	}
+	if created && s.notices != nil {
+		products := 0
+		var dishMinor int64
+		for _, line := range in.Lines {
+			products += line.Quantity
+			dishMinor += int64(line.Quantity)*minorAmount(line.UnitMinor) - minorAmount(line.DiscountMinor)
+		}
+		if in.Amounts.RestaurantCollectMinor != nil {
+			dishMinor = *in.Amounts.RestaurantCollectMinor
+		}
+		total := noticecontracts.Money(order.CurrencySymbol, fmt.Sprintf("%.2f", float64(dishMinor)/100))
+		_ = s.notices.Publish(ctx, requestscope.Scope{OrganizationID: order.OrganizationID, LocationID: order.LocationID},
+			noticecontracts.ExternalDeliveryOrder(order.ID, order.ProviderName, strings.TrimSpace(in.CustomerName), products, total))
+	}
+	return order, created, nil
 }
 
 func (s *Service) ReadOrder(ctx context.Context, provider, auth, connection, id string) (domain.ExternalOrder, error) {

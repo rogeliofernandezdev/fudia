@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/domain"
+	"github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/infrastructure/postgres"
 )
 
 func TestDeliveryCatalogCandidatePages(t *testing.T) {
@@ -89,8 +90,13 @@ func TestDeliveryCatalogCandidatePages(t *testing.T) {
 		t.Fatalf("invalid first page: %+v", first)
 	}
 	for _, destination := range first.Items[0].Destinations {
-		if destination.Eligible != (destination.ConnectionID == b) {
-			t.Fatalf("incorrect provider-specific price eligibility: %+v", destination)
+		if !destination.Eligible {
+			t.Fatalf("simple product must be eligible to configure delivery price: %+v", destination)
+		}
+	}
+	for _, destination := range first.Items[1].Destinations {
+		if destination.PublicationID == "" || destination.AppPrice != "10.00" || destination.Status != domain.Published {
+			t.Fatalf("published destination must include publication id and delivery price: %+v", destination)
 		}
 	}
 	second := read(url.Values{"page": {"2"}})
@@ -120,5 +126,35 @@ func TestDeliveryCatalogCandidatePages(t *testing.T) {
 	var legacyPage domain.CandidateList
 	if legacy.Code != 200 || json.Unmarshal(legacy.Body.Bytes(), &legacyPage) != nil || len(legacyPage.Items) != 10 || !legacyPage.HasMore {
 		t.Fatalf("legacy connection route is not paginated: %d %s", legacy.Code, legacy.Body)
+	}
+
+	// New rows and previously confirmed rows must both appear in the batch
+	// response. The response must also reflect a failed row's new pending status.
+	repo := postgres.New(db)
+	input := []domain.Publication{
+		{ProductID: products[3], Name: "Pasta Carbonada", AppPrice: "10.00", IsAvailable: true},
+		{ProductID: products[4], Name: "Plato del día", AppPrice: "11.00", IsAvailable: true},
+		{ProductID: products[1], Name: "Plato ya publicado", AppPrice: "15.00", IsAvailable: true},
+	}
+	batch, err := repo.PutPublications(ctx, owner.s, a, input)
+	if err != nil || len(batch) != len(input) {
+		t.Fatalf("batch must return every requested publication: %+v %v", batch, err)
+	}
+	byProduct := map[string]domain.Publication{}
+	for _, item := range batch {
+		byProduct[item.ProductID] = item
+	}
+	carbonada := byProduct[products[3]]
+	if carbonada.ID == "" || carbonada.Status != domain.Pending || carbonada.AppPrice != "10.00" || byProduct[products[4]].Status != domain.Pending || byProduct[products[1]].Status != domain.Published || byProduct[products[1]].AppPrice != "10.00" {
+		t.Fatalf("unexpected batch results: %+v", batch)
+	}
+	var queued bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM async_signals WHERE channel='delivery_catalog' AND scope=$1)`, carbonada.ID).Scan(&queued); err != nil || !queued {
+		t.Fatalf("new publication did not enqueue its delivery: %v %v", queued, err)
+	}
+	exec(`UPDATE delivery_catalog_publications SET status='failed' WHERE id=$1`, carbonada.ID)
+	retry, err := repo.PutPublications(ctx, owner.s, a, input[:1])
+	if err != nil || len(retry) != 1 || retry[0].ID != carbonada.ID || retry[0].Status != domain.Pending {
+		t.Fatalf("retry must return the updated publication with its original identity: %+v %v", retry, err)
 	}
 }

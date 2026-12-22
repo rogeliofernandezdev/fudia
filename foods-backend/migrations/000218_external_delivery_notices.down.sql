@@ -1,0 +1,1 @@
+DROP TRIGGER IF EXISTS delivery_external_orders_notices_live ON delivery_external_orders;

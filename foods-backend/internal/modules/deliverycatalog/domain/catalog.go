@@ -69,13 +69,17 @@ type CandidateRow struct {
 }
 
 type PublicationCandidate struct {
-	ProductID    string `json:"productId"`
-	Name         string `json:"name"`
-	CategoryName string `json:"categoryName,omitempty"`
-	Price        string `json:"price"`
-	Eligible     bool   `json:"eligible"`
-	Reason       string `json:"reason,omitempty"`
-	Status       string `json:"status,omitempty"`
+	ProductID       string `json:"productId"`
+	Name            string `json:"name"`
+	CategoryName    string `json:"categoryName,omitempty"`
+	Price           string `json:"price"`
+	Eligible        bool   `json:"eligible"`
+	Reason          string `json:"reason,omitempty"`
+	Status          string `json:"status,omitempty"`
+	PublicationID   string `json:"publicationId,omitempty"`
+	AppPrice        string `json:"appPrice,omitempty"`
+	PendingAppPrice string `json:"pendingAppPrice,omitempty"`
+	PriceSyncStatus string `json:"priceSyncStatus,omitempty"`
 }
 
 type CandidateList struct {
@@ -93,10 +97,14 @@ type CandidateFilter struct {
 }
 
 type CandidateDestinationRow struct {
-	ConnectionID   string
-	ProviderName   string
-	PriceStepCents int
-	Status         string
+	ConnectionID    string
+	ProviderName    string
+	PriceStepCents  int
+	Status          string
+	PublicationID   string
+	AppPrice        string
+	PendingAppPrice string
+	PriceSyncStatus string
 }
 
 type CandidateProductRow struct {
@@ -105,10 +113,14 @@ type CandidateProductRow struct {
 }
 
 type CandidateDestination struct {
-	ConnectionID string `json:"connectionId"`
-	Eligible     bool   `json:"eligible"`
-	Reason       string `json:"reason,omitempty"`
-	Status       string `json:"status,omitempty"`
+	ConnectionID    string `json:"connectionId"`
+	Eligible        bool   `json:"eligible"`
+	Reason          string `json:"reason,omitempty"`
+	Status          string `json:"status,omitempty"`
+	PublicationID   string `json:"publicationId,omitempty"`
+	AppPrice        string `json:"appPrice,omitempty"`
+	PendingAppPrice string `json:"pendingAppPrice,omitempty"`
+	PriceSyncStatus string `json:"priceSyncStatus,omitempty"`
 }
 
 type CandidateProduct struct {
@@ -123,6 +135,11 @@ type CandidatePage struct {
 	Items   []CandidateProduct `json:"items"`
 	Page    int                `json:"page"`
 	HasMore bool               `json:"hasMore"`
+}
+
+type BatchPublishItem struct {
+	ProductID string `json:"productId"`
+	AppPrice  string `json:"appPrice,omitempty"`
 }
 
 type BatchPublishFailure struct {

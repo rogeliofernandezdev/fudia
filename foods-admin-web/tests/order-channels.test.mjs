@@ -14,7 +14,7 @@ test("pedidos: las pestañas son tipos de atención y WhatsApp QR se agrupa en S
  assert.equal(meta.serviceChannel("mostrador"),"recojo");
  for(const channel of ["salon","recojo","delivery"])assert.equal(meta.serviceChannel(channel),channel);
  const manager=read("orders-manager.tsx");
- assert.ok(manager.includes("<OrderChannel channel={o.channel} origin={o.origin} label={channelLabel(service)}/>"),"la columna Canal muestra el tipo de atención con el componente compartido");
+ assert.ok(manager.includes("<OrderChannel channel={o.channel} origin={o.origin} label={channelLabel(service)} externalProviderName={o.externalProviderName}/>"),"la columna Canal muestra el tipo de atención con el componente compartido");
  const channel=read("order-channel.tsx");
  assert.ok(channel.includes('channel==="whatsapp"&&<small className="order-channel-origin">'),"el origen WhatsApp queda como dato secundario");
  assert.ok(manager.includes('service==="salon"&&<small className="order-staff">'),"los pedidos QR de mesa también muestran el mozo");

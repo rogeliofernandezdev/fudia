@@ -62,34 +62,75 @@
   font-size: var(--font-size-label);
 }
 
+.bulk-publish-table {
+  border: var(--stroke-1) solid var(--line);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.bulk-publish-head {
+  display: none;
+}
+
 .bulk-publish-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  border: var(--stroke-1) solid var(--line);
-  border-radius: var(--radius-tile);
-  background: var(--surface);
 }
 
 .bulk-publish-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 31%);
   align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3) 0 var(--space-1);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
 }
 
 .bulk-publish-row + .bulk-publish-row {
   border-top: var(--stroke-1) solid var(--line);
 }
 
+.bulk-publish-product {
+  display: grid;
+  min-width: 0;
+}
+
+.bulk-publish-local {
+  margin: calc(var(--space-1) * -1) 0 var(--space-0-5) var(--size-48);
+  color: var(--ink-500);
+  font-size: var(--font-size-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.bulk-publish-price-cell {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bulk-publish-price-cell .money-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.bulk-publish-mobile-label {
+  display: none;
+  color: var(--ink-500);
+  font-size: var(--font-size-label);
+  font-weight: var(--weight-semibold);
+}
+
 .bulk-publish-price {
-  color: var(--ink-900);
+  color: var(--ink-950);
   font-size: var(--font-size-control);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
+}
+
+.bulk-publish-price-muted {
+  color: var(--ink-400);
+  font-weight: var(--weight-regular);
 }
 
 .bulk-publish-statuses {
@@ -105,12 +146,11 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1) var(--space-1-5);
   color: var(--ink-600);
   font-size: var(--font-size-label);
   overflow-wrap: anywhere;
   min-width: 0;
-  padding-block: var(--space-0-5);
 }
 
 .bulk-publish-status .status {
@@ -118,17 +158,59 @@
   white-space: normal;
 }
 
-.bulk-publish-status > small {
-  flex-basis: 100%;
-  color: var(--ink-500);
-  font-size: var(--font-size-label);
+.bulk-publish-list[data-multiple="true"] .bulk-publish-statuses {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0 var(--size-48);
 }
 
-.bulk-publish-reason {
+.bulk-publish-dest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-124) minmax(0, 9.5rem);
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+}
+
+.bulk-publish-dest-name {
+  color: var(--ink-700);
+  font-size: var(--font-size-label);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.bulk-publish-reason,
+.bulk-publish-error,
+.bulk-publish-warning {
   grid-column: 1 / -1;
   margin-left: var(--size-48);
-  padding-bottom: var(--space-1);
+  padding-top: var(--space-0-5);
+  font-size: var(--font-size-label);
+  overflow-wrap: anywhere;
+}
+
+.bulk-publish-reason,
+.bulk-publish-dest-note {
   color: var(--ink-500);
+}
+
+.bulk-publish-error,
+.bulk-publish-dest-error {
+  color: var(--danger-700);
+  font-weight: var(--weight-semibold);
+}
+
+.bulk-publish-warning,
+.bulk-publish-dest-warning {
+  color: var(--warning-600);
+  font-weight: var(--weight-semibold);
+}
+
+.bulk-publish-dest-note,
+.bulk-publish-dest-error,
+.bulk-publish-dest-warning {
+  grid-column: 1 / -1;
   font-size: var(--font-size-label);
   overflow-wrap: anywhere;
 }
@@ -146,7 +228,7 @@
 
 @media (width >= 760px) {
   .bulk-publish-body {
-    grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 15.5rem) minmax(0, 1fr);
   }
 
   .bulk-publish-destinations {
@@ -155,20 +237,38 @@
     padding-bottom: var(--space-3);
   }
 
+  .bulk-publish-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--size-128) minmax(0, 9.5rem);
+    gap: var(--space-2-5);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: var(--stroke-1) solid var(--line);
+    background: var(--cloud-50);
+    color: var(--ink-500);
+    font-size: var(--font-size-label);
+    font-weight: var(--weight-semibold);
+  }
+
+  .bulk-publish-head > span:last-child {
+    text-align: right;
+  }
+
   .bulk-publish-row {
-    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 11rem);
+    grid-template-columns: minmax(0, 1fr) var(--size-128) minmax(0, 9.5rem);
+    gap: var(--space-1-5) var(--space-2-5);
   }
 
   .bulk-publish-list[data-multiple="true"] .bulk-publish-row {
-    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 45%);
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: var(--space-1) var(--space-2-5);
   }
 }
 
 @media (width < 760px) {
   .bulk-publish-row {
-    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 27%);
-    gap: var(--space-1);
-    padding-inline: 0 var(--space-2);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1-5) var(--space-2);
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
   }
 
   .bulk-publish-row .radio-check-copy,
@@ -177,22 +277,30 @@
     line-height: var(--line-height-tight);
   }
 
-  .bulk-publish-list[data-multiple="true"] .bulk-publish-row {
-    grid-template-columns: minmax(0, 1fr) max-content;
-    gap: 0 var(--space-2);
+  .bulk-publish-list[data-multiple="false"] .bulk-publish-statuses {
+    grid-column: 2;
+    grid-row: 1;
   }
 
-  .bulk-publish-list[data-multiple="true"] .bulk-publish-statuses {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+  .bulk-publish-list[data-multiple="false"] .bulk-publish-price-cell {
     grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) var(--size-132);
+    align-items: center;
     margin-left: var(--size-48);
-    padding-bottom: var(--space-1);
   }
 
-  .bulk-publish-list[data-multiple="true"] .bulk-publish-status {
-    justify-content: space-between;
-    padding-block: 0;
+  .bulk-publish-list[data-multiple="false"] .bulk-publish-mobile-label {
+    display: block;
+  }
+
+  .bulk-publish-dest-row {
+    grid-template-columns: minmax(0, 1fr) var(--size-124);
+  }
+
+  .bulk-publish-dest-row .bulk-publish-status {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 }
 

@@ -102,3 +102,20 @@ func TestReservationNoShowGoesToCashierBell(t *testing.T) {
 		t.Fatal("reservation no show must be a known kind")
 	}
 }
+
+func TestExternalDeliveryOrderNotice(t *testing.T) {
+	notice := ExternalDeliveryOrder("ext-1", "WariGoo", "Ana Pérez", 2, Money("S/", "23.00"))
+	if notice.Kind != KindDelivery || notice.Audience != AudienceCashier ||
+		notice.Title != "Nuevo pedido de WariGoo" ||
+		notice.Detail != "Ana Pérez · 2 productos · S/ 23.00" ||
+		notice.DedupeKey != "external-order:ext-1" {
+		t.Fatalf("external delivery notice: %+v", notice)
+	}
+	if _, ok := Normalize(notice); !ok {
+		t.Fatal("external delivery notice must normalize")
+	}
+	fallback := ExternalDeliveryOrder("ext-2", "", "Luis", 1, "")
+	if fallback.Title != "Nuevo pedido de delivery" || fallback.Detail != "Luis · 1 producto" {
+		t.Fatalf("fallback external delivery notice: %+v", fallback)
+	}
+}

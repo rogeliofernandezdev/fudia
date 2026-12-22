@@ -28,21 +28,25 @@ type CandidatePageRepository interface {
 	CandidatePageRows(context.Context, requestscope.Scope, domain.CandidateFilter, int) ([]domain.CandidateProductRow, bool, error)
 }
 
-func validateProductForProvider(name, description, price string, isCombo, hasModifiers bool, config domain.ProviderConfig) (string, string, bool) {
+func validateProductEligibility(name, description string, isCombo, hasModifiers bool) (string, string, bool) {
 	if isCombo || hasModifiers {
 		return "delivery_product_options_unsupported", "Combos y platos con opciones aún no están disponibles.", false
-	}
-	trimmedPrice := strings.TrimSpace(price)
-	if !priceAllowed(trimmedPrice, config.PriceStepCents) {
-		return "invalid_delivery_price_step",
-			fmt.Sprintf("El precio en Fudia debe ser múltiplo de %.2f para %s.", float64(config.PriceStepCents)/100, config.Name),
-			false
 	}
 	trimmedName := strings.TrimSpace(name)
 	if trimmedName == "" || utf8.RuneCountInString(trimmedName) > 120 || utf8.RuneCountInString(description) > 500 {
 		return "delivery_product_text_length", "Revisa la longitud del nombre y la descripción del plato.", false
 	}
 	return "", "", true
+}
+
+func validateProductPrice(rawPrice string, config domain.ProviderConfig) (string, string, string, bool) {
+	normalized, ok := normalizeDeliveryPrice(strings.TrimSpace(rawPrice), config.PriceStepCents)
+	if !ok {
+		return "", "invalid_delivery_price_step",
+			fmt.Sprintf("El precio para %s debe ser múltiplo de %.2f.", config.Name, float64(config.PriceStepCents)/100),
+			false
+	}
+	return normalized, "", "", true
 }
 
 func (s *Service) CandidatePage(ctx context.Context, scope requestscope.Scope, filter domain.CandidateFilter) (domain.CandidatePage, error) {
@@ -75,24 +79,33 @@ func (s *Service) CandidatePage(ctx context.Context, scope requestscope.Scope, f
 	for _, row := range rows {
 		item := domain.CandidateProduct{ProductID: row.ProductID, Name: strings.TrimSpace(row.Name), CategoryName: row.CategoryName, Price: row.Price,
 			Destinations: make([]domain.CandidateDestination, 0, len(row.Destinations))}
+		_, reason, eligible := validateProductEligibility(row.Name, row.Description, row.IsCombo, row.HasModifiers)
 		for _, destination := range row.Destinations {
-			config := domain.ProviderConfig{Provider: domain.Provider{Name: destination.ProviderName, PriceStepCents: destination.PriceStepCents}}
-			_, reason, eligible := validateProductForProvider(row.Name, row.Description, row.Price, row.IsCombo, row.HasModifiers, config)
-			item.Destinations = append(item.Destinations, domain.CandidateDestination{ConnectionID: destination.ConnectionID, Eligible: eligible, Reason: reason, Status: destination.Status})
+			item.Destinations = append(item.Destinations, domain.CandidateDestination{
+				ConnectionID:    destination.ConnectionID,
+				Eligible:        eligible,
+				Reason:          reason,
+				Status:          destination.Status,
+				PublicationID:   destination.PublicationID,
+				AppPrice:        destination.AppPrice,
+				PendingAppPrice: destination.PendingAppPrice,
+				PriceSyncStatus: destination.PriceSyncStatus,
+			})
 		}
 		result.Items = append(result.Items, item)
 	}
 	return result, nil
 }
 
-func (s *Service) PublishBatch(ctx context.Context, scope requestscope.Scope, connectionID string, rawIDs []string) (domain.BatchPublishResult, error) {
-	if !idPattern.MatchString(connectionID) || len(rawIDs) == 0 || len(rawIDs) > maxBatchPublications {
+func (s *Service) PublishBatch(ctx context.Context, scope requestscope.Scope, connectionID string, rawItems []domain.BatchPublishItem) (domain.BatchPublishResult, error) {
+	if !idPattern.MatchString(connectionID) || len(rawItems) == 0 || len(rawItems) > maxBatchPublications {
 		return domain.BatchPublishResult{}, apperror.New(apperror.Invalid, "invalid_delivery_publication", "Selecciona entre 1 y 200 platos válidos para publicar.")
 	}
-	seen := make(map[string]struct{}, len(rawIDs))
-	productIDs := make([]string, 0, len(rawIDs))
-	for _, id := range rawIDs {
-		id = strings.TrimSpace(id)
+	seen := make(map[string]struct{}, len(rawItems))
+	requests := make([]domain.BatchPublishItem, 0, len(rawItems))
+	productIDs := make([]string, 0, len(rawItems))
+	for _, entry := range rawItems {
+		id := strings.TrimSpace(entry.ProductID)
 		if !idPattern.MatchString(id) {
 			return domain.BatchPublishResult{}, apperror.New(apperror.Invalid, "invalid_delivery_publication", "Selecciona platos válidos para publicar.")
 		}
@@ -100,6 +113,7 @@ func (s *Service) PublishBatch(ctx context.Context, scope requestscope.Scope, co
 			continue
 		}
 		seen[id] = struct{}{}
+		requests = append(requests, domain.BatchPublishItem{ProductID: id, AppPrice: strings.TrimSpace(entry.AppPrice)})
 		productIDs = append(productIDs, id)
 	}
 	repo, ok := s.repo.(BatchRepository)
@@ -139,9 +153,10 @@ func (s *Service) PublishBatch(ctx context.Context, scope requestscope.Scope, co
 	for _, item := range menuItems {
 		byID[item.ProductID] = item
 	}
-	valid := make([]domain.Publication, 0, len(productIDs))
+	valid := make([]domain.Publication, 0, len(requests))
 	skipped := []domain.BatchPublishFailure{}
-	for _, id := range productIDs {
+	for _, entry := range requests {
+		id := entry.ProductID
 		item, exists := byID[id]
 		if !exists {
 			skipped = append(skipped, domain.BatchPublishFailure{
@@ -150,7 +165,15 @@ func (s *Service) PublishBatch(ctx context.Context, scope requestscope.Scope, co
 			})
 			continue
 		}
-		code, message, ok := validateProductForProvider(item.Name, item.Description, item.Price, item.IsCombo, item.HasModifiers, config)
+		if code, message, ok := validateProductEligibility(item.Name, item.Description, item.IsCombo, item.HasModifiers); !ok {
+			skipped = append(skipped, domain.BatchPublishFailure{ProductID: id, Code: code, Message: message})
+			continue
+		}
+		rawPrice := entry.AppPrice
+		if rawPrice == "" {
+			rawPrice = item.Price
+		}
+		price, code, message, ok := validateProductPrice(rawPrice, config)
 		if !ok {
 			skipped = append(skipped, domain.BatchPublishFailure{ProductID: id, Code: code, Message: message})
 			continue
@@ -158,7 +181,7 @@ func (s *Service) PublishBatch(ctx context.Context, scope requestscope.Scope, co
 		valid = append(valid, domain.Publication{
 			ConnectionID: link.ID,
 			ProductID:    id,
-			AppPrice:     strings.TrimSpace(item.Price),
+			AppPrice:     price,
 			Name:         strings.TrimSpace(item.Name),
 			Description:  item.Description,
 			IsAvailable:  item.Status == "available" || item.Status == "low",

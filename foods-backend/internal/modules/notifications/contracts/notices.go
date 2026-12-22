@@ -23,9 +23,10 @@ type Publisher interface {
 }
 
 var (
-	TableOrder          = domain.TableOrder
-	CounterOrder        = domain.CounterOrder
-	RemoteOrder         = domain.RemoteOrder
+	TableOrder            = domain.TableOrder
+	CounterOrder          = domain.CounterOrder
+	RemoteOrder           = domain.RemoteOrder
+	ExternalDeliveryOrder = domain.ExternalDeliveryOrder
 	BillRequested       = domain.BillRequested
 	AssistanceRequested = domain.AssistanceRequested
 	StaleAccount        = domain.StaleAccount

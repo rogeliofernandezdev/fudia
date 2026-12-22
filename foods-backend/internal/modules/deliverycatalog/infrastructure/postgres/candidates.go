@@ -45,7 +45,7 @@ func (r *Repository) CandidatePageRows(ctx context.Context, s requestscope.Scope
        SELECT 1 FROM links l
        LEFT JOIN delivery_catalog_publications pub ON pub.connection_id=l.id AND pub.product_id=p.id
          AND pub.organization_id=$1 AND pub.location_id=$2
-       WHERE mod(p.price*100,l.price_step_cents)=0 AND COALESCE(pub.status,'') IN ('','failed')
+       WHERE COALESCE(pub.status,'') IN ('','failed')
      )
    ))
  ORDER BY c.sort_order NULLS LAST,c.name NULLS LAST,p.name,p.id
@@ -54,7 +54,9 @@ func (r *Repository) CandidatePageRows(ctx context.Context, s requestscope.Scope
  SELECT * FROM matches ORDER BY sort_order NULLS LAST,category_name NULLS LAST,name,id LIMIT $7
  ), page_states AS (
  SELECT p.id,jsonb_agg(jsonb_build_object('ConnectionID',l.id::text,'ProviderName',l.provider_name,
-   'PriceStepCents',l.price_step_cents,'Status',COALESCE(pub.status,'')) ORDER BY l.id) AS destinations
+   'PriceStepCents',l.price_step_cents,'Status',COALESCE(pub.status,''),
+   'PublicationID',COALESCE(pub.id::text,''),'AppPrice',COALESCE(pub.app_price::text,''),
+   'PendingAppPrice',COALESCE(pub.desired_app_price::text,''),'PriceSyncStatus',COALESCE(pub.price_state,'')) ORDER BY l.id) AS destinations
  FROM page p CROSS JOIN links l
  LEFT JOIN delivery_catalog_publications pub ON pub.connection_id=l.id AND pub.product_id=p.id
    AND pub.organization_id=$1 AND pub.location_id=$2
@@ -95,26 +97,34 @@ func (r *Repository) PutPublications(ctx context.Context, s requestscope.Scope, 
 		prices[i] = item.AppPrice
 		available[i] = item.IsAvailable
 	}
-	rows, err := r.db.Query(ctx, `WITH input(product_id,name,description,app_price,is_available) AS (
- SELECT * FROM unnest($4::text[]::uuid[],$5::text[],$6::text[],$7::text[]::numeric[],$8::boolean[])
- ),
- upserted AS (
- INSERT INTO delivery_catalog_publications AS p
+	// Use separate statements in a single batch. A SELECT against the target
+	// table of a data-modifying CTE sees the original statement snapshot, which
+	// omits newly inserted publications and returns stale statuses on retries.
+	batch := &pgx.Batch{}
+	batch.Queue(`INSERT INTO delivery_catalog_publications AS p
   (connection_id,organization_id,location_id,product_id,name,description,app_price,is_available)
- SELECT $3::uuid,$1::uuid,$2::uuid,i.product_id,i.name,i.description,i.app_price,i.is_available FROM input i
+ SELECT $3::uuid,$1::uuid,$2::uuid,i.product_id,i.name,i.description,i.app_price,i.is_available
+ FROM unnest($4::text[]::uuid[],$5::text[],$6::text[],$7::text[]::numeric[],$8::boolean[]) AS i(product_id,name,description,app_price,is_available)
  ON CONFLICT (connection_id,product_id) DO UPDATE
   SET name=EXCLUDED.name,description=EXCLUDED.description,app_price=EXCLUDED.app_price,
       is_available=EXCLUDED.is_available,status='pending',updated_at=now()
- WHERE p.status IN ('pending','failed')
- RETURNING p.product_id
- )
- SELECT `+publicationFields+` FROM delivery_catalog_publications p
+ WHERE p.status IN ('pending','failed')`, s.OrganizationID, s.LocationID, connectionID, productIDs, names, descriptions, prices, available)
+	batch.Queue(`SELECT `+publicationFields+` FROM delivery_catalog_publications p
  JOIN delivery_catalog_connections c ON c.id=p.connection_id
  WHERE p.connection_id=$3::uuid AND p.organization_id=$1::uuid AND p.location_id=$2::uuid
-   AND p.product_id=ANY($4::text[]::uuid[])`,
-		s.OrganizationID, s.LocationID, connectionID, productIDs, names, descriptions, prices, available)
+   AND p.product_id=ANY($4::text[]::uuid[])`, s.OrganizationID, s.LocationID, connectionID, productIDs)
+	results := r.db.SendBatch(ctx, batch)
+	defer results.Close()
+	if _, err := results.Exec(); err != nil {
+		return nil, err
+	}
+	rows, err := results.Query()
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Publication, error) { return readPublication(row) })
+	publications, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Publication, error) { return readPublication(row) })
+	if err != nil {
+		return nil, err
+	}
+	return publications, results.Close()
 }

@@ -73,8 +73,13 @@ type Order struct {
 	DeliveryPartnerName    string `json:"deliveryPartnerName,omitempty"`
 	// DeliveryPartnerFee es el envío que cobra la central al cliente; ya no
 	// forma parte del total del restaurante. Vacío si no se cedió.
-	DeliveryPartnerFee string                  `json:"deliveryPartnerFee,omitempty"`
-	TableID            string                  `json:"tableId"`
+	DeliveryPartnerFee string `json:"deliveryPartnerFee,omitempty"`
+	// ExternalOrderID, ExternalProviderName y ExternalPending identifican un pedido
+	// recibido desde una plataforma externa de delivery (p. ej. WariGoo).
+	ExternalOrderID      string                  `json:"externalOrderId,omitempty"`
+	ExternalProviderName string                  `json:"externalProviderName,omitempty"`
+	ExternalPending      bool                    `json:"externalPending,omitempty"`
+	TableID              string                  `json:"tableId"`
 	TableName          string                  `json:"tableName"`
 	WaiterID           string                  `json:"waiterId"`
 	WaiterName         string                  `json:"waiterName"`

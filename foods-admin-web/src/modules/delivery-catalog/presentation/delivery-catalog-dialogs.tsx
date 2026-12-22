@@ -3,12 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Button, FormField, InlineNotice, Input, Modal, ModalBody, ModalCancel, ModalFooter, ModalForm, Select, Status,
+  Button, FormField, InlineNotice, Input, Modal, ModalBody, ModalCancel, ModalFooter, ModalForm, MoneyInput, Select, Status,
 } from "@/design-system";
 import { useFeedback } from "@/providers/feedback-provider";
 import { refreshQueriesAfterWrite } from "@/shared/live/confirmed-queries";
+import { canUpdateConnectionPrice, formatCanonicalPrice, priceToCents, validateDeliveryPrice } from "../domain/pricing";
 import {
-  connectDeliveryProvider, deliveryCandidatesKey, deliveryCatalogKey, publishDeliveryProduct, type DeliveryConnection, type DeliveryProvider, type DeliveryPublication,
+  connectDeliveryProvider, deliveryCandidatesKey, deliveryCatalogKey, publishDeliveryProduct, updateDeliveryPublicationPrice,
+  type DeliveryConnection, type DeliveryProvider, type DeliveryPublication,
 } from "../infrastructure/api";
 
 const labels = {
@@ -121,6 +123,11 @@ export function ConnectDeliveryDialog({
   </Modal>;
 }
 
+function extractNumericPrice(raw: string) {
+  const cleaned = raw.replace(/[^0-9.,]/g, "");
+  return formatCanonicalPrice(cleaned) ?? cleaned;
+}
+
 function PublicationForm({
   connection, provider, product, publication, chooseProvider, currencySymbol, close,
 }: {
@@ -134,8 +141,10 @@ function PublicationForm({
 }) {
   const client = useQueryClient();
   const { notify } = useFeedback();
+  const savedPrice = publication?.pendingAppPrice || publication?.appPrice || extractNumericPrice(product.price);
+  const [appPrice, setAppPrice] = useState(savedPrice);
   const publish = useMutation({
-    mutationFn: () => publishDeliveryProduct(connection.id, product.id),
+    mutationFn: (normalizedPrice: string) => publishDeliveryProduct(connection.id, product.id, normalizedPrice),
     onSuccess: (result) => {
       if (result.status === "failed") {
         notify({ tone: "danger", title: provider.name + " rechazó la publicación", message: "Revisa el estado de la conexión antes de reintentar." });
@@ -143,36 +152,80 @@ function PublicationForm({
       void refreshQueriesAfterWrite(client, [deliveryCatalogKey, deliveryCandidatesKey]);
     },
   });
+  const updatePrice = useMutation({
+    mutationFn: (normalizedPrice: string) => updateDeliveryPublicationPrice(connection.id, publication!.id, normalizedPrice),
+    onSuccess: () => {
+      notify({ tone: "success", title: "Precio enviado", message: `Se envió el nuevo precio a ${provider.name}.` });
+      void refreshQueriesAfterWrite(client, [deliveryCatalogKey, deliveryCandidatesKey]);
+    },
+  });
   const result = publication?.status === "published" || publication?.status === "registered"
     ? publication
     : publish.data ?? publication;
   const confirmed = result?.status === "registered" || result?.status === "published";
-  const priceStates:Record<string,string>={pending:"Pendiente de confirmación",retrying:"Sin confirmación",failed:"Error al actualizar",superseded:"Versión anterior",applied:"Confirmado"};
+  const canEditConfirmed = Boolean(publication?.status === "published" && canUpdateConnectionPrice(connection));
+  const validation = validateDeliveryPrice(appPrice, provider.priceStepCents, provider.name, currencySymbol);
+  const priceChanged = priceToCents(appPrice) !== priceToCents(savedPrice);
+  const busy = publish.isPending || updatePrice.isPending;
+  const priceStates: Record<string, string> = {
+    pending: "Pendiente de confirmación",
+    retrying: "Sin confirmación",
+    failed: "Error al actualizar",
+    superseded: "Versión anterior",
+    applied: "Confirmado",
+  };
 
-  return <Modal title="Publicación en delivery" size="sm" onClose={close} busy={publish.isPending}>
+  return <Modal title="Publicación en delivery" size="sm" onClose={close} busy={busy}>
     <ModalForm onSubmit={(event) => {
       event.preventDefault();
-      if (!confirmed && !publish.isPending && product.active) publish.mutate();
+      if (busy || !validation.normalized) return;
+      if (!confirmed && product.active) {
+        publish.mutate(validation.normalized);
+      } else if (canEditConfirmed && priceChanged) {
+        updatePrice.mutate(validation.normalized);
+      }
     }}>
       <ModalBody>
         <p><strong>{product.name}</strong></p>
         {chooseProvider}
         {result && <p aria-live="polite"><DeliveryPublicationStatus status={result.status} /></p>}
         <p>Precio en Fudia <strong>{product.price}</strong></p>
-        <p className="field-help">Se enviará el precio actual de Fudia. {provider.name} aplica sus propias reglas comerciales.</p>
+        {(!confirmed || canEditConfirmed) ? (
+          <FormField
+            label={`Precio en ${provider.name}`}
+            error={validation.error}
+            help={`Independiente del precio en Fudia. Múltiplos de ${currencySymbol} ${(Math.max(1, provider.priceStepCents) / 100).toFixed(2)}.`}
+          >
+            <MoneyInput
+              symbol={currencySymbol}
+              value={appPrice}
+              placeholder="0.00"
+              aria-invalid={Boolean(validation.error)}
+              disabled={busy}
+              onChange={(event) => setAppPrice(event.target.value)}
+            />
+          </FormField>
+        ) : (
+          <p>Precio en {provider.name} <strong>{currencySymbol} {savedPrice}</strong></p>
+        )}
         {confirmed && result?.priceSyncStatus && <>
-          <p>Sincronización de precio: <Status tone={result.priceSyncStatus==="applied"?"green":result.priceSyncStatus==="failed"?"red":"orange"}>
+          <p>Sincronización de precio: <Status tone={result.priceSyncStatus === "applied" ? "green" : result.priceSyncStatus === "failed" ? "red" : "orange"}>
             {priceStates[result.priceSyncStatus]}
           </Status></p>
           {result.pendingAppPrice && <p>Precio pendiente: <strong>{currencySymbol} {result.pendingAppPrice}</strong></p>}
         </>}
         {publish.error && <InlineNotice tone="danger">{publish.error.message}</InlineNotice>}
+        {updatePrice.error && <InlineNotice tone="danger">{updatePrice.error.message}</InlineNotice>}
       </ModalBody>
       <ModalFooter>
         <ModalCancel label="Cerrar" />
         {!confirmed && <Button type="submit" icon={result ? "refresh" : "upload"}
-          disabled={!product.active} loading={publish.isPending}>
+          disabled={!product.active || !validation.normalized} loading={publish.isPending}>
           {publish.isPending ? "Enviando" : result ? "Reintentar envío" : "Publicar"}
+        </Button>}
+        {canEditConfirmed && <Button type="submit" icon="check"
+          disabled={!priceChanged || !validation.normalized} loading={updatePrice.isPending}>
+          {updatePrice.isPending ? "Actualizando" : "Actualizar precio"}
         </Button>}
       </ModalFooter>
     </ModalForm>

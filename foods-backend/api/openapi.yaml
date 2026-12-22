@@ -2,6 +2,8 @@ openapi: 3.1.0
 info: { title: Foods API, version: 0.15.0, description: API operativa y administrativa multiempresa. }
 servers: [{ url: http://localhost:8080 }]
 paths:
+  /v1/admin/delivery-integrations/{id}/publications/prices:
+    $ref: './delivery-catalog.yaml#/paths/publicationPricesBatch'
   /v1/admin/delivery-integrations/{id}/publications/{publicationId}/price:
     $ref: './delivery-catalog.yaml#/paths/publicationPrice'
   /v1/admin/delivery-integrations/{id}/settlements:
@@ -5652,6 +5654,9 @@ components:
         deliveryDispatchStatus: { type: string, enum: [searching, accepted, unassigned, picked_up, own, cancelled], readOnly: true, description: "Despacho a las centrales de Delivery Fudia; se omite si el pedido no usa centrales." }
         deliveryPartnerName: { type: string, readOnly: true, description: "Central que aceptó o a la que se ofrece ahora." }
         deliveryPartnerFee: { type: string, readOnly: true, description: "Envío cedido a la central que aceptó (lo cobra ella al cliente; ya no suma al total del pedido). Se omite si no se cedió." }
+        externalOrderId: { type: string, format: uuid, readOnly: true, description: "Identificador del recibo de delivery externo (p. ej. WariGoo) asociado al pedido." }
+        externalProviderName: { type: string, readOnly: true, description: "Nombre de la plataforma externa de delivery que originó el pedido." }
+        externalPending: { type: boolean, readOnly: true, description: "true mientras el pedido externo espera aceptación o rechazo en Pedidos." }
         tableId: { type: string }
         tableName: { type: string }
         waiterId: { type: string, readOnly: true, description: "Usuario que tomó la comanda de Salón, derivado de la sesión al crearla. Vacío si no hay asignación. No se admite en altas ni ediciones." }

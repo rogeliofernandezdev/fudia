@@ -23,7 +23,7 @@ func (a *Orders) CreateExternalPickup(ctx context.Context, s scope, in contracts
 	if len(in.Lines) == 0 || len(in.Lines) > 50 || in.Reference == "" || in.BeforeCommit == nil {
 		return domain.Order{}, orderFailure(apperror.Invalid, "invalid_external_order", "El pedido externo no es válido.")
 	}
-	order := domain.OrderInput{Channel: "recojo", CustomerName: in.CustomerName, Notes: in.Notes, SendToKitchen: true}
+	order := domain.OrderInput{Channel: "delivery", CustomerName: in.CustomerName, Notes: in.Notes, SendToKitchen: true}
 	for _, line := range in.Lines {
 		if line.Quantity < 1 || line.Quantity > 99 || line.UnitMinor < 0 || line.UnitMinor > 99999999999 {
 			return domain.Order{}, orderFailure(apperror.Invalid, "invalid_external_order", "Revisa la cantidad y el precio del pedido.")
@@ -46,8 +46,10 @@ func (a *Orders) create(ctx context.Context, s scope, in domain.OrderInput, exte
 	if in.Channel == domain.ChannelCounter {
 		in.Address, in.Reference, in.DeliveryFee = "", "", 0
 	}
-	if message := deliverycontracts.ValidateContact(in.Channel, in.CustomerName, in.CustomerPhone, in.Address, in.Reference); message != "" {
-		return result, orderFailure(apperror.Invalid, "invalid_order", message)
+	if external == nil {
+		if message := deliverycontracts.ValidateContact(in.Channel, in.CustomerName, in.CustomerPhone, in.Address, in.Reference); message != "" {
+			return result, orderFailure(apperror.Invalid, "invalid_order", message)
+		}
 	}
 	if code, message := domain.TableRequirement(in.Channel, in.TableID, ""); code != "" {
 		return result, orderFailure(apperror.Invalid, code, message)
@@ -178,7 +180,9 @@ func (a *Orders) create(ctx context.Context, s scope, in domain.OrderInput, exte
 	_ = a.audit.Record(ctx, s, "created", "order", o.ID)
 	if in.SendToKitchen {
 		_ = a.audit.Record(ctx, s, "kitchen.submitted", "order", o.ID)
-		a.dispatchChanged(ctx, s, o.ID)
+		if external == nil {
+			a.dispatchChanged(ctx, s, o.ID)
+		}
 	}
 	return o, nil
 
@@ -383,8 +387,8 @@ func (a *Orders) setStatus(ctx context.Context, s scope, id string, in OrderStat
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar el pedido.")
 	}
 	if externalHook != nil {
-		if channel != "recojo" {
-			return result, orderFailure(apperror.Conflict, "external_order_channel_invalid", "El pedido no corresponde a un recojo externo.")
+		if channel != "delivery" && channel != "recojo" {
+			return result, orderFailure(apperror.Conflict, "external_order_channel_invalid", "El pedido no corresponde a un delivery externo.")
 		}
 		if current == "cancelado" {
 			out, err := a.Get(tx.Context(), s, id)

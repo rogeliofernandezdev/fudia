@@ -14,6 +14,7 @@ import (
 	"time"
 
 	deliveryapp "github.com/foods-platform/foods-backend/internal/modules/delivery/application"
+	deliverycatalogapp "github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/application"
 	"github.com/foods-platform/foods-backend/internal/modules/einvoicing/application"
 	paydetectapp "github.com/foods-platform/foods-backend/internal/modules/paydetect/application"
 	paydetectpg "github.com/foods-platform/foods-backend/internal/modules/paydetect/infrastructure/postgres"
@@ -108,7 +109,7 @@ func main() {
 	registerHealth(mux, ctx, db)
 	metrics := observability.NewHTTPMetrics()
 	registerOperations(mux, ctx, db, metrics, mailingAlertMetrics(mailingMaintenance.alerts))
-	signals, err := configureAsyncSignals(ctx, db)
+	signals, err := configureAsyncSignals(ctx, db, maintenance.catalog)
 	if err != nil {
 		logger.Error("async_signal_configuration_unavailable", observability.ErrorAttrs(err)...)
 		os.Exit(1)
@@ -167,6 +168,7 @@ type deliveryMaintenance struct {
 	operators  *deliveryapp.Operators
 	lastPurge  time.Time
 	documents  *application.Documents
+	catalog    *deliverycatalogapp.Service
 }
 
 func (m *deliveryMaintenance) Sweep(ctx context.Context) error {

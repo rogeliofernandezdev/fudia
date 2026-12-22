@@ -216,8 +216,9 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	operationalReports := reportapp.NewOperationalReports(reportpg.New(db))
 	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports}, mailingpg.NewAlertStates(db), work)
 
+	deliveryCatalogHandler, deliveryCatalogService := newDeliveryCatalog(db, menu, orders, notices)
 	return httpapi.NewWithHandlers(httpapi.Handlers{
-		DeliveryCatalog: newDeliveryCatalog(db, menu, orders),
+		DeliveryCatalog: deliveryCatalogHandler,
 		Attendance:      attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
 		Live: live,
 		Delivery: deliveryhttp.New(deliveryapp.NewPartners(deliveryRepo, work), dispatcher).
@@ -254,7 +255,7 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 		Orders:                 orderhttp.New(orders),
 		Notices:                noticehttp.New(notices),
 		InventoryUnits:         inventoryhttp.NewUnits(inventoryapp.NewUnits(inventorypg.NewUnits(db))),
-	}), &deliveryMaintenance{dispatcher: dispatcher, operators: operators, documents: fiscalDocuments}, reservationMaintenance{reservations, payments}, mailingMaintenance{service: mailing, alerts: mailingAlerts}
+	}), &deliveryMaintenance{dispatcher: dispatcher, operators: operators, documents: fiscalDocuments, catalog: deliveryCatalogService}, reservationMaintenance{reservations, payments}, mailingMaintenance{service: mailing, alerts: mailingAlerts}
 }
 
 // configurePayPush prepara el push de Fudia Pay (FCM_PROJECT_ID: proyecto de

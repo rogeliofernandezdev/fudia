@@ -46,6 +46,10 @@ export type Order={
   deliveryPartnerName?:string;
   /** Envío que cobra la central al cliente; ya no forma parte del total del local. */
   deliveryPartnerFee?:string;
+  /** Pedido de delivery recibido desde una plataforma externa (p. ej. WariGoo). */
+  externalOrderId?:string;
+  externalProviderName?:string;
+  externalPending?:boolean;
   tableId:string;
   tableName:string;
   waiterId?:string;

@@ -11,6 +11,7 @@ import (
 
 	"github.com/foods-platform/foods-backend/internal/modules/deliverycatalog/domain"
 	menu "github.com/foods-platform/foods-backend/internal/modules/menu/contracts"
+	noticecontracts "github.com/foods-platform/foods-backend/internal/modules/notifications/contracts"
 	orders "github.com/foods-platform/foods-backend/internal/modules/orders/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
@@ -55,6 +56,7 @@ type Service struct {
 	stock                StockRepository
 	incoming             IncomingRepository
 	orders               orders.ExternalPickupWriter
+	notices              noticecontracts.Publisher
 	vendorProbes         map[string]VendorProbe
 	settlements          SettlementRepository
 	orderProgress        OrderProgressRepository
@@ -145,7 +147,7 @@ func (s *Service) Connect(ctx context.Context, scope requestscope.Scope, company
 	return link, err
 }
 
-func (s *Service) Publish(ctx context.Context, scope requestscope.Scope, connectionID, productID string) (domain.Publication, error) {
+func (s *Service) Publish(ctx context.Context, scope requestscope.Scope, connectionID, productID, appPrice string) (domain.Publication, error) {
 	if !idPattern.MatchString(connectionID) || !idPattern.MatchString(productID) {
 		return domain.Publication{}, apperror.New(apperror.Invalid, "invalid_delivery_publication", "Selecciona un plato válido para publicar.")
 	}
@@ -174,10 +176,14 @@ func (s *Service) Publish(ctx context.Context, scope requestscope.Scope, connect
 	if item.IsCombo || item.HasModifiers {
 		return domain.Publication{}, apperror.New(apperror.Invalid, "delivery_product_options_unsupported", "En esta etapa puedes publicar platos sin combos u opciones.")
 	}
-	price := strings.TrimSpace(item.Price)
-	if !priceAllowed(price, config.PriceStepCents) {
+	rawPrice := strings.TrimSpace(appPrice)
+	if rawPrice == "" {
+		rawPrice = strings.TrimSpace(item.Price)
+	}
+	price, ok := normalizeDeliveryPrice(rawPrice, config.PriceStepCents)
+	if !ok {
 		return domain.Publication{}, apperror.New(apperror.Invalid, "invalid_delivery_price_step",
-			fmt.Sprintf("El precio del producto en Fudia debe ser múltiplo de %.2f para %s. Ajústalo en Carta y productos.", float64(config.PriceStepCents)/100, config.Name))
+			fmt.Sprintf("El precio para %s debe ser múltiplo de %.2f.", config.Name, float64(config.PriceStepCents)/100))
 	}
 	name := strings.TrimSpace(item.Name)
 	if name == "" || utf8.RuneCountInString(name) > 120 || utf8.RuneCountInString(item.Description) > 500 {
@@ -240,12 +246,26 @@ func (s *Service) Confirm(ctx context.Context, provider string, input domain.Con
 	return err
 }
 
-func priceAllowed(price string, step int) bool {
+func normalizeDeliveryPrice(price string, step int) (string, bool) {
 	if step < 1 || !pricePattern.MatchString(price) {
-		return false
+		return "", false
 	}
 	whole, fraction, _ := strings.Cut(price, ".")
-	units, _ := strconv.ParseInt(whole, 10, 64)
-	cents, _ := strconv.ParseInt((fraction + "00")[:2], 10, 64)
-	return (units*100+cents)%int64(step) == 0
+	units, err := strconv.ParseInt(whole, 10, 64)
+	if err != nil {
+		return "", false
+	}
+	cents, err := strconv.ParseInt((fraction + "00")[:2], 10, 64)
+	if err != nil {
+		return "", false
+	}
+	if (units*100+cents)%int64(step) != 0 {
+		return "", false
+	}
+	return fmt.Sprintf("%d.%02d", units, cents), true
+}
+
+func priceAllowed(price string, step int) bool {
+	_, ok := normalizeDeliveryPrice(price, step)
+	return ok
 }

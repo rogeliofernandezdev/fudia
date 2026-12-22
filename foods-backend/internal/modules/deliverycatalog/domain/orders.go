@@ -52,9 +52,11 @@ type ExternalOrder struct {
 	OrderStatus        string             `json:"orderStatus,omitempty"`
 	Reason             string             `json:"reason,omitempty"`
 	Business           string             `json:"businessName,omitempty"`
+	ProviderName       string             `json:"providerName,omitempty"`
 	OrganizationID     string             `json:"-"`
 	LocationID         string             `json:"-"`
 	Currency           string             `json:"-"`
+	CurrencySymbol     string             `json:"-"`
 	ProductNames       []string           `json:"productNames,omitempty"`
 	ProductLocalPrices []*int64           `json:"productLocalPrices"`
 	ReceivedAt         time.Time          `json:"receivedAt"`

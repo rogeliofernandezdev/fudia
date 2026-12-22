@@ -7,7 +7,7 @@ import {useFeedback,useSession} from "@/providers";
 import {canUseOwnDelivery,isDispatchStatus} from "../domain/dispatch-status";
 import {switchToOwnDelivery} from "../infrastructure/delivery-api";
 
-type DispatchActionOrder={id:string;code:string;channel:string;status:string;completedAt?:string;deliveryDispatchStatus?:string};
+type DispatchActionOrder={id:string;code:string;channel:string;status:string;completedAt?:string;deliveryDispatchStatus?:string;externalOrderId?:string};
 
 /**
  * «Usar delivery propio» en la fila de Pedidos, solo mientras ninguna central
@@ -20,7 +20,7 @@ export function OrderDispatchActions({order,busy=false}:{order:DispatchActionOrd
   const client=useQueryClient();
   const [confirmOwn,setConfirmOwn]=useState(false);
   const status=order.deliveryDispatchStatus;
-  const allowed=can("orders.manage")&&order.channel==="delivery"&&!order.completedAt&&order.status!=="entregado"&&order.status!=="cancelado";
+  const allowed=can("orders.manage")&&order.channel==="delivery"&&!order.externalOrderId&&!order.completedAt&&order.status!=="entregado"&&order.status!=="cancelado";
   const canOwn=allowed&&isDispatchStatus(status)&&canUseOwnDelivery(status);
   const refresh=()=>Promise.all(["delivery-dispatch","order","orders","pos-order","pos-orders","sales","dashboard","staff-notices"].map(key=>client.invalidateQueries({queryKey:[key]})));
   const own=useMutation({

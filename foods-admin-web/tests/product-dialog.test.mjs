@@ -17,14 +17,17 @@ function compile(path,resolve){
 const resolver=compile("shared/forms/zod-resolver.ts",require);
 const schema=compile("modules/menu/products/domain/product-schema.ts",name=>name==="@/shared/forms/zod-resolver"?resolver:require(name));
 const modifiers=compile("modules/menu/products/domain/modifiers.ts",require);
+const deliveryPricing=compile("modules/delivery-catalog/domain/pricing.ts",require);
 const validDraft={name:"Lomo saltado",price:"25",costPrice:"",prepMinutes:"",categoryId:"cat-general",description:"",quantityControl:"none",allergens:[],featured:false,active:true,productType:"prepared",imageUrl:null};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function mount({save=async()=>{},draft={...validDraft},busy=false,categories=[],errors={}}={}){
+function mount({save=async()=>{},draft={...validDraft},busy=false,categories=[],errors={},deliveryPrices=[],initialDeliveryDrafts={}}={}){
  let formControl,formOptions;
+ let stateIdx=0;
  const {ProductDialog}=compile("modules/menu/products/presentation/product-dialog.tsx",name=>{
-  if(name==="react")return {useRef:value=>({current:value}),useState:value=>[value,()=>{}],useEffect:()=>{}};
+  if(name==="react")return {useRef:value=>({current:value}),useState:value=>{const index=stateIdx++;if(index===3)return [initialDeliveryDrafts,()=>{}];return [value,()=>{}]},useEffect:()=>{}};
   if(name==="@tanstack/react-query")return {useQuery:()=>({isLoading:false,isError:false,isSuccess:false,isFetching:false,data:undefined,refetch:async()=>{}})};
   if(name==="../domain/modifiers")return modifiers;
+  if(name==="@/modules/delivery-catalog")return deliveryPricing;
   if(name==="../infrastructure/products-api")return {getProductModifiers:async()=>({productId:"",groups:[]})};
   if(name==="./product-options-field")return {ProductOptionsField:"ProductOptionsField"};
   if(name==="react-hook-form")return {Controller:"Controller",useForm:options=>{
@@ -42,7 +45,7 @@ function mount({save=async()=>{},draft={...validDraft},busy=false,categories=[],
   if(name==="./allergen-field")return {AllergenField:"AllergenField"};
   return require(name);
  });
- const tree=ProductDialog({draft,categories,destinations:[{value:"kitchen",label:"Cocina"},{value:"bar",label:"Barra"},{value:"direct",label:"Sin preparación (lo entrega el mozo)"}],loadAllergens:async()=>[],currencySymbol:"S/",busy,close:()=>{},save});
+ const tree=ProductDialog({draft,categories,destinations:[{value:"kitchen",label:"Cocina"},{value:"bar",label:"Barra"},{value:"direct",label:"Sin preparación (lo entrega el mozo)"}],loadAllergens:async()=>[],currencySymbol:"S/",deliveryPrices,busy,close:()=>{},save});
  const nodes=[];
  function visit(node){if(!node||typeof node!=="object")return;if(Array.isArray(node)){node.forEach(visit);return}nodes.push(node);visit(node.props?.children)}
  visit(tree);
@@ -235,4 +238,24 @@ test("Precio de venta y Precio de costo usan MoneyInput del sistema de diseño",
  const cost=nodes.find(node=>node.type==="MoneyInput"&&node.props.name==="costPrice");
  assert.equal(price?.props.symbol,"S/");
  assert.equal(cost?.props.symbol,"S/");
+});
+
+test("Editar un plato publicado en delivery permite ajustar su precio de canal junto con el precio de Fudia",async()=>{
+ const saved=[];
+ const deliveryPrices=[{publicationId:"pub-1",connectionId:"conn-1",providerName:"WariGoo",appPrice:"58.00",priceStepCents:10,canUpdatePrice:true}];
+ const unchanged=mount({draft:{...validDraft,id:"prod-1",price:"60.00"},deliveryPrices,save:async(...args)=>{saved.push(args)}});
+ assert.ok(unchanged.nodes.some(node=>node.type==="FormField"&&node.props.label==="Precio en WariGoo"));
+ assert.ok(unchanged.nodes.some(node=>node.props?.className==="product-delivery-warning"),"avisa si el precio en delivery quedó menor al precio de Fudia");
+ unchanged.button.props.onClick();await tick();
+ assert.equal(saved.length,1);
+ assert.equal(saved[0][3],undefined,"no envía actualización de delivery si el precio de WariGoo no cambió");
+
+ const updated=mount({draft:{...validDraft,id:"prod-1",price:"60.00"},deliveryPrices,initialDeliveryDrafts:{"pub-1":"67.5"},save:async(...args)=>{saved.push(args)}});
+ updated.button.props.onClick();await tick();
+ assert.equal(saved.length,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(saved[1][3])),[{connectionId:"conn-1",publicationId:"pub-1",providerName:"WariGoo",appPrice:"67.50"}]);
+
+ const invalid=mount({draft:{...validDraft,id:"prod-1",price:"60.00"},deliveryPrices,initialDeliveryDrafts:{"pub-1":"67.05"},save:async(...args)=>{saved.push(args)}});
+ invalid.button.props.onClick();await tick();
+ assert.equal(saved.length,2,"bloquea guardado si el precio de delivery no cumple el múltiplo");
 });

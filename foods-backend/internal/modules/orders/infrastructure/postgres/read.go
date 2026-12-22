@@ -5,6 +5,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/orders/application"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
 	"github.com/jackc/pgx/v5"
+	"sort"
 	"strings"
 	"time"
 )
@@ -23,6 +24,31 @@ const finishedOrderSQL = ` AND NOT (status='entregado' AND paid_amount+0.00001 >
 func listStatusSQL(parameter string) string {
 	return `(` + parameter + `='' OR (` + parameter + `='abiertos' AND status<>'cancelado' AND (status<>'entregado' OR ((channel='salon' OR (channel='whatsapp' AND table_id IS NOT NULL)) AND completed_at IS NULL))) OR status=` + parameter + ` OR (` + parameter + `='listo' AND status='en_camino'))`
 }
+
+const pendingExternalOrdersSQL = `
+	SELECT e.id::text,
+	  COALESCE(NULLIF(btrim(e.payload->>'customerName'),''),'Cliente'),
+	  COALESCE(e.payload->>'notes',''),
+	  round(COALESCE(
+	    (e.payload->'amounts'->>'restaurantCollectMinor')::numeric,
+	    (SELECT COALESCE(sum(((line->>'quantity')::numeric * (line->>'unitMinor')::numeric) - COALESCE((line->>'discountMinor')::numeric,0)),0)
+	     FROM jsonb_array_elements(e.payload->'lines') line)
+	  ) / 100.0, 2)::text,
+	  to_char(e.received_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
+	  to_char(e.updated_at,'YYYY-MM-DD"T"HH24:MI:SSOF'),
+	  to_char(e.received_at,'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'),
+	  COALESCE(NULLIF(btrim(cfg.name),''),NULLIF(btrim(t.name),''),c.provider)
+	FROM delivery_external_orders e
+	JOIN delivery_catalog_connections c ON c.id=e.connection_id
+	LEFT JOIN delivery_catalog_providers cfg ON cfg.code=c.provider
+	LEFT JOIN third_parties t ON t.id=c.third_party_id AND t.organization_id=c.organization_id
+	WHERE e.organization_id=$1 AND e.location_id=$2 AND e.status='received'
+	  AND ($3='' OR COALESCE(e.payload->>'customerName','') ILIKE '%'||$3||'%'
+	       OR COALESCE(cfg.name,'') ILIKE '%'||$3||'%'
+	       OR COALESCE(t.name,'') ILIKE '%'||$3||'%'
+	       OR c.provider ILIKE '%'||$3||'%')
+	ORDER BY e.received_at DESC, e.id DESC
+	LIMIT 100`
 
 func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (application.Page, error) {
 	out := application.Page{Page: f.Page, PageSize: f.Size}
@@ -58,6 +84,7 @@ func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (appli
 		  ON p.id=l.fiscal_profile_id AND p.organization_id=l.organization_id AND p.active
 		WHERE l.id=$1 AND l.organization_id=$2 AND l.active
 	`, s.LocationID, s.OrganizationID)
+	batch.Queue(pendingExternalOrdersSQL, s.OrganizationID, s.LocationID, q)
 	results := r.db(ctx).SendBatch(ctx, batch)
 	defer results.Close()
 
@@ -130,11 +157,153 @@ func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (appli
 	if err := results.QueryRow().Scan(&currencySymbol); err != nil {
 		return out, err
 	}
+	pendingRows, err := results.Query()
+	if err != nil {
+		return out, err
+	}
+	pending := []domain.Order{}
+	for pendingRows.Next() {
+		var extID, customerName, notes, dishTotal, createdAt, updatedAt, attentionSince, providerName string
+		if err = pendingRows.Scan(&extID, &customerName, &notes, &dishTotal, &createdAt, &updatedAt, &attentionSince, &providerName); err != nil {
+			pendingRows.Close()
+			return out, err
+		}
+		o := domain.Order{
+			ID: extID, Channel: "delivery", Origin: domain.OriginStandard, Status: "nuevo",
+			AccountState: "open", CustomerName: customerName, Notes: notes,
+			Subtotal: dishTotal, DeliveryFee: "0.00", Total: dishTotal,
+			CreatedAt: createdAt, UpdatedAt: updatedAt,
+			ExternalOrderID: extID, ExternalProviderName: providerName, ExternalPending: true,
+		}
+		if f.Attention {
+			o.Attention = &domain.OrderAttention{Reason: "new", Since: attentionSince}
+		}
+		pending = append(pending, o)
+	}
+	pendingRows.Close()
+	if err = pendingRows.Err(); err != nil {
+		return out, err
+	}
+	if err = results.Close(); err != nil {
+		return out, err
+	}
+	if len(pending) > 0 {
+		statusMatchesNew := status == "" || status == "abiertos" || status == "nuevo"
+		channelMatchesDelivery := channel == "" || channel == "delivery"
+		if statusMatchesNew {
+			channelCounts["delivery"] += len(pending)
+		}
+		if channelMatchesDelivery {
+			present["nuevo"] = true
+		}
+		if statusMatchesNew && channelMatchesDelivery {
+			total += len(pending)
+			nativeItems := items
+			if page > 1 {
+				nativeRows, queryErr := r.db(ctx).Query(ctx, itemPrefix+`SELECT `+columns+` FROM `+itemSource+` WHERE `+where+` ORDER BY `+ordering+` LIMIT $6 OFFSET 0`,
+					s.OrganizationID, s.LocationID, q, channel, status, page*size)
+				if queryErr != nil {
+					return out, queryErr
+				}
+				nativeItems = []domain.Order{}
+				for nativeRows.Next() {
+					var attention domain.OrderAttention
+					var extra []any
+					if f.Attention {
+						extra = []any{&attention.Reason, &attention.Since}
+					}
+					o, scanErr := scanOrder(nativeRows, extra...)
+					if scanErr != nil {
+						nativeRows.Close()
+						return out, scanErr
+					}
+					if f.Attention {
+						o.Attention = &attention
+					}
+					nativeItems = append(nativeItems, o)
+				}
+				nativeRows.Close()
+				if err = nativeRows.Err(); err != nil {
+					return out, err
+				}
+			}
+			merged := make([]domain.Order, 0, len(pending)+len(nativeItems))
+			merged = append(merged, pending...)
+			merged = append(merged, nativeItems...)
+			sortMergedOrders(merged, f.Attention)
+			start := (page - 1) * size
+			if start >= len(merged) {
+				items = []domain.Order{}
+			} else {
+				end := start + size
+				if end > len(merged) {
+					end = len(merged)
+				}
+				items = merged[start:end]
+			}
+		}
+	}
 	out.Items = items
 	out.Total = total
 	out.ChannelCounts = channelCounts
 	out.CurrencySymbol = currencySymbol
 	return out, nil
+}
+
+func parseOrderTime(value string) time.Time {
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04:05-07", "2006-01-02T15:04:05Z07"} {
+		if parsed, err := time.Parse(layout, value); err == nil {
+			return parsed
+		}
+	}
+	return time.Time{}
+}
+
+func attentionRank(o domain.Order) int {
+	if o.Attention == nil {
+		return 4
+	}
+	switch o.Attention.Reason {
+	case "overdue":
+		return 0
+	case "ready":
+		return 1
+	case "new":
+		return 2
+	default:
+		return 3
+	}
+}
+
+func sortMergedOrders(items []domain.Order, attention bool) {
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if attention {
+			ra, rb := attentionRank(a), attentionRank(b)
+			if ra != rb {
+				return ra < rb
+			}
+			sa, sb := parseOrderTime(a.Attention.Since), parseOrderTime(b.Attention.Since)
+			if !sa.Equal(sb) {
+				return sa.Before(sb)
+			}
+			ca, cb := parseOrderTime(a.CreatedAt), parseOrderTime(b.CreatedAt)
+			if !ca.Equal(cb) {
+				return ca.Before(cb)
+			}
+			return a.ID < b.ID
+		}
+		fa := a.Status == "entregado" || a.Status == "cancelado"
+		fb := b.Status == "entregado" || b.Status == "cancelado"
+		if fa != fb {
+			return !fa
+		}
+		ca, cb := parseOrderTime(a.CreatedAt), parseOrderTime(b.CreatedAt)
+		if !ca.Equal(cb) {
+			return ca.After(cb)
+		}
+		return a.ID > b.ID
+	})
 }
 func (r *Orders) Floor(ctx context.Context, s scope) (domain.FloorSnapshot, error) {
 	out := domain.FloorSnapshot{Items: []domain.FloorTable{}}

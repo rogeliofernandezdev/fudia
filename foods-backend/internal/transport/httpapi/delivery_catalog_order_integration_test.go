@@ -160,6 +160,19 @@ func TestDeliveryCatalogExternalOrderAndStockOutbox(t *testing.T) {
 		t.Fatal("receiving an external order affected stock before approval")
 	}
 	user := companySession(t, api, tenant.s)
+	// El pedido recibido aparece en la campana y directo en Pedidos -> Delivery, sin deliveryFee ni comisiones.
+	noticesRes := user("GET", "/v1/admin/notices", nil)
+	if noticesRes.Code != 200 || !strings.Contains(noticesRes.Body.String(), staged.ID) || !strings.Contains(noticesRes.Body.String(), `"delivery_order"`) {
+		t.Fatalf("expected external delivery notice in bell: %d %s", noticesRes.Code, noticesRes.Body)
+	}
+	ordersList := user("GET", "/v1/admin/orders?channel=delivery", nil)
+	if ordersList.Code != 200 || !strings.Contains(ordersList.Body.String(), staged.ID) || !strings.Contains(ordersList.Body.String(), `"externalPending":true`) || !strings.Contains(ordersList.Body.String(), `"total":"23.00"`) || !strings.Contains(ordersList.Body.String(), `"deliveryFee":"0.00"`) {
+		t.Fatalf("expected pending external order in delivery orders list: %d %s", ordersList.Code, ordersList.Body)
+	}
+	stagedDetail := user("GET", "/v1/admin/orders/"+staged.ID, nil)
+	if stagedDetail.Code != 200 || !strings.Contains(stagedDetail.Body.String(), `"externalPending":true`) || !strings.Contains(stagedDetail.Body.String(), `"unitPrice":"23.00"`) || !strings.Contains(stagedDetail.Body.String(), `"deliveryFee":"0.00"`) {
+		t.Fatalf("expected pending external order detail: %d %s", stagedDetail.Code, stagedDetail.Body)
+	}
 	path := "/v1/admin/external-delivery-orders/" + staged.ID + "/decision"
 	approve := user("POST", path, map[string]string{"decision": "accept"})
 	if approve.Code != 200 {
@@ -169,11 +182,19 @@ func TestDeliveryCatalogExternalOrderAndStockOutbox(t *testing.T) {
 	if err = json.Unmarshal(approve.Body.Bytes(), &accepted); err != nil || accepted.Status != "accepted" || accepted.OrderID == "" {
 		t.Fatalf("expected approved order: %v, %s", err, approve.Body)
 	}
-	var localTotal, localUnit, channel string
-	err = db.QueryRow(ctx, `SELECT o.total::text,i.unit_price::text,o.channel
-	FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=$1`, accepted.OrderID).Scan(&localTotal, &localUnit, &channel)
-	if err != nil || localTotal != "23.00" || localUnit != "23.00" || channel != "recojo" {
-		t.Fatalf("local price or channel: %s %s %s %v", localTotal, localUnit, channel, err)
+	var localTotal, localUnit, deliveryFee, channel string
+	err = db.QueryRow(ctx, `SELECT o.total::text,i.unit_price::text,o.delivery_fee::text,o.channel
+	FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=$1`, accepted.OrderID).Scan(&localTotal, &localUnit, &deliveryFee, &channel)
+	if err != nil || localTotal != "23.00" || localUnit != "23.00" || deliveryFee != "0.00" || channel != "delivery" {
+		t.Fatalf("local price, fee or channel: %s %s %s %s %v", localTotal, localUnit, deliveryFee, channel, err)
+	}
+	noticesAfter := user("GET", "/v1/admin/notices", nil)
+	if noticesAfter.Code != 200 || strings.Contains(noticesAfter.Body.String(), staged.ID) {
+		t.Fatalf("accepted external order notice should clear from pending bell: %d %s", noticesAfter.Code, noticesAfter.Body)
+	}
+	acceptedDetail := user("GET", "/v1/admin/orders/"+staged.ID, nil)
+	if acceptedDetail.Code != 200 || !strings.Contains(acceptedDetail.Body.String(), accepted.OrderID) || strings.Contains(acceptedDetail.Body.String(), `"externalPending":true`) {
+		t.Fatalf("expected staged id detail to resolve to accepted order: %d %s", acceptedDetail.Code, acceptedDetail.Body)
 	}
 	if accepted.Input.Amounts.CommissionTaxMinor == nil || *accepted.Input.Amounts.RestaurantReceivableMinor != 2029 {
 		t.Fatal("the accepted order lost the marketplace breakdown")
@@ -195,12 +216,12 @@ func TestDeliveryCatalogExternalOrderAndStockOutbox(t *testing.T) {
 	}
 	exec("UPDATE products SET price=21 WHERE id=$1", product)
 	repo := postgres.New(db)
-	var autoRevision int64
+	var autoRevision *int64
 	if err := db.QueryRow(ctx, "SELECT price_revision FROM delivery_catalog_publications WHERE id=$1", publication).Scan(&autoRevision); err != nil {
-		t.Fatalf("product price update did not enqueue price sync: %v", err)
+		t.Fatalf("query price revision: %v", err)
 	}
-	if work, err := repo.PriceWork(ctx, publication, autoRevision); err != nil || work.Snapshot.AppPrice != "21.00" {
-		t.Fatalf("auto price sync work: %+v %v", work, err)
+	if autoRevision != nil {
+		t.Fatalf("product price update must not overwrite independent delivery price: revision=%d", *autoRevision)
 	}
 	var revision int64
 	if err := db.QueryRow(ctx, "SELECT desired_revision FROM delivery_order_status_state WHERE receipt_id=$1", accepted.ID).Scan(&revision); err != nil {

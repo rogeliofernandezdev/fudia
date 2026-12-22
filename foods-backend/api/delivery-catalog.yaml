@@ -1,4 +1,62 @@
 paths:
+  publicationPricesBatch:
+    put:
+      operationId: updateDeliveryPublicationPricesBatch
+      summary: Actualizar precios externos en lote
+      description: >-
+        Requiere menu.manage, publicaciones confirmadas y capacidad catalog.price verificada. Encola los cambios en una
+        operación por conexión y devuelve actualizadas y omitidas.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - items
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - publicationId
+                      - appPrice
+                    properties:
+                      publicationId:
+                        type: string
+                        format: uuid
+                      appPrice:
+                        type: string
+                        pattern: ^\d{1,10}(?:\.\d{1,2})?$
+      responses:
+        '200':
+          description: Actualizaciones procesadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchPriceResult'
+        '202':
+          description: Una o más actualizaciones pendientes de confirmación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchPriceResult'
+        '409':
+          description: Capacidad o conexión incompatible
   publicationPrice:
     put:
       operationId: updateDeliveryPublicationPrice
@@ -144,8 +202,9 @@ paths:
       operationId: publishDeliveryCatalogProduct
       summary: Enviar o reintentar la publicación de un plato
       description: >-
-        Requiere menu.manage. Toma el precio actual del producto en Fudia; el proveedor aplica sus propias reglas
-        comerciales. Los reintentos actualizan los datos del plato mientras la publicación siga pendiente o fallida.
+        Requiere menu.manage. Acepta un precio propio para el canal de delivery (appPrice); si se omite, toma el precio
+        actual del producto en Fudia. Los reintentos actualizan los datos del plato mientras la publicación siga
+        pendiente o fallida.
       security:
         - sessionCookie: []
       parameters:
@@ -168,6 +227,9 @@ paths:
                 productId:
                   type: string
                   format: uuid
+                appPrice:
+                  type: string
+                  pattern: ^\d{1,10}(?:\.\d{1,2})?$
       responses:
         "200":
           description: Publicación procesada
@@ -290,13 +352,17 @@ paths:
                               eligible: {type: boolean}
                               reason: {type: string}
                               status: {type: string, enum: [pending, registered, published, failed]}
+                              publicationId: {type: string, format: uuid}
+                              appPrice: {type: string}
+                              pendingAppPrice: {type: string}
+                              priceSyncStatus: {type: string}
         "400": {description: Filtros inválidos}
         "404": {description: Alguna conexión no pertenece al local o está inactiva}
   publicationsBatch:
     post:
       operationId: publishDeliveryCatalogProductsBatch
       summary: Publicar varios platos en lote
-      description: Requiere menu.manage. Toma el precio actual de cada plato en Fudia, guarda el lote en una operación y devuelve resultados y omitidos.
+      description: Requiere menu.manage. Permite enviar un precio propio de delivery por plato (items) o usar el precio actual en Fudia (productIds). Guarda el lote en una operación y devuelve resultados y omitidos.
       security:
         - sessionCookie: []
       parameters:
@@ -313,8 +379,6 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required:
-                - productIds
               properties:
                 productIds:
                   type: array
@@ -323,6 +387,25 @@ paths:
                   items:
                     type: string
                     format: uuid
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - productId
+                    properties:
+                      productId:
+                        type: string
+                        format: uuid
+                      appPrice:
+                        type: string
+                        pattern: ^\d{1,10}(?:\.\d{1,2})?$
+              oneOf:
+                - required: [productIds]
+                - required: [items]
       responses:
         "200":
           description: Publicaciones procesadas
@@ -1007,6 +1090,41 @@ components:
             - registered
             - published
             - failed
+        publicationId:
+          type: string
+          format: uuid
+        appPrice:
+          type: string
+        pendingAppPrice:
+          type: string
+        priceSyncStatus:
+          type: string
+    BatchPriceResult:
+      type: object
+      required:
+        - updated
+        - skipped
+      properties:
+        updated:
+          type: array
+          items:
+            $ref: "#/components/schemas/Publication"
+        skipped:
+          type: array
+          items:
+            type: object
+            required:
+              - publicationId
+              - code
+              - message
+            properties:
+              publicationId:
+                type: string
+                format: uuid
+              code:
+                type: string
+              message:
+                type: string
     BatchPublishResult:
       type: object
       required:

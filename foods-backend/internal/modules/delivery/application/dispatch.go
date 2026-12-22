@@ -435,6 +435,9 @@ func (a *Dispatcher) Retry(ctx context.Context, s scope, orderID string) (domain
 	if err != nil {
 		return fail(err)
 	}
+	if facts.Mode == "external" {
+		return domain.Dispatch{}, failure(apperror.Conflict, "delivery_external_managed", "El reparto de este pedido lo gestiona la plataforma externa.")
+	}
 	if !domain.OrderDispatchable(facts.Channel, facts.Status, facts.Completed) {
 		return domain.Dispatch{}, failure(apperror.Conflict, "delivery_not_dispatchable", "Solo se ofrecen a una central los pedidos de delivery confirmados que aún no salen.")
 	}
@@ -508,6 +511,9 @@ func (a *Dispatcher) UseOwn(ctx context.Context, s scope, orderID string) (domai
 	}
 	if err != nil {
 		return fail(err)
+	}
+	if facts.Mode == "external" {
+		return domain.Dispatch{}, failure(apperror.Conflict, "delivery_external_managed", "El reparto de este pedido lo gestiona la plataforma externa.")
 	}
 	if facts.Channel != "delivery" {
 		return domain.Dispatch{}, failure(apperror.Conflict, "delivery_not_dispatchable", "Solo los pedidos de delivery usan centrales.")

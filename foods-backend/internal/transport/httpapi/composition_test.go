@@ -140,7 +140,7 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	deliveryCatalog := deliverycatalogapp.New(deliveryRepo, menuCatalog, deliveryRepo, nil,
 		func(origin, token string) deliverycatalogapp.Provider {
 			return deliverycatalogclient.New(origin, token)
-		}, false).WithStock(deliveryRepo).WithIncoming(deliveryRepo, orders).WithSettlements(deliveryRepo).WithOrderProgress(deliveryRepo).WithPrices(deliveryRepo)
+		}, false).WithStock(deliveryRepo).WithIncoming(deliveryRepo, orders).WithNotices(notices).WithSettlements(deliveryRepo).WithOrderProgress(deliveryRepo).WithPrices(deliveryRepo)
 	benefits := billingapp.NewBenefits(billingpg.NewBenefits(billingpg.NewPayments(db)), payments, orders, database.NewUnitOfWork(db), identityService).WithExternalDirectory(thirdParties)
 	reservations := serviceapp.NewReservations(servicepg.NewReservations(db), database.NewUnitOfWork(db), auditpg.New(db)).WithNotices(notices).WithDeposits(payments)
 	platform := platformapp.New(platformpg.New(db), database.NewUnitOfWork(db), orgapp.New(orgpg.New(db), database.NewUnitOfWork(db), subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)), subscriptionapp.New(subscriptionpg.New(db), database.NewUnitOfWork(db), auditpg.New(db)), credentials.Credentials{}, platformdiag.Diagnostics{}, platformdiag.Diagnostics{}).WithTips(tips)
