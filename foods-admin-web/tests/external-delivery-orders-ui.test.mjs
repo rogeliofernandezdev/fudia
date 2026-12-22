@@ -6,7 +6,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {detailComponents,exampleOrder,renderDetail} from "./helpers/order-detail-fixture.mjs";
+import {detailComponents,exampleOrder} from "./helpers/order-detail-fixture.mjs";
 
 const require=createRequire(import.meta.url);
 const read=path=>readFileSync(new URL(`../${path}`,import.meta.url),"utf8");
@@ -33,12 +33,12 @@ test("Pedidos no muestra botón separado de Pedidos externos y pasa el origen ex
 
 test("Detalle de pedido oculta Delivery Fudia y comisiones en delivery externo, y ofrece aceptar/rechazar si está pendiente",()=>{
   const detail=read("src/modules/operations/orders/presentation/order-detail-dialog.tsx");
-  assert.ok(detail.includes('order.channel==="delivery"&&!order.externalOrderId&&<OrderDispatchBlock key={order.id} order={order} money={money}/>'));
+  assert.ok(detail.includes('order.channel==="delivery"&&<OrderDispatchBlock key={order.id} order={order} money={money}/>'));
   const external=read("src/modules/operations/orders/presentation/external-order-dialog.tsx");
   assert.ok(external.includes("Aceptar y enviar a cocina"));
   assert.ok(external.includes("Motivo del rechazo"));
-  assert.doesNotMatch(external,/Comisión|Impuesto de comisión|Neto informado/);
-  assert.doesNotMatch(detail,/externalPending|Rechazar pedido|Aceptar y enviar a cocina/,"el detalle normal no conoce la etapa por aceptar");
+  assert.doesNotMatch(external,/Comisión|Impuesto de comisión|Neto informado|OrderDispatchBlock/);
+  assert.doesNotMatch(detail,/externalPending|externalOrderId|externalProviderName|Rechazar pedido|repartidor/,"el detalle normal no conoce las plataformas externas");
   assert.doesNotMatch(detail,/Comisión|Impuesto de comisión|Neto informado/);
 
   const dispatchActions=read("src/modules/delivery/presentation/order-dispatch-actions.tsx");
@@ -68,30 +68,45 @@ test("Acciones operativas: delivery externo pasa directo de listo a Entregar sin
 
 const pendingOrder={...exampleOrder,id:"e1",channel:"delivery",status:"nuevo",tableId:"",tableName:"",customerName:"Ana Prueba",notes:"",total:"80.00",serviceItems:undefined,externalOrderId:"e1",externalPending:true,items:[{id:"1",productId:"p1",name:"Suspiro Limeño",qty:"2",unitPrice:"40.00",note:"Sin azúcar",itemType:"product"}]};
 
-test("El modal de pedido externo sirve para cualquier plataforma y solo deja aceptar o rechazar",()=>{
-  const {ExternalOrderContent}=detailComponents();
-  const render=props=>renderToStaticMarkup(React.createElement(ExternalOrderContent,{order:pendingOrder,canManage:true,busy:false,close:()=>{},decide:async()=>{},...props}));
+const {QueryClient,QueryClientProvider}=require("@tanstack/react-query");
+function renderExternal(order=pendingOrder,{permissions=["orders.manage","cash.manage"],...props}={}){
+  const {ExternalOrderContent}=detailComponents({permissions,cashCollection:true}),noop=()=>{};
+  return renderToStaticMarkup(React.createElement(QueryClientProvider,{client:new QueryClient()},React.createElement(ExternalOrderContent,{order,canManage:permissions.includes("orders.manage"),busy:false,close:noop,decide:async()=>{},advance:noop,cancel:noop,...props})));
+}
+const accepted=(status,paid)=>({...pendingOrder,id:"o1",externalPending:false,externalProviderName:"WariGoo",status,paidAmount:String(paid),remainingAmount:String(80-paid),serviceItems:[{id:"s1",orderItemId:"1",name:"Suspiro Limeño",destination:"cocina",destinationLabel:"Cocina",status,statusLabel:status}]});
+
+test("Por aceptar: el modal sirve para cualquier plataforma y solo deja aceptar o rechazar",()=>{
   for(const externalProviderName of ["WariGoo","Superfood","Musuq Delivery"]){
-    assert.ok(render({order:{...pendingOrder,externalProviderName}}).includes(`Delivery · vía ${externalProviderName}`));
+    assert.ok(renderExternal({...pendingOrder,externalProviderName}).includes(`Delivery · vía ${externalProviderName}`));
   }
-  const html=render();
+  const html=renderExternal();
   for(const text of ["Ana Prueba","Suspiro Limeño","Sin azúcar","S/ 40.00 c/u","Total del pedido","S/ 80.00","Rechazar","Aceptar y enviar a cocina"])assert.ok(html.includes(text),text);
   assert.doesNotMatch(html,/Seguimiento|Cobrar saldo|Saldo pendiente|Cancelar plato/);
-  assert.doesNotMatch(render({canManage:false}),/Aceptar y enviar a cocina|Rechazar/);
+  assert.doesNotMatch(renderExternal(pendingOrder,{permissions:[]}),/Aceptar y enviar a cocina|Rechazar/);
 });
 
-test("Al aceptarse, el pedido externo pasa al detalle normal de Fudia",()=>{
-  const {isPendingExternalOrder}=detailComponents();
-  assert.equal(isPendingExternalOrder(pendingOrder),true);
-  assert.equal(isPendingExternalOrder({...pendingOrder,externalPending:false}),false);
-  assert.equal(isPendingExternalOrder(exampleOrder),false);
-  assert.equal(isPendingExternalOrder(undefined),false);
+test("Aceptado: el mismo modal sigue cocina, cobro en caja y entrega al repartidor",()=>{
+  const cooking=renderExternal(accepted("confirmado",0));
+  for(const text of ["Seguimiento","vía WariGoo","Saldo pendiente","Cancelar pedido"])assert.ok(cooking.includes(text),text);
+  assert.doesNotMatch(cooking,/Rechazar|Aceptar y enviar|Cancelar plato|Cobrar saldo|Entregar al repartidor/,"se cobra cuando cocina termina");
+  const unpaid=renderExternal(accepted("listo",0));
+  assert.match(unpaid,/Falta cobrar en caja/);
+  assert.match(unpaid,/Cobrar saldo/);
+  assert.doesNotMatch(unpaid,/Entregar al repartidor/);
+  const ready=renderExternal(accepted("listo",80));
+  assert.match(ready,/Entregar al repartidor/);
+  assert.doesNotMatch(ready,/Cobrar saldo|En camino/);
+  const handed=renderExternal({...accepted("entregado",80),completedAt:"2026-12-22T13:00:00-05:00"});
+  assert.match(handed,/Entregado al repartidor/);
+  assert.doesNotMatch(handed,/Entregar al repartidor|Cobrar saldo/);
+});
+
+test("Solo los pedidos de plataformas externas abren su modal; los propios usan el normal",()=>{
+  const {isExternalOrder}=detailComponents();
+  assert.equal(isExternalOrder(pendingOrder),true);
+  assert.equal(isExternalOrder(accepted("listo",80)),true);
+  assert.equal(isExternalOrder({...exampleOrder,channel:"delivery"}),false);
+  assert.equal(isExternalOrder(undefined),false);
   const manager=read("src/modules/operations/orders/presentation/orders-manager.tsx");
-  assert.match(manager,/isPendingExternalOrder\(detail\.data\)\?<ExternalOrderContent[\s\S]*:<OrderDetailContent/);
-});
-
-test("Entregado en un pedido externo significa entregado al repartidor, no al cliente",()=>{
-  const delivered={...pendingOrder,externalPending:false,externalProviderName:"WariGoo",status:"entregado",completedAt:"2026-12-22T13:00:00-05:00",paidAmount:"80",remainingAmount:"0"};
-  assert.match(renderDetail({order:delivered}),/Entregado al repartidor/);
-  assert.doesNotMatch(renderDetail({order:{...delivered,externalOrderId:undefined,externalProviderName:undefined}}),/Entregado al repartidor/);
+  assert.match(manager,/isExternalOrder\(detail\.data\)\?<ExternalOrderContent[\s\S]*:<OrderDetailContent/);
 });

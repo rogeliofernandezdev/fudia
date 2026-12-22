@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useState} from "react";
 import {useMutation,useQueryClient} from "@tanstack/react-query";
 import {Button,ConfirmDialog,DetailFacts,ErrorState,FormField,Icon,IconTile,Input,Skeleton,Status,Tabs} from "@/design-system";
-import {ModalHeader,ModalFooter,ModalWorkspace,ModalItemList,ModalItemNote,ModalItemComponents} from "@/design-system/modal";
+import {ModalHeader,ModalFooter,ModalWorkspace,ModalItemList} from "@/design-system/modal";
 import {useFeedback,useMoney,useSession} from "@/providers";
 import {OrderDispatchBlock} from "@/modules/delivery";
 import {useIntentKeys} from "@/shared/hooks/use-intent-keys";
@@ -16,18 +16,18 @@ import {deliveryPoint} from "../domain/delivery-point";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {cacheConfirmedOrder} from "../infrastructure/order-cache";
 import {cancelOrderItem} from "../infrastructure/service-api";
-import type {Order,OrderItem,OrderItemSelection} from "../domain/types";
-import type {ServiceItem} from "../domain/service-flow";
+import type {Order,OrderItem} from "../domain/types";
 import {OrderAttribution} from "./order-attribution";
+import {OrderDetailLine} from "./order-detail-line";
 import {OrderTimeline} from "./order-timeline";
-import {isEditableOrder,lineServiceStatus,openedAgo,orderStatus,registeredAt,serviceStateLook,tableTitle} from "./order-meta";
-import {OrderAccountActions,OrderItemService,accountLabel,accountTone} from "./order-service-controls";
+import {isEditableOrder,openedAgo,orderStatus,registeredAt,tableTitle} from "./order-meta";
+import {OrderAccountActions,accountLabel,accountTone} from "./order-service-controls";
 
 /**
  * Detalle compartido de Pedidos y Salón. `table` presenta la mesa (título «Mesa 04»,
  * tiempo de apertura y edición de comanda); `order` presenta el pedido con su fecha
- * de registro. Cabecera, cuenta y acciones son idénticas en ambos contextos. Un pedido
- * externo por aceptar no llega aquí: usa `ExternalOrderContent` hasta que se acepta.
+ * de registro. Cabecera, cuenta y acciones son idénticas en ambos contextos. Los pedidos
+ * de plataformas de delivery externas no llegan aquí: usan `ExternalOrderContent`.
  */
 export type OrderDetailVariant="table"|"order";
 export const orderDetailTitleId="order-detail-title";
@@ -135,7 +135,6 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
               {/* Fecha y responsables comparten una línea; bajan a la siguiente solo si no caben. */}
               <div className="order-detail-meta">
                 <p><Icon name="clock" size={14}/><time dateTime={order.createdAt}>{opened}</time></p>
-                {order.externalProviderName&&<p><Icon name="motorbike" size={14}/>Delivery · vía {order.externalProviderName}</p>}
                 <OrderAttribution channel={order.channel} waiterName={order.waiterName} collectedByNames={order.collectedByNames}/>
               </div>
             </div>
@@ -153,7 +152,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
                 </span>}
               </p></div>
             </section>}
-            {order.channel==="delivery"&&!order.externalOrderId&&<OrderDispatchBlock key={order.id} order={order} money={money}/>}
+            {order.channel==="delivery"&&<OrderDispatchBlock key={order.id} order={order} money={money}/>}
           </section>
 
           {paymentReferences.length>0&&<section className="order-detail-payment-references" aria-label="Números de operación de los pagos registrados">
@@ -184,7 +183,7 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
       </ModalWorkspace>
 
       {(canManage||canCharge)&&<ModalFooter className="order-detail-actions">
-        {order.status==="entregado"&&!canCharge&&<p className="order-detail-notice is-success" role="status"><Icon name="circleCheck" size={18}/><span>{order.externalOrderId?"Entregado al repartidor":order.completedAt?(order.channel==="salon"?"Mesa liberada":"Pedido completado"):"Pedido entregado"}</span></p>}
+        {order.status==="entregado"&&!canCharge&&<p className="order-detail-notice is-success" role="status"><Icon name="circleCheck" size={18}/><span>{order.completedAt?(order.channel==="salon"?"Mesa liberada":"Pedido completado"):"Pedido entregado"}</span></p>}
         {awaitingDispatchPayment(order)&&<p className="order-detail-notice" role="note"><Icon name="cash" size={18}/><span>Falta cobrar en caja: sale cuando su saldo esté en cero.</span></p>}
         {(order.status==="nuevo"||order.status==="confirmado")&&hasPayments&&<p className="order-detail-notice" role="note"><Icon name="info" size={18}/><span>Devuelve los pagos en POS antes de cancelar.</span></p>}
         <div className="order-detail-buttons modal-action-layout" role="group" aria-label={table?"Acciones de la mesa":"Acciones del pedido"}>
@@ -216,50 +215,6 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
       </ConfirmDialog>
     </>}
   </>;
-}
-
-/** Empareja cada selección del combo con su preparación (mismo producto) para presentarlas juntas en el bloque de componentes. */
-function comboComponents(item:OrderItem,services:ServiceItem[]){
-  const used=new Set<string>();
-  return (item.selections??[]).map(selection=>{
-    const service=services.find(candidate=>candidate.orderItemId===item.id&&candidate.productId===selection.productId&&!used.has(candidate.id));
-    if(service)used.add(service.id);
-    return {selection,service} as {selection:OrderItemSelection;service?:ServiceItem};
-  });
-}
-
-/** Fila de producto: cantidad, nombre e importe; debajo el destino (y el precio c/u solo con cantidad mayor a uno: con una unidad repite el importe de la línea); en combos, el bloque neutro de componentes a modo de carta (grupo | plato, destino si difiere y estado). */
-function OrderDetailLine({order,item,canCancel=false,busy=false,onCancel}:{order:Order;item:OrderItem;canCancel?:boolean;busy?:boolean;onCancel?:(item:OrderItem)=>void}){
-  // El estado de cada línea siempre se ve: icono sólido de color y su etiqueta en texto a la derecha.
-  const money=useMoney();
-  const qty=Number(item.qty);
-  const components=item.itemType==="combo"?comboComponents(item,order.serviceItems??[]):[];
-  const shown=new Set(components.flatMap(component=>component.service?[component.service.id]:[]));
-  const combo=components.length>0;
-  // Si todos los componentes van al mismo destino, se indica una sola vez junto al precio en lugar de repetirlo por fila.
-  const destinations=new Set(components.map(component=>component.service?.destinationLabel));
-  const sharedDestination=combo&&destinations.size===1&&!destinations.has(undefined)?components[0].service?.destinationLabel:undefined;
-  const state=lineServiceStatus((order.serviceItems??[]).filter(service=>service.orderItemId===item.id).map(service=>service.status),order.status);
-  const look=serviceStateLook(state);
-  const hasLead=qty>1||Boolean(sharedDestination);
-  // Fila 1: estado sólido · «1× nombre» · importe. Fila 2: precio c/u (solo con cantidad > 1) · destino · estado en texto.
-  return <div className="modal-item-row has-state order-detail-line" role="listitem">
-    <IconTile className="modal-item-state" name={look.icon} tone={look.tone} appearance="vivid" size="sm"/>
-    <div className="order-detail-line-info">
-      <span><b className="modal-item-quantity order-detail-qty">{qty}×</b>{item.name}</span>
-      {item.note&&<ModalItemNote>{item.note}</ModalItemNote>}
-      <OrderItemService order={order} itemId={item.id} lead={hasLead?<>{qty>1&&<small>{money(item.unitPrice)} c/u</small>}{sharedDestination&&<small>{sharedDestination}</small>}</>:undefined} exclude={shown}/>
-      <ModalItemComponents label={`Componentes de ${item.name}`} items={components.map(({selection,service})=>({
-        key:selection.groupId+selection.productId,
-        group:selection.groupName,
-        name:selection.name,
-        extra:Number(selection.surcharge)>0&&<small>+{money(selection.surcharge)}</small>,
-        side:<>{service&&!sharedDestination&&<span>{service.destinationLabel}</span>}{service&&<span className="order-service-state">{service.statusLabel}</span>}</>,
-      }))}/>
-      {canCancel&&onCancel&&<div className="order-detail-line-actions"><button type="button" className="order-detail-item-cancel" disabled={busy} aria-label={`Cancelar ${item.name}`} onClick={()=>onCancel(item)}><Icon name="cancel" size={14}/><span>Cancelar plato</span></button></div>}
-    </div>
-    <strong className="order-detail-line-total">{money(Number(item.qty)*Number(item.unitPrice))}</strong>
-  </div>;
 }
 
 /**

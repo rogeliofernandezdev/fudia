@@ -25,7 +25,7 @@ import {addOrderConsumption,transferOrderTable} from "../infrastructure/service-
 import {cacheConfirmedOrder} from "../infrastructure/order-cache";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "./order-detail-dialog";
-import {ExternalOrderContent,isPendingExternalOrder,type ExternalOrderDecision} from "./external-order-dialog";
+import {ExternalOrderContent,isExternalOrder,type ExternalOrderDecision} from "./external-order-dialog";
 import {TransferTableDialog} from "./transfer-table-dialog";
 import {useCreateDeepLink,useOrderDeepLink} from "./use-order-deep-link";
 import {channelIcons,channelTone,orderStatus,originLabel,registeredAt,serviceChannel} from "./order-meta";
@@ -109,7 +109,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  {detailId&&<div className="modal-backdrop modal-overlay-in" hidden={Boolean(adding)} inert={Boolean(adding)} aria-hidden={adding?true:undefined}>
   <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
    {loading?<OrderDetailSkeleton variant="order" close={closeDetail} preview={list.data?.items.find(item=>item.id===detailId)}/>
-   :!detail.error&&isPendingExternalOrder(detail.data)?<ExternalOrderContent order={detail.data} canManage={canManage} busy={decideExternal.isPending} close={closeDetail} decide={v=>decideExternal.mutateAsync(v).then(()=>{}).catch(()=>{})}/>
+   :!detail.error&&isExternalOrder(detail.data)?<ExternalOrderContent order={detail.data} canManage={canManage} busy={advance.isPending||decideExternal.isPending} close={closeDetail} decide={v=>decideExternal.mutateAsync(v).then(()=>{}).catch(()=>{})} advance={st=>advance.mutate({id:detailId,status:st})} cancel={o=>setCancelTarget(o)}/>
    :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} transfer={openTransfer} cancel={o=>setCancelTarget(o)}/>}
   </Dialog>
  </div>}
