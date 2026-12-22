@@ -65,6 +65,7 @@ type localDeliveryProcessor interface {
 	Process(context.Context, string) error
 	ProcessStock(context.Context, domain.StockTask) error
 	ProcessPrice(context.Context, domain.PriceTask) error
+	ProcessOrderProgress(context.Context, domain.OrderProgressTask) error
 }
 
 func registerLocalDeliverySenders(senders map[string]asyncsignals.Sender, service localDeliveryProcessor) {
@@ -104,6 +105,19 @@ func registerLocalDeliverySenders(senders map[string]asyncsignals.Sender, servic
 				continue
 			}
 			if err := service.ProcessPrice(ctx, task); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		return errors.Join(errs...)
+	})
+	senders["delivery_order_status"] = asyncsignals.SenderFunc(func(ctx context.Context, signals []asyncsignals.Signal) error {
+		var errs []error
+		for _, signal := range signals {
+			var task domain.OrderProgressTask
+			if json.Unmarshal(signal.Payload, &task) != nil {
+				continue
+			}
+			if err := service.ProcessOrderProgress(ctx, task); err != nil {
 				errs = append(errs, err)
 			}
 		}
