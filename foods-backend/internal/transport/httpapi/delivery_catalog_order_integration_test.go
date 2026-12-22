@@ -166,11 +166,11 @@ func TestDeliveryCatalogExternalOrderAndStockOutbox(t *testing.T) {
 		t.Fatalf("expected external delivery notice in bell: %d %s", noticesRes.Code, noticesRes.Body)
 	}
 	ordersList := user("GET", "/v1/admin/orders?channel=delivery", nil)
-	if ordersList.Code != 200 || !strings.Contains(ordersList.Body.String(), staged.ID) || !strings.Contains(ordersList.Body.String(), `"externalPending":true`) || !strings.Contains(ordersList.Body.String(), `"total":"23.00"`) || !strings.Contains(ordersList.Body.String(), `"deliveryFee":"0.00"`) {
+	if ordersList.Code != 200 || !strings.Contains(ordersList.Body.String(), staged.ID) || !strings.Contains(ordersList.Body.String(), `"externalPending":true`) || !strings.Contains(ordersList.Body.String(), `"total":"23.00"`) || !strings.Contains(ordersList.Body.String(), `"deliveryFee":"0.00"`) || strings.Contains(ordersList.Body.String(), `"collectedByNames":null`) {
 		t.Fatalf("expected pending external order in delivery orders list: %d %s", ordersList.Code, ordersList.Body)
 	}
 	stagedDetail := user("GET", "/v1/admin/orders/"+staged.ID, nil)
-	if stagedDetail.Code != 200 || !strings.Contains(stagedDetail.Body.String(), `"externalPending":true`) || !strings.Contains(stagedDetail.Body.String(), `"unitPrice":"23.00"`) || !strings.Contains(stagedDetail.Body.String(), `"deliveryFee":"0.00"`) {
+	if stagedDetail.Code != 200 || !strings.Contains(stagedDetail.Body.String(), `"externalPending":true`) || !strings.Contains(stagedDetail.Body.String(), `"unitPrice":"23.00"`) || !strings.Contains(stagedDetail.Body.String(), `"deliveryFee":"0.00"`) || !strings.Contains(stagedDetail.Body.String(), `"collectedByNames":[]`) {
 		t.Fatalf("expected pending external order detail: %d %s", stagedDetail.Code, stagedDetail.Body)
 	}
 	path := "/v1/admin/external-delivery-orders/" + staged.ID + "/decision"

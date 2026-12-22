@@ -257,6 +257,7 @@ func (r *Orders) externalDetail(ctx context.Context, s scope, id string) (domain
 		Subtotal: dishTotal, DeliveryFee: "0.00", Total: dishTotal,
 		CreatedAt: createdAt, UpdatedAt: updatedAt, Items: items,
 		ExternalOrderID: extID, ExternalProviderName: providerName, ExternalPending: extStatus == "received",
+		CollectedByNames: []string{},
 	}, 0, nil
 }
 

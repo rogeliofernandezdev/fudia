@@ -32,3 +32,8 @@ test("atribución distingue mozo y personal que cobró",()=>{
  assert.match(html,/Pablo/);
  assert.doesNotMatch(html,/preview-waiter/);
 });
+test("un pedido sin cobros abre el detalle aunque la lista llegue nula",()=>{
+ for(const collectedByNames of [null,undefined,[]]){
+  assert.doesNotMatch(renderDetail({order:{...exampleOrder,channel:"delivery",collectedByNames}}),/Cobrado por/);
+ }
+});

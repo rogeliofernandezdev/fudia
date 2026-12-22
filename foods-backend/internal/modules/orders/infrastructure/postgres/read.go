@@ -174,6 +174,7 @@ func (r *Orders) List(ctx context.Context, s scope, f application.Filter) (appli
 			Subtotal: dishTotal, DeliveryFee: "0.00", Total: dishTotal,
 			CreatedAt: createdAt, UpdatedAt: updatedAt,
 			ExternalOrderID: extID, ExternalProviderName: providerName, ExternalPending: true,
+			CollectedByNames: []string{},
 		}
 		if f.Attention {
 			o.Attention = &domain.OrderAttention{Reason: "new", Since: attentionSince}
