@@ -24,6 +24,11 @@ export function isExternalOrder(order?:Order|null):order is ExternalOrder{
   return Boolean(order?.externalOrderId);
 }
 
+/** El título identifica la plataforma: el cliente ya está en su tarjeta. */
+export function externalOrderTitle(order:Pick<Order,"externalProviderName">){
+  return order.externalProviderName?`Pedido de ${order.externalProviderName}`:"Pedido externo";
+}
+
 type Props={
   order:ExternalOrder;
   canManage:boolean;
@@ -66,7 +71,7 @@ export function ExternalOrderContent({order,canManage,busy,close,decide,advance,
     if(reason)void decide({id:order.externalOrderId,decision:"reject",reason}).then(closeReject);
   };
   return <>
-    <ModalHeader title={order.customerName||"Pedido"} titleId={orderDetailTitleId} onClose={close} closeLabel="Cerrar detalle"/>
+    <ModalHeader title={externalOrderTitle(order)} titleId={orderDetailTitleId} onClose={close} closeLabel="Cerrar detalle"/>
     <ModalWorkspace summary={
       <section className={`modal-summary order-detail-totals is-band${unpaid?"":" is-paid"}`} aria-labelledby="order-detail-account-title">
         <div className="modal-summary-heading"><h3 id="order-detail-account-title" className="modal-section-title">Resumen de cuenta</h3></div>
@@ -99,12 +104,13 @@ export function ExternalOrderContent({order,canManage,busy,close,decide,advance,
             {paymentReferences.map((payment,index)=><DetailFacts key={index} items={[{label:"Número de operación",wide:true,value:<>{payment.reference}<small>{payment.methodName}</small></>}]}/>)}
           </section>}
 
-          {!awaitingDecision&&<Tabs className="order-detail-tabs" label="Información del pedido" value={tab} onChange={setTab} items={[
-            {value:"products",label:"Productos",icon:"dish",tone:"primary",count:items.length},
-            {value:"tracking",label:"Seguimiento",icon:"route",tone:"indigo"},
-          ]}/>}
+          {/* Por aceptar no hay nada que seguir: Seguimiento aparece al enviarlo a cocina. */}
+          <Tabs className="order-detail-tabs" label="Información del pedido" value={tab} onChange={setTab} items={[
+            {value:"products" as const,label:"Productos",icon:"dish" as const,tone:"primary" as const,count:items.length},
+            ...(awaitingDecision?[]:[{value:"tracking" as const,label:"Seguimiento",icon:"route" as const,tone:"indigo" as const}]),
+          ]}/>
 
-          <div className="order-detail-panel" role={awaitingDecision?undefined:"tabpanel"} aria-labelledby={awaitingDecision?undefined:"order-detail-products-title"} hidden={!awaitingDecision&&tab!=="products"}>
+          <div className="order-detail-panel" role="tabpanel" aria-labelledby="order-detail-products-title" hidden={tab!=="products"}>
             <h3 id="order-detail-products-title" className="sr-only">Productos del pedido</h3>
             <section className="order-detail-consumption" aria-labelledby="order-detail-products-title">
               <ModalItemList className="order-detail-items">

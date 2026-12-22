@@ -81,7 +81,10 @@ test("Por aceptar: el modal sirve para cualquier plataforma y solo deja aceptar 
   }
   const html=renderExternal();
   for(const text of ["Ana Prueba","Suspiro Limeño","Sin azúcar","S/ 40.00 c/u","Total del pedido","S/ 80.00","Rechazar","Aceptar y enviar a cocina"])assert.ok(html.includes(text),text);
+  assert.match(html,/Productos/);
   assert.doesNotMatch(html,/Seguimiento|Cobrar saldo|Saldo pendiente|Cancelar plato/);
+  assert.match(renderExternal({...pendingOrder,externalProviderName:"Superfood"}),/<h2 id="order-detail-title">Pedido de Superfood<\/h2>/);
+  assert.equal(html.match(/Ana Prueba/g).length,1,"el cliente solo sale en su tarjeta");
   assert.doesNotMatch(renderExternal(pendingOrder,{permissions:[]}),/Aceptar y enviar a cocina|Rechazar/);
 });
 

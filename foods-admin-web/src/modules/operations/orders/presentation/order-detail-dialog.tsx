@@ -221,8 +221,8 @@ export function OrderDetailContent<T extends Order>({variant,order,error,retryin
  * Skeleton con la geometría final: identidad, pestañas, productos, cuenta en franja y acciones.
  * Con `preview` (fila del listado o mesa del Salón) la cabecera ya es la real; solo sin ella (enlace directo) se dibuja su skeleton.
  */
-export function OrderDetailSkeleton({variant,close,preview}:{variant:OrderDetailVariant;close:()=>void;preview?:OrderDetailPreview}){
-  const heading=preview?orderDetailHeading(variant,preview):null;
+export function OrderDetailSkeleton({variant,close,preview,title}:{variant:OrderDetailVariant;close:()=>void;preview?:OrderDetailPreview;/** Título propio del detalle que se está abriendo; sin él se deduce de la vista previa. */title?:string}){
+  const heading=title?{title}:preview?orderDetailHeading(variant,preview):null;
   return <>
 
     {heading?<ModalHeader title={heading.title} titleId={orderDetailTitleId} onClose={close} closeLabel="Cerrar detalle"/>

@@ -25,7 +25,7 @@ import {addOrderConsumption,transferOrderTable} from "../infrastructure/service-
 import {cacheConfirmedOrder} from "../infrastructure/order-cache";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
 import {OrderDetailContent,OrderDetailSkeleton,orderDetailTitleId} from "./order-detail-dialog";
-import {ExternalOrderContent,isExternalOrder,type ExternalOrderDecision} from "./external-order-dialog";
+import {ExternalOrderContent,externalOrderTitle,isExternalOrder,type ExternalOrderDecision} from "./external-order-dialog";
 import {TransferTableDialog} from "./transfer-table-dialog";
 import {useCreateDeepLink,useOrderDeepLink} from "./use-order-deep-link";
 import {channelIcons,channelTone,orderStatus,originLabel,registeredAt,serviceChannel} from "./order-meta";
@@ -67,6 +67,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  const clearFilters=()=>{setQ("");setChannel("");setStatus("");setPage(1);if(attention)pickAttention(false)};
  const loading=detail.isLoading;
  const closeDetail=()=>setDetailId(null);
+ const preview=detailId?list.data?.items.find(item=>item.id===detailId):undefined;
  return <div className="orders-page-shell"><PageHeader title="Pedidos" description="Revisa el origen, estado y avance de cada pedido sin perder el contexto operativo." action={canManage?<Button icon="plus" disabled={list.isPending||list.isError||!(list.data?.channelOptions.length)} onClick={()=>{setCreateKey(newOperationKey());setCreating(true)}}>Nuevo pedido</Button>:undefined}/>
  <section className="panel management standardized-management orders-panel" aria-busy={list.isFetching&&list.isPlaceholderData}>
   {/* Como Dinely (2026-12-05): las pestañas de canal encabezan la tarjeta y los filtros van debajo. */}
@@ -108,7 +109,7 @@ export function OrdersManager({initialOrderId,initialCreate=false}:{initialOrder
  {creating&&canManage&&<ManualOrderDialog channels={list.data?.manualChannelOptions??channelOptions} currencySymbol={settings.currencySymbol} quoteDelivery={quoteDelivery} busy={create.isPending} onClose={()=>{if(!create.isPending)setCreating(false)}} onSave={async draft=>{try{await create.mutateAsync({draft,key:createKey})}catch{/* Feedback conserva el error y el formulario permanece abierto. */}}}/>}
  {detailId&&<div className="modal-backdrop modal-overlay-in" hidden={Boolean(adding)} inert={Boolean(adding)} aria-hidden={adding?true:undefined}>
   <Dialog onResponseClose={closeDetail} className="crud-modal order-detail modal-panel-in" role="dialog" aria-modal="true" aria-labelledby={orderDetailTitleId} aria-busy={loading}>
-   {loading?<OrderDetailSkeleton variant="order" close={closeDetail} preview={list.data?.items.find(item=>item.id===detailId)}/>
+   {loading?<OrderDetailSkeleton variant="order" close={closeDetail} preview={preview} title={isExternalOrder(preview)?externalOrderTitle(preview):undefined}/>
    :!detail.error&&isExternalOrder(detail.data)?<ExternalOrderContent order={detail.data} canManage={canManage} busy={advance.isPending||decideExternal.isPending} close={closeDetail} decide={v=>decideExternal.mutateAsync(v).then(()=>{}).catch(()=>{})} advance={st=>advance.mutate({id:detailId,status:st})} cancel={o=>setCancelTarget(o)}/>
    :<OrderDetailContent variant="order" order={detail.data} error={detail.error?.message} retry={()=>detail.refetch()} retrying={detail.isFetching} canManage={canManage} busy={advance.isPending} close={closeDetail} advance={st=>advance.mutate({id:detailId,status:st})} add={addProducts} transfer={openTransfer} cancel={o=>setCancelTarget(o)}/>}
   </Dialog>
