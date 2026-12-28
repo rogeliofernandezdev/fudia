@@ -8,6 +8,12 @@ import {candidateRevision, promotionArgs, releaseLabels} from "./release-state.m
 const resourceName = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const secretEntry = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9_-]+):([1-9][0-9]*)$/;
 export const DATABASE_CA_PATH = "/var/run/secrets/postgres/ca.pem";
+export const BACKEND_SECRET_KEYS = [
+  "DATABASE_URL",
+  "FUDIA_CONCIERGE_API_KEY",
+  "FOODS_PROXY_CLIENT_IP_KEY",
+  "FUDIA_DELIVERY_CATALOG_MASTER_KEY",
+];
 
 export function databaseCertificateReferences(config) {
   return config.databaseCA ? [`${DATABASE_CA_PATH}=${config.databaseCA}`] : [];
@@ -60,6 +66,30 @@ export function liveConfiguration(env, project, identity) {
     target:httpsURL(required(env,"GCP_BACKEND_LIVE_TASKS_TARGET"),"Destino de publicaciones")};
 }
 
+export function deliveryCatalogConfiguration(env, project, region, live) {
+  const name = env.GCP_DELIVERY_CATALOG_TASKS_QUEUE || "";
+  const explicitTarget = env.GCP_DELIVERY_CATALOG_TASKS_TARGET || "";
+  if (!name) {
+    if (explicitTarget) throw new Error("GCP_DELIVERY_CATALOG_TASKS_TARGET requiere GCP_DELIVERY_CATALOG_TASKS_QUEUE.");
+    return null;
+  }
+  if (env.GCP_CONCIERGE_QUEUE_TRANSPORT !== "cloud_tasks") {
+    throw new Error("El catálogo de delivery en cola requiere Cloud Tasks activo.");
+  }
+  required(env, "GCP_DELIVERY_CATALOG_TASKS_QUEUE", resourceName);
+  if (name === env.GCP_CONCIERGE_TASKS_QUEUE || name === env.GCP_LIVE_TASKS_QUEUE) {
+    throw new Error("El catálogo de delivery requiere una cola independiente.");
+  }
+  const target = explicitTarget ? httpsURL(explicitTarget, "Destino de catálogo de delivery") : "";
+  if (!target && !live?.target) {
+    throw new Error("Configura GCP_DELIVERY_CATALOG_TASKS_TARGET o GCP_BACKEND_LIVE_TASKS_TARGET para la cola de delivery.");
+  }
+  return {
+    queue: `projects/${project}/locations/${region}/queues/${name}`,
+    target,
+  };
+}
+
 export function configuration(target, env) {
   if (!["backend", "frontend"].includes(target)) throw new Error("Destino inválido: backend o frontend.");
   const project = required(env, "GCP_PROJECT_ID", /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/);
@@ -103,7 +133,7 @@ export function configuration(target, env) {
     config.job = required(env, "GCP_MIGRATION_JOB", resourceName);
     config.migrationIdentity = required(env, "GCP_MIGRATION_SERVICE_ACCOUNT", accountPattern);
     config.maxConnections = integer(env, "DATABASE_MAX_CONNS", 12, 1, 100);
-    config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), ["DATABASE_URL", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
+    config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), BACKEND_SECRET_KEYS);
     if (!config.secrets.has("DATABASE_URL")) throw new Error("GCP_BACKEND_SECRETS debe referenciar DATABASE_URL.");
     config.migrationSecret = secretReferences(`DATABASE_URL=${required(env, "GCP_MIGRATION_DATABASE_SECRET")}`, ["DATABASE_URL"]).get("DATABASE_URL");
     if (env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks") {
@@ -115,6 +145,7 @@ export function configuration(target, env) {
         identity: required(env, "GCP_CONCIERGE_TASKS_IDENTITY", accountPattern),
       };
     }
+    config.deliveryCatalogTasks = deliveryCatalogConfiguration(env, project, region, config.live);
   } else {
     config.liveTransport="firestore";
     if(env.GCP_LIVE_TRANSPORT && env.GCP_LIVE_TRANSPORT!=="firestore")throw new Error("El frontend utiliza exclusivamente Firestore.");
@@ -195,7 +226,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
   if (config.target === "backend") {
     if (!/^\d+$/.test(uid) || !/^\d+$/.test(gid) || uid === "0") throw new Error("La imagen backend debe usar un usuario no-root.");
     args.push(...databaseArgs(config),
-      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}`,
+      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}${config.deliveryCatalogTasks ? `,DELIVERY_CATALOG_TASKS_QUEUE=${config.deliveryCatalogTasks.queue}${config.deliveryCatalogTasks.target ? `,DELIVERY_CATALOG_TASKS_TARGET=${config.deliveryCatalogTasks.target}` : ""}` : ""}`,
       "--remove-volume-mount", "/app/uploads/products", "--remove-volume", "product-images");
   } else {
     args.push("--set-env-vars", `FOODS_API_URL=${httpsURL(config.apiURL, "FOODS_API_URL")}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}`);

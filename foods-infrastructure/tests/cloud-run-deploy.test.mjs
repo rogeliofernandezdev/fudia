@@ -369,3 +369,39 @@ test("backend Cloud Tasks target keeps OIDC bridge even when chat VM migration i
   assert.equal(backend.conciergeTasks.target, eventVars.GCP_CONCIERGE_TASKS_TARGET);
   assert.notEqual(backend.conciergeTasks.target, vmConfig.publicURL);
 });
+
+test("delivery catalog master key and dedicated Cloud Tasks queue validate and inject into backend", () => {
+  const eventVars = JSON.parse(readFileSync(new URL("../gcp/event-runtime-dev.variables.example.json", import.meta.url), "utf8"));
+  const deliveryEnv = {
+    ...env,
+    ...eventVars,
+    GCP_PROJECT_ID: "project-fb804674-13ae-4b1f-b63",
+    GCP_REGION: "us-central1",
+    GCP_DEPLOY_SERVICE_ACCOUNT: "fudia-github-deploy@project-fb804674-13ae-4b1f-b63.iam.gserviceaccount.com",
+    GCP_BACKEND_SERVICE_ACCOUNT: "fudia-api-dev@project-fb804674-13ae-4b1f-b63.iam.gserviceaccount.com",
+    GCP_MIGRATION_SERVICE_ACCOUNT: "fudia-migrate-dev@project-fb804674-13ae-4b1f-b63.iam.gserviceaccount.com",
+    GCP_FIREBASE_WEB_API_KEY: "AIza" + "A".repeat(35),
+    GCP_BACKEND_SECRETS: `${env.GCP_BACKEND_SECRETS},FUDIA_DELIVERY_CATALOG_MASTER_KEY=fudia-delivery-catalog-master-key-dev:1`,
+    GCP_DELIVERY_CATALOG_TASKS_QUEUE: "fudia-delivery-catalog-dev",
+  };
+  const backend = configuration("backend", deliveryEnv);
+  assert.equal(backend.secrets.get("FUDIA_DELIVERY_CATALOG_MASTER_KEY"), "fudia-delivery-catalog-master-key-dev:1");
+  assert.equal(backend.deliveryCatalogTasks.queue, "projects/project-fb804674-13ae-4b1f-b63/locations/us-central1/queues/fudia-delivery-catalog-dev");
+  const args = serviceArgs(backend, "image@sha256:digest", true);
+  assert.match(args[args.indexOf("--set-secrets") + 1], /FUDIA_DELIVERY_CATALOG_MASTER_KEY=fudia-delivery-catalog-master-key-dev:1/);
+  assert.match(args[args.indexOf("--set-env-vars") + 1], /DELIVERY_CATALOG_TASKS_QUEUE=projects\/project-fb804674-13ae-4b1f-b63\/locations\/us-central1\/queues\/fudia-delivery-catalog-dev/);
+  assert.ok(!args[args.indexOf("--set-env-vars") + 1].includes("DELIVERY_CATALOG_TASKS_TARGET="));
+
+  const customTarget = configuration("backend", {...deliveryEnv, GCP_DELIVERY_CATALOG_TASKS_TARGET: "https://delivery-api.example.com"});
+  assert.match(serviceArgs(customTarget, "image@sha256:digest", true)[args.indexOf("--set-env-vars") + 1], /DELIVERY_CATALOG_TASKS_TARGET=https:\/\/delivery-api\.example\.com/);
+
+  // Guardrails: separate queue, Cloud Tasks required, no stray target, and workflow wiring.
+  assert.throws(() => configuration("backend", {...deliveryEnv, GCP_DELIVERY_CATALOG_TASKS_QUEUE: eventVars.GCP_LIVE_TASKS_QUEUE}), /independiente/);
+  assert.throws(() => configuration("backend", {...deliveryEnv, GCP_DELIVERY_CATALOG_TASKS_QUEUE: eventVars.GCP_CONCIERGE_TASKS_QUEUE}), /independiente/);
+  assert.throws(() => configuration("backend", {...deliveryEnv, GCP_CONCIERGE_QUEUE_TRANSPORT: "redis", GCP_LIVE_TRANSPORT: "disabled"}), /Cloud Tasks/);
+  assert.throws(() => configuration("backend", {...deliveryEnv, GCP_LIVE_TRANSPORT: "disabled", GCP_BACKEND_LIVE_TASKS_TARGET: ""}), /GCP_DELIVERY_CATALOG_TASKS_TARGET/);
+  assert.throws(() => configuration("backend", {...deliveryEnv, GCP_DELIVERY_CATALOG_TASKS_QUEUE: "", GCP_DELIVERY_CATALOG_TASKS_TARGET: "https://delivery-api.example.com"}), /GCP_DELIVERY_CATALOG_TASKS_QUEUE/);
+  const workflow = readFileSync(new URL("../../.github/workflows/foods-backend-gcp.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("GCP_DELIVERY_CATALOG_TASKS_QUEUE: ${{ vars.GCP_DELIVERY_CATALOG_TASKS_QUEUE }}"));
+  assert.ok(workflow.includes("GCP_DELIVERY_CATALOG_TASKS_TARGET: ${{ vars.GCP_DELIVERY_CATALOG_TASKS_TARGET }}"));
+});

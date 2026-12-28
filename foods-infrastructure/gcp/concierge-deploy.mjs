@@ -2,7 +2,7 @@ import {spawnSync} from "node:child_process";
 import {appendFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
-import {httpsURL, secretReferences,liveConfiguration} from "./deploy.mjs";
+import {BACKEND_SECRET_KEYS, httpsURL, secretReferences,liveConfiguration} from "./deploy.mjs";
 import {candidateRevision, promotionArgs} from "./release-state.mjs";
 import {migratedChat} from "./chat-vm/configuration.mjs";
 
@@ -66,7 +66,7 @@ export function conciergeConfiguration(env) {
   const gatewayKeys = ["WHATSAPP_GATEWAY_KEY","WHATSAPP_GATEWAY_INGRESS_KEY"];
   if ((gatewayURL && gatewayKeys.some(key=>!secrets.has(key))) || (!gatewayURL && gatewayKeys.some(key=>secrets.has(key)))) throw new Error("Gateway WhatsApp exige URL HTTPS y ambas referencias privadas.");
   if (secretKeys.some(key => !secrets.has(key))) throw new Error("GCP_CONCIERGE_SECRETS debe incluir Redis, integración y los tres secretos Meta.");
-  const backendSecrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), ["DATABASE_URL", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
+  const backendSecrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), BACKEND_SECRET_KEYS);
   if (!backendSecrets.has("DATABASE_URL") || backendSecrets.get("FUDIA_CONCIERGE_API_KEY") !== secrets.get("FUDIA_CONCIERGE_API_KEY")) {
     throw new Error("GCP_BACKEND_SECRETS debe conservar DATABASE_URL y usar la misma referencia FUDIA_CONCIERGE_API_KEY que Concierge.");
   }

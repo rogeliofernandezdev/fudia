@@ -44,7 +44,7 @@ function harness(options = {}) {
 }
 
 test("Concierge uses existing environment identity, numeric secret refs and safe defaults", () => {
-  const config = conciergeConfiguration(env);
+  const config = conciergeConfiguration({...env, GCP_BACKEND_SECRETS: `${env.GCP_BACKEND_SECRETS},FUDIA_DELIVERY_CATALOG_MASTER_KEY=fudia-delivery-catalog-master-key-dev:1`});
   assert.equal(config.sessionTTL, "3600");
   assert.equal(config.instances, "1");
   assert.equal(config.location, "global");
