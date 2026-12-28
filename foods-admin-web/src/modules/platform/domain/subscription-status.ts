@@ -23,3 +23,8 @@ export function paymentStatusTone(status:PaymentStatus):StatusTone{return paymen
 /** La situación de pago llega etiquetada desde el API; aquí solo se resuelve el tono. */
 const standingTones:Record<PaymentStanding,StatusTone>={up_to_date:"green",due_soon:"orange",overdue:"red",trial:"violet",cancelled:"gray",none:"gray"};
 export function paymentStandingTone(standing:PaymentStanding):StatusTone{return standingTones[standing]??"gray";}
+
+export function trialDaysLabel(days:number,empty="No"){
+ if(!days)return empty;
+ return `${days} ${days===1?"día":"días"}`;
+}

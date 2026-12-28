@@ -9,6 +9,7 @@ import {Icon} from "@/design-system/icons";
 import {useFeedback,useSession} from "@/providers";
 import type {PlatformModule,PlatformSubscriptionPlan,SubscriptionPlanDraft} from "../domain/types";
 import {formatCount} from "../domain/concierge-usage";
+import {trialDaysLabel} from "../domain/subscription-status";
 import {planResolver} from "../domain/plan-schema";
 import {getPlatformOnboardingContext,listReadyModules,listSubscriptionPlans,saveSubscriptionPlan} from "../infrastructure/platform-api";
 import {PlatformPlansSkeleton} from "./platform-skeletons";
@@ -73,7 +74,7 @@ export function PlatformPlansPage(){
        <dl className="plan-capacity">
          <div><dt>Locales</dt><dd>{plan.maxLocations??"∞"}</dd></div>
          <div><dt>Usuarios</dt><dd>{plan.maxUsers??"∞"}</dd></div>
-         <div><dt>Prueba</dt><dd>{plan.trialDays?plan.trialDays+" días":"No"}</dd></div>
+         <div><dt>Prueba</dt><dd>{trialDaysLabel(plan.trialDays)}</dd></div>
          <div className="plan-capacity-wide"><dt>Conversaciones de Concierge al mes</dt><dd>{plan.maxConciergeConversations===null?"Ilimitado":formatCount(plan.maxConciergeConversations,location?.country)}</dd></div>
        </dl>
        <section className="plan-includes">

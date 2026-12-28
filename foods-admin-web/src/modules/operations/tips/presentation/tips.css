@@ -24,6 +24,8 @@
 .tip-channel-option:has(input:focus-visible){box-shadow:var(--ring-focus)}
 .tip-channel-option:has(input:disabled){cursor:not-allowed;opacity:var(--opacity-disabled)}
 .tip-help{margin:0;color:var(--ink-500);font-size:var(--font-size-label);line-height:var(--line-height-normal)}
+.tip-checkbox{display:inline-flex;align-items:center;gap:var(--space-2-5);min-height:var(--size-44);color:var(--ink-700);font-size:var(--font-size-control);font-weight:var(--weight-semibold);cursor:pointer}
+.tip-checkbox>input{flex:none;width:var(--size-18);height:var(--size-18);min-height:var(--size-18);margin:0;padding:0;accent-color:var(--primary-600)}
 .tip-settings-skeleton{height:var(--size-200);width:100%}
 .tip-available{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3);background:var(--primary-50);border-radius:var(--radius-tile);color:var(--ink-700)}
 .tip-available strong{color:var(--primary-700);font-size:var(--font-size-lg);font-variant-numeric:tabular-nums}

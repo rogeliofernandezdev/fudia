@@ -22,6 +22,7 @@ import {saveRestaurantProfile,type RestaurantProfileDraft} from "@/modules/organ
 import {PlatformOnboardingSkeleton} from "./platform-skeletons";
 import {SpecialRegimeSwitch} from "@/modules/organizations/presentation/special-tax-switch";
 import {regimesForCountry} from "@/shared/fiscal/special-tax";
+import {trialDaysLabel} from "../domain/subscription-status";
 
 const blank:PlatformOnboardingDraft={
  legalName:"",tradeName:"",taxId:"",timezone:"",
@@ -157,7 +158,7 @@ export function PlatformOnboardingPage(){
             <Field label="Precio contratado"><Input readOnly tabIndex={-1} value={selectedPlan?(selectedPlan.currency+" "+Number(billingCycle==="annual"?selectedPlan.annualPrice:selectedPlan.monthlyPrice).toFixed(2)):""}/></Field>
           </div>
           {selectedPlan&&<dl className="onboarding-plan-summary">
-            <div><dt>Prueba gratuita</dt><dd>{selectedPlan.trialDays?selectedPlan.trialDays+" días":"No incluida"}</dd></div>
+            <div><dt>Prueba gratuita</dt><dd>{trialDaysLabel(selectedPlan.trialDays,"No incluida")}</dd></div>
             <div><dt>Límite de locales</dt><dd>{selectedPlan.maxLocations??"Sin límite"}</dd></div>
             <div><dt>Límite de usuarios</dt><dd>{selectedPlan.maxUsers??"Sin límite"}</dd></div>
             <div><dt>Módulos</dt><dd>{selectedPlan.moduleKeys.length}</dd></div>
@@ -179,24 +180,33 @@ export function PlatformOnboardingPage(){
           {regimesForCountry(ctx.specialTaxRegimeOptions,country).map(regime=><SpecialRegimeSwitch key={regime.code} regime={regime} country={country} general={`${taxName} ${taxRate} %`} checked={enrolled===regime.code} onChange={on=>setValue("specialTaxRegime",on?regime.code:"",{shouldDirty:true})}/>)}
         </div>}
 
-        {step===3&&<div className="form-grid">
-          <Field as="div" className="span-2" label="Zona horaria" help="Sugerida según el país. Puedes cambiarla para este local." error={err("timezone")}>
-            <Controller name="timezone" control={control} render={({field})=><TimezoneSelect value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} inputRef={field.ref} invalid={Boolean(errors.timezone)} disabled={save.isPending||readingImages}/>}/>
-          </Field>
-          <Field className="span-2" label="Nombre del local" error={err("locationName")}><Input {...register("locationName")} placeholder="Sede principal"/></Field>
-          <Field label="Teléfono"><Input icon="phone" type="tel" {...register("locationPhone")} placeholder="+51 999 888 777"/></Field>
-          <Field label="Fecha de apertura" optional><Input type="date" {...register("locationOpenedOn")}/></Field><Field label="Horario de atención"><Input {...register("locationHours")} placeholder="Lun-Dom 12:00-23:00"/></Field>
-          <div className={"form-field span-2"+(errors.address?" has-error":"")}>
+        {step===3&&<>
+          <div className="form-grid">
+            <Field as="div" className="span-2" label="Zona horaria" help="Sugerida según el país. Puedes cambiarla para este local." error={err("timezone")}>
+              <Controller name="timezone" control={control} render={({field})=><TimezoneSelect value={field.value} onChange={field.onChange} onBlur={field.onBlur} name={field.name} inputRef={field.ref} invalid={Boolean(errors.timezone)} disabled={save.isPending||readingImages}/>}/>
+            </Field>
+            <Field className="span-2" label="Nombre del local" error={err("locationName")}><Input {...register("locationName")} placeholder="Sede principal"/></Field>
+            <Field label="Teléfono"><Input icon="phone" type="tel" {...register("locationPhone")} placeholder="+51 999 888 777"/></Field>
+            <Field label="Fecha de apertura" optional><Input type="date" {...register("locationOpenedOn")}/></Field>
+            <Field className="span-2" label="Horario de atención"><Input {...register("locationHours")} placeholder="Lun-Dom 12:00-23:00"/></Field>
             {country==="PE"&&<GeographicFields key={country} value={districtCode??""} error={err("districtCode")} onChange={code=>setValue("districtCode",code,{shouldValidate:true})}/>}
-            <LocationMap onResolvingChange={setAddressResolving} latitude={latitude?Number(latitude):null} longitude={longitude?Number(longitude):null} address={address} onAddressChange={a=>setValue("address",a,{shouldValidate:Boolean(errors.address)})} onChange={c=>{setValue("latitude",c.lat.toFixed(7));setValue("longitude",c.lng.toFixed(7))}}/>
-            {err("address")&&<small className="field-error" role="alert">{err("address")}</small>}
+            <div className="span-2">
+              <LocationMap onResolvingChange={setAddressResolving} addressError={err("address")} latitude={latitude?Number(latitude):null} longitude={longitude?Number(longitude):null} address={address} onAddressChange={a=>setValue("address",a,{shouldValidate:Boolean(errors.address)})} onChange={c=>{setValue("latitude",c.lat.toFixed(7));setValue("longitude",c.lng.toFixed(7))}}/>
+            </div>
           </div>
-          {ctx.tipOptions&&<FormSection title="Propinas" icon="percent" className="span-2" bare><Controller name="tipSettings" control={control} render={({field})=><div className="tip-settings-form">
-            <label className="tip-checkbox"><input type="checkbox" checked={Boolean(field.value)} disabled={save.isPending||readingImages} onChange={event=>field.onChange(event.target.checked?(ctx.tipOptions!.countryDefaults[country]??ctx.tipOptions!.defaults):undefined)}/><span>Configurar propinas para este local ahora</span></label>
-            {field.value?<TipSettingsFields value={field.value} onChange={field.onChange} disabled={save.isPending||readingImages} currency={getValues("currency")} channelOptions={ctx.tipOptions!.channels}/>:<p className="tip-help">Opcional. Puedes configurarlas después al editar el local en Locales.</p>}
+          {ctx.tipOptions&&<div className="onboarding-tips-section"><FormSection title="Propinas" icon="percent" bare><Controller name="tipSettings" control={control} render={({field})=><div className="tip-settings-form">
+            <label className="tip-toggle">
+              <input type="checkbox" checked={Boolean(field.value)} disabled={save.isPending||readingImages} onChange={event=>field.onChange(event.target.checked?(ctx.tipOptions!.countryDefaults[country]??ctx.tipOptions!.defaults):undefined)}/>
+              <span className="tip-toggle-copy">
+                <b>Configurar propinas para este local ahora</b>
+                <small>Opcional. Puedes configurarlas después al editar el local en Locales.</small>
+              </span>
+              <span className="tip-toggle-track" aria-hidden="true"/>
+            </label>
+            {field.value&&<TipSettingsFields value={field.value} onChange={field.onChange} disabled={save.isPending||readingImages} currency={getValues("currency")} channelOptions={ctx.tipOptions!.channels}/>}
             {err("tipSettings")&&<p className="field-error" role="alert">{err("tipSettings")}</p>}
-          </div>}/></FormSection>}
-        </div>}
+          </div>}/></FormSection></div>}
+        </>}
 
         {step===4&&<div className="form-grid">
           <Field className="span-2" label="Nombre completo" error={err("adminName")}><Input {...register("adminName")} placeholder="Juan Pérez" autoComplete="off"/></Field>

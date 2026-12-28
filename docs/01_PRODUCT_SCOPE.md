@@ -73,10 +73,11 @@ desplegar una nueva versión.
 | Plan | Precio mensual | Precio anual | Locales | Usuarios | Enfoque |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Emprende | PEN 89 | PEN 890 | 1 | 6 | Vender y atender en un local |
-| Impulso | PEN 169 | PEN 1,690 | 3 | 20 | Control: abastecimiento, recetas y gastos |
+| Impulso | PEN 169 | PEN 1,690 | 2 | 12 | Control: abastecimiento, recetas y gastos |
 | Escala | PEN 299 | PEN 2,990 | 10 | 60 | Impulso para operación multi-local |
 
-Los tres incluyen 14 días de prueba.
+Emprende y Escala incluyen 14 días de prueba; Impulso incluye 1 día de prueba
+(migración 000204).
 
 #### Módulos por plan (homologación 2026-10-23)
 

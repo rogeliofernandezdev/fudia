@@ -15,7 +15,7 @@ import type {OrganizationSubscription,SubscriptionPlan} from "../domain/types";
 import {subscriptionChangeSchema,subscriptionPaymentSchema} from "../domain/plan-schema";
 import {zodResolver} from "@/shared/forms/zod-resolver";
 import {PlatformSubscriptionSkeleton} from "./platform-skeletons";
-import {paymentStatusLabel,paymentStatusLabels,paymentStatusTone,subscriptionStatusLabel,subscriptionStatusLabels,subscriptionStatusTone} from "../domain/subscription-status";
+import {paymentStatusLabel,paymentStatusLabels,paymentStatusTone,subscriptionStatusLabel,subscriptionStatusLabels,subscriptionStatusTone,trialDaysLabel} from "../domain/subscription-status";
 
 type SubscriptionDraft={planId:string;billingCycle:"monthly"|"annual";status:OrganizationSubscription["status"];autoRenew:boolean;termsAccepted:boolean};
 type PaymentDraft={amount:string;currency:string;status:"pending"|"paid"|"failed"|"refunded";provider:string;externalReference:string;paidAt:string};
@@ -87,7 +87,7 @@ export function SubscriptionWorkspace({current,plans,country,timeZone,organizati
       <FormField label="Precio del plan"><Input readOnly tabIndex={-1} value={selectedPlan?(selectedPlan.currency+" "+Number(billingCycle==="annual"?selectedPlan.annualPrice:selectedPlan.monthlyPrice).toFixed(2)):""}/></FormField>
       <label className="switch-row compact"><input type="checkbox" {...change.register("autoRenew")}/><span/><b>Renovación automática</b></label>
      </div>
-     {selectedPlan&&<dl className="subscription-plan-preview"><div><dt>Prueba</dt><dd>{selectedPlan.trialDays?selectedPlan.trialDays+" días":"No"}</dd></div><div><dt>Locales</dt><dd>{selectedPlan.maxLocations??"Sin límite"}<small>En uso: {current.usage.locations}</small></dd></div><div><dt>Usuarios</dt><dd>{selectedPlan.maxUsers??"Sin límite"}<small>En uso: {current.usage.users}</small></dd></div><div><dt>Módulos</dt><dd>{selectedPlan.moduleKeys.length}</dd></div><div><dt>Condiciones</dt><dd>{selectedPlan.termsVersion}</dd></div></dl>}
+     {selectedPlan&&<dl className="subscription-plan-preview"><div><dt>Prueba</dt><dd>{trialDaysLabel(selectedPlan.trialDays)}</dd></div><div><dt>Locales</dt><dd>{selectedPlan.maxLocations??"Sin límite"}<small>En uso: {current.usage.locations}</small></dd></div><div><dt>Usuarios</dt><dd>{selectedPlan.maxUsers??"Sin límite"}<small>En uso: {current.usage.users}</small></dd></div><div><dt>Módulos</dt><dd>{selectedPlan.moduleKeys.length}</dd></div><div><dt>Condiciones</dt><dd>{selectedPlan.termsVersion}</dd></div></dl>}
      {needsAcceptance&&<label className={"subscription-accept"+(change.formState.errors.termsAccepted?" has-error":"")}><input type="checkbox" {...change.register("termsAccepted")}/><span><Icon name="check" size={14}/></span><div><b>El cliente aceptó las nuevas condiciones</b><small>Se registrará la aceptación de la versión {selectedPlan?.termsVersion} al aplicar el cambio de plan.</small>{change.formState.errors.termsAccepted?.message&&<small className="field-error" role="alert">{change.formState.errors.termsAccepted.message}</small>}</div></label>}
      <footer><Button type="submit" icon="check" disabled={save.isPending} loading={save.isPending}>{save.isPending?"Guardando…":"Aplicar cambio"}</Button></footer>
     </form>
