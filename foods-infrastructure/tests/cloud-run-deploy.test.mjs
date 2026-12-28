@@ -352,7 +352,7 @@ test("only GCP database workflows require Cloud SQL configuration and verify Pos
   }
 });
 
-test("backend Cloud Tasks target keeps OIDC bridge even when chat VM migration is active", () => {
+test("backend uses the Concierge URL and keeps the separate OIDC task bridge with the chat VM active", () => {
   const vmConfig = JSON.parse(readFileSync(new URL("../gcp/chat-vm/config.json", import.meta.url), "utf8"));
   const eventVars = JSON.parse(readFileSync(new URL("../gcp/event-runtime-dev.variables.example.json", import.meta.url), "utf8"));
   const devEnv = {
@@ -363,9 +363,18 @@ test("backend Cloud Tasks target keeps OIDC bridge even when chat VM migration i
     GCP_DEPLOY_SERVICE_ACCOUNT: `deploy@${vmConfig.project}.iam.gserviceaccount.com`,
     GCP_BACKEND_SERVICE_ACCOUNT: `backend@${vmConfig.project}.iam.gserviceaccount.com`,
     GCP_MIGRATION_SERVICE_ACCOUNT: `migrate@${vmConfig.project}.iam.gserviceaccount.com`,
+    GCP_CONCIERGE_TASKS_IDENTITY: `tasks@${vmConfig.project}.iam.gserviceaccount.com`,
+    GCP_CONCIERGE_TASKS_TARGET: "https://concierge-tasks.example.test",
+    FUDIA_CONCIERGE_URL: "https://concierge.example.test",
     GCP_FIREBASE_WEB_API_KEY: "AIza" + "A".repeat(35),
   };
   const backend = configuration("backend", devEnv);
-  assert.equal(backend.conciergeTasks.target, eventVars.GCP_CONCIERGE_TASKS_TARGET);
+  assert.equal(backend.conciergeTasks.target, devEnv.GCP_CONCIERGE_TASKS_TARGET);
   assert.notEqual(backend.conciergeTasks.target, vmConfig.publicURL);
+  assert.equal(backend.conciergeURL, devEnv.FUDIA_CONCIERGE_URL);
+  const args = serviceArgs(backend, `${backend.image.split(":")[0]}@sha256:${"a".repeat(64)}`, true);
+  const runtimeEnv = args[args.indexOf("--set-env-vars") + 1].split(",");
+  assert.ok(runtimeEnv.includes(`FUDIA_CONCIERGE_URL=${devEnv.FUDIA_CONCIERGE_URL}`));
+  assert.ok(runtimeEnv.includes(`CONCIERGE_CLOUD_TASKS_TARGET=${devEnv.GCP_CONCIERGE_TASKS_TARGET}`));
+  assert.throws(() => configuration("backend", {...devEnv, FUDIA_CONCIERGE_URL: "http://concierge.example.test"}));
 });
