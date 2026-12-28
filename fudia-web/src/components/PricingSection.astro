@@ -21,21 +21,21 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
 };
 ---
 
-<section id="planes" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-9 sm:py-12">
+<section id="planes" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas py-6 sm:py-8">
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <div class="flex flex-col items-start justify-between gap-5 md:flex-row md:items-end">
+    <div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
       <div class="max-w-xl">
         <h2 class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-tight">
           Planes claros, con IA incluida desde el inicio
         </h2>
-        <p class="mt-2.5 text-sm leading-relaxed text-ink-muted sm:text-base">
-          Planes acumulativos con 14 días de prueba gratis, listos para facturar en la moneda de tu país.
+        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted sm:text-base">
+          Planes acumulativos con 1 día de prueba gratis, listos para facturar en la moneda de tu país.
         </p>
       </div>
 
       <!-- Billing cycle toggle -->
       <div
-        class="pricing-billing inline-flex shrink-0 items-center gap-1 rounded-pill border border-border bg-surface p-1 shadow-xs"
+        class="pricing-billing inline-flex shrink-0 items-center gap-1 rounded-pill border border-border bg-canvas-alt p-1"
         role="group"
         aria-label="Frecuencia de facturación"
         data-billing-toggle
@@ -55,14 +55,14 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
           class="billing-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-pill px-4 text-sm font-semibold"
         >
           <span>Anual</span>
-          <span class="rounded-pill bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-700">
+          <span class="billing-savings-badge rounded-pill px-2 py-0.5 text-[11px] font-bold">
             2 meses gratis
           </span>
         </button>
       </div>
     </div>
 
-    <div class="pricing-grid mt-8">
+    <div class="pricing-grid mt-5">
       {
         planTiers.map((plan) => {
           const meta = planMeta[plan.id] ?? planMeta.emprende;
@@ -176,8 +176,8 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
                   <span>Solicitar demo</span>
                   <Icon name="arrow-right" size={16} />
                 </a>
-                <p class="mt-2.5 text-center text-[11px] font-medium text-ink-soft">
-                  14 días de prueba gratis · Sin tarjeta
+                <p class="mt-2 text-center text-[11px] font-medium text-ink-soft">
+                  1 día de prueba gratis · Sin tarjeta
                 </p>
               </footer>
             </article>
@@ -186,7 +186,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
       }
     </div>
 
-    <details class="faq-item fudia-card mt-6 p-4 sm:p-5" data-lift>
+    <details class="faq-item fudia-card mt-4 px-4 py-3 sm:px-5 sm:py-3.5" data-smooth-details data-lift>
       <summary class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4">
         <div>
           <span class="font-display text-lg font-extrabold text-ink">
@@ -201,22 +201,22 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
         </span>
       </summary>
 
-      <div class="mt-5 overflow-x-auto border-t border-border pt-4">
+      <div class="mt-3.5 overflow-x-auto border-t border-border pt-3" data-details-content>
         <table class="w-full min-w-[540px] border-collapse text-left text-sm">
           <thead>
             <tr class="border-b border-border bg-subtle text-xs font-bold tracking-wider text-ink-muted uppercase">
-              <th class="px-4 py-3.5">Módulo / Capacidad</th>
-              <th class="px-4 py-3.5 text-center">Emprende</th>
-              <th class="px-4 py-3.5 text-center text-primary-600">Impulso</th>
-              <th class="px-4 py-3.5 text-center">Escala</th>
+              <th class="px-3.5 py-2.5">Módulo / Capacidad</th>
+              <th class="px-3.5 py-2.5 text-center">Emprende</th>
+              <th class="px-3.5 py-2.5 text-center text-primary-600">Impulso</th>
+              <th class="px-3.5 py-2.5 text-center">Escala</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border">
             {
               planComparisonMatrix.map((row) => (
                 <tr class="hover:bg-subtle/60">
-                  <td class="px-4 py-3 font-medium text-ink">{row.module}</td>
-                  <td class="px-4 py-3 text-center">
+                  <td class="px-3.5 py-2.5 font-medium text-ink">{row.module}</td>
+                  <td class="px-3.5 py-2.5 text-center">
                     {row.emprende ? (
                       <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
                         <Icon name="check" size={14} strokeWidth={2.5} />
@@ -225,7 +225,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
                       <span class="text-ink-soft" aria-label="No incluido">—</span>
                     )}
                   </td>
-                  <td class="px-4 py-3 text-center">
+                  <td class="px-3.5 py-2.5 text-center">
                     {row.impulso ? (
                       <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
                         <Icon name="check" size={14} strokeWidth={2.5} />
@@ -234,7 +234,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
                       <span class="text-ink-soft" aria-label="No incluido">—</span>
                     )}
                   </td>
-                  <td class="px-4 py-3 text-center">
+                  <td class="px-3.5 py-2.5 text-center">
                     {row.escala ? (
                       <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
                         <Icon name="check" size={14} strokeWidth={2.5} />
@@ -251,7 +251,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
       </div>
     </details>
 
-    <p class="mt-5 text-center text-xs text-ink-soft">
+    <p class="mt-3.5 text-center text-xs text-ink-soft">
       Precios de referencia en USD, facturables en la moneda local de tu país. Los límites pueden ajustarse al escalar tu operación.
     </p>
   </div>
@@ -261,7 +261,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .pricing-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 16px;
   }
 
   .plan-card {
@@ -303,7 +303,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   }
 
   .plan-header {
-    padding: 24px 24px 16px;
+    padding: 18px 18px 12px;
   }
 
   .plan-card.is-featured .plan-header {
@@ -339,15 +339,15 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   }
 
   .plan-tagline {
-    margin-top: 12px;
+    margin-top: 8px;
     color: var(--site-text-muted);
     font-size: 13.5px;
-    line-height: 1.5;
+    line-height: 1.45;
   }
 
   /* Clean white Dinely summary block (no gray band, no nested bordered boxes) */
   .plan-summary {
-    padding: 4px 24px 20px;
+    padding: 4px 18px 14px;
     border-bottom: 1px solid var(--site-border);
   }
 
@@ -357,7 +357,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
 
   .plan-currency {
     align-self: flex-start;
-    margin-top: 7px;
+    margin-top: 5px;
     color: var(--site-text-soft);
     font-family: var(--font-display);
     font-size: 13px;
@@ -368,7 +368,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .plan-price-value {
     color: var(--site-text);
     font-family: var(--font-display);
-    font-size: 46px;
+    font-size: 40px;
     font-weight: 800;
     letter-spacing: -0.035em;
     line-height: 1;
@@ -387,8 +387,8 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .plan-price-note {
     display: inline-flex;
     align-items: center;
-    margin-top: 10px;
-    padding: 4px 10px;
+    margin-top: 8px;
+    padding: 3px 9px;
     border-radius: var(--radius-pill);
     background: var(--site-bg-alt);
     color: var(--site-text-muted);
@@ -410,9 +410,9 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .plan-limits {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 16px;
-    padding: 12px;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px;
     border-radius: var(--radius-tile);
     background: var(--site-bg-alt);
   }
@@ -465,14 +465,14 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   }
 
   .plan-body {
-    padding: 18px 24px 20px;
+    padding: 14px 18px 16px;
   }
 
   .plan-concierge {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 8px 10px;
     border-radius: var(--radius-tile);
     border: 1px solid var(--digital-200);
     background: var(--digital-50);
@@ -497,11 +497,11 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .plan-features {
     display: grid;
     align-content: start;
-    gap: 11px;
-    margin-top: 16px;
+    gap: 9px;
+    margin-top: 12px;
     color: var(--site-text-body);
     font-size: 13.5px;
-    line-height: 1.5;
+    line-height: 1.45;
   }
 
   .plan-features li {
@@ -539,7 +539,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   }
 
   .plan-footer {
-    padding: 18px 24px 20px;
+    padding: 14px 18px 16px;
     border-top: 1px solid var(--site-border);
   }
 
@@ -552,10 +552,28 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
     cursor: pointer;
   }
 
+  .billing-savings-badge {
+    background-color: var(--brand-100);
+    color: var(--brand-700);
+    transition:
+      background-color var(--duration-fast) var(--easing-out),
+      color var(--duration-fast) var(--easing-out);
+  }
+
+  :global(:root[data-theme="dark"]) .billing-savings-badge {
+    background-color: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+  }
+
   .billing-btn.is-active {
     background: var(--primary-gradient);
     color: #ffffff;
     box-shadow: var(--elevation-primary);
+  }
+
+  .billing-btn.is-active .billing-savings-badge {
+    background-color: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
   }
 
   @media (width >= 1024px) {
@@ -572,10 +590,10 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   }
 
   @media (width <= 600px) {
-    .plan-header { padding: 22px 20px 14px; }
-    .plan-summary { padding: 4px 20px 18px; }
-    .plan-body { padding: 16px 20px 18px; }
-    .plan-footer { padding: 16px 20px 18px; }
+    .plan-header { padding: 16px 16px 12px; }
+    .plan-summary { padding: 4px 16px 14px; }
+    .plan-body { padding: 14px 16px 14px; }
+    .plan-footer { padding: 14px 16px 14px; }
     .pricing-billing { width: 100%; }
     .billing-btn { flex: 1; }
   }

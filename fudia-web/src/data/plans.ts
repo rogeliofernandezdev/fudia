@@ -12,7 +12,7 @@ export interface PlanTier {
   features: string[];
 }
 
-/* Referencia comercial escalable para Latinoamérica (USD, facturable en moneda local · 14 días de prueba). */
+/* Referencia comercial escalable para Latinoamérica (USD, facturable en moneda local · 1 día de prueba). */
 export const planTiers: PlanTier[] = [
   {
     id: "emprende",

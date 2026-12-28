@@ -6,6 +6,7 @@ import com.fudia.pay.core.network.FudiaPayApi
 import com.fudia.pay.core.network.PairRequest
 import com.fudia.pay.core.network.ScanRequest
 import com.fudia.pay.core.security.DeviceCredentials
+import com.fudia.pay.features.sync.PaymentSyncer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import javax.inject.Inject
 class PairingViewModel @Inject constructor(
     private val api: FudiaPayApi,
     private val credentials: DeviceCredentials,
+    private val syncer: PaymentSyncer,
 ) : ViewModel() {
 
     data class State(
@@ -37,6 +39,10 @@ class PairingViewModel @Inject constructor(
 
     fun retryScan() {
         if (!_state.value.pairing && !_state.value.done) _state.value = State()
+    }
+
+    fun finishPairing() {
+        _state.value = State()
     }
 
     fun pair(code: String) {
@@ -58,6 +64,8 @@ class PairingViewModel @Inject constructor(
                 return@launch
             }
             _state.value = try {
+                // Una versión anterior podía dejar eventos de una vinculación eliminada.
+                if (!credentials.paired) syncer.clearPairing()
                 val response = api.pair(PairRequest(code = clean, platform = "ANDROID", model = model))
                 credentials.token = response.token
                 credentials.organizationName = response.organizationName

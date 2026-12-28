@@ -13,7 +13,7 @@ export const siteConfig = {
   contactEmail: import.meta.env.PUBLIC_CONTACT_EMAIL || "hola@fudia.app",
   location: "Miraflores, Lima, Perú",
   region: "Latinoamérica",
-  trialDays: 14,
+  trialDays: 1,
 } as const;
 
 export const latamCountries = [
@@ -28,7 +28,7 @@ export const latamCountries = [
 export function getWhatsAppDemoUrl(message?: string): string {
   const text =
     message ??
-    "Hola FudIA, quiero solicitar una demo para mi restaurante y probar los 14 días gratis.";
+    "Hola FudIA, quiero solicitar una demo para mi restaurante y probar 1 día gratis.";
   return `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(text)}`;
 }
 

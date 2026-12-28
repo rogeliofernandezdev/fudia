@@ -102,9 +102,9 @@ const screens: SystemScreen[] = [
 ];
 ---
 
-<section id="sistema" data-section-target class="scroll-mt-[66px] bg-canvas py-6 sm:py-8">
+<section id="sistema" data-section-target class="scroll-mt-[66px] bg-canvas py-5 sm:py-7">
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <div class="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-end">
+    <div class="flex flex-col items-start justify-between gap-3.5 lg:flex-row lg:items-end">
       <div class="max-w-2xl">
         <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
           Conoce FudIA por dentro, pantalla por pantalla
@@ -152,20 +152,20 @@ const screens: SystemScreen[] = [
             aria-labelledby={`tab-${screen.id}`}
             data-screen-panel={screen.id}
             class:list={[
-              "fudia-card overflow-hidden p-4 sm:p-5 lg:p-6",
+              "fudia-card overflow-hidden p-3.5 shadow-xs sm:p-4 lg:p-5",
               idx === 0 ? "" : "hidden",
             ]}
           >
-            <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+            <div class="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
               <div class="lg:col-span-4">
                 <h3 class="font-display text-xl font-extrabold leading-tight text-ink sm:text-[1.35rem]">
                   {screen.title}
                 </h3>
-                <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+                <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
                   {screen.description}
                 </p>
 
-                <ul class="mt-4 space-y-2 text-sm text-ink-body">
+                <ul class="mt-3.5 space-y-1.5 text-sm text-ink-body">
                   {screen.points.map((point) => (
                     <li class="flex items-start gap-2.5">
                       <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
@@ -176,7 +176,7 @@ const screens: SystemScreen[] = [
                   ))}
                 </ul>
 
-                <div class="mt-5 flex flex-wrap gap-2.5">
+                <div class="mt-4 flex flex-wrap gap-2.5">
                   <a href="#contacto" class="btn-primary text-sm">
                     <span>Solicitar demo</span>
                     <Icon name="arrow-right" size={16} />
@@ -210,24 +210,26 @@ const screens: SystemScreen[] = [
                     )}
                   </div>
                 ) : (
-                  <figure class="overflow-hidden rounded-card border border-border-strong bg-surface shadow-md">
-                    <div class="flex items-center justify-between border-b border-border bg-subtle px-4 py-2">
-                      <div class="flex items-center gap-2">
-                        <span class="live-dot inline-block h-2 w-2 rounded-full bg-brand-600"></span>
-                        <span class="font-display text-xs font-bold text-ink">
-                          fud<span class="text-primary-600">IA</span> · {screen.tabLabel}
+                  <figure class="overflow-hidden rounded-card border border-border bg-canvas-alt p-1.5 shadow-xs">
+                    <div class="overflow-hidden rounded-tile border border-border bg-surface">
+                      <div class="flex items-center justify-between border-b border-border bg-subtle px-3.5 py-1.5">
+                        <div class="flex items-center gap-2">
+                          <span class="live-dot inline-block h-2 w-2 rounded-full bg-brand-600"></span>
+                          <span class="font-display text-xs font-bold text-ink">
+                            fud<span class="text-primary-600">IA</span> · {screen.tabLabel}
+                          </span>
+                        </div>
+                        <span class="rounded-pill bg-canvas-alt px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                          Captura real
                         </span>
                       </div>
-                      <span class="text-[11px] font-semibold text-ink-soft">
-                        Captura real
-                      </span>
+                      <img
+                        src={screen.primaryImage}
+                        alt={screen.primaryAlt}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        class="block max-h-[420px] w-full bg-white object-contain"
+                      />
                     </div>
-                    <img
-                      src={screen.primaryImage}
-                      alt={screen.primaryAlt}
-                      loading={idx === 0 ? "eager" : "lazy"}
-                      class="block max-h-[420px] w-full bg-white object-contain"
-                    />
                   </figure>
                 )}
               </div>

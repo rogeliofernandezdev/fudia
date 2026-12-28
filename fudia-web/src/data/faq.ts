@@ -25,9 +25,9 @@ export const faqEntries: FaqEntry[] = [
   },
   {
     category: "Empezar con FudIA",
-    question: "¿Cómo funciona la prueba de 14 días?",
+    question: "¿Cómo funciona la prueba de 1 día?",
     answer:
-      "Configuramos tu local, moneda, impuestos y carta con fotos para que pruebes el flujo completo de salón, cocina, caja e IA durante 14 días sin compromiso.",
+      "Configuramos tu local, moneda, impuestos y carta con fotos para que pruebes el flujo completo de salón, cocina, caja e IA durante 1 día sin compromiso.",
   },
   {
     category: "Fiscal y multilocal",

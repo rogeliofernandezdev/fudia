@@ -7,7 +7,6 @@ import android.util.Log
 import com.fudia.pay.BuildConfig
 import com.fudia.pay.core.security.DeviceCredentials
 import com.fudia.pay.features.payments.PendingEvent
-import com.fudia.pay.features.payments.PendingEventDao
 import com.fudia.pay.features.sync.PaymentSyncer
 import com.fudia.pay.features.sync.SyncScheduler
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,7 +35,6 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class PayNotificationListener : NotificationListenerService() {
     @Inject lateinit var credentials: DeviceCredentials
-    @Inject lateinit var dao: PendingEventDao
     @Inject lateinit var scheduler: SyncScheduler
     @Inject lateinit var syncer: PaymentSyncer
     @Inject lateinit var listenerStatus: ListenerStatus
@@ -82,7 +80,7 @@ class PayNotificationListener : NotificationListenerService() {
         pending.filter { KnownApps.providerOf(it.packageName) != null }.forEach(::handle)
         // Lo que quedó en cola (sin red, proceso muerto) sale al reenlazar,
         // sin esperar a que el usuario abra la app.
-        scope.launch { if (dao.all().isNotEmpty()) sendNow() }
+        scope.launch { sendNow() }
     }
 
     /** Comprueba que Android siga entregando notificaciones a este servicio
@@ -129,7 +127,8 @@ class PayNotificationListener : NotificationListenerService() {
     }
 
     private fun handle(sbn: StatusBarNotification) {
-        if (!credentials.paired) {
+        val capturedToken = credentials.token
+        if (capturedToken.isBlank()) {
             if (BuildConfig.DEBUG) Log.d(TAG, "sin vinculación: ignorada")
             return
         }
@@ -177,8 +176,7 @@ class PayNotificationListener : NotificationListenerService() {
             )
             // El insert idempotente decide: si la clave ya está en la cola,
             // la notificación repetida no se encola otra vez.
-            val inserted = dao.insert(event)
-            if (inserted != -1L) {
+            if (syncer.enqueue(event, capturedToken)) {
                 if (BuildConfig.DEBUG) Log.d(TAG, "pago encolado para sincronizar")
                 sendNow()
             } else if (BuildConfig.DEBUG) {

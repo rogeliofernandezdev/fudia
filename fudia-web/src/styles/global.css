@@ -359,7 +359,7 @@
     display: none;
   }
 
-  details.faq-item[open] .faq-chevron {
+  details.faq-item[open]:not([data-closing]) .faq-chevron {
     transform: rotate(180deg);
   }
 

@@ -122,6 +122,9 @@
   --site-pill-border: var(--primary-200);
   --site-pill-text: var(--primary-700);
   --site-surface-warm: var(--primary-25);
+  --spotlight-surface: linear-gradient(135deg, var(--primary-50) 0%, var(--surface) 65%);
+  --spotlight-digital: linear-gradient(135deg, var(--digital-50) 0%, var(--surface) 60%);
+  --ring-focus: 0 0 0 3px rgba(255, 91, 31, 0.14);
   --site-frame-bg: var(--cloud-50);
   --site-shadow-brand:
     0 24px 60px -20px rgba(26, 32, 44, 0.16),
@@ -176,6 +179,9 @@
   --site-pill-border: rgba(255, 91, 31, 0.32);
   --site-pill-text: #ff8a5c;
   --site-surface-warm: #141926;
+  --spotlight-surface: linear-gradient(135deg, rgba(255, 91, 31, 0.12) 0%, var(--dark-surface) 65%);
+  --spotlight-digital: linear-gradient(135deg, rgba(139, 92, 246, 0.14) 0%, var(--dark-surface) 62%);
+  --ring-focus: 0 0 0 3px rgba(255, 112, 56, 0.22);
   --site-frame-bg: #10141f;
   --site-shadow-brand:
     0 28px 68px -18px rgba(0, 0, 0, 0.62),

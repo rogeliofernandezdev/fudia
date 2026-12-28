@@ -77,7 +77,7 @@ export const brandProofItems: BrandProofItem[] = [
     tone: "sky",
   },
   {
-    label: "14 días de prueba",
+    label: "1 día de prueba",
     detail: "Inicia con tu carta cargada",
     icon: "clock",
     tone: "green",

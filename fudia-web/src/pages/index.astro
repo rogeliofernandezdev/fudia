@@ -35,10 +35,10 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
   <section
     id="inicio"
     data-section-target
-    class="relative flex scroll-mt-[66px] flex-col justify-between overflow-hidden bg-canvas lg:min-h-[calc(100dvh-66px)]"
+    class="relative flex scroll-mt-[66px] flex-col justify-between overflow-hidden bg-canvas"
   >
-    <div class="mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <div class="grid w-full grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10">
+    <div class="mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
+      <div class="grid w-full grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-8">
         <!-- Left column: Brand & AI value proposition -->
         <div class="lg:col-span-6">
           <p class="hero-enter inline-flex items-center gap-2 text-sm font-semibold text-primary-600">
@@ -46,15 +46,15 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             <span>FudIA OS · Inteligencia Artificial para restaurantes</span>
           </p>
 
-          <h1 class="hero-enter-delay-1 mt-2.5 font-display text-[2.2rem] font-extrabold tracking-[-0.03em] text-ink leading-[1.06] sm:text-5xl lg:text-[3.05rem]">
+          <h1 class="hero-enter-delay-1 mt-3 font-display text-[2.2rem] font-extrabold tracking-[-0.03em] text-ink leading-[1.06] sm:text-5xl lg:text-[3.05rem]">
             El sistema operativo <span class="whitespace-nowrap text-primary-600">con IA</span> para tu restaurante.
           </h1>
 
-          <p class="hero-enter-delay-2 mt-3.5 max-w-[46ch] text-base leading-relaxed text-ink-muted sm:text-[1.05rem]">
+          <p class="hero-enter-delay-2 mt-4 max-w-[46ch] text-base leading-relaxed text-ink-muted sm:text-[1.05rem]">
             Salón, cocina, caja, facturación electrónica y un asistente de IA que toma pedidos y reservas desde el QR.
           </p>
 
-          <div class="hero-enter-delay-2 mt-5 flex flex-wrap items-center gap-3">
+          <div class="hero-enter-delay-2 mt-6 flex flex-wrap items-center gap-3">
             <a href="#contacto" class="btn-primary px-6">
               <span>Solicitar demo</span>
               <Icon name="arrow-right" size={18} />
@@ -64,7 +64,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             </a>
           </div>
 
-          <div class="hero-enter-delay-2 mt-5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
+          <div class="hero-enter-delay-2 mt-6 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
             <span class="mr-0.5 font-semibold text-ink-muted">En:</span>
             {
               latamCountries.map((country) => (
@@ -78,13 +78,13 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
         </div>
 
         <!-- Right column: Restaurant photo carousel + FudIA cards -->
-        <div class="relative mx-auto w-full max-w-[400px] lg:col-span-6 lg:max-w-[450px]">
+        <div class="relative mx-auto w-full max-w-[400px] lg:col-span-6 lg:max-w-[460px]">
           <div
-            class="hero-glow pointer-events-none absolute -inset-6 rounded-full blur-2xl"
+            class="hero-glow pointer-events-none absolute -inset-4 rounded-full blur-2xl"
             aria-hidden="true"
           ></div>
 
-          <div class="hero-stage-enter relative mx-auto aspect-square w-[82%] max-w-[365px] rounded-full border-4 border-surface p-2 shadow-2xl">
+          <div class="hero-stage-enter relative mx-auto aspect-square w-[84%] max-w-[375px] rounded-full border-4 border-surface p-2 shadow-2xl">
             <HeroRestaurantCarousel />
           </div>
 
@@ -134,21 +134,21 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
     </div>
 
     <!-- Hospitality formats marquee anchored cleanly along the bottom of the opening desktop viewport -->
-    <div class="border-y border-border bg-canvas-alt py-4" aria-label="Rubros gastronómicos compatibles">
+    <div class="border-y border-border bg-canvas-alt py-1.5" aria-label="Rubros gastronómicos compatibles">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="marquee-viewport py-0.5">
+        <div class="marquee-viewport py-2">
           <div class="marquee-track">
-            <div class="flex shrink-0 gap-3 pr-3">
+            <div class="flex shrink-0 gap-2.5 pr-2.5">
               {
                 businessTypes.map((biz) => {
                   const style = toneStyles[biz.tone];
                   return (
-                    <div class="fudia-card-interactive flex min-w-[132px] shrink-0 flex-col items-center gap-1.5 px-3 py-2.5 text-center">
+                    <div class="fudia-card-interactive flex min-w-[116px] shrink-0 flex-col items-center gap-1 px-2.5 py-2 text-center">
                       <span
-                        class:list={["card-icon-badge inline-grid h-9 w-9 place-items-center rounded-full", style.iconColor]}
+                        class:list={["card-icon-badge inline-grid h-8 w-8 place-items-center rounded-full", style.iconColor]}
                         style={style.tile}
                       >
-                        <Icon name={biz.icon} size={19} />
+                        <Icon name={biz.icon} size={17} />
                       </span>
                       <span class="text-xs font-semibold whitespace-nowrap text-ink">{biz.name}</span>
                     </div>
@@ -157,17 +157,17 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
               }
             </div>
 
-            <div class="flex shrink-0 gap-3 pr-3" aria-hidden="true">
+            <div class="flex shrink-0 gap-2.5 pr-2.5" aria-hidden="true">
               {
                 businessTypes.map((biz) => {
                   const style = toneStyles[biz.tone];
                   return (
-                    <div class="fudia-card-interactive flex min-w-[132px] shrink-0 flex-col items-center gap-1.5 px-3 py-2.5 text-center">
+                    <div class="fudia-card-interactive flex min-w-[116px] shrink-0 flex-col items-center gap-1 px-2.5 py-2 text-center">
                       <span
-                        class:list={["card-icon-badge inline-grid h-9 w-9 place-items-center rounded-full", style.iconColor]}
+                        class:list={["card-icon-badge inline-grid h-8 w-8 place-items-center rounded-full", style.iconColor]}
                         style={style.tile}
                       >
-                        <Icon name={biz.icon} size={19} />
+                        <Icon name={biz.icon} size={17} />
                       </span>
                       <span class="text-xs font-semibold whitespace-nowrap text-ink">{biz.name}</span>
                     </div>
@@ -188,7 +188,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
   <AiShowcase />
 
   <!-- 4. BRAND OPERATIONAL BENTO: Proof Strip + Asymmetric 5-Cell Editorial Grid -->
-  <section id="bondades" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas py-7 sm:py-9">
+  <section id="bondades" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas py-5 sm:py-7">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
       <div class="max-w-2xl">
         <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
@@ -200,12 +200,12 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
       </div>
 
       <!-- 4 Brand Proof Highlights -->
-      <div class="mt-6 grid grid-cols-1 gap-4 rounded-card border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4 lg:divide-x lg:divide-border">
+      <div class="mt-4 grid grid-cols-1 gap-3.5 rounded-card border border-border bg-surface p-3.5 sm:grid-cols-2 sm:p-4 lg:grid-cols-4 lg:divide-x lg:divide-border">
         {
           brandProofItems.map((item, idx) => {
             const style = toneStyles[item.tone];
             return (
-              <div class:list={["flex items-start gap-3", idx > 0 ? "lg:pl-5" : ""]}>
+              <div class:list={["flex items-start gap-3", idx > 0 ? "lg:pl-4" : ""]}>
                 <span
                   class:list={["mt-0.5 inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile", style.iconColor]}
                   style={style.tile}
@@ -223,9 +223,9 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
       </div>
 
       <!-- Exact 5-cell asymmetric Bento (clean photography with minimal 1-line captions) -->
-      <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div class="mt-4 grid grid-cols-1 gap-3.5 lg:grid-cols-12">
         <!-- Cell 1 (7 cols): Full-bleed hospitality editorial photo -->
-        <article class="bento-photo-card min-h-[280px] sm:min-h-[320px] lg:col-span-7" data-lift>
+        <article class="bento-photo-card min-h-[220px] sm:min-h-[250px] lg:col-span-7" data-lift>
           <img
             src="/images/salon-service.jpg"
             alt="Equipo de salón coordinando mesas y pedidos en vivo con FudIA"
@@ -239,7 +239,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             style="background: linear-gradient(180deg, rgba(13,16,23,0) 45%, rgba(13,16,23,0.78) 100%);"
             aria-hidden="true"
           ></div>
-          <div class="relative flex h-full flex-col justify-end p-5 text-white sm:p-6">
+          <div class="relative flex h-full flex-col justify-end p-4 text-white sm:p-5">
             <h3 class="font-display text-xl font-extrabold leading-snug text-white">
               Salón, cocina y caja en el mismo segundo
             </h3>
@@ -248,8 +248,8 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
 
         <!-- Cell 2 (5 cols): Brand architecture tile for Multi-location & LATAM Fiscal -->
         <article
-          class="flex flex-col justify-between rounded-card border border-border p-6 lg:col-span-5"
-          style="background-color: var(--site-surface-warm); transition-delay: 50ms;"
+          class="flex flex-col justify-between rounded-card border border-primary-200/70 p-4 shadow-xs sm:p-5 lg:col-span-5 dark:border-primary-600/25"
+          style="background: var(--spotlight-surface); transition-delay: 50ms;"
           data-lift
         >
           <div>
@@ -259,15 +259,15 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             >
               <Icon name="building-community" size={21} />
             </span>
-            <h3 class="mt-4 font-display text-xl font-extrabold leading-snug text-ink sm:text-2xl">
+            <h3 class="mt-3 font-display text-xl font-extrabold leading-snug text-ink sm:text-2xl">
               De un local a diez sedes en la misma cuenta
             </h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+            <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
               Moneda propia, impuestos, series fiscales y permisos por rol para cada sede.
             </p>
           </div>
 
-          <div class="mt-5 flex items-center justify-between border-t border-border pt-3.5 text-xs font-semibold text-ink-muted">
+          <div class="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-ink-muted">
             <span>Perfiles fiscales por país</span>
             <a href="#planes" class="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700">
               <span>Ver planes</span>
@@ -277,7 +277,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
         </article>
 
         <!-- Cell 3 (4 cols): Real QR dining hospitality photo -->
-        <article class="bento-photo-card min-h-[240px] lg:col-span-4" data-lift>
+        <article class="bento-photo-card min-h-[195px] lg:col-span-4" data-lift>
           <img
             src="/images/restaurant-qr-dining.jpg"
             alt="Comensales escaneando el código QR en mesa para pedir con FudIA Concierge IA"
@@ -291,7 +291,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             style="background: linear-gradient(180deg, rgba(13,16,23,0) 48%, rgba(13,16,23,0.8) 100%);"
             aria-hidden="true"
           ></div>
-          <div class="relative flex h-full flex-col justify-end p-5 text-white">
+          <div class="relative flex h-full flex-col justify-end p-4 text-white">
             <h3 class="font-display text-lg font-extrabold leading-snug text-white">
               Pedidos con IA desde el QR
             </h3>
@@ -299,7 +299,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
         </article>
 
         <!-- Cell 4 (4 cols): Audit & Cash control clean tile -->
-        <article class="fudia-card flex flex-col justify-between p-5 sm:p-6 lg:col-span-4" data-lift>
+        <article class="fudia-card flex flex-col justify-between p-4 sm:p-5 lg:col-span-4" data-lift>
           <div>
             <span
               class="inline-grid h-10 w-10 place-items-center rounded-tile text-brand-700"
@@ -307,20 +307,20 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             >
               <Icon name="shield-check" size={20} />
             </span>
-            <h3 class="mt-4 font-display text-lg font-extrabold leading-snug text-ink">
+            <h3 class="mt-3 font-display text-lg font-extrabold leading-snug text-ink">
               Auditoría real en cada turno
             </h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink-muted">
+            <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
               Control de anulaciones, descuentos, egresos y cierres por usuario.
             </p>
           </div>
-          <p class="mt-4 border-t border-border pt-3 text-xs font-semibold text-ink-soft">
+          <p class="mt-3 border-t border-border pt-2.5 text-xs font-semibold text-ink-soft">
             Arqueos y trazabilidad por sede
           </p>
         </article>
 
         <!-- Cell 5 (4 cols): Kitchen editorial photo card -->
-        <article class="bento-photo-card min-h-[240px] lg:col-span-4" data-lift>
+        <article class="bento-photo-card min-h-[195px] lg:col-span-4" data-lift>
           <img
             src="/images/kitchen-pass.jpg"
             alt="Cocina profesional coordinando comandas en tiempo real con FudIA KDS"
@@ -334,7 +334,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             style="background: linear-gradient(180deg, rgba(13,16,23,0) 48%, rgba(13,16,23,0.8) 100%);"
             aria-hidden="true"
           ></div>
-          <div class="relative flex h-full flex-col justify-end p-5 text-white">
+          <div class="relative flex h-full flex-col justify-end p-4 text-white">
             <h3 class="font-display text-lg font-extrabold leading-snug text-white">
               Cocina y barra sin papeles
             </h3>
@@ -345,9 +345,9 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
   </section>
 
   <!-- 5. MÓDULOS + PUESTA EN MARCHA + FUDIA PAY -->
-  <section id="modulos" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-7 sm:py-9">
+  <section id="modulos" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-5 sm:py-7">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-end">
+      <div class="flex flex-col items-start justify-between gap-3.5 lg:flex-row lg:items-end">
         <div class="max-w-xl">
           <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
             Módulos que crecen con tu restaurante
@@ -370,7 +370,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
                 data-filter={filter.id}
                 aria-pressed={idx === 0 ? "true" : "false"}
                 class:list={[
-                  "module-filter-pill min-h-[40px] rounded-pill border px-4 text-xs font-semibold sm:text-sm",
+                  "module-filter-pill min-h-[44px] rounded-pill border px-4 text-xs font-semibold sm:min-h-[40px] sm:text-sm",
                   idx === 0 ? "is-active" : "",
                 ]}
               >
@@ -381,34 +381,41 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
         </div>
       </div>
 
-      <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4" data-modules-grid>
+      <div class="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4" data-modules-grid>
         {
           platformModules.map((mod, idx) => {
             const style = toneStyles[mod.tone];
             return (
               <article
-                class="fudia-card-interactive flex flex-col p-5"
+                class="fudia-card-interactive flex flex-col p-4"
                 data-module-card
                 data-category={mod.category}
                 data-lift
                 style={`transition-delay: ${(idx % 4) * 35}ms;`}
               >
-                <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start justify-between gap-2.5">
                   <span
-                    class:list={["card-icon-badge inline-grid h-10 w-10 shrink-0 place-items-center rounded-tile", style.iconColor]}
+                    class:list={["card-icon-badge inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile", style.iconColor]}
                     style={style.tile}
                   >
-                    <Icon name={mod.icon} size={20} />
+                    <Icon name={mod.icon} size={19} />
                   </span>
-                  <span class="rounded-chip border border-border bg-canvas-alt px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                  <span
+                    class:list={[
+                      "rounded-pill px-2.5 py-0.5 text-[11px] font-semibold",
+                      mod.id === "fudia-concierge"
+                        ? "bg-digital-50 text-digital-700 dark:bg-digital-500/18 dark:text-purple-300"
+                        : "bg-canvas-alt text-ink-muted",
+                    ]}
+                  >
                     {mod.planBadge}
                   </span>
                 </div>
 
-                <h3 class="mt-3.5 font-display text-[1.05rem] font-bold leading-snug text-ink">{mod.name}</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">{mod.summary}</p>
+                <h3 class="mt-3 font-display text-[1.02rem] font-bold leading-snug text-ink">{mod.name}</h3>
+                <p class="mt-1 text-sm leading-relaxed text-ink-muted">{mod.summary}</p>
 
-                <ul class="mt-4 flex-1 space-y-1.5 border-t border-border pt-3 text-xs text-ink-body">
+                <ul class="mt-3 flex-1 space-y-1 border-t border-border pt-2.5 text-xs text-ink-body">
                   {mod.highlights.map((item) => (
                     <li class="flex items-start gap-2">
                       <span class="mt-0.5 text-brand-600">
@@ -425,7 +432,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
       </div>
 
       <!-- 3-Step Launch Sequence (Dinely centered icon-tile + corner badge pattern) -->
-      <div id="como-funciona" class="mt-10 border-t border-border pt-9">
+      <div id="como-funciona" class="mt-7 border-t border-border pt-6">
         <div class="mx-auto max-w-2xl text-center">
           <h3 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Cómo opera tu equipo con Fud<span class="text-primary-600">IA</span> OS
@@ -435,7 +442,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
           </p>
         </div>
 
-        <div class="relative mt-7 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div class="relative mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
           <div
             class="pointer-events-none absolute top-7 right-[18%] left-[18%] hidden h-px border-t border-dashed border-border-strong md:block"
             aria-hidden="true"
@@ -452,10 +459,10 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
                 >
                   <div class="relative bg-canvas-alt px-3">
                     <span
-                      class:list={["inline-grid h-14 w-14 place-items-center rounded-card shadow-sm", style.iconColor]}
+                      class:list={["inline-grid h-13 w-13 place-items-center rounded-card shadow-sm", style.iconColor]}
                       style={style.tile}
                     >
-                      <Icon name={item.icon} size={26} />
+                      <Icon name={item.icon} size={24} />
                     </span>
                     <span
                       class="tabular absolute -top-2 right-1 inline-grid h-6 w-6 place-items-center rounded-full font-display text-xs font-extrabold text-white shadow-md"
@@ -465,8 +472,8 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
                     </span>
                   </div>
 
-                  <h4 class="mt-3.5 font-display text-lg font-bold text-ink">{item.title}</h4>
-                  <p class="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-muted">{item.description}</p>
+                  <h4 class="mt-3 font-display text-lg font-bold text-ink">{item.title}</h4>
+                  <p class="mt-1 max-w-xs text-sm leading-relaxed text-ink-muted">{item.description}</p>
                 </div>
               );
             })
@@ -476,36 +483,37 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
 
       <!-- Flagship FudIA Pay + Cobros en Caja Dark Showcase -->
       <div
-        class="relative mt-8 overflow-hidden rounded-sheet border border-white/10 bg-[#0f172a] p-6 text-white shadow-2xl sm:p-8 lg:p-9"
+        class="relative mt-6 overflow-hidden rounded-sheet border border-white/10 p-5 text-white shadow-2xl sm:p-6 lg:p-7"
+        style="background: linear-gradient(135deg, var(--navigation-950) 0%, var(--navigation-900) 100%);"
         data-lift
       >
         <div
-          class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-30 blur-3xl"
-          style="background: radial-gradient(circle, #ff5b1f 0%, transparent 70%);"
+          class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-18 blur-3xl"
+          style="background: radial-gradient(circle, var(--primary-600) 0%, transparent 70%);"
           aria-hidden="true"
         ></div>
         <div
-          class="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full opacity-20 blur-3xl"
-          style="background: radial-gradient(circle, #8b5cf6 0%, transparent 70%);"
+          class="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full opacity-14 blur-3xl"
+          style="background: radial-gradient(circle, var(--digital-500) 0%, transparent 70%);"
           aria-hidden="true"
         ></div>
 
-        <div class="relative grid grid-cols-1 items-center gap-7 lg:grid-cols-12">
+        <div class="relative grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
           <div class="lg:col-span-5">
-            <span class="inline-flex items-center gap-2 rounded-pill border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-bold text-orange-300">
+            <span class="inline-flex items-center gap-2 rounded-pill border border-white/15 bg-white/8 px-3.5 py-1 text-xs font-bold text-primary-400">
               <Icon name="device-mobile-check" size={16} />
               <span>FudIA Pay Android + Cobros</span>
             </span>
 
-            <h3 class="mt-4 font-display text-2xl font-extrabold leading-tight text-white sm:text-[1.75rem]">
+            <h3 class="mt-3 font-display text-2xl font-extrabold leading-tight text-white sm:text-[1.75rem]">
               Valida pagos de billeteras digitales directo en Caja
             </h3>
 
-            <p class="mt-2.5 text-sm leading-relaxed text-slate-300">
+            <p class="mt-2 text-sm leading-relaxed text-slate-300">
               Cuentas divididas, pagos parciales y <strong class="font-semibold text-white">FudIA Pay</strong> confirmando transferencias locales en vivo sin revisar capturas.
             </p>
 
-            <div class="mt-4 flex flex-wrap gap-2 text-xs font-medium text-slate-200">
+            <div class="mt-3.5 flex flex-wrap gap-2 text-xs font-medium text-slate-200">
               <span class="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/6 px-3 py-1">
                 <span class="text-brand-400"><Icon name="check" size={14} strokeWidth={2.5} /></span>
                 <span>Sin capturas falsas</span>
@@ -516,7 +524,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
               </span>
             </div>
 
-            <div class="mt-6 flex flex-wrap items-center gap-3">
+            <div class="mt-4 flex flex-wrap items-center gap-3">
               <a href="#contacto" class="btn-primary">
                 <span>Solicitar demo</span>
                 <Icon name="arrow-right" size={17} />
@@ -534,7 +542,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
           </div>
 
           <div class="relative lg:col-span-7">
-            <div class="overflow-hidden rounded-card border border-white/15 bg-white/8 p-2 shadow-2xl">
+            <div class="overflow-hidden rounded-card border border-white/15 bg-white/8 p-1.5 shadow-2xl">
               <img
                 src="/screenshots/cobro-pos.png"
                 alt="Captura real del módulo Cobros de FudIA con turno activo y control de pagos parciales"
@@ -545,7 +553,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
               />
             </div>
 
-            <div class="mt-3 flex items-center justify-between gap-3 rounded-tile border border-white/12 bg-white/8 px-4 py-2.5 text-xs backdrop-blur-xs sm:absolute sm:right-4 sm:bottom-4 sm:mt-0 sm:bg-[#0f172a]/92 sm:shadow-xl">
+            <div class="mt-2.5 flex items-center justify-between gap-3 rounded-tile border border-white/12 bg-white/8 px-3.5 py-2 text-xs backdrop-blur-xs sm:absolute sm:right-3.5 sm:bottom-3.5 sm:mt-0 sm:bg-[#0f172a]/92 sm:shadow-xl">
               <div class="flex items-center gap-2.5">
                 <span class="live-dot inline-block h-2.5 w-2.5 rounded-full bg-brand-600"></span>
                 <div>
@@ -567,27 +575,41 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
   <PricingSection />
 
   <!-- 7. PREGUNTAS FRECUENTES (Asymmetric 2-Column Editorial Split) -->
-  <section id="preguntas" data-section-target class="scroll-mt-[66px] border-y border-border bg-canvas-alt py-7 sm:py-9">
-    <div class="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+  <section id="preguntas" data-section-target class="scroll-mt-[66px] border-y border-border bg-canvas-alt py-6 sm:py-8">
+    <div class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8">
       <div class="lg:col-span-4">
-        <div class="lg:sticky lg:top-[92px]">
-          <h2 class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+        <div class="lg:sticky lg:top-[84px]">
+          <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
             Preguntas frecuentes
           </h2>
-          <p class="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
-            Respuestas claras sobre nuestra IA, prueba de 14 días, impuestos y FudIA Pay.
+          <p class="mt-2 text-sm leading-relaxed text-ink-muted sm:text-[0.95rem]">
+            Respuestas claras sobre nuestra IA, prueba de 1 día, impuestos y FudIA Pay.
           </p>
 
-          <div class="mt-6 rounded-card border border-border bg-surface p-5">
-            <p class="font-display text-sm font-bold text-ink">¿Tienes una consulta puntual de tu local?</p>
-            <p class="mt-1 text-xs leading-relaxed text-ink-muted">
-              Escríbenos directo y te mostramos cómo se adapta FudIA a tu carta y flujo de atención.
-            </p>
+          <div
+            class="mt-5 rounded-card border border-primary-200/70 p-4 shadow-xs sm:p-5 dark:border-primary-600/25"
+            style="background: var(--spotlight-surface);"
+          >
+            <div class="flex items-start gap-3">
+              <span
+                class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-digital-700 dark:text-purple-300"
+                style="background: var(--tile-violet);"
+              >
+                <Icon name="brand-whatsapp" size={19} />
+              </span>
+              <div class="min-w-0">
+                <p class="font-display text-sm font-bold text-ink">¿Tienes una consulta puntual?</p>
+                <p class="mt-1 text-xs leading-relaxed text-ink-muted">
+                  Te mostramos cómo se adapta FudIA a tu carta y flujo de atención.
+                </p>
+              </div>
+            </div>
+
             <a
               href={getWhatsAppDemoUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              class="mt-3.5 inline-flex min-h-[38px] items-center gap-1.5 text-sm font-bold text-primary-600 hover:text-primary-700"
+              class="btn-primary mt-4 w-full justify-center text-sm"
             >
               <Icon name="brand-whatsapp" size={17} />
               <span>Escribir por WhatsApp</span>
@@ -596,29 +618,38 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
         </div>
       </div>
 
-      <div class="space-y-3 lg:col-span-8" data-lift>
-        {
-          faqEntries.map((item, idx) => (
-            <details class="faq-item fudia-card p-4 sm:p-5" open={idx === 0}>
-              <summary class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4">
-                <div>
-                  <span class="block text-xs font-semibold text-primary-600">
-                    {item.category}
+      <div class="lg:col-span-8" data-lift>
+        <div class="faq-accordion fudia-card divide-y divide-border overflow-hidden shadow-xs">
+          {
+            faqEntries.map((item, idx) => (
+              <details
+                class="faq-row group"
+                data-smooth-details
+                data-accordion-group="fudia-faq"
+                open={idx === 0}
+              >
+                <summary class="faq-summary flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 sm:px-5 sm:py-4">
+                  <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <span class="faq-question font-display text-[0.95rem] font-bold leading-snug text-ink sm:text-[1.02rem]">
+                      {item.question}
+                    </span>
+                    <span class="faq-tag w-fit shrink-0 rounded-pill px-2.5 py-0.5 text-[11px] font-semibold">
+                      {item.category}
+                    </span>
+                  </div>
+                  <span class="faq-toggle inline-grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-muted">
+                    <Icon name="chevron-down" size={17} />
                   </span>
-                  <span class="mt-0.5 block font-display text-base font-bold text-ink sm:text-lg">
-                    {item.question}
-                  </span>
+                </summary>
+                <div class="faq-content px-4 pb-4 sm:px-5 sm:pb-4.5" data-details-content>
+                  <p class="faq-answer max-w-[64ch] text-sm leading-relaxed">
+                    {item.answer}
+                  </p>
                 </div>
-                <span class="faq-chevron inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile border border-border bg-canvas-alt text-ink-muted transition-transform duration-200">
-                  <Icon name="chevron-down" size={18} />
-                </span>
-              </summary>
-              <p class="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-ink-muted sm:text-[0.95rem]">
-                {item.answer}
-              </p>
-            </details>
-          ))
-        }
+              </details>
+            ))
+          }
+        </div>
       </div>
     </div>
   </section>
@@ -647,6 +678,78 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
     background: var(--primary-gradient);
     color: #ffffff;
     box-shadow: var(--elevation-primary);
+  }
+
+  .faq-row {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--site-card);
+    transition: background-color 280ms var(--easing-drawer);
+  }
+
+  .faq-row::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--spotlight-surface);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 320ms var(--easing-drawer);
+  }
+
+  .faq-row summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-row[open]:not([data-closing])::before {
+    opacity: 1;
+  }
+
+  .faq-tag {
+    background-color: var(--site-control-bg);
+    color: var(--site-text-muted);
+    transition:
+      background-color 280ms var(--easing-drawer),
+      color 280ms var(--easing-drawer);
+  }
+
+  .faq-row[open]:not([data-closing]) .faq-tag {
+    background-color: var(--site-pill-bg);
+    color: var(--site-pill-text);
+  }
+
+  .faq-answer {
+    color: var(--site-text-body);
+  }
+
+  .faq-toggle {
+    background-color: var(--site-control-bg);
+    transition:
+      background-color 280ms var(--easing-drawer),
+      color 280ms var(--easing-drawer),
+      box-shadow 280ms var(--easing-drawer),
+      transform 340ms var(--easing-drawer);
+  }
+
+  .faq-row[open]:not([data-closing]) .faq-toggle {
+    background: var(--primary-gradient);
+    color: #ffffff;
+    box-shadow: var(--elevation-primary);
+    transform: rotate(180deg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .faq-row:not([open]):hover,
+    .faq-row[data-closing]:hover {
+      background-color: var(--site-card-subtle);
+    }
+
+    .faq-row:not([open]):hover .faq-toggle,
+    .faq-row[data-closing]:hover .faq-toggle {
+      background-color: var(--site-pill-bg);
+      color: var(--primary-600);
+    }
   }
 </style>
 
@@ -677,6 +780,163 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             card.classList.add("panel-enter");
           }
         });
+      });
+    });
+  })();
+
+  (() => {
+    const detailsList = Array.from(document.querySelectorAll("details[data-smooth-details]"));
+    if (!detailsList.length) return;
+
+    const prefersReducedMotion = () =>
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+    const controllers = new WeakMap();
+
+    const getClosedHeight = (details, summary) => {
+      const style = getComputedStyle(details);
+      const pad =
+        parseFloat(style.paddingTop) +
+        parseFloat(style.paddingBottom) +
+        parseFloat(style.borderTopWidth) +
+        parseFloat(style.borderBottomWidth);
+      return summary.getBoundingClientRect().height + pad;
+    };
+
+    const stopAnimations = (details) => {
+      const ctrl = controllers.get(details);
+      if (!ctrl) return;
+      if (ctrl.heightAnim) {
+        ctrl.heightAnim.onfinish = null;
+        ctrl.heightAnim.cancel();
+      }
+      if (ctrl.contentAnim) {
+        ctrl.contentAnim.cancel();
+      }
+      controllers.delete(details);
+    };
+
+    const closeDetails = (details) => {
+      const summary = details.querySelector("summary");
+      const content = details.querySelector("[data-details-content]");
+      if (!summary) return;
+
+      if (prefersReducedMotion()) {
+        details.removeAttribute("data-closing");
+        details.open = false;
+        return;
+      }
+
+      const startHeight = details.getBoundingClientRect().height;
+      const endHeight = getClosedHeight(details, summary);
+      stopAnimations(details);
+
+      details.setAttribute("data-closing", "");
+      details.style.overflow = "hidden";
+      details.style.height = `${startHeight}px`;
+
+      const heightAnim = details.animate(
+        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+        { duration: 320, easing: EASING, fill: "forwards" },
+      );
+
+      let contentAnim = null;
+      if (content) {
+        contentAnim = content.animate(
+          [
+            { opacity: 1, transform: "translateY(0)" },
+            { opacity: 0, transform: "translateY(-4px)" },
+          ],
+          { duration: 220, easing: EASING, fill: "forwards" },
+        );
+      }
+
+      controllers.set(details, { heightAnim, contentAnim, state: "closing" });
+
+      heightAnim.onfinish = () => {
+        details.open = false;
+        details.removeAttribute("data-closing");
+        details.style.height = "";
+        details.style.overflow = "";
+        heightAnim.cancel();
+        if (contentAnim) contentAnim.cancel();
+        controllers.delete(details);
+      };
+    };
+
+    const openDetails = (details) => {
+      const summary = details.querySelector("summary");
+      const content = details.querySelector("[data-details-content]");
+      if (!summary) return;
+
+      const group = details.getAttribute("data-accordion-group");
+      if (group) {
+        detailsList.forEach((other) => {
+          if (other !== details && other.getAttribute("data-accordion-group") === group && other.open) {
+            const ctrl = controllers.get(other);
+            if (!ctrl || ctrl.state !== "closing") {
+              closeDetails(other);
+            }
+          }
+        });
+      }
+
+      if (prefersReducedMotion()) {
+        details.removeAttribute("data-closing");
+        details.open = true;
+        return;
+      }
+
+      const startHeight = details.getBoundingClientRect().height;
+      stopAnimations(details);
+
+      details.removeAttribute("data-closing");
+      details.open = true;
+      details.style.height = "";
+      details.style.overflow = "hidden";
+      const endHeight = details.getBoundingClientRect().height;
+      details.style.height = `${startHeight}px`;
+
+      const heightAnim = details.animate(
+        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+        { duration: 380, easing: EASING, fill: "forwards" },
+      );
+
+      let contentAnim = null;
+      if (content) {
+        contentAnim = content.animate(
+          [
+            { opacity: 0, transform: "translateY(-5px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 300, delay: 40, easing: EASING, fill: "both" },
+        );
+      }
+
+      controllers.set(details, { heightAnim, contentAnim, state: "opening" });
+
+      heightAnim.onfinish = () => {
+        details.style.height = "";
+        details.style.overflow = "";
+        heightAnim.cancel();
+        if (contentAnim) contentAnim.cancel();
+        controllers.delete(details);
+      };
+    };
+
+    detailsList.forEach((details) => {
+      const summary = details.querySelector("summary");
+      if (!summary) return;
+
+      summary.addEventListener("click", (event) => {
+        event.preventDefault();
+        const ctrl = controllers.get(details);
+        const isClosing = ctrl?.state === "closing" || details.hasAttribute("data-closing");
+        if (details.open && !isClosing) {
+          closeDetails(details);
+        } else {
+          openDetails(details);
+        }
       });
     });
   })();

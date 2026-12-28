@@ -1,6 +1,7 @@
 package com.fudia.pay
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import android.Manifest
@@ -26,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -41,24 +44,32 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fudia.pay.core.design.FudiaGreen
 import com.fudia.pay.core.design.FudiaCloud
 import com.fudia.pay.core.design.FudiaHeader
 import com.fudia.pay.core.design.FudiaTheme
 import com.fudia.pay.core.network.FudiaPayApi
-import com.fudia.pay.core.network.SessionResponse
 import com.fudia.pay.core.security.DeviceCredentials
 import com.fudia.pay.features.pairing.PairingViewModel
 import com.fudia.pay.features.pairing.PairingScanner
 import com.fudia.pay.features.notifications.ListenerHealth
 import com.fudia.pay.features.notifications.ListenerStatus
 import com.fudia.pay.features.settings.HomeScreen
+import com.fudia.pay.features.settings.ServerStatus
+import com.fudia.pay.features.payments.PendingEventDao
+import com.fudia.pay.features.sync.PaymentSyncer
 import com.fudia.pay.features.sync.PushTokens
 import com.fudia.pay.features.sync.SyncScheduler
 import com.fudia.pay.features.sync.WakeAlarm
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -67,27 +78,47 @@ class SessionViewModel @Inject constructor(
     private val credentials: DeviceCredentials,
     private val scheduler: SyncScheduler,
     private val pushTokens: PushTokens,
+    private val syncer: PaymentSyncer,
 ) : ViewModel() {
-    val paired: Boolean get() = credentials.paired
+    private val _serverStatus = MutableStateFlow(ServerStatus.Unchecked)
+    val serverStatus = _serverStatus.asStateFlow()
+    private var check: Job? = null
+    private var unlinking: Job? = null
 
-    fun refreshSession() {
-        viewModelScope.launch {
-            runCatching {
-                val session: SessionResponse = api.session()
+    fun startSession() {
+        scheduler.schedulePeriodic()
+        viewModelScope.launch { pushTokens.sync() }
+        checkConnection()
+    }
+
+    fun checkConnection() {
+        if (!credentials.paired || check?.isActive == true || unlinking?.isActive == true) return
+        _serverStatus.value = ServerStatus.Checking
+        check = viewModelScope.launch {
+            _serverStatus.value = try {
+                val session = api.session()
                 credentials.organizationName = session.restaurant.name
                 credentials.locationName = session.location.name
+                ServerStatus.Connected
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: HttpException) {
+                if (error.code() == 401) ServerStatus.Revoked else ServerStatus.Unreachable
+            } catch (_: Exception) {
+                ServerStatus.Unreachable
             }
-            scheduler.schedulePeriodic()
-            pushTokens.sync()
         }
     }
 
     fun unlink(onDone: () -> Unit) {
-        viewModelScope.launch {
+        if (unlinking?.isActive == true) return
+        check?.cancel()
+        unlinking = viewModelScope.launch {
             // La revocación remota se hace desde Caja; aquí se limpia el equipo
             // y se pide al backend que deje de despertarlo.
             pushTokens.forget()
-            credentials.clear()
+            syncer.clearPairing()
+            _serverStatus.value = ServerStatus.Unchecked
             onDone()
         }
     }
@@ -97,8 +128,7 @@ class SessionViewModel @Inject constructor(
 class MainActivity : ComponentActivity() {
     @Inject lateinit var credentials: DeviceCredentials
     @Inject lateinit var scheduler: SyncScheduler
-    @Inject lateinit var dao: com.fudia.pay.features.payments.PendingEventDao
-    @Inject lateinit var api: FudiaPayApi
+    @Inject lateinit var dao: PendingEventDao
     @Inject lateinit var listenerStatus: ListenerStatus
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,24 +137,45 @@ class MainActivity : ComponentActivity() {
         // con insets para no quedar debajo de la barra de estado.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         var session by mutableStateOf(credentials.paired)
         if (credentials.paired) WakeAlarm.schedule(this)
         setContent {
             FudiaTheme {
-                if (!session) WelcomeFlow(onPaired = { session = true; scheduler.schedulePeriodic(); WakeAlarm.schedule(this) })
-                else {
-                    val sessionViewModel: SessionViewModel = hiltViewModel()
-                    val health by listenerStatus.health.collectAsState(initial = ListenerHealth(0, 0))
+                val sessionViewModel: SessionViewModel = hiltViewModel()
+                val health by listenerStatus.health.collectAsStateWithLifecycle(initialValue = ListenerHealth(0, 0))
+                val serverStatus by sessionViewModel.serverStatus.collectAsStateWithLifecycle()
+                var pairing by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(session) {
+                    if (session) {
+                        pairing = false
+                        sessionViewModel.startSession()
+                    }
+                }
+
+                if (pairing && !session) {
+                    WelcomeFlow(
+                        onBack = { pairing = false },
+                        onPaired = {
+                            session = true
+                            pairing = false
+                            WakeAlarm.schedule(this)
+                        },
+                    )
+                } else {
                     HomeScreen(
-                        credentials = credentials,
+                        organization = credentials.organizationName,
+                        location = credentials.locationName,
+                        paired = session,
+                        serverStatus = serverStatus,
                         listenerHealth = health,
                         dao = dao,
-                        scheduler = scheduler,
+                        onPair = { pairing = true },
+                        onCheck = sessionViewModel::checkConnection,
+                        onSend = scheduler::enqueueNow,
                         onUnlink = { sessionViewModel.unlink { WakeAlarm.cancel(this); session = false } },
                     )
-                    sessionViewModel.refreshSession()
                 }
             }
         }
@@ -135,7 +186,7 @@ class MainActivity : ComponentActivity() {
  * El QR lo muestra Caja en la computadora: la cámara lo lee y el canje es
  * automático. La cámara no se abre sin permiso concedido. */
 @Composable
-private fun WelcomeFlow(onPaired: () -> Unit) {
+private fun WelcomeFlow(onBack: () -> Unit, onPaired: () -> Unit) {
     val viewModel: PairingViewModel = hiltViewModel()
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -148,8 +199,15 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
         cameraGranted = it
     }
     val startCamera = { if (!cameraGranted) cameraLauncher.launch(Manifest.permission.CAMERA) }
-    LaunchedEffect(Unit) { startCamera() }
     var scanning by remember { mutableStateOf(false) }
+    BackHandler {
+        if (!state.pairing && !state.done) {
+            if (scanning) {
+                viewModel.retryScan()
+                scanning = false
+            } else onBack()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Cabecera compartida con Inicio (marca, nombre y descripción de la app).
@@ -165,10 +223,10 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
         ) {
             // Una sola acción por estado: «Vincular restaurante» solo antes de
             // abrir el escáner; mientras escanea, el escáner y «Volver».
-            if (!state.done && cameraGranted && !scanning) {
+            if (!state.done && !scanning) {
                 Button(
                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                    onClick = { scanning = true },
+                    onClick = { scanning = true; startCamera() },
                 ) { Text("Vincular restaurante") }
             }
             if (!state.done && !scanning) {
@@ -177,6 +235,7 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF39507A),
                 )
+                TextButton(onClick = onBack) { Text("Volver") }
             }
 
             if (state.done) {
@@ -184,14 +243,18 @@ private fun WelcomeFlow(onPaired: () -> Unit) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Vinculado", color = FudiaGreen, style = MaterialTheme.typography.titleMedium)
                         Text("Activa la detección de pagos para empezar a recibir avisos.", style = MaterialTheme.typography.bodyMedium)
-                        Button(modifier = Modifier.fillMaxWidth(), onClick = onPaired) { Text("Continuar") }
+                        Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                            viewModel.finishPairing()
+                            onPaired()
+                        }) { Text("Continuar") }
                     }
                 }
-            } else if (!cameraGranted) {
+            } else if (scanning && !cameraGranted) {
                 Card {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("La cámara necesita permiso para leer el QR.")
                         Button(modifier = Modifier.fillMaxWidth(), onClick = startCamera) { Text("Conceder cámara") }
+                        TextButton(onClick = { scanning = false }) { Text("Volver") }
                     }
                 }
             } else if (scanning) {

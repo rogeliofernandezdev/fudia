@@ -43,9 +43,10 @@ superpuestos. La rotación se detiene al ocultar la pestaña, salir de pantalla
 o pasar el puntero. Con movimiento reducido permanece estática. Sin JavaScript permanece la
 primera foto. Las imágenes fallidas se omiten sin vaciar el círculo.
 
-Términos y condiciones y Política de privacidad se encuentran en el formulario
-de demo y el pie, con subrayado y área táctil de 44 px. El inicio no repite estos
-enlaces (ajuste solicitado 2026-12-11). Reutilizan
+Términos y condiciones y Política de privacidad se encuentran únicamente en el pie
+de página, con subrayado y área táctil de 44 px. Ni el inicio ni el formulario de
+contacto repiten estos enlaces (ajuste solicitado 2026-12-28). El contacto del
+formulario abre directamente WhatsApp comercial con los datos precargados. Reutilizan
 los textos legales existentes en diálogos nativos, con cierre por X, Escape y
 fondo, foco contenido y desplazamiento interno para pantallas pequeñas.
 

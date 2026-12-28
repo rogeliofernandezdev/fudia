@@ -1,4 +1,4 @@
-# Fudia Pay
+# Qanlo (Fudia Pay)
 
 Aplicación nativa de Android que detecta las notificaciones de pagos recibidos
 por **Yape** y **Plin** en el teléfono del restaurante y las envía al backend de
@@ -25,18 +25,19 @@ transacción bancaria: es una alerta detectada que el cajero confirma.
 
 ## Requisitos
 
-- Android Studio (JDK 17), `minSdk 24`, `targetSdk 35`.
+- Android Studio (JDK 17), Gradle 8.9, `minSdk 24`, `targetSdk 35`.
 - Un backend de Fudia accesible por HTTPS con la funcionalidad de
   vinculación activa (`FOODS_API_URL` del despliegue).
 
 ## Compilar y probar
 
 ```bash
-./gradlew :app:testDebugUnitTest -PfoodsApiUrl=https://tu-api-real/
-./gradlew :app:lintDebug :app:assembleDebug -PfoodsApiUrl=https://tu-api-real/
-./gradlew :app:assembleRelease -PfoodsApiUrl=https://tu-api-de-produccion/
+gradle :app:testDebugUnitTest -PfoodsApiUrl=https://fudia-api-dev-589674811408.us-central1.run.app/
+gradle :app:lintDebug :app:assembleDebug -PfoodsApiUrl=https://fudia-api-dev-589674811408.us-central1.run.app/
+gradle :app:assembleRelease -PfoodsApiUrl=https://tu-api-de-produccion/
 ```
 
+Los comandos de depuración apuntan al nuevo proyecto de desarrollo de Fudia.
 La URL HTTPS real es obligatoria al compilar ambas variantes. Sin
 `foodsApiUrl`, o con los antiguos servidores de ejemplo, la generación del APK
 se detiene con un error de configuración. Se evita así un APK que lee el QR
@@ -129,21 +130,23 @@ app/src/main/java/com/fudia/pay/
 
 ## Interfaz
 
-Sigue el sistema visual de `foods-admin-web` (`docs/02_DESIGN_SYSTEM.md`):
-colores en `core/design/Theme.kt` y una cabecera compartida
-(`core/design/FudiaHeader.kt`) igual en bienvenida e inicio, como la cabecera
-marino del panel web: fondo `navigation-900`, la marca en un cuadro blanco de
-44 dp, «Fudia Pay» en negrita blanca y «Pagos de Yape y Plin para tu caja» en
-`navigation-text` (inicio omite esa descripción).
+Qanlo usa el índigo de Fudia y los colores de Yape y Plin. Sus cuatro destinos
+están disponibles desde el inicio, sin una pantalla de autenticación de usuario.
 
-Inicio es una **lista de controles** en una tarjeta blanca: una fila por punto
-que importa, con icono Tabler en cuadro de color (36 dp), título a la izquierda
-y valor en negrita a la derecha, separadas por una línea fina. Filas:
-«Detección de pagos» (Activa en verde; Conectando en ámbar; «Activar» en azul
-si falta el permiso), «Batería · Permitir» solo cuando la app no está exenta,
-el restaurante con su local y «Pagos sin enviar» (0, o «Enviar N» cuando hay
-cola). Una fila con acción es táctil entera; sin textos de apoyo ni notas al
-pie. «Desvincular este teléfono» queda fijo al pie como botón de texto.
+- **Inicio** muestra los importes y la actividad que este teléfono detectó en
+  el día, con la hora de Perú. Caja sigue confirmando los cobros.
+- **Movimientos** conserva los eventos del teléfono y permite filtrar por Yape
+  y Plin. Los estados locales distinguen los avisos por enviar de los que el
+  servidor ya recibió. Los eventos anteriores que ya salieron de la cola quedan
+  disponibles en Caja.
+- **Dispositivo** reúne la vinculación con QR, los permisos de Android, los
+  pagos por enviar y una comprobación de conexión bajo demanda.
+- **Alertas** muestra incidencias de vinculación, conectividad, permisos,
+  batería y envíos pendientes.
+
+Al desvincular se borra el historial del teléfono junto con su cola local
+previa confirmación. La migración Room 2 a 3 conserva los eventos pendientes
+de la vinculación existente.
 
 El icono del lanzador es adaptativo: fondo blanco y el logo con 22 % de margen
 por lado (`drawable/ic_launcher_foreground.xml`), para que ninguna máscara lo

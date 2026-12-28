@@ -29,14 +29,9 @@ import com.fudia.pay.R
 /** Descripción fija de la app bajo su nombre, igual en todas las pantallas. */
 const val FUDIA_PAY_TAGLINE = "Pagos de Yape y Plin para tu caja"
 
-/**
- * Cabecera de la app con la misma gramática que la cabecera marino del panel
- * web (`dispatch-app-header`): fondo `navigation-900` bajo la barra de estado,
- * la marca en un cuadro blanco de 44 dp, el nombre en negrita blanca y la
- * descripción en `navigation-text` (opcional). La comparten bienvenida e inicio.
- */
+/** Cabecera índigo compartida por la navegación y la vinculación. */
 @Composable
-fun FudiaHeader(title: String = "Fudia Pay", description: String? = FUDIA_PAY_TAGLINE) {
+fun FudiaHeader(title: String = "Qanlo", description: String? = FUDIA_PAY_TAGLINE) {
     Surface(color = FudiaNavy) {
         Row(
             modifier = Modifier
@@ -58,7 +53,6 @@ fun FudiaHeader(title: String = "Fudia Pay", description: String? = FUDIA_PAY_TA
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                // Inicio la omite: ahí la pantalla ya dice todo con sus filas.
                 if (description != null) {
                     Text(description, color = FudiaNavigationText, style = MaterialTheme.typography.bodySmall)
                 }
