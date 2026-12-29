@@ -3,6 +3,54 @@ import type {KitchenResponse,KitchenStatus,KitchenTicket} from "./types";
 /** Estados que un plato puede recibir desde Cocina: listo o de vuelta a preparación. */
 export type PlateStatus=Extract<KitchenStatus,"preparando"|"listo">;
 
+export type ActivePlateTotal={
+  key:string;
+  name:string;
+  quantity:number;
+  pending:number;
+  cooking:number;
+  ticketIds:string[];
+};
+
+/** Clave estable del plato por nombre normalizado para sumar porciones del mismo plato aunque cambie su productId. */
+export function plateGroupKey(item:KitchenTicket["items"][number]){
+  const normalized=item.name.trim().replace(/\s+/g," ").toLocaleLowerCase("es");
+  if(normalized)return `name:${normalized}`;
+  const kind=item.itemType??"product";
+  return `${kind}:${item.productId}`;
+}
+
+/** Unidades aún en cocina, agrupadas por producto con desglose por estado activo. */
+export function activePlateTotals(tickets:readonly KitchenTicket[]):ActivePlateTotal[]{
+  const totals=new Map<string,{key:string;name:string;quantity:number;pending:number;cooking:number;tickets:Set<string>}>();
+  for(const ticket of tickets){
+    for(const item of ticket.items){
+      const status=item.status??ticket.status;
+      if(status==="listo")continue;
+      const quantity=Number(item.qty);
+      if(!Number.isFinite(quantity)||quantity<=0)continue;
+      const key=plateGroupKey(item);
+      let total=totals.get(key);
+      if(!total){
+        total={key,name:item.name.trim()||item.name,quantity:0,pending:0,cooking:0,tickets:new Set()};
+        totals.set(key,total);
+      }
+      total.quantity+=quantity;
+      if(status==="preparando")total.cooking+=quantity;
+      else total.pending+=quantity;
+      if(ticket.id)total.tickets.add(ticket.id);
+    }
+  }
+  return [...totals.values()]
+    .map(({tickets:ticketSet,...entry})=>({...entry,ticketIds:[...ticketSet]}))
+    .sort((left,right)=>left.name.localeCompare(right.name,"es"));
+}
+
+/** Indica si una comanda contiene al menos una línea del plato seleccionado. */
+export function ticketHasPlate(ticket:KitchenTicket,plateKey:string){
+  return ticket.items.some(item=>plateGroupKey(item)===plateKey);
+}
+
 /** Plato con estado propio en su estación; las comandas históricas no lo traen. */
 export function isTrackedPlate(item:KitchenTicket["items"][number]){
   return item.status==="confirmado"||item.status==="preparando"||item.status==="listo";

@@ -90,10 +90,26 @@ test("Cocina confirma transiciones con una lectura sin esperar Firestore ni sond
    try{
     await page.goto(h.origin);
     const lane=status=>page.locator(`.kitchen-lane[data-status="${status}"]`);
+    const totalsBar=page.locator(".kitchen-toolbar");
+    const totals=page.getByRole("list",{name:"Cantidades por plato en cocina"});
+    const chip=totals.getByRole("button",{name:/Lomo saltado/});
+    const counter=totals.locator("strong");
     await expect(lane("confirmado").locator("article")).toHaveCount(1);
+    await expect(totals.getByRole("listitem")).toHaveText("Lomo saltado 1");
+    await expect(totalsBar).toHaveCSS("position","sticky");
+    await expect(counter).toHaveCSS("border-radius","999px");
+    await expect(counter).toHaveCSS("color","rgb(255, 255, 255)");
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed","true");
+    await expect(counter).toHaveCSS("color","rgb(255, 91, 31)");
+    await expect(lane("confirmado").locator(".is-plate-match")).toHaveCount(1);
+    await page.getByRole("button",{name:"Ver todos"}).click();
+    await expect(chip).toHaveAttribute("aria-pressed","false");
+    assert.equal(h.requests.filter(r=>r.method==="GET").length,1,"el conteo y el filtro reutilizan la consulta de comandas");
     await page.getByRole("button",{name:"Iniciar",exact:true}).click();
     // No live snapshot is delivered: an old raw DTO must not satisfy the refresh.
     await expect(lane("preparando").locator("article")).toHaveCount(1);
+    await expect(counter).toHaveText("1");
     assert.equal(h.requests.filter(r=>r.method==="GET").length,2,"initial load + one authoritative read");
     if(width===390)await page.getByRole("tab",{name:/Preparando/}).click();
     h.fail();await page.getByRole("button",{name:"Marcar listo",exact:true}).click();
@@ -102,6 +118,7 @@ test("Cocina confirma transiciones con una lectura sin esperar Firestore ni sond
     assert.equal(h.requests.filter(r=>r.method==="GET").length,2,"a failed write does not refetch");
     await page.getByRole("button",{name:"Marcar plato listo: Lomo saltado"}).click();
     await expect(lane("listo").locator("article")).toHaveCount(1);
+    await expect(totals).toHaveCount(0);
     await expect.poll(()=>h.requests.filter(r=>r.method==="GET").length).toBe(3);
     await page.evaluate(packet=>window.kitchenFixture.deliver(packet),h.packet());
     await page.clock.install();await page.clock.fastForward(300000);
@@ -123,8 +140,11 @@ test("Cocina vacía recibe la primera comanda por su fuente activa sin GET ni re
     await page.goto(h.origin);await page.waitForFunction(()=>window.kitchenFixture?.live);
     await expect.poll(()=>h.requests.filter(r=>r.method==='GET').length).toBe(1);
     await expect(page.locator('.kitchen-lane article')).toHaveCount(0);
+    const totals=page.getByRole("list",{name:"Cantidades por plato en cocina"});
+    await expect(totals).toHaveCount(0);
     h.arrive();await page.evaluate(packet=>window.kitchenFixture.deliver(packet),h.packet());
     await expect(page.locator('.kitchen-lane[data-status="confirmado"] article')).toHaveCount(1);
+    await expect(totals.getByRole("listitem")).toHaveText("Lomo saltado 1");
     assert.equal(h.requests.filter(r=>r.method==='GET').length,1,'el DTO completa la consulta inicialmente vacía');
     console.log(JSON.stringify({scenario:3,width,initialCards:0,finalCards:1,eventReads:0}));
    }finally{await page.close()}

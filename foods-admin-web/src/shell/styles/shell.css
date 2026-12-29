@@ -6,7 +6,7 @@
 .topbar-company{min-width:0;max-width:var(--size-260);color:var(--ink-950);font-family:var(--font-display);font-size:var(--font-size-md);font-weight:var(--weight-bold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sidebar>a{padding:0 var(--space-2)}
 .admin-shell>main{min-height:100vh;margin-left:var(--size-260);container-type:inline-size;container-name:admin-main;transition:margin-left var(--duration-base) var(--easing-out)}
-.topbar{border-bottom:var(--stroke-1) solid var(--line);z-index:10;background:var(--surface);justify-content:flex-start;align-items:center;gap:var(--space-4);height:var(--size-70);padding:0 var(--space-6);display:flex;position:sticky;top:0}
+.topbar{border-bottom:var(--stroke-1) solid var(--line);z-index:10;background:var(--surface);justify-content:flex-start;align-items:center;gap:var(--space-4);height:var(--admin-topbar-height);padding:0 var(--space-6);display:flex;position:sticky;top:0}
 .global-search{position:relative;border:var(--stroke-1) solid transparent;width:min(var(--size-420),36vw);height:var(--size-42);color:var(--ink-400);background:var(--cloud-100);border-radius:var(--radius-tile);align-items:center;gap:var(--space-2-5);padding:0 var(--space-4);display:flex;transition:background var(--duration-fast),border-color var(--duration-fast),box-shadow var(--duration-fast)}
 @media (hover:hover) and (pointer:fine){.global-search:hover{background:var(--cloud-150)}}
 .global-search:focus-within{background:var(--surface);border-color:var(--primary-600);box-shadow:var(--ring-focus)}
@@ -21,7 +21,7 @@
 @container admin-main (width<=1040px){.topbar{gap:var(--space-2);padding-inline:var(--space-4)}.global-search{min-width:0;width:auto;max-width:none;flex:1}.context{min-width:0;gap:var(--space-1-5)}.platform-link{width:var(--size-44);min-width:var(--size-44);padding:0;justify-content:center;overflow:hidden;font-size:0}}
 
 @media (width<=820px){.admin-shell>main{margin-left:0}
-.topbar{height:var(--size-64);padding:0 var(--space-3-5);gap:var(--space-2)}
+.topbar{padding:0 var(--space-3-5);gap:var(--space-2)}
 .mobile-nav{background:var(--cloud-100);border:0;border-radius:var(--radius-tile);color:var(--ink-600);place-items:center;width:var(--size-44);height:var(--size-44);display:grid;flex:0 0 var(--size-44)}
 .global-search{flex:1;width:auto;max-width:var(--size-400);height:var(--size-44)}
 .context{min-width:0;gap:var(--space-1-5)}}

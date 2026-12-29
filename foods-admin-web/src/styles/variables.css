@@ -558,6 +558,7 @@
   --z-loader: 200;
 
   /* Contratos de componentes */
+  --admin-topbar-height: var(--size-70);
   --control-height: var(--size-38);
   --table-row-height: var(--size-52);
   --table-header-height: var(--size-46);
@@ -624,6 +625,12 @@ body {
 @media (max-width:480px) {
   .admin-auth-page {
     --control-height: var(--size-48);
+  }
+}
+
+@media (width<=820px) {
+  :root {
+    --admin-topbar-height: var(--size-64);
   }
 }
 

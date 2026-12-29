@@ -1723,6 +1723,14 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   juntos en columnas iguales, sin pares deslizables ni hueco de relleno, porque
   el cocinero necesita ver los tres estados a la vez. Cada pestaña usa el `tone`
   de su carril (`indigo`, `orange`, `green`; ver Pestañas generales).
+- **Totales por plato:** integrados debajo de las pestañas de «Origen del pedido»
+  dentro de la misma tarjeta blanca fija (`kitchen-toolbar`, radio `radius-card`,
+  borde `line`, `elevation-1`), separados por una línea fina sobre fondo suave
+  `cloud-25`. Cada plato es una píldora blanca (`radius-pill`) con contador
+  naranja vivo Dinely (`--primary-gradient` con cifra blanca, o `danger-500`
+  si tiene demora). Al tocar una píldora pasa a naranja sólido con contador blanco
+  (`primary-600`), filtra las comandas sin nuevas peticiones y resalta sus líneas;
+  en móvil (≤760 px) desliza en horizontal con área táctil de 44 px.
 - Marcado por plato (2026-11-05): en «En preparación» cada línea de la comanda es una
   fila táctil de 44 px con el check circular del sistema (anillo 20 px `line-strong`;
   marcado `primary-600` con check blanco). Desde 2026-11-26 cada plato es independiente
@@ -1748,19 +1756,14 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
 - Cocina usa un KDS de tres carriles operativos: «Por preparar», «En preparación»
   y «Por entregar». Desde el 2026-12-05 (opción A + tarjeta E aprobadas) sigue el
   «Live Order Board» y el «Kitchen Display» de Dinely:
-  - **Carril:** columna blanca (`surface`) de radio 16 con borde `line` y cabecera
-    blanca con línea inferior. Cada carril usa **el mismo color que su estado en las
-    tablas** (`Status`): «POR PREPARAR» = Confirmado (`blue`, `indigo-600`), «EN
-    PREPARACIÓN» = Preparando (`orange`, texto `warning-600` sobre `warning-500`) y
-    «POR ENTREGAR» = Por entregar (`purple`, `purple-600`). El título va en
-    mayúsculas 13 / 800 con el color de texto de la píldora; debajo, la descripción
-    en `ink-500` 12 px («Pedidos nuevos», «Trabajo activo», «Esperando entrega»; es
-    importante y no se quita). Icono y contador son cuadritos simétricos de 30 px con
-    radio 10 (contador 12 / 800); título y descripción (interlineado 1,2) ocupan
-    exactamente esos 30 px, así icono, texto y contador cuadran en una misma banda. Ambos
-    usan la misma receta que la píldora (tinte al 12 %, naranja al 14 %). El cuerpo
-    del carril lleva el tono 50 de su familia (al 5–6 % sobre `surface`), como las
-    columnas del «Live Order Board» de Dinely (`#FFFAF0`, `#F0F9FF`, `#FAF5FF`).
+  - **Carril:** columna con cabecera sólida de alto contraste en el color de su
+    estado («POR PREPARAR» índigo `indigo-700`→`indigo-600`, «EN PREPARACIÓN»
+    naranja-ámbar `primary-gradient-end`→`warning-500`, «POR ENTREGAR» morado
+    `purple-600`), texto e iconos blancos (`surface` / `surface-alpha-80`) y
+    cuadros simétricos de 30 px con fondo blanco translúcido para icono y contador.
+    El cuerpo del carril conserva su tinte suave (5–6 % sobre `surface`) y las comandas van en
+    blanco `surface` con su cabecera en tinte suave (10–14 %), para que el color del carril
+    destaque a distancia manteniendo la matriz semántica de toda la plataforma.
     Cambiar el color de un estado obliga a cambiar juntos `globals.css` y este carril.
   - **Comanda:** tarjeta blanca de radio 16 con borde `line` y `elevation-1`. Su cabecera lleva el
     tinte de su estado (índigo al 10 %, naranja al 14 %, morado al 10 % sobre

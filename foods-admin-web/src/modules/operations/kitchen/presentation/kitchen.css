@@ -17,10 +17,31 @@
 /* Solo «por vencer»: contorno rojo sobre blanco, igual que el tiempo del ticket. */
 .kitchen-attention.is-due-soon{background:var(--surface);box-shadow:inset 0 0 0 var(--stroke-1) var(--danger-500);color:var(--danger-700)}
 
-/* Filtro «Origen del pedido» sobre los carriles: tarjeta blanca con las Tabs compartidas a todo
-   el alto (sin la línea gris propia: el borde de la tarjeta ya la cierra), relleno lateral de 22 px. */
-.kitchen-filters{display:flex;align-items:center;min-width:0;min-height:var(--size-44);padding:0 var(--size-22);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-1)}
+/* Barra superior unificada: pestañas de «Origen del pedido» arriba y contador de platos debajo
+   dentro de la misma tarjeta blanca Dinely, fija bajo la barra global al desplazarse. */
+.kitchen-toolbar{position:sticky;inset-block-start:var(--admin-topbar-height);z-index:calc(var(--z-sticky) - 1);min-width:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-1);overflow:hidden}
+.kitchen-filters{display:flex;align-items:center;min-width:0;min-height:var(--size-44);padding:0 var(--size-22);background:var(--surface)}
+.kitchen-filters:not(:last-child){border-bottom:var(--stroke-1) solid var(--line)}
 .ds-tabs.kitchen-channel-tabs{align-self:stretch;box-shadow:none}
+
+/* Contador por plato integrado bajo las pestañas: franja suave cloud-25 con píldoras blancas y
+   contador naranja vivo (primary-gradient con cifra blanca); al seleccionar se invierte y filtra. */
+.kitchen-totals{display:flex;align-items:center;gap:var(--space-2);min-width:0;padding:var(--space-2-5) var(--size-22);background:var(--cloud-25)}
+.kitchen-item-totals{display:flex;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0;max-block-size:min(var(--size-96),20dvh);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:0;list-style:none}
+.kitchen-item-totals>li{display:flex;min-width:0;max-width:100%}
+.kitchen-plate-chip{display:inline-flex;align-items:center;gap:var(--space-2-5);min-width:0;max-width:100%;min-height:var(--size-42);padding:var(--space-1) var(--space-1-5) var(--space-1) var(--space-4);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-pill);background:var(--surface);box-shadow:var(--elevation-1);color:var(--ink-950);font:inherit;font-size:var(--font-size-base);font-weight:var(--weight-bold);line-height:var(--line-height-snug);text-align:left;cursor:pointer;user-select:none;touch-action:manipulation;transition:var(--transition-surface),var(--transition-press)}
+.kitchen-plate-chip:active{transform:scale(var(--press-scale))}
+.kitchen-plate-chip:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:var(--stroke-2)}
+.kitchen-plate-chip>span{min-width:0;overflow-wrap:anywhere}
+.kitchen-plate-chip>strong{display:inline-grid;place-items:center;flex:none;min-width:var(--size-30);height:var(--size-30);padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--primary-gradient);box-shadow:0 var(--space-0-5) var(--space-2) var(--primary-600-alpha-24);color:var(--surface);font-family:var(--font-display);font-size:var(--font-size-base);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums;line-height:var(--line-height-none);white-space:nowrap}
+.kitchen-plate-chip[data-urgency=late]{border-color:color-mix(in srgb,var(--danger-500) 45%,var(--line))}
+.kitchen-plate-chip[data-urgency=late]>strong{background:var(--danger-500);box-shadow:0 var(--space-0-5) var(--space-2) var(--danger-500-alpha-30);color:var(--surface)}
+.kitchen-plate-chip[aria-pressed=true]{border-color:transparent;background:var(--primary-gradient);box-shadow:var(--elevation-primary);color:var(--surface)}
+.kitchen-plate-chip[aria-pressed=true]>span{color:var(--surface)}
+.kitchen-plate-chip[aria-pressed=true]>strong{background:var(--surface);box-shadow:none;color:var(--primary-600)}
+.kitchen-totals-clear{display:inline-flex;flex:none;align-items:center;gap:var(--space-1-5);min-height:var(--control-height);padding:0 var(--space-3-5);border:var(--stroke-1) solid var(--primary-300);border-radius:var(--radius-pill);background:var(--surface);box-shadow:var(--elevation-1);color:var(--primary-700);font:inherit;font-size:var(--font-size-xs);font-weight:var(--weight-bold);white-space:nowrap;cursor:pointer;touch-action:manipulation;transition:var(--transition-surface),var(--transition-press)}
+.kitchen-totals-clear:active{transform:scale(var(--press-scale))}
+.kitchen-totals-clear:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:var(--stroke-2)}
 
 /* Pestañas (Tabs del design system) solo cuando los carriles no caben; cada una
    usa el tono de su carril (indigo, orange, purple) desde el componente. */
@@ -33,33 +54,29 @@
 .ds-tabs.kitchen-mobile-tabs button.tone-green>b{background:var(--brand-600)}
 .ds-tabs.kitchen-mobile-tabs button.tone-purple>b{background:var(--purple-600)}
 
-/* Tablero */
+/* Tablero: cabeceras sólidas por estado (índigo Por preparar, naranja En preparación, morado
+   Por entregar) con texto blanco y cuerpo limpio cloud-25 con comandas blancas, para máximo
+   contraste a distancia manteniendo la matriz semántica de toda la plataforma. */
 .kitchen-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3);align-items:start}
-.kitchen-lane{min-width:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);overflow:hidden}
-.kitchen-lane>header{display:flex;align-items:center;gap:var(--space-2-5);min-height:var(--size-64);padding:0 var(--size-18);border-bottom:var(--stroke-1) solid var(--line);background:var(--surface)}
-.kitchen-lane-icon{display:grid;place-items:center;width:var(--size-30);height:var(--size-30);border-radius:var(--radius-control);flex:0 0 auto}
+.kitchen-lane{min-width:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--cloud-25);box-shadow:var(--elevation-1);overflow:hidden}
+.kitchen-lane>header{display:flex;align-items:center;gap:var(--space-2-5);min-height:var(--size-60);padding:0 var(--size-18);color:var(--surface)}
+.kitchen-lane-icon{display:grid;place-items:center;width:var(--size-30);height:var(--size-30);border-radius:var(--radius-control);flex:0 0 auto;background:var(--surface-alpha-16);color:var(--surface)}
 /* Título y descripción ocupan exactamente el alto del icono y del contador (30 px): todo cuadra en una banda. */
 .kitchen-lane-copy{display:grid;flex:1;align-content:space-between;height:var(--size-30);min-width:0}
-.kitchen-lane>header h2{overflow:hidden;margin:0;color:inherit;font-size:var(--font-size-sm);font-weight:var(--weight-heavy);letter-spacing:var(--letter-spacing-wide);line-height:var(--line-height-tight);text-overflow:ellipsis;white-space:nowrap}
-.kitchen-lane>header small{overflow:hidden;color:var(--ink-500);font-size:var(--font-size-label);font-weight:var(--weight-medium);line-height:var(--line-height-tight);text-overflow:ellipsis;white-space:nowrap}
-/* Contador: cuadrado de 30 px con el mismo radio que el icono, para que la cabecera cierre simétrica (2026-12-05). */
-.kitchen-lane>header>b{display:grid;flex:0 0 auto;place-items:center;min-width:var(--size-30);height:var(--size-30);padding:0 var(--space-1-5);border-radius:var(--radius-control);font-size:var(--font-size-xs);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums}
-/* Mismo color que el `Status` del estado en las tablas: el título toma el texto de la píldora,
-   icono y contador su tinte (12 %, naranja 14 %) y el cuerpo el tono 50 de la familia (Dinely). */
-.kitchen-lane[data-status="confirmado"]>header{color:var(--indigo-600)}
-.kitchen-lane[data-status="preparando"]>header{color:var(--warning-600)}
-.kitchen-lane[data-status="listo"]>header{color:var(--purple-600)}
-.kitchen-lane[data-status="confirmado"] :is(.kitchen-lane-icon,header>b){background:color-mix(in srgb,var(--indigo-600) 12%,transparent)}
-.kitchen-lane[data-status="preparando"] :is(.kitchen-lane-icon,header>b){background:color-mix(in srgb,var(--warning-500) 14%,transparent)}
-.kitchen-lane[data-status="listo"] :is(.kitchen-lane-icon,header>b){background:color-mix(in srgb,var(--purple-600) 12%,transparent)}
+.kitchen-lane>header h2{overflow:hidden;margin:0;color:var(--surface);font-size:var(--font-size-sm);font-weight:var(--weight-heavy);letter-spacing:var(--letter-spacing-wide);line-height:var(--line-height-tight);text-overflow:ellipsis;white-space:nowrap}
+.kitchen-lane>header small{overflow:hidden;color:var(--surface-alpha-80);font-size:var(--font-size-label);font-weight:var(--weight-medium);line-height:var(--line-height-tight);text-overflow:ellipsis;white-space:nowrap}
+/* Contador simétrico al icono (30 px, radio control) en blanco translúcido sobre la cabecera sólida. */
+.kitchen-lane>header>b{display:grid;flex:0 0 auto;place-items:center;min-width:var(--size-30);height:var(--size-30);padding:0 var(--space-1-5);border-radius:var(--radius-control);background:var(--surface-alpha-24);color:var(--surface);font-size:var(--font-size-xs);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums}
+.kitchen-lane[data-status="confirmado"]>header{background:linear-gradient(135deg,var(--indigo-700),var(--indigo-600))}
+.kitchen-lane[data-status="preparando"]>header{background:linear-gradient(135deg,var(--primary-gradient-end),var(--warning-500))}
+.kitchen-lane[data-status="listo"]>header{background:var(--purple-600)}
 .kitchen-lane[data-status="confirmado"] .kitchen-lane-list{background:color-mix(in srgb,var(--indigo-600) 5%,var(--surface))}
 .kitchen-lane[data-status="preparando"] .kitchen-lane-list{background:color-mix(in srgb,var(--warning-500) 6%,var(--surface))}
 .kitchen-lane[data-status="listo"] .kitchen-lane-list{background:color-mix(in srgb,var(--purple-600) 5%,var(--surface))}
 .kitchen-lane-list{display:grid;gap:var(--space-3);padding:var(--space-3)}
 
-/* Ticket */
+/* Ticket: cuerpo blanco con cabecera en tinte suave de su carril (10 % índigo/morado, 14 % ámbar). */
 .kitchen-ticket{display:grid;gap:var(--space-2-5);padding:var(--space-3-5);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-1)}
-/* Cabecera de la comanda (tarjeta KDS de Dinely): tinte del estado de preparación, identidad a la izquierda y tiempo a la derecha. */
 .kitchen-ticket-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-2) var(--space-2-5);margin:calc(var(--space-3-5) * -1) calc(var(--space-3-5) * -1) 0;padding:var(--space-3) var(--space-3-5);border-bottom:var(--stroke-1) solid var(--line);border-radius:var(--radius-card) var(--radius-card) 0 0}
 .kitchen-lane[data-status="confirmado"] :is(.kitchen-ticket-head,.kitchen-skeleton-head){background:color-mix(in srgb,var(--indigo-600) 10%,var(--surface))}
 .kitchen-lane[data-status="preparando"] :is(.kitchen-ticket-head,.kitchen-skeleton-head){background:color-mix(in srgb,var(--warning-500) 14%,var(--surface))}
@@ -94,6 +111,9 @@
    (anillo line-strong; marcado en el naranja del carril con check blanco, como la
    referencia). El plato listo se tacha y suaviza. */
 .kitchen-ticket-item.kitchen-plate{grid-template-columns:var(--size-28) minmax(0,1fr) var(--size-20);min-height:var(--size-44);margin:0 calc(var(--space-2) * -1);padding:var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;font:inherit;text-align:left;transition:var(--transition-surface)}
+/* Resaltado del plato filtrado dentro de la comanda: fondo naranja tenue primary-100 y contorno primary-600. */
+.kitchen-ticket-item.is-plate-match{margin:0 calc(var(--space-2) * -1);padding:var(--space-1-5) var(--space-2);border-radius:var(--radius-control);background:var(--primary-100);box-shadow:var(--ring-selected)}
+.kitchen-ticket-item.kitchen-plate.is-plate-match{padding:var(--space-2)}
 button.kitchen-plate{cursor:pointer;touch-action:manipulation}
 button.kitchen-plate:disabled{cursor:progress}
 .kitchen-plate-check{display:grid;place-items:center;width:var(--size-20);height:var(--size-20);margin-top:var(--space-1);border:var(--stroke-1-5) solid var(--line-strong);border-radius:50%;background:var(--surface);color:transparent;transition:var(--transition-surface)}
@@ -146,14 +166,20 @@ button.kitchen-plate:disabled{cursor:progress}
  .kitchen-page .page-header{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;margin-bottom:var(--space-1)}
  .kitchen-header-tools{flex-wrap:wrap;justify-content:space-between}
 }
-/* Móvil: estación a todo el ancho; el origen del pedido desliza dentro de su tarjeta. */
+/* Móvil: estación a todo el ancho; origen y contador de platos deslizan en horizontal sin tapar la cola. */
 @media(max-width:760px){
+ .kitchen-page{gap:var(--space-2-5)}
  .kitchen-header-tools,.kitchen-station{width:100%}
  .kitchen-station>.choice-group{flex:1 1 auto}
  .kitchen-filters{padding:0 var(--space-3)}
+ .kitchen-totals{align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3)}
+ .kitchen-item-totals{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-block-size:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+ .kitchen-item-totals>li{flex:none;scroll-snap-align:start}
+ .kitchen-plate-chip,.kitchen-totals-clear{min-height:var(--size-44);white-space:nowrap}
+ .kitchen-plate-chip>span{overflow-wrap:normal}
 }
-@media(max-width:760px){
- .kitchen-page{gap:var(--space-2-5)}
+@media(any-pointer:coarse){
+ .kitchen-plate-chip,.kitchen-totals-clear{min-height:var(--size-44)}
 }
 @media(max-width:460px){
  .ds-tabs.kitchen-mobile-tabs button{gap:var(--space-1-5);padding:0 var(--space-1-5);font-size:var(--font-size-label)}
@@ -161,10 +187,14 @@ button.kitchen-plate:disabled{cursor:progress}
  .kitchen-ticket-time{width:fit-content}
 }
 @media(hover:hover) and (pointer:fine){
+ .kitchen-totals-clear:hover{border-color:var(--primary-600);background:var(--primary-50)}
+ .kitchen-plate-chip:not([aria-pressed=true]):hover{border-color:var(--primary-300);background:var(--primary-25)}
+ .kitchen-plate-chip[data-urgency=late]:not([aria-pressed=true]):hover{border-color:var(--danger-500);background:var(--danger-50)}
  button.kitchen-plate:hover:not(:disabled){background:var(--warning-50)}
  button.kitchen-plate:hover:not(:disabled) .kitchen-plate-check{border-color:var(--kds-cooking)}
 }
 @media(prefers-reduced-motion:reduce){
+ .kitchen-plate-chip,.kitchen-totals-clear{transition:none}
  .kitchen-ticket-skeleton i,.kitchen-ticket-skeleton small{animation:none}
  .kitchen-progress-track i{transition:none}
 }

@@ -30,6 +30,33 @@ test("Cocina cuenta el progreso por línea de la comanda",()=>{
   assert.equal(plates.plateProgress(data.items[2]),null,"las comandas históricas no se marcan por plato");
 });
 
+test("Cocina suma las porciones activas de un plato entre comandas",()=>{
+  const lomo={...plate("lomo","confirmado"),name:"Lomo saltado",qty:"14.00"};
+  const tickets=[
+    {id:"t1",status:"preparando",items:[
+      lomo,
+      {...lomo,id:"sin-cebolla",note:"Sin cebolla",qty:"6.00",status:"preparando"},
+      {...lomo,id:"listo",qty:"4.00",status:"listo"},
+    ]},
+    {id:"t2",status:"confirmado",items:[{...plate("ceviche",undefined),name:"Ceviche clásico",qty:"2.50"}]},
+    {id:"t3",status:"listo",items:[{...lomo,id:"historico",status:undefined}]},
+  ];
+  const totals=plates.activePlateTotals(tickets);
+  assert.deepEqual(Array.from(totals,({name,quantity})=>[name,quantity]),[["Ceviche clásico",2.5],["Lomo saltado",20]]);
+  assert.deepEqual(Array.from(totals,({name,pending,cooking})=>[name,pending,cooking]),[["Ceviche clásico",2.5,0],["Lomo saltado",14,6]]);
+  assert.equal(plates.ticketHasPlate(tickets[0],totals[1].key),true);
+  assert.equal(plates.ticketHasPlate(tickets[1],totals[1].key),false);
+  // Mismo plato con distinto productId (p. ej. producto recreado o sin productId) se suma en una sola ficha.
+  const duplicates=[
+    {id:"d1",status:"confirmado",items:[{...plate("suspiro-a","confirmado"),name:"Suspiro a la Limeña",qty:"1"}]},
+    {id:"d2",status:"confirmado",items:[{...plate("suspiro-b","confirmado"),productId:"",name:"Suspiro a la Limeña ",qty:"1"}]},
+  ];
+  const merged=plates.activePlateTotals(duplicates);
+  assert.deepEqual(Array.from(merged,({name,quantity})=>[name,quantity]),[["Suspiro a la Limeña",2]]);
+  assert.equal(plates.ticketHasPlate(duplicates[0],merged[0].key),true);
+  assert.equal(plates.ticketHasPlate(duplicates[1],merged[0].key),true);
+});
+
 test("marcar un plato deriva la comanda como el backend y el último la pasa a Por entregar",()=>{
   let data=plates.applyPlateStatus(page(),"r2","tallarin","listo");
   assert.equal(data.items[1].status,"listo");

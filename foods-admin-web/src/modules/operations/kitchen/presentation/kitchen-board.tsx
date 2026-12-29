@@ -1,7 +1,7 @@
 "use client";
 import "../../styles/salon-comanda.css";
 import "./kitchen.css";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {keepPreviousData,useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import type {LiveTopic} from "@/shared/live/live-state";
 import {refreshQueriesAfterWrite} from "@/shared/live/confirmed-queries";
@@ -10,7 +10,7 @@ import {Button,ChoiceGroup,ErrorState,Icon,IconName,PageHeader,Skeleton,Tabs,typ
 import {useFeedback,useSession} from "@/providers";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import type {KitchenResponse,KitchenStatus,KitchenTicket} from "../domain/types";
-import {applyPlateStatus,isTrackedPlate,nextPlateStatus,plateActionLabel,plateProgress,ticketNextStep,type PlateStatus} from "../domain/plates";
+import {activePlateTotals,applyPlateStatus,isTrackedPlate,nextPlateStatus,plateActionLabel,plateGroupKey,plateProgress,ticketHasPlate,ticketNextStep,type PlateStatus} from "../domain/plates";
 import {elapsedMinutes,parseIsoDate,plateEstimate,plateTimer,ticketPriority,ticketUrgency,type KitchenUrgency} from "../domain/timing";
 import {listKitchenTickets,updateKitchenItemStatus,updateKitchenTicketStatus} from "../infrastructure/kitchen-api";
 
@@ -53,6 +53,7 @@ export function KitchenBoard(){
   const[destination,setDestination]=useState(()=>can("kitchen.manage")?"kitchen":can("bar.manage")?"bar":"kitchen");
   const canManage=can(destination==="bar"?"bar.manage":"kitchen.manage");
   const[channel,setChannel]=useState("");
+  const[selectedPlateKey,setSelectedPlateKey]=useState<string|null>(null);
   const[mobileLane,setMobileLane]=useState<KitchenStatus>("confirmado");
   const[clock,setClock]=useState(()=>Date.now());
 
@@ -112,8 +113,34 @@ export function KitchenBoard(){
 
   const serverBase=tickets.data?parseIsoDate(tickets.data.serverTime)?.getTime():null;
   const now=serverBase&&tickets.dataUpdatedAt?serverBase+Math.max(0,clock-tickets.dataUpdatedAt):clock;
-  const items=tickets.data?.items??[];
-  const counts=tickets.data?.counts??{confirmado:0,preparando:0,listo:0};
+  const items=useMemo(()=>tickets.data?.items??[],[tickets.data]);
+  const plateTotals=useMemo(()=>activePlateTotals(items),[items]);
+  const activePlateKey=selectedPlateKey&&plateTotals.some(plate=>plate.key===selectedPlateKey)?selectedPlateKey:null;
+  const visibleItems=useMemo(()=>activePlateKey?items.filter(ticket=>ticketHasPlate(ticket,activePlateKey)):items,[items,activePlateKey]);
+  const latePlateKeys=useMemo(()=>{
+    const lateSet=new Set<string>();
+    for(const ticket of items){
+      const ticketLate=ticketUrgency(ticket,now)==="late";
+      for(const item of ticket.items){
+        const status=item.status??ticket.status;
+        if(status==="listo")continue;
+        if(plateTimer(item,now)?.tone==="late"||(ticketLate&&status==="preparando"))lateSet.add(plateGroupKey(item));
+      }
+    }
+    return lateSet;
+  },[items,now]);
+  const counts=useMemo(()=>{
+    if(!activePlateKey)return tickets.data?.counts??{confirmado:0,preparando:0,listo:0};
+    return visibleItems.reduce<Record<KitchenStatus,number>>((acc,ticket)=>({...acc,[ticket.status]:(acc[ticket.status]??0)+1}),{confirmado:0,preparando:0,listo:0});
+  },[activePlateKey,tickets.data?.counts,visibleItems]);
+  const formatQty=(value:number)=>formatRegionalNumber(value,location?.country,{maximumFractionDigits:2});
+  const togglePlateFilter=(plate:typeof plateTotals[number])=>{
+    const next=activePlateKey===plate.key?null:plate.key;
+    setSelectedPlateKey(next);
+    if(!next)return;
+    const hasInCurrentLane=items.some(ticket=>ticket.status===mobileLane&&ticketHasPlate(ticket,next));
+    if(!hasInCurrentLane)setMobileLane(plate.cooking>0?"preparando":"confirmado");
+  };
   // El aviso separa lo vencido de lo que está por vencer: nunca rotula «con demora» a un ticket a tiempo.
   const late=items.filter(ticket=>ticketUrgency(ticket,now)==="late").length;
   const dueSoon=items.filter(ticket=>ticketUrgency(ticket,now)==="warning").length;
@@ -137,18 +164,49 @@ export function KitchenBoard(){
       </div>}
     />
 
-    {/* Filtro por origen del pedido (canal); afecta solo la cola de esta estación. Tarjeta blanca con las
-        `Tabs` compartidas, como la cabecera del «Live Order Board» de Dinely (2026-12-05). */}
-    <section className="kitchen-filters" aria-label="Filtrar por origen del pedido">
-      {tickets.isPending?<Skeleton width="min(var(--size-320),100%)" height="var(--size-22)"/>
-      :<Tabs className="kitchen-channel-tabs" label="Origen del pedido" value={channel} onChange={setChannel} items={[{value:"",label:"Todos",icon:"receipt"},...(tickets.data?.channelOptions??[]).map(option=>({value:option.value,label:option.label,icon:channelIcons[option.value]??"receipt"}))]}/>}
-    </section>
+    {/* Barra unificada: pestañas de origen del pedido y contador de platos en la misma tarjeta blanca Dinely. */}
+    <div className="kitchen-toolbar">
+      <section className="kitchen-filters" aria-label="Filtrar por origen del pedido">
+        {tickets.isPending?<Skeleton width="min(var(--size-320),100%)" height="var(--size-22)"/>
+        :<Tabs className="kitchen-channel-tabs" label="Origen del pedido" value={channel} onChange={setChannel} items={[{value:"",label:"Todos",icon:"receipt"},...(tickets.data?.channelOptions??[]).map(option=>({value:option.value,label:option.label,icon:channelIcons[option.value]??"receipt"}))]}/>}
+      </section>
+
+      {tickets.isPending||tickets.isPlaceholderData
+        ?<div className="kitchen-totals" aria-label="Cargando cantidades por plato" aria-busy="true">
+          <div className="kitchen-item-totals">
+            <Skeleton width="var(--size-170)" height="var(--size-42)" radius="var(--radius-pill)"/>
+            <Skeleton width="var(--size-150)" height="var(--size-42)" radius="var(--radius-pill)"/>
+            <Skeleton width="var(--size-130)" height="var(--size-42)" radius="var(--radius-pill)"/>
+          </div>
+        </div>
+        :!tickets.isError&&plateTotals.length>0&&<section className="kitchen-totals" aria-label={destination==="bar"?"Bebidas en barra":"Platos en cocina"}>
+          <ul className="kitchen-item-totals" role="list" aria-label="Cantidades por plato en cocina">
+            {plateTotals.map(plate=>{
+              const urgent=latePlateKeys.has(plate.key);
+              const selected=activePlateKey===plate.key;
+              return <li key={plate.key}>
+                <button
+                  type="button"
+                  className="kitchen-plate-chip"
+                  data-urgency={urgent?"late":undefined}
+                  aria-pressed={selected}
+                  onClick={()=>togglePlateFilter(plate)}
+                >
+                  <span>{plate.name}</span>{" "}
+                  <strong>{formatQty(plate.quantity)}</strong>
+                </button>
+              </li>;
+            })}
+          </ul>
+          {activePlateKey&&<button type="button" className="kitchen-totals-clear" onClick={()=>setSelectedPlateKey(null)}><Icon name="close" size={14}/>Ver todos</button>}
+        </section>}
+    </div>
 
     <Tabs className="kitchen-mobile-tabs" label="Estado de las comandas" value={mobileLane} onChange={setMobileLane} items={lanes.map(lane=>({value:lane.status,label:lane.shortLabel,icon:lane.icon,tone:lane.tone,count:counts[lane.status]}))}/>
 
     {tickets.isPending?<KitchenLoading/>:tickets.isError?<ErrorState className="kitchen-state" title="No pudimos cargar la cola de cocina" text={tickets.error.message} onRetry={()=>void tickets.refetch()}/>:<div className="kitchen-board">
       {lanes.map(lane=>{
-        const laneItems=items
+        const laneItems=visibleItems
           .filter(ticket=>ticket.status===lane.status)
           .sort((left,right)=>ticketPriority(right,now)-ticketPriority(left,now));
         return <section className="kitchen-lane" data-status={lane.status} data-mobile-active={mobileLane===lane.status} key={lane.status}>
@@ -197,12 +255,14 @@ export function KitchenBoard(){
                         {item.note&&<em><Icon name="edit" size={14}/>{item.note}</em>}
                       </div>
                     </>;
+                    const matched=Boolean(activePlateKey&&plateGroupKey(item)===activePlateKey);
+                    const matchClass=matched?" is-plate-match":"";
                     const step=nextPlateStatus(item);
-                    if(!platesOpen||!isTrackedPlate(item)||!step)return <div className="kitchen-ticket-item" key={item.id}>{content}</div>;
-                    if(!canManage)return <div className="kitchen-ticket-item kitchen-plate" data-state={item.status} data-ready={ready} key={item.id}>{content}<i className="kitchen-plate-check" role="img" aria-label={ready?"Listo":item.status==="preparando"?"En preparación":"Por preparar"}><Icon name="check" size={14}/></i></div>;
+                    if(!platesOpen||!isTrackedPlate(item)||!step)return <div className={`kitchen-ticket-item${matchClass}`} key={item.id}>{content}</div>;
+                    if(!canManage)return <div className={`kitchen-ticket-item kitchen-plate${matchClass}`} data-state={item.status} data-ready={ready} key={item.id}>{content}<i className="kitchen-plate-check" role="img" aria-label={ready?"Listo":item.status==="preparando"?"En preparación":"Por preparar"}><Icon name="check" size={14}/></i></div>;
                     const pending=pendingPlates.has(ticket.id+"/"+item.id);
                     const action=plateActionLabel(item);
-                    return <button type="button" className="kitchen-ticket-item kitchen-plate" data-state={item.status} data-ready={ready} aria-pressed={ready} aria-label={`${action}: ${item.name}`} aria-busy={pending||undefined} disabled={pending||busyId===ticket.id} title={action} onClick={()=>markPlate.mutate({ticket,itemId:item.id,previous:item.status??"preparando",status:step})} key={item.id}>{content}<i className="kitchen-plate-check" aria-hidden="true"><Icon name="check" size={14}/></i></button>;
+                    return <button type="button" className={`kitchen-ticket-item kitchen-plate${matchClass}`} data-state={item.status} data-ready={ready} aria-pressed={ready} aria-label={`${action}: ${item.name}`} aria-busy={pending||undefined} disabled={pending||busyId===ticket.id} title={action} onClick={()=>markPlate.mutate({ticket,itemId:item.id,previous:item.status??"preparando",status:step})} key={item.id}>{content}<i className="kitchen-plate-check" aria-hidden="true"><Icon name="check" size={14}/></i></button>;
                   })}
                 </div>
 
@@ -211,7 +271,7 @@ export function KitchenBoard(){
                 {canManage&&next?<Button className="kitchen-ticket-action" kind="primary" icon={next==="listo"?"check":"cookingPot"} disabled={advance.isPending} onClick={()=>advance.mutate({ticket,status:next})} loading={busyId===ticket.id}>{busyId===ticket.id?"Actualizando…":nextLabel}</Button>:ticket.status==="listo"?<span className="kitchen-ready-label"><Icon name="bell" size={14}/>Listo para entregar</span>:null}
               </article>;
             })}
-            {!laneItems.length&&<p className="kitchen-lane-empty">{lane.status==="confirmado"?"Sin pedidos por preparar.":lane.status==="preparando"?"Nada en preparación.":"Nada esperando entrega."}</p>}
+            {!laneItems.length&&<p className="kitchen-lane-empty">{activePlateKey?(destination==="bar"?"Sin comandas con esta bebida.":"Sin comandas con este plato."):lane.status==="confirmado"?"Sin pedidos por preparar.":lane.status==="preparando"?"Nada en preparación.":"Nada esperando entrega."}</p>}
           </div>
         </section>;
       })}
