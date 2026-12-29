@@ -437,15 +437,17 @@ test("cocina mantiene jerarquia KDS y semantica de color",()=>{
   assert.ok(kitchen.includes('status:"preparando",label:"EN PREPARACIÓN",shortLabel:"Preparando",description:"Trabajo activo",icon:"cookingPot"'),"En preparación usa una olla humeante como señal visual, en caja normal (Dinely)");
   assert.ok(kitchen.includes('<span className="kitchen-lane-copy"><h2>{lane.label}</h2><small>{lane.description}</small></span>'),"Cada carril conserva su descripción bajo el título («Pedidos nuevos»)");
   assert.ok(kitchen.includes('icon={next==="listo"?"check":"cookingPot"}'),"La acción Iniciar usa la misma metáfora de preparación");
-  assert.ok(css.includes('.kitchen-lane{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface)'),"Cada carril es una columna blanca con el radio de tarjeta (16 px), como el Live Order Board de Dinely");
-  assert.ok(css.includes('.kitchen-lane>header h2{overflow:hidden;margin:0;color:inherit;'),"El título del carril toma el tono oscuro de su carril");
-  assert.ok(css.includes('.kitchen-lane>header small{overflow:hidden;color:var(--ink-500)'),"La descripción del carril va en gris bajo el título");
-  // Cada carril usa el mismo color que su `Status` en las tablas (globals.css): texto, tinte de píldora y tono 50.
+  assert.ok(css.includes('.kitchen-lane{min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--surface)'),"Cada carril es una columna con el radio de tarjeta (16 px)");
+  assert.ok(css.includes('.kitchen-lane>header h2{overflow:hidden;margin:0;color:var(--surface);'),"El título del carril va en blanco sobre la cabecera sólida");
+  assert.ok(css.includes('.kitchen-lane>header small{overflow:hidden;color:var(--surface-alpha-80)'),"La descripción del carril va en blanco suave bajo el título");
+  assert.ok(css.includes('.kitchen-lane-icon{')&&css.includes('background:var(--surface-alpha-16);color:var(--surface)'),"El icono del carril usa blanco translúcido sobre la cabecera sólida");
+  assert.ok(css.includes('.kitchen-lane>header>b{')&&css.includes('background:var(--surface-alpha-24);color:var(--surface)'),"El contador del carril usa blanco translúcido sobre la cabecera sólida");
+  // Cada carril conserva el color de su `Status` en las tablas (globals.css): cabecera sólida, cuerpo tono 50 y cabecera de comanda tintada.
   const globals=read("src/styles/globals.css");
   for(const [status,token,ink,mix,tone] of [["confirmado","indigo-600","indigo-600","12%","blue"],["preparando","warning-500","warning-600","14%","orange"],["listo","purple-600","purple-600","12%","purple"]]){
     assert.ok(globals.includes(`.status.${tone}{color:var(--${ink});background:color-mix(in srgb,var(--${token}) ${mix},transparent)}`),`el Status ${tone} usa la misma receta`);
-    assert.ok(css.includes(`.kitchen-lane[data-status="${status}"]>header{color:var(--${ink})}`),`el título de ${status} toma el color de su Status`);
-    assert.ok(css.includes(`.kitchen-lane[data-status="${status}"] :is(.kitchen-lane-icon,header>b){background:color-mix(in srgb,var(--${token}) ${mix},transparent)}`),`icono y contador de ${status} con el tinte de su Status`);
+    const headerRule=css.split("\n").find(line=>line.startsWith(`.kitchen-lane[data-status="${status}"]>header{`));
+    assert.ok(headerRule&&headerRule.includes(`var(--${token})`),`la cabecera sólida de ${status} usa el color de su Status`);
     assert.ok(css.includes(`.kitchen-lane[data-status="${status}"] .kitchen-lane-list{background:color-mix(in srgb,var(--${token}) `),`el cuerpo de ${status} usa el tono 50 de su familia (Dinely)`);
     assert.ok(css.includes(`.kitchen-lane[data-status="${status}"] :is(.kitchen-ticket-head,.kitchen-skeleton-head){background:color-mix(in srgb,var(--${token}) `),`la cabecera de la comanda en ${status} lleva el tinte de su estado`);
   }

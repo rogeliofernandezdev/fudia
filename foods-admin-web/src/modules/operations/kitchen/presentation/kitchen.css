@@ -58,7 +58,7 @@
    Por entregar) con texto blanco y cuerpo limpio cloud-25 con comandas blancas, para máximo
    contraste a distancia manteniendo la matriz semántica de toda la plataforma. */
 .kitchen-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3);align-items:start}
-.kitchen-lane{min-width:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--cloud-25);box-shadow:var(--elevation-1);overflow:hidden}
+.kitchen-lane{min-width:0;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-1);overflow:hidden}
 .kitchen-lane>header{display:flex;align-items:center;gap:var(--space-2-5);min-height:var(--size-60);padding:0 var(--size-18);color:var(--surface)}
 .kitchen-lane-icon{display:grid;place-items:center;width:var(--size-30);height:var(--size-30);border-radius:var(--radius-control);flex:0 0 auto;background:var(--surface-alpha-16);color:var(--surface)}
 /* Título y descripción ocupan exactamente el alto del icono y del contador (30 px): todo cuadra en una banda. */
