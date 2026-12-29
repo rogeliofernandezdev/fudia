@@ -43,7 +43,7 @@ export function activePlateTotals(tickets:readonly KitchenTicket[]):ActivePlateT
   }
   return [...totals.values()]
     .map(({tickets:ticketSet,...entry})=>({...entry,ticketIds:[...ticketSet]}))
-    .sort((left,right)=>left.name.localeCompare(right.name,"es"));
+    .sort((left,right)=>right.quantity-left.quantity||left.name.localeCompare(right.name,"es"));
 }
 
 /** Indica si una comanda contiene al menos una línea del plato seleccionado. */

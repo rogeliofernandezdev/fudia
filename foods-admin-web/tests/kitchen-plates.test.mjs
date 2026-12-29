@@ -42,17 +42,27 @@ test("Cocina suma las porciones activas de un plato entre comandas",()=>{
     {id:"t3",status:"listo",items:[{...lomo,id:"historico",status:undefined}]},
   ];
   const totals=plates.activePlateTotals(tickets);
-  assert.deepEqual(Array.from(totals,({name,quantity})=>[name,quantity]),[["Ceviche clásico",2.5],["Lomo saltado",20]]);
-  assert.deepEqual(Array.from(totals,({name,pending,cooking})=>[name,pending,cooking]),[["Ceviche clásico",2.5,0],["Lomo saltado",14,6]]);
-  assert.equal(plates.ticketHasPlate(tickets[0],totals[1].key),true);
-  assert.equal(plates.ticketHasPlate(tickets[1],totals[1].key),false);
-  // Mismo plato con distinto productId (p. ej. producto recreado o sin productId) se suma en una sola ficha.
+  assert.deepEqual(Array.from(totals,({name,quantity})=>[name,quantity]),[["Lomo saltado",20],["Ceviche clásico",2.5]]);
+  assert.deepEqual(Array.from(totals,({name,pending,cooking})=>[name,pending,cooking]),[["Lomo saltado",14,6],["Ceviche clásico",2.5,0]]);
+  assert.equal(plates.ticketHasPlate(tickets[0],totals[0].key),true);
+  assert.equal(plates.ticketHasPlate(tickets[1],totals[0].key),false);
+  // Mismo plato con distinto productId se suma y ordena de mayor a menor (desempate alfabético).
   const duplicates=[
-    {id:"d1",status:"confirmado",items:[{...plate("suspiro-a","confirmado"),name:"Suspiro a la Limeña",qty:"1"}]},
-    {id:"d2",status:"confirmado",items:[{...plate("suspiro-b","confirmado"),productId:"",name:"Suspiro a la Limeña ",qty:"1"}]},
+    {id:"d1",status:"confirmado",items:[
+      {...plate("ceviche","confirmado"),name:"Ceviche Clásico de Pescado",qty:"1"},
+      {...plate("suspiro-a","confirmado"),name:"Suspiro a la Limeña",qty:"1"},
+    ]},
+    {id:"d2",status:"confirmado",items:[
+      {...plate("aji","confirmado"),name:"Ají de Gallina Cremoso",qty:"1"},
+      {...plate("suspiro-b","confirmado"),productId:"",name:"Suspiro a la Limeña ",qty:"1"},
+    ]},
   ];
   const merged=plates.activePlateTotals(duplicates);
-  assert.deepEqual(Array.from(merged,({name,quantity})=>[name,quantity]),[["Suspiro a la Limeña",2]]);
+  assert.deepEqual(Array.from(merged,({name,quantity})=>[name,quantity]),[
+    ["Suspiro a la Limeña",2],
+    ["Ají de Gallina Cremoso",1],
+    ["Ceviche Clásico de Pescado",1],
+  ]);
   assert.equal(plates.ticketHasPlate(duplicates[0],merged[0].key),true);
   assert.equal(plates.ticketHasPlate(duplicates[1],merged[0].key),true);
 });
