@@ -164,7 +164,7 @@ func (a *Orders) prepareItems(ctx context.Context, s scope, existingOrderID stri
 					prepared = append(prepared, item)
 					subtotal += item.Qty * item.UnitPrice
 					for _, sel := range existingSelections {
-						plannedOptionUsage[domain.ComboOptionUsageKey{ComboProductID: *productID, GroupName: sel.GroupName, ProductID: sel.ProductID}] += item.Qty
+						plannedOptionUsage[domain.ComboOptionUsageKey{ComboProductID: *productID, GroupName: sel.GroupName, ProductID: sel.ProductID}] += item.Qty * float64(sel.Units())
 					}
 					continue
 				}
@@ -245,6 +245,7 @@ func (a *Orders) prepareItems(ctx context.Context, s scope, existingOrderID stri
 					GroupName: group.Name,
 					ProductID: option.ProductID,
 					Name:      option.Name,
+					Quantity:  option.Quantity,
 					Surcharge: option.Surcharge,
 				})
 				surchargeTotal += option.Surcharge
@@ -263,7 +264,7 @@ func (a *Orders) prepareItems(ctx context.Context, s scope, existingOrderID stri
 		prepared = append(prepared, item)
 		subtotal += item.Qty * item.UnitPrice
 		for _, sel := range selections {
-			plannedOptionUsage[domain.ComboOptionUsageKey{ComboProductID: *productID, GroupName: sel.GroupName, ProductID: sel.ProductID}] += item.Qty
+			plannedOptionUsage[domain.ComboOptionUsageKey{ComboProductID: *productID, GroupName: sel.GroupName, ProductID: sel.ProductID}] += item.Qty * float64(sel.Units())
 		}
 	}
 

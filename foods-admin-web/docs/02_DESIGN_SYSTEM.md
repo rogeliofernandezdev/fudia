@@ -1197,15 +1197,12 @@ tope, la línea muestra «Máximo disponible: N» en `warning-800`. El backend v
 validar al guardar y responde con el mismo criterio («La cantidad excede las existencias:
 solo quedan N porciones/unidades de {producto}»; «{producto} está agotado por hoy» si
 se agotó manualmente).
-La foto o el icono del plato es el disparador de `Tooltip` cuando el producto
-tiene descripción o alérgenos (`description` y `allergens` de
-`GET /v1/admin/product-availability`): hover con puntero fino, foco de teclado
-y toque o pulsación larga en táctil muestran la descripción y «Alérgenos:» con
-los nombres asignados en Carta y productos, o «no registrados» si solo hay
-descripción. Sin descripción ni alérgenos la imagen queda decorativa, sin
-disparador ni burbuja vacía. La burbuja abre sobre la imagen (debajo si no cabe),
-alineada a su borde izquierdo y acotada a 16 px del viewport, así que no tapa
-el + de la tarjeta. No muestra códigos generados.
+El botón de ojo (44 px) abre un detalle de solo lectura desde la esquina
+superior derecha de la foto en platos, menús y combos. La disponibilidad
+ocupa la esquina izquierda. El detalle del plato muestra la descripción
+completa, los alérgenos registrados y las opciones al pedir. Para menús y
+combos muestra los grupos, las reglas de elección, las cantidades incluidas y
+los recargos. El modal se cierra con la X y la comanda conserva su borrador.
 Acción de la tarjeta (2026-12-04, reemplaza la regla del único +): el plato simple
 muestra la píldora primaria «+ Agregar». Cuando ya tiene su línea simple en la comanda,
 la píldora pasa a `NumberStepper appearance="soft"` con la cantidad de esa línea
@@ -1912,11 +1909,15 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   advertencia o error (cambio aprobado 2026-10-20). El tono vive
   solo en el degradado `tono-100` → superficie, el borde `tono-100`, el icono duotono
   sobre una baldosa blanca con `elevation-1` y la fila de títulos de la tabla
-  (`tono-50` con texto `tono-700`/`800`, ≥ 4.5:1); nombres, valores, interruptor y
+  (`tono-50` con texto `tono-700`/`800`, ≥ 4.5:1); nombres, valores y
   botones siguen neutros y azules. La cabecera muestra el icono, el nombre con un lápiz
-  junto al texto (el campo crece con su contenido) y debajo «N opciones · El cliente
-  elige 1» o «Puede omitirse»; a la derecha, el interruptor «Obligatorio» y la papelera.
-  En móvil el interruptor baja bajo el nombre. Las opciones son una tabla ligera con una
+  junto al texto (el campo crece con su contenido), el número de opciones y la papelera.
+  Los límites de elección «Mínimo» y «Máximo» son campos compactos en la cabecera.
+  En escritorio, sus bordes derechos se alinean con «Tope» y «Costo extra».
+  La papelera de la parte comparte columna con las papeleras de los platos.
+  En móvil, los campos pasan a la segunda fila con áreas táctiles de 44 px y
+  «Quitar la parte» queda junto al nombre. Un mínimo de 0 identifica
+  la parte como «Opcional». Las opciones son una tabla ligera con una
   sola fila de títulos (Opción, Reservar, Costo extra): Reservar y Costo extra están **siempre
   a la vista** en cada línea, sin abrir nada. «Costo extra» reemplaza a «Recargo», que sonaba
   a penalización (2026-10-20); lleva la ayuda `FieldLabel` «Monto que se suma si se elige

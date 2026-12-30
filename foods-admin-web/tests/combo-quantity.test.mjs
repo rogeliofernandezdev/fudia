@@ -124,6 +124,46 @@ test("la plantilla Menú del día llena la entrada y el segundo con lo disponibl
  assert.equal(draft.groups.find(group=>group.name==="Segundo").options[0].quota,"15");
 });
 
+test("una parte admite elegir tres de cinco opciones o ampliar el máximo a cinco",()=>{
+ const products=Array.from({length:5},(_,index)=>({...base,id:`arroz-${index}`,name:`Arroz ${index+1}`}));
+ const ui=mount({products});
+ template(ui);
+ const input=key=>ui.composition().find(node=>node.type==="Input"&&node.props.id===`combo-group-1-${key}`);
+ const set=(key,value)=>input(key).props.onChange({target:{valueAsNumber:value}});
+ const group=()=>ui.wizard().node.props.draft.groups[1];
+ set("min",3);
+ set("max",3);
+ assert.equal(group().options.length,5);
+ assert.deepEqual([group().minSelections,group().maxSelections,group().required],[3,3,true]);
+ assert.equal(validation.validateComboStep({groups:[group()]},products,2),null);
+ set("max",5);
+ assert.deepEqual([group().minSelections,group().maxSelections],[3,5]);
+ set("min",0);
+ assert.equal(group().required,false);
+ set("max",0);
+ assert.equal(validation.validateComboStep({groups:[group()]},products,2).field,"combo-group-0-max");
+ set("max",5);
+ set("min",6);
+ assert.equal(validation.validateComboStep({groups:[{...group(),maxSelections:6}]},products,2).field,"combo-group-0-product");
+});
+
+test("la cantidad incluida se edita por opción y el tope cubre al menos un combo",()=>{
+ const ui=mount({products:[base]});
+ template(ui);
+ const input=()=>ui.composition().find(node=>node.type==="Input"&&node.props.id==="combo-group-1-quantity-0");
+ assert.equal(input().props.value,"1");
+ input().props.onChange({target:{value:"4"}});
+ assert.equal(input().props.value,"4");
+ const draft=ui.wizard().node.props.draft;
+ const option=draft.groups[1].options[0];
+ const withOption=next=>({groups:[{...draft.groups[1],options:[{...option,...next}]}]});
+ assert.equal(validation.validateComboStep(withOption({}),[base],2),null);
+ assert.equal(validation.validateComboStep(withOption({quota:"3"}),[base],2).field,"combo-group-0-quota-0");
+ for(const quantity of ["","0","-1","1.5","16"]){
+  assert.equal(validation.validateComboStep(withOption({quantity}),[base],2).field,"combo-group-0-quantity-0");
+ }
+});
+
 test("la plantilla reconoce sinónimos: sopas y ensaladas van a la entrada, refrescos a bebidas",()=>{
  const soup={...base,id:"sopa",name:"Sopa criolla",categoryName:"Sopas"};
  const salad={...base,id:"ensalada",name:"Ensalada rusa",categoryName:"Ensaladas"};
@@ -176,6 +216,27 @@ test("editar conserva el tope persistido sin sustituirlo por el saldo",()=>{
  assert.equal(quotaInput(adjust(ui)).props.value,"4");assert.equal(quotaInput(ui.composition()).props.max,15,"el máximo es lo disponible hoy");
 });
 
+test("una opción agotada al editar bloquea cantidad, tope y costo extra y no muestra el aviso de 1 a 0",()=>{
+ const soldOut={...cause,availableQuantity:0};
+ const ui=mount({products:[soldOut],autoOpen:false});
+ ui.edit({id:"combo",name:"Menú",description:"",price:"15",availableFrom:null,availableUntil:null,groups:[{name:"Entrada",required:true,minSelections:1,maxSelections:1,options:[{productId:"causa",quantity:1,quota:10,surcharge:"0.00"}]}]});
+ const view=ui.composition();
+ const qty=view.find(node=>node.type==="Input"&&node.props.id?.includes("-quantity-"));
+ const cap=quotaInput(view);
+ const surcharge=view.find(node=>node.type==="MoneyInput"&&node.props.id?.includes("-surcharge-"));
+ assert.equal(view.some(node=>node.props?.className==="field-error combo-option-error"),false,"no muestra aviso de rango de 1 a 0");
+ assert.equal(qty.props.disabled,true,"agotado no permite editar cantidad");
+ assert.equal(cap.props.disabled,true,"agotado no permite editar tope");
+ assert.equal(surcharge.props.disabled,true,"agotado no permite editar costo extra");
+ assert.equal(cap.props["aria-invalid"],false);
+ assert.equal(cap.props.max,undefined);
+ assert.equal(view.some(node=>node.type==="Status"&&node.props.children==="Agotado"),true);
+ ui.wizard().view.find(node=>node.type==="Button"&&node.props.id==="combo-submit").props.onClick();
+ const submitError=ui.composition().find(node=>node.props?.className==="field-error combo-option-error");
+ assert.match(submitError.props.children,/está agotado/);
+ assert.doesNotMatch(submitError.props.children,/de 1 a 0/);
+});
+
 test("las cantidades del selector se aíslan por empresa/local y se refrescan con el wizard abierto",()=>{
  const a=mount(),b=mount({locationId:"local-b"}),c=mount({organizationId:"org-b"});
  for(const ui of [a,b,c])ui.composition();
@@ -191,8 +252,9 @@ test("las cantidades del selector se aíslan por empresa/local y se refrescan co
 test("el payload envía lo disponible como tope de una opción nueva y vacío como null",async()=>{
  let payload;
  const api=compile("infrastructure/combos-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(_,options)=>{payload=JSON.parse(options.body);return{id:"combo"}}}:name==="../domain/sale-window"?saleWindow:require(name));
- await api.saveCombo({name:"Menú",description:"",price:"25",availableFrom:"2026-10-18T00:00",availableUntil:"2026-10-24T23:59",availableDays:[],groups:[{name:"Segundo",required:true,minSelections:1,maxSelections:1,options:[quantities.createComboOption(base),quantities.createComboOption({...base,id:"libre",availableQuantity:null})]}]},null,"America/Lima");
+ await api.saveCombo({name:"Menú",description:"",price:"25",availableFrom:"2026-10-18T00:00",availableUntil:"2026-10-24T23:59",availableDays:[],groups:[{name:"Segundo",required:true,minSelections:1,maxSelections:1,options:[{...quantities.createComboOption(base),quantity:"4"},quantities.createComboOption({...base,id:"libre",availableQuantity:null})]}]},null,"America/Lima");
  assert.equal(payload.groups[0].options[0].quota,15);
+ assert.deepEqual(payload.groups[0].options.map(option=>option.quantity),[4,1]);
  assert.equal(payload.groups[0].options[1].quota,null,"sin control no envía tope");
  assert.deepEqual([payload.availableFrom,payload.availableUntil],["2026-10-18T05:00:00.000Z","2026-10-25T04:59:00.000Z"],"el API recibe las fechas en la hora del local");
  for(const file of ["domain/types.ts","domain/wizard-validation.ts","presentation/combos-page.tsx"]){assert.equal(read(file).includes("defaultDailyQuota"),false,file)}
@@ -207,13 +269,13 @@ test("la hoja empieza con la plantilla y quitar una parte con opciones pide conf
  assert.equal(start.some(node=>node.type==="ComboOptionPicker"),false,"sin partes no hay buscador de opciones");
  template(ui);
  assert.deepEqual(Array.from(ui.wizard().node.props.draft.groups,group=>group.name),["Entrada","Segundo","Postre","Bebidas"]);
- ui.composition().find(node=>node.type==="IconButton"&&node.props.label==="Quitar Segundo").props.onClick();
+ ui.composition().find(node=>node.type==="IconButton"&&node.props.label==="Quitar la parte Segundo").props.onClick();
  assert.equal(ui.wizard().node.props.draft.groups.length,4,"una parte con opciones no se quita sin confirmar");
  const confirm=ui.wizard().view.find(node=>node.type==="ConfirmDialog"&&node.props.open);
  assert.equal(confirm.props.title,"¿Quitar Segundo?");
  confirm.props.onConfirm();
  assert.deepEqual(Array.from(ui.wizard().node.props.draft.groups,group=>group.name),["Entrada","Postre","Bebidas"]);
- ui.composition().find(node=>node.type==="IconButton"&&node.props.label==="Quitar Bebidas").props.onClick();
+ ui.composition().find(node=>node.type==="IconButton"&&node.props.label==="Quitar la parte Bebidas").props.onClick();
  assert.deepEqual(Array.from(ui.wizard().node.props.draft.groups,group=>group.name),["Entrada","Postre"],"una parte vacía se quita al instante");
 });
 
@@ -258,7 +320,7 @@ test("«Costo extra» reemplaza a «Recargo» y explica que se suma si eligen el
  const css=read("presentation/combo-editor.css");
  assert.match(css,/\.combo-option-table \{[^}]*overflow: clip;/,"clip: enfocar la ayuda no desplaza las columnas");
  assert.match(css,/\.combo-option-head > :not\(:first-child\) \{\s*justify-self: end;/,"Tope y Costo extra terminan en el borde derecho de su campo");
- assert.match(css,/\.combo-option-head > :nth-child\(2\) \{\s*padding-right: calc\(var\(--space-2-5\) \+ var\(--stroke-1\)\);/,"Tope termina con el texto del sufijo");
+ assert.match(css,/\.combo-option-head > :nth-child\(3\) \{\s*padding-right: calc\(var\(--space-2-5\) \+ var\(--stroke-1\)\);/,"Tope termina con el texto del sufijo");
 });
 
 test("elegir un plato cierra el buscador: no salta al siguiente ni crece la lista bajo el cursor",()=>{

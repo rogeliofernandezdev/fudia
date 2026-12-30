@@ -3,6 +3,7 @@ export type KitchenStatus="confirmado"|"preparando"|"listo";
 export type KitchenOption={value:string;label:string};
 
 export type KitchenSelection={
+  quantity?:number;
   groupId:string;
   groupName:string;
   productId:string;

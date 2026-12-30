@@ -250,7 +250,7 @@ function OrderDetailLine({order,item,canCancel=false,busy=false,onCancel}:{order
       <ModalItemComponents label={`Componentes de ${item.name}`} items={components.map(({selection,service})=>({
         key:selection.groupId+selection.productId,
         group:selection.groupName,
-        name:selection.name,
+        name:(selection.quantity??1)>1?`${selection.quantity} × ${selection.name}`:selection.name,
         extra:Number(selection.surcharge)>0&&<small>+{money(selection.surcharge)}</small>,
         side:<>{service&&!sharedDestination&&<span>{service.destinationLabel}</span>}{service&&<span className="order-service-state">{service.statusLabel}</span>}</>,
       }))}/>

@@ -11,7 +11,7 @@ func PreparedQuantityUsage(items []PreparedOrderItem) map[string]float64 {
 		}
 		if item.ItemType == "combo" {
 			for _, selection := range item.Selections {
-				usage[selection.ProductID] += item.Qty
+				usage[selection.ProductID] += item.Qty * float64(selection.Units())
 			}
 		}
 	}
@@ -25,7 +25,7 @@ func PreparedRecipeProductUsage(items []PreparedOrderItem) map[string]float64 {
 		}
 		if item.ItemType == "combo" {
 			for _, sel := range item.Selections {
-				usage[sel.ProductID] += item.Qty
+				usage[sel.ProductID] += item.Qty * float64(sel.Units())
 			}
 		}
 	}

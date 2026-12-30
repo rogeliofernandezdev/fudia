@@ -65,10 +65,10 @@ func TestPreparedQuantityUsageUsesProductIds(t *testing.T) {
 	productID := "product-direct"
 	items := []preparedOrderItem{
 		{ProductID: &productID, ItemType: "product", Qty: 2},
-		{ItemType: "combo", Qty: 3, Selections: []preparedOrderSelection{{ProductID: "drink"}, {ProductID: "side"}}},
+		{ItemType: "combo", Qty: 3, Selections: []preparedOrderSelection{{ProductID: "drink"}, {ProductID: "side", Quantity: 4}}},
 	}
 	usage := preparedQuantityUsage(items)
-	if usage["product-direct"] != 2 || usage["drink"] != 3 || usage["side"] != 3 {
+	if usage["product-direct"] != 2 || usage["drink"] != 3 || usage["side"] != 12 {
 		t.Fatalf("unexpected usage: %#v", usage)
 	}
 }

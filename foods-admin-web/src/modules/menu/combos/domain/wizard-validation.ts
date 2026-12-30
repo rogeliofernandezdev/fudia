@@ -1,5 +1,5 @@
 import type {Draft,Product} from "./types";
-import {availableUnits,isCapValid} from "./option-quantity";
+import {availableUnits,isCapValid,isComboQuantityValid} from "./option-quantity";
 
 export type WizardIssue={step:number;field:string;message:string};
 const amount=(value:string)=>/^\d+(\.\d{1,2})?$/.test(value);
@@ -15,14 +15,19 @@ export function validateComboStep(draft:Draft,products:Product[],step:number):Wi
     for(const [index,group] of draft.groups.entries()){
       const prefix=`combo-group-${index}`;
       if(!group.name.trim())return issue(`${prefix}-name`,"Ingresa el nombre de esta parte del menú.");
-      if(group.required&&group.options.length<Math.max(1,group.minSelections))return issue(`${prefix}-product`,`Agrega las opciones necesarias para ${group.name}.`);
-      if(!Number.isInteger(group.minSelections)||!Number.isInteger(group.maxSelections)||group.minSelections<0||group.maxSelections<Math.max(1,group.minSelections))return issue(`${prefix}-name`,`Revisa los límites de elección de ${group.name}.`);
+      if(!Number.isSafeInteger(group.minSelections)||group.minSelections<0)return issue(`${prefix}-min`,"Escribe un mínimo entero de 0 o más.");
+      if(!Number.isSafeInteger(group.maxSelections)||group.maxSelections<Math.max(1,group.minSelections)||group.maxSelections>2147483647)return issue(`${prefix}-max`,"El máximo debe ser al menos 1 y cubrir el mínimo de opciones.");
+      if(group.options.length<Math.max(group.required?1:0,group.minSelections))return issue(`${prefix}-product`,`Agrega suficientes opciones para cubrir el mínimo de ${group.name}.`);
       const selected=new Set<string>();
       for(const [position,option] of group.options.entries()){
         const product=products.find(item=>item.id===option.productId&&item.active);
         if(!product||selected.has(option.productId))return issue(`${prefix}-product`,`Revisa los productos de ${group.name}: deben estar activos y no repetirse.`);
         selected.add(option.productId);
-        if(!isCapValid(option.quota,product))return issue(`${prefix}-quota-${position}`,`Revisa el tope de ${product.name}: ${availableUnits(product)===null?"escribe un entero mayor a cero":`no puede superar las ${availableUnits(product)} unidades disponibles`} o déjalo vacío.`);
+        const limit=availableUnits(product);
+        if(limit===0)return issue(`${prefix}-remove-${position}`,`${product.name} está agotado. Quítalo del menú o repón su disponibilidad antes de guardar.`);
+        const quantity=option.quantity??"1";
+        if(!isComboQuantityValid(quantity,limit))return issue(`${prefix}-quantity-${position}`,`Revisa la cantidad por combo de ${product.name}.`);
+        if(!isCapValid(option.quota,product,Number(quantity)))return issue(`${prefix}-quota-${position}`,`El tope de ${product.name} debe cubrir ${quantity} por combo${limit===null?"":` sin superar las ${limit} unidades disponibles`}. También puedes dejarlo vacío.`);
         if(option.surcharge.trim()&&!amount(option.surcharge))return issue(`${prefix}-surcharge-${position}`,`Ingresa un costo extra válido para ${product.name}.`);
       }
     }

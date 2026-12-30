@@ -250,7 +250,7 @@ export function KitchenBoard(){
                         <span>{item.name}</span>
                         {timer&&<small className="kitchen-plate-timer" data-tone={timer.tone}><Icon name={timer.tone==="fresh"?"clock":"alert"} size={14}/>{timer.label}</small>}
                         {estimate&&<small className="kitchen-plate-timer" data-tone="neutral"><Icon name="clock" size={14}/>{estimate}</small>}
-                        {(item.selections??[]).map(selection=><small key={selection.groupId+selection.productId}>{selection.groupName}: {selection.name}</small>)}
+                        {(item.selections??[]).map(selection=><small key={selection.groupId+selection.productId}>{selection.groupName}: {Number(item.qty)*(selection.quantity??1)>1?`${Number(item.qty)*(selection.quantity??1)} × `:""}{selection.name}</small>)}
                         {(item.modifiers??[]).map(modifier=><small key={modifier.groupId+modifier.optionId}>{modifier.groupName}: {modifier.name}</small>)}
                         {item.note&&<em><Icon name="edit" size={14}/>{item.note}</em>}
                       </div>

@@ -95,7 +95,7 @@ func (r *Orders) RecipeProductUsage(ctx context.Context, s scope, orderID string
 		FROM order_items
 		WHERE order_id=$1::uuid AND organization_id=$2::uuid AND product_id IS NOT NULL
 		UNION ALL
-		SELECT s.option_product_id::text, oi.qty::float8
+		SELECT s.option_product_id::text, (oi.qty * s.quantity)::float8
 		FROM order_item_combo_selections s
 		JOIN order_items oi ON oi.id=s.order_item_id AND oi.organization_id=s.organization_id
 		WHERE oi.order_id=$1::uuid AND oi.organization_id=$2::uuid

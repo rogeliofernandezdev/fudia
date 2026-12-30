@@ -41,7 +41,7 @@ export function saveCombo(value:Draft,editingId:string|null,timeZone?:string|nul
       availableFrom:zonedInputToIso(value.availableFrom,timeZone),
       availableUntil:zonedInputToIso(value.availableUntil,timeZone),
       availableDays:value.availableDays.length?value.availableDays:null,
-      groups:value.groups.map(group=>({...group,options:group.options.map(option=>({...option,surcharge:option.surcharge.trim()||"0",quota:option.quota?Number(option.quota):null}))}))
+      groups:value.groups.map(group=>({...group,options:group.options.map(option=>({...option,quantity:Number(option.quantity??1),surcharge:option.surcharge.trim()||"0",quota:option.quota?Number(option.quota):null}))}))
     })
   });
 }

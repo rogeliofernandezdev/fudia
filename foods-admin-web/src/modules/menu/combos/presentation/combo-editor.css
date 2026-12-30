@@ -105,12 +105,22 @@
 
 .combo-part-header {
   display: grid;
-  grid-template-columns: var(--size-40) minmax(0, 1fr) auto var(--size-44);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(var(--size-72), .48fr) minmax(var(--size-96), .64fr) minmax(var(--size-96), .64fr) var(--size-44);
+  align-items: start;
   gap: var(--space-3);
+  padding-inline: calc(var(--space-3-5) + var(--stroke-1)) calc(var(--space-2) + var(--stroke-1));
+}
+
+.combo-part-identity {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  grid-column: 1 / 3;
+  min-width: 0;
 }
 
 .combo-part-icon {
+  flex: none;
   width: var(--size-40);
   height: var(--size-40);
   display: grid;
@@ -202,77 +212,33 @@
   font-size: var(--font-size-sm);
 }
 
-/* Ancla el input oculto: sin esto, al enfocarlo el navegador desplaza el modal (overflow oculto) y el pie sube. */
-.combo-toggle {
-  position: relative;
-  min-height: var(--size-44);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--ink-700);
-  font-size: var(--font-size-label);
-  cursor: pointer;
+.combo-part-limits {
+  display: grid;
+  grid-column: 3 / 5;
+  grid-template-columns: subgrid;
 }
 
-.combo-toggle > input {
-  position: absolute;
-  width: var(--size-1);
-  height: var(--size-1);
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
+.combo-part-limits > .form-field {
+  justify-self: end;
+  width: min(100%, var(--size-88));
 }
 
-.combo-toggle > span {
-  width: var(--size-34);
-  height: var(--size-20);
-  padding: var(--space-1);
-  border-radius: var(--radius-pill);
-  background: var(--line-strong);
-  transition: background var(--duration-fast) var(--easing-out);
+.combo-part-limits .ds-input {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-.combo-toggle > span::after {
-  content: "";
-  display: block;
-  width: var(--size-14);
-  height: var(--size-14);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--elevation-1);
-  transition: transform var(--duration-fast) var(--easing-out);
+.combo-part-limits .form-field-label {
+  line-height: calc(var(--font-size-label) * var(--line-height-snug));
 }
 
-.combo-toggle > input:checked + span {
-  background: var(--primary-600);
-}
-
-.combo-toggle > input:checked + span::after {
-  transform: translateX(var(--size-14));
-}
-
-.combo-toggle b {
-  font-size: var(--font-size-label);
-  font-weight: var(--weight-bold);
-}
-
-.combo-toggle:focus-within {
-  outline: var(--stroke-2) solid var(--primary-600);
-  outline-offset: var(--space-0-5);
-  border-radius: var(--radius-control);
-}
-
-/* Quitar es destructivo: icono rojo sin baldosa para no cargar cada línea; el tinte aparece al pasar el puntero. */
 .combo-part-remove {
-  width: var(--size-44);
-  height: var(--size-44);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--danger-600);
+  grid-column: -2;
+  justify-self: end;
+  margin-block-start: calc(var(--font-size-label) * var(--line-height-snug) + var(--space-1-5));
 }
 
-/* Opciones como tabla ligera: tope y costo extra siempre a la vista, con una sola fila de títulos por parte. */
+/* Cantidad, tope y costo extra comparten una fila de títulos por parte. */
 .combo-option-table {
   min-width: 0;
   overflow: clip;
@@ -283,7 +249,7 @@
 
 .combo-option-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--size-140) var(--size-140) var(--size-44);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--size-72), .48fr) minmax(var(--size-96), .64fr) minmax(var(--size-96), .64fr) var(--size-44);
   gap: var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3-5);
   border-bottom: var(--stroke-1) solid var(--line);
@@ -301,7 +267,7 @@
 
 .combo-option {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--size-140) var(--size-140) var(--size-44);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--size-72), .48fr) minmax(var(--size-96), .64fr) minmax(var(--size-96), .64fr) var(--size-44);
   align-items: center;
   gap: var(--space-1-5) var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3-5);
@@ -378,7 +344,7 @@
 }
 
 /* «Tope» termina donde termina el texto del sufijo («al día»): mismo relleno que el adorno del campo más su borde. */
-.combo-option-head > :nth-child(2) {
+.combo-option-head > :nth-child(3) {
   padding-right: calc(var(--space-2-5) + var(--stroke-1));
 }
 
@@ -396,14 +362,8 @@
   font-size: var(--font-size-sm);
 }
 
-/* Quitar es destructivo: icono rojo sin baldosa para no cargar cada línea; el tinte aparece al pasar el puntero. */
 .combo-option-remove {
-  width: var(--size-44);
-  height: var(--size-44);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--danger-600);
+  justify-self: end;
 }
 
 .combo-option-error {
@@ -596,7 +556,6 @@
 
 @media (hover:hover) and (pointer:fine) {
   .combo-editor-link:hover { text-decoration: underline; text-underline-offset: var(--space-1); }
-  .combo-part-remove:hover { background: var(--danger-50); }
   .combo-option-remove:hover { background: var(--danger-50); }
   .ds-input.combo-part-name:not(:focus):hover { border-color: var(--line-strong); background-color: var(--surface); }
   .combo-window-option:not(.active):hover,
@@ -693,10 +652,24 @@
     padding: var(--space-3) var(--space-3) var(--space-3);
   }
 
-  /* Móvil: icono, nombre y papelera arriba; el interruptor baja bajo el nombre, al alcance del pulgar. */
   .combo-part-header {
-    grid-template-columns: var(--size-40) minmax(0, 1fr) var(--size-44);
-    gap: var(--space-1) var(--space-3);
+    grid-template-columns: minmax(0, 1fr) var(--size-44);
+    padding-inline: 0;
+  }
+
+  .combo-part-identity {
+    grid-column: 1;
+  }
+
+  .combo-part-limits {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .combo-part-limits > .form-field {
+    width: 100%;
   }
 
   .combo-part-icon {
@@ -704,25 +677,18 @@
     margin-top: var(--space-0-5);
   }
 
-  .combo-part-header > .combo-toggle {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    justify-self: start;
-  }
-
   .combo-part-remove {
-    grid-column: 3;
     grid-row: 1;
-    align-self: start;
+    margin-block-start: 0;
   }
 
   .combo-option-head {
     display: none;
   }
 
-  /* Móvil: nombre y papelera arriba; Tope y Costo extra debajo con su etiqueta visible. */
+  /* Móvil: nombre y papelera arriba, campos con etiqueta visible debajo. */
   .combo-option {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--size-44);
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1.1fr);
     padding: var(--space-2-5) var(--space-1) var(--space-3) var(--space-3);
   }
 
@@ -739,10 +705,6 @@
     grid-row: 2;
   }
 
-  .combo-option-cell + .combo-option-cell {
-    grid-column: 2 / -1;
-    margin-right: var(--space-2);
-  }
   .combo-option-cell > .field-label {
     display: flex;
   }

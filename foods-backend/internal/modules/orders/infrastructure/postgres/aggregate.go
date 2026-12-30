@@ -47,7 +47,7 @@ func (r *Orders) QuantityUsage(ctx context.Context, s scope, orderID string) (ma
 		FROM order_items
 		WHERE order_id=$1 AND organization_id=$2 AND item_type='product' AND product_id IS NOT NULL
 		UNION ALL
-		SELECT s.option_product_id::text,oi.qty::float8
+		SELECT s.option_product_id::text,(oi.qty * s.quantity)::float8
 		FROM order_item_combo_selections s
 		JOIN order_items oi ON oi.id=s.order_item_id AND oi.organization_id=s.organization_id
 		WHERE oi.order_id=$1 AND oi.organization_id=$2`, orderID, s.OrganizationID)
@@ -75,9 +75,9 @@ const insertItemSQL = `
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')::uuid)
 		RETURNING id
 	), selections AS (
-		INSERT INTO order_item_combo_selections(organization_id,order_item_id,group_id,group_name,option_product_id,option_name,surcharge)
-		SELECT $1,item.id,x.group_id,x.group_name,x.product_id,x.name,x.surcharge
-		FROM item CROSS JOIN ROWS FROM (jsonb_to_recordset($10::jsonb) AS (group_id uuid,group_name text,product_id uuid,name text,surcharge numeric)) WITH ORDINALITY AS x(group_id,group_name,product_id,name,surcharge,position)
+		INSERT INTO order_item_combo_selections(organization_id,order_item_id,group_id,group_name,option_product_id,option_name,surcharge,quantity)
+		SELECT $1,item.id,x.group_id,x.group_name,x.product_id,x.name,x.surcharge,x.quantity
+		FROM item CROSS JOIN ROWS FROM (jsonb_to_recordset($10::jsonb) AS (group_id uuid,group_name text,product_id uuid,name text,surcharge numeric,quantity integer)) WITH ORDINALITY AS x(group_id,group_name,product_id,name,surcharge,quantity,position)
 		ORDER BY x.position
 	), modifiers AS (
 		INSERT INTO order_item_modifier_selections(organization_id,order_item_id,group_id,group_name,option_id,option_name,surcharge)
@@ -86,19 +86,21 @@ const insertItemSQL = `
 		ORDER BY x.position
 	)
 	INSERT INTO order_service_items(organization_id,order_id,order_item_id,product_id,name,qty,destination,status)
-	SELECT $1,$2,item.id,NULLIF(t.product_id,'')::uuid,t.name,$5,COALESCE(p.service_destination,'kitchen'),
+	SELECT $1,$2,item.id,NULLIF(t.product_id,'')::uuid,t.name,$5::numeric * t.quantity,COALESCE(p.service_destination,'kitchen'),
 	       CASE WHEN o.status='nuevo' THEN 'nuevo' WHEN COALESCE(p.service_destination,'kitchen')='direct' THEN 'listo' ELSE 'confirmado' END
 	FROM item
-	CROSS JOIN ROWS FROM (jsonb_to_recordset($12::jsonb) AS (product_id text,name text)) WITH ORDINALITY AS t(product_id,name,position)
+	CROSS JOIN ROWS FROM (jsonb_to_recordset($12::jsonb) AS (product_id text,name text,quantity integer)) WITH ORDINALITY AS t(product_id,name,quantity,position)
 	JOIN orders o ON o.id=$2 AND o.organization_id=$1
 	LEFT JOIN products p ON p.id=NULLIF(t.product_id,'')::uuid AND p.organization_id=$1
 	ORDER BY t.position`
 
 type serviceTarget struct {
+	Quantity  int    `json:"quantity"`
 	ProductID string `json:"product_id"`
 	Name      string `json:"name"`
 }
 type selectionRow struct {
+	Quantity  int     `json:"quantity"`
 	GroupID   string  `json:"group_id"`
 	GroupName string  `json:"group_name"`
 	ProductID string  `json:"product_id"`
@@ -135,15 +137,16 @@ func (r *Orders) insertItems(ctx context.Context, s scope, orderID, roundID stri
 		selections := make([]selectionRow, len(it.Selections))
 		targets := make([]serviceTarget, 0, len(it.Selections)+1)
 		for i, sel := range it.Selections {
-			selections[i] = selectionRow{sel.GroupID, sel.GroupName, sel.ProductID, sel.Name, sel.Surcharge}
-			targets = append(targets, serviceTarget{sel.ProductID, sel.Name})
+			quantity := sel.Units()
+			selections[i] = selectionRow{quantity, sel.GroupID, sel.GroupName, sel.ProductID, sel.Name, sel.Surcharge}
+			targets = append(targets, serviceTarget{Quantity: quantity, ProductID: sel.ProductID, Name: sel.Name})
 		}
 		if len(it.Selections) == 0 {
 			productID := ""
 			if it.ProductID != nil {
 				productID = *it.ProductID
 			}
-			targets = append(targets, serviceTarget{productID, it.Name})
+			targets = append(targets, serviceTarget{Quantity: 1, ProductID: productID, Name: it.Name})
 		}
 		modifiers := make([]modifierRow, len(it.Modifiers))
 		for i, m := range it.Modifiers {

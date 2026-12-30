@@ -82,8 +82,10 @@ test("cada parte tiene identidad propia: tono suave e icono del set, texto y con
  assert.equal(rules[".combo-part.tone-green"].background,"linear-gradient(160deg, var(--brand-100), var(--surface) 70%)");
  assert.equal(rules[".combo-part.tone-green .combo-option-head"].color,"var(--brand-800)","brand-700 sobre brand-50 no llega a 4.5:1");
  assert.equal(rules[".combo-part-icon"].background,"var(--surface)");
- for(const selector of [".combo-part-remove",".combo-option-remove"]){
-  assert.equal(rules[selector].color,"var(--danger-600)",`${selector}: quitar se ve como acción destructiva`);
-  assert.equal(rules[selector].background,"transparent","sin baldosa roja en cada línea");
+ assert.match(page,/className="combo-part-remove danger"/,"quitar una parte usa la variante destructiva compartida");
+ assert.match(page,/className="combo-option-remove"/,"quitar un plato conserva el control neutro");
+ const columns="minmax(0, 1fr) minmax(var(--size-72), .48fr) minmax(var(--size-96), .64fr) minmax(var(--size-96), .64fr) var(--size-44)";
+ for(const selector of [".combo-part-header",".combo-option-head",".combo-option"]){
+  assert.equal(rules[selector]["grid-template-columns"],columns,`${selector} usa las mismas columnas en escritorio`);
  }
 });

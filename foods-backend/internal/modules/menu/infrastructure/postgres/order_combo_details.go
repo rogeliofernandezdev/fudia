@@ -18,7 +18,7 @@ func (r *Catalog) OrderComboDetails(ctx context.Context, s scope, ids []string, 
    JOIN locations l ON l.id=$3 AND l.organization_id=p.organization_id AND l.active
    WHERE p.id=ANY($1::uuid[]) AND p.organization_id=$2
  ), sold AS MATERIALIZED (
-   SELECT oi.product_id,ssel.group_name,ssel.option_product_id,sum(oi.qty) AS quantity
+   SELECT oi.product_id,ssel.group_name,ssel.option_product_id,sum(oi.qty * ssel.quantity) AS quantity
    FROM selected p
    JOIN order_items oi ON oi.product_id=p.id AND oi.organization_id=p.organization_id
    JOIN orders ord ON ord.id=oi.order_id AND ord.organization_id=oi.organization_id
@@ -29,7 +29,7 @@ func (r *Catalog) OrderComboDetails(ctx context.Context, s scope, ids []string, 
    GROUP BY oi.product_id,ssel.group_name,ssel.option_product_id
  ), options AS MATERIALIZED (
    SELECT g.id AS group_id,o.sort_order,o.id,
-     jsonb_build_object('productId',p.id,'name',p.name,'surcharge',o.surcharge::text,
+     jsonb_build_object('productId',p.id,'name',p.name,'surcharge',o.surcharge::text,'quantity',o.quantity,
        'available',p.active
          AND (p.available_from IS NULL OR now()>=p.available_from)
          AND (p.available_until IS NULL OR now()<=p.available_until)

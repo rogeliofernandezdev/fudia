@@ -1,7 +1,7 @@
 import type {ServiceItem} from "../../orders/domain/service-flow";
 import type {ComboSelection,ModifierSelection} from "./catalog-types";
 
-export type OrderItemSelection={groupId:string;groupName:string;productId:string;name:string;surcharge:string};
+export type OrderItemSelection={groupId:string;groupName:string;productId:string;name:string;quantity?:number;surcharge:string};
 export type OrderItemModifier={groupId:string;groupName:string;optionId:string;name:string;surcharge:string};
 export type OrderItem={id:string;productId:string;name:string;qty:string;unitPrice:string;note:string;itemType:"product"|"combo";selections?:OrderItemSelection[];modifiers?:OrderItemModifier[]};
 export type Order={

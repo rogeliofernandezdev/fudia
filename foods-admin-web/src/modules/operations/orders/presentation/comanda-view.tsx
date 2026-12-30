@@ -50,7 +50,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
   const selTable=allTables.find(t=>t.id===v.tableId);
   const tableTaken=salon&&!editing&&Boolean(selTable?.order||selTable?.reservation&&selTable.reservation.status!=="seated");
   const lineQtyByProduct=Object.fromEntries(v.lines.filter(line=>line.itemType==="product"&&!line.modifiers?.length).map(line=>[line.productId,line.qty]));
-  const qtyByProduct=v.lines.reduce<Record<string,number>>((acc,line)=>{acc[line.productId]=(acc[line.productId]??0)+line.qty;if(line.itemType==="combo")for(const selection of line.selections)acc[selection.productId]=(acc[selection.productId]??0)+line.qty;return acc},{});
+  const qtyByProduct=v.lines.reduce<Record<string,number>>((acc,line)=>{acc[line.productId]=(acc[line.productId]??0)+line.qty;if(line.itemType==="combo")for(const selection of line.selections)acc[selection.productId]=(acc[selection.productId]??0)+line.qty*(selection.quantity??1);return acc},{});
   // Tope por existencias: lo que la carta informa como disponible más lo ya reservado por este pedido guardado.
   // Productos sin control (remaining null) no tienen tope; el backend valida de nuevo al guardar.
   const[availability,setAvailability]=useState<Record<string,CatalogProduct>>({});
@@ -292,7 +292,7 @@ export function ComandaView({initial,mode,allTables,busy,close,save,channelLabel
                       </div>
                       <NumberStepper appearance="soft" value={l.qty} min={1} max={lineMax} label={l.name} disabled={busy} onChange={qty=>{if(lineMax!==undefined&&limit!==undefined&&qty>lineMax){warnStock(l.name,limit);return}setQty(i,qty)}} onRemove={()=>removeLine(i)}/>
                       {l.itemType==="combo"&&<ul className="cmd-line-selections" aria-label="Elecciones del menú">
-                        {l.selections.map(sel=><li key={sel.groupId+sel.productId}><b>{sel.groupName}</b> {sel.name}{sel.surcharge>0?` (+ ${money(sel.surcharge)})`:""}</li>)}
+                        {l.selections.map(sel=><li key={sel.groupId+sel.productId}><b>{sel.groupName}</b> {(sel.quantity??1)>1?`${sel.quantity} × `:""}{sel.name}{sel.surcharge>0?` (+ ${money(sel.surcharge)})`:""}</li>)}
                       </ul>}
                       {configurable&&<ul className="cmd-line-selections" aria-label="Opciones del plato">
                         {(l.modifiers??[]).map(modifier=><li key={modifier.groupId+modifier.optionId}><b>{modifier.groupName}</b> {modifier.name}{modifier.surcharge>0?` (+ ${money(modifier.surcharge)})`:""}</li>)}

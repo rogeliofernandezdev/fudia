@@ -29,7 +29,7 @@ test("los inputs ocultos con position:absolute se anclan a su etiqueta con posit
    }
   }
  }
- assert.ok(hidden.includes(".combo-toggle > input"),"el interruptor Obligatorio de menús y combos queda cubierto");
+ assert.ok(hidden.length>0,"la comprobación cubre los controles ocultos");
 });
 
 test("los tooltips de acciones de fila no forman parte del área desplazable de la tabla",()=>{

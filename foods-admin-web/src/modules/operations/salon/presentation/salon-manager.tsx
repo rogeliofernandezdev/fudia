@@ -60,6 +60,7 @@ const draftFromOrder=(o:Order):Draft=>({
       groupName:sel.groupName,
       productId:sel.productId,
       name:sel.name,
+      quantity:sel.quantity??1,
       surcharge:Number(sel.surcharge)||0,
     })),
     modifiers:(it.modifiers??[]).map(modifier=>({

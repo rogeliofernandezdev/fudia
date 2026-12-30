@@ -39,7 +39,7 @@ func TestOrderCostSnapshotsPreserveValuationAndKeepMissingCostsUnknown(t *testin
  CREATE TEMP TABLE inventory_items(id uuid,organization_id uuid,product_id uuid,active boolean);
  CREATE TEMP TABLE stock_balances(organization_id uuid,location_id uuid,inventory_item_id uuid,average_unit_cost numeric);
  CREATE TEMP TABLE kitchen_batch_allocations(organization_id uuid,location_id uuid,order_id uuid,product_id uuid,quantity numeric,unit_cost numeric,created_at timestamptz DEFAULT now());
- CREATE TEMP TABLE order_item_combo_selections(organization_id uuid,order_item_id uuid,option_product_id uuid);
+ CREATE TEMP TABLE order_item_combo_selections(organization_id uuid,order_item_id uuid,option_product_id uuid,quantity integer);
  CREATE TEMP TABLE order_item_modifier_selections(organization_id uuid,order_item_id uuid);
  CREATE TEMP TABLE order_item_cost_snapshots(order_item_id uuid PRIMARY KEY,organization_id uuid,location_id uuid,category_name text,total_cost numeric);`)
 	var org, loc, order, product, recipe, ingredient, missing, combo, batchProduct string
@@ -65,7 +65,7 @@ func TestOrderCostSnapshotsPreserveValuationAndKeepMissingCostsUnknown(t *testin
 	oldLine = insert(product, "product", 1)
 	exec(`UPDATE order_items SET created_at=now()-interval '1 day' WHERE id=$1`, oldLine)
 	comboLine = insert(combo, "combo", 1)
-	exec(`INSERT INTO order_item_combo_selections VALUES($1,$2,$3)`, org, comboLine, product)
+	exec(`INSERT INTO order_item_combo_selections VALUES($1,$2,$3,4)`, org, comboLine, product)
 	batchLine = insert(batchProduct, "product", 2)
 	exec(`INSERT INTO kitchen_batch_allocations VALUES($1,$2,$3,$4,2,7,now())`, org, loc, order, batchProduct)
 	r := NewStock(pool)
@@ -89,7 +89,7 @@ func TestOrderCostSnapshotsPreserveValuationAndKeepMissingCostsUnknown(t *testin
 	}
 	check(line, "20.00000000000000000000")
 	check(unknown, "")
-	check(comboLine, "10.00000000000000000000")
+	check(comboLine, "40.00000000000000000000")
 	check(batchLine, "14.0000000000000000")
 	var count int
 	tx.QueryRow(ctx, `SELECT count(*) FROM order_item_cost_snapshots WHERE order_item_id=$1`, oldLine).Scan(&count)

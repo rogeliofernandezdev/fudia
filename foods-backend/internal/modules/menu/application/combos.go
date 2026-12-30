@@ -210,7 +210,7 @@ func (a *Catalog) OrderComboDetails(ctx context.Context, s scope, ids []string) 
 				option := &out[ci].Groups[gi].Options[oi]
 				item, found := physical[option.ProductID]
 				option.Remaining = item.Remaining
-				option.Available = option.Available && found && (item.Status == "available" || item.Status == "low") && (option.QuotaRemaining == nil || *option.QuotaRemaining >= 1) && (option.Remaining == nil || *option.Remaining >= 1)
+				option.Available = option.Available && found && (item.Status == "available" || item.Status == "low") && (option.QuotaRemaining == nil || *option.QuotaRemaining >= float64(option.Quantity)) && (option.Remaining == nil || *option.Remaining >= float64(option.Quantity))
 			}
 		}
 	}

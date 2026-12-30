@@ -57,7 +57,7 @@ function OptionsEditor({qr,product,currency,onClose,onAdd}:{qr:string;product:Ch
       {options.data.detail.groups.length===0&&<p>Puedes agregar este plato sin opciones adicionales.</p>}
       {options.data.detail.groups.map(group=><fieldset key={group.id} className="restaurant-chat-option-group"><legend>{group.name}</legend><p>Elige {Math.max(group.minSelections,group.required?1:0)} a {group.maxSelections}</p>{group.options.map(option=>{
         const id=option.productId??option.id??"";
-        return <label key={id}><input type="checkbox" checked={selected[group.id]?.includes(id)??false} disabled={option.available===false||(!(selected[group.id]?.includes(id))&&group.maxSelections>1&&(selected[group.id]?.length??0)>=group.maxSelections)} onChange={()=>toggle(group,id)}/><span>{option.name}{option.available===false?" · No disponible":""}</span>{Number(option.surcharge)>0&&<span>+ {currency} {Number(option.surcharge).toFixed(2)}</span>}</label>;
+        return <label key={id}><input type="checkbox" checked={selected[group.id]?.includes(id)??false} disabled={option.available===false||(!(selected[group.id]?.includes(id))&&group.maxSelections>1&&(selected[group.id]?.length??0)>=group.maxSelections)} onChange={()=>toggle(group,id)}/><span>{(option.quantity??1)>1?`${option.quantity} × `:""}{option.name}{option.available===false?" · No disponible":""}</span>{Number(option.surcharge)>0&&<span>+ {currency} {Number(option.surcharge).toFixed(2)}</span>}</label>;
       })}</fieldset>)}
       <label className="restaurant-chat-note">Nota para cocina<Input maxLength={240} value={note} onChange={event=>setNote(event.target.value)} placeholder="Por ejemplo, sin ají"/></label>
     </>}</ModalBody>

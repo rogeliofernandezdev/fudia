@@ -17,6 +17,7 @@ type PublicMenuItem struct {
 	Remaining *float64 `json:"remaining"`
 }
 type PublicComboOption struct {
+	Quantity  int    `json:"quantity"`
 	ProductID string `json:"productId"`
 	Name      string `json:"name"`
 	Surcharge string `json:"surcharge"`

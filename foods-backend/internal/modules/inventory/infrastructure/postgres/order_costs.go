@@ -14,13 +14,13 @@ func (r *Stock) CaptureOrderCosts(ctx context.Context, s scope, orderID string, 
      AND i.created_at=transaction_timestamp()
      AND NOT EXISTS (SELECT 1 FROM order_item_cost_snapshots c WHERE c.order_item_id=i.id)
  ), targets AS (
-   SELECT id AS line_id,product_id FROM lines WHERE item_type='product'
+   SELECT id AS line_id,product_id,1 AS quantity FROM lines WHERE item_type='product'
    UNION ALL
-   SELECT l.id,s.option_product_id FROM lines l
+   SELECT l.id,s.option_product_id,s.quantity FROM lines l
    JOIN order_item_combo_selections s ON s.order_item_id=l.id AND s.organization_id=l.organization_id
  ), valuations AS (
    SELECT t.line_id,
-     CASE
+     t.quantity * CASE
        WHEN $4 AND pr.consumption_mode='batch' THEN ba.unit_cost
        WHEN $4 AND pr.id IS NOT NULL THEN rc.unit_cost
        WHEN p.quantity_control='inventory' THEN NULLIF(sb.average_unit_cost,0)

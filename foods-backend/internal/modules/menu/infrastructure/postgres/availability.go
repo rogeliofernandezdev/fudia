@@ -50,7 +50,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 				  AND o.created_at >= ($3::date::timestamp AT TIME ZONE pp.timezone)
 				  AND o.created_at < (($3::date + 1)::timestamp AT TIME ZONE pp.timezone)
 				UNION ALL
-				SELECT sel.option_product_id AS product_id, oi.qty
+				SELECT sel.option_product_id AS product_id, oi.qty * sel.quantity
 				FROM order_item_combo_selections sel
 				JOIN order_items oi ON oi.id=sel.order_item_id AND oi.organization_id=sel.organization_id
 				JOIN orders o ON o.id=oi.order_id AND o.organization_id=oi.organization_id
@@ -127,8 +127,8 @@ const comboShortSQL = `
 		        AND (
 		          p.quantity_control='none'
 		          OR (p.quantity_control='portions' AND pa.portion_quantity IS NOT NULL
-		              AND COALESCE(pa.sold_quantity,0) < pa.portion_quantity)
-		          OR (p.quantity_control='inventory' AND COALESCE(sb.quantity,0) > 0)
+		              AND pa.portion_quantity - COALESCE(pa.sold_quantity,0) >= o.quantity)
+		          OR (p.quantity_control='inventory' AND COALESCE(sb.quantity,0) >= o.quantity)
 		          OR ($5 AND EXISTS (
 		            SELECT 1 FROM product_recipes pr
 		            WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'
@@ -143,14 +143,14 @@ const comboShortSQL = `
 		                (pr.consumption_mode='batch' AND COALESCE((
 		                  SELECT sum(kb.remaining_portions) FROM kitchen_batches kb
 		                  WHERE kb.organization_id=p.organization_id AND kb.location_id=$3 AND kb.product_id=p.id AND kb.status='open'
-		                ),0) <= 0)
+		                ),0) < o.quantity)
 		                OR (pr.consumption_mode='on_sale' AND EXISTS (
 		                  SELECT 1
 		                  FROM product_recipe_items ri
 		                  LEFT JOIN stock_balances rsb
 		                    ON rsb.organization_id=ri.organization_id AND rsb.location_id=$3 AND rsb.inventory_item_id=ri.inventory_item_id
 		                  WHERE ri.recipe_id=pr.id AND ri.organization_id=pr.organization_id
-		                    AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
+		                    AND COALESCE(rsb.quantity,0) + 0.000000001 < o.quantity * (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
 		                ))
 		              )
 		          )

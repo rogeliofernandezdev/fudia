@@ -1,3 +1,4 @@
+import {queryOptions} from "@tanstack/react-query";
 import {apiFetch} from "@/shared/api/client";
 import type {ComboDetail,ComboList,ProductModifierConfig} from "../domain/catalog-types";
 
@@ -31,6 +32,13 @@ export async function listSalonProducts(input:{categoryId:string;q:string;page:n
 export function getProductModifiers(productId:string){
  return apiFetch<ProductModifierConfig>(`products/${productId}/modifiers`);
 }
+
+export const orderProductModifiersQuery=(productId:string)=>queryOptions({
+ queryKey:["order-product-modifiers",productId],
+ queryFn:()=>getProductModifiers(productId),
+ staleTime:30_000,
+ meta:{live:["catalog"]},
+});
 /** Consulta acotada de los productos elegidos, independiente de filtros y páginas de la carta. */
 export async function listSelectedProductAvailability(productIds:string[]){
  const batches=[];
@@ -46,6 +54,14 @@ export function listOrderCombos(input:{q:string;page:number;pageSize:number},sig
 export function getOrderCombo(id:string){
  return apiFetch<ComboDetail>(`order-combos/${id}`);
 }
+
+export const orderComboQuery=(id:string)=>queryOptions({
+ queryKey:["order-combo",id],
+ queryFn:()=>getOrderCombo(id),
+ staleTime:20_000,
+ meta:{live:["availability","catalog","inventory","orders"]},
+ refetchIntervalInBackground:false,
+});
 /** Varios menús de la comanda en una petición por cada 20 (antes, una por menú). Si uno falla, falla el lote, como antes `Promise.all`. */
 export async function listOrderComboDetails(ids:string[]){
  const batches=[];

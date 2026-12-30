@@ -23,7 +23,7 @@ const itemsSQL = `SELECT i.id,COALESCE(i.product_id::text,''),i.name,i.qty::text
  WHERE i.order_id=$1 AND i.organization_id=$2 AND ($3='' OR i.kitchen_round_id::text=$3) ORDER BY i.created_at,i.id`
 
 const itemSelectionsSQL = `
-	SELECT s.order_item_id::text,s.group_id::text,s.group_name,s.option_product_id::text,s.option_name,s.surcharge::text
+	SELECT s.order_item_id::text,s.group_id::text,s.group_name,s.option_product_id::text,s.option_name,s.surcharge::text,s.quantity
 	FROM order_item_combo_selections s
 	JOIN order_items i ON i.id=s.order_item_id AND i.organization_id=s.organization_id
 	WHERE i.order_id=$1 AND i.organization_id=$2
@@ -94,7 +94,7 @@ func readItems(results pgx.BatchResults) ([]domain.OrderItem, error) {
 	for rows.Next() {
 		var itemID string
 		var sel domain.OrderItemSelection
-		if err := rows.Scan(&itemID, &sel.GroupID, &sel.GroupName, &sel.ProductID, &sel.Name, &sel.Surcharge); err != nil {
+		if err := rows.Scan(&itemID, &sel.GroupID, &sel.GroupName, &sel.ProductID, &sel.Name, &sel.Surcharge, &sel.Quantity); err != nil {
 			rows.Close()
 			return nil, err
 		}

@@ -2,6 +2,7 @@ import type {ServiceItem} from "../../orders/domain/service-flow";
 export type Option={value:string;label:string};
 
 export type OrderItemSelection={
+  quantity?:number;
   groupId:string;
   groupName:string;
   productId:string;

@@ -11,7 +11,7 @@ const read=file=>readFileSync(new URL(`../${file}`,import.meta.url),"utf8");
 const source=read("src/modules/operations/salon/presentation/comanda-catalog.tsx");
 const exports={};
 vm.runInNewContext(ts.transpileModule(source+"\nexport {CategoryFilters,MenuItem,ComboItem,categoryTone};",{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>{
- if(name==="@/design-system")return Object.fromEntries(["Button","EmptyState","ErrorState","Icon","Modal","ModalBody","ModalFooter","NumberStepper","SearchField","Skeleton"].map(name=>[name,name]));
+ if(name==="@/design-system")return Object.fromEntries(["Button","EmptyState","ErrorState","Icon","IconButton","Modal","ModalBody","ModalFooter","NumberStepper","SearchField","Skeleton"].map(name=>[name,name]));
  if(name==="@/design-system/tooltip")return {Tooltip:"Tooltip"};
  if(name==="@/shared/format/plain-text")return {plainText:value=>String(value??"").replace(/<[^>]*>/g,"").trim()};
  if(name.startsWith(".")||name.startsWith("@/"))return {};
@@ -87,6 +87,21 @@ test("tarjeta vertical: «+ Agregar» pasa a contador en la línea simple; con o
  assert.ok(options.some(node=>node.props.className==="cmd-item-count"&&node.props.children===2));
  let configured=0;const combo=nodes(exports.ComboItem({combo:{id:"combo",name:"Menú",price:"25",groupCount:2},qty:0,money,onConfigure:()=>configured++}));combo.find(node=>node.type==="button").props.onClick();assert.equal(configured,1);
 });
+test("el ojo consulta un plato agotado o un combo sin activar su acción de venta",()=>{
+ const opened=[];
+ const p={id:"plato",name:"Ají de gallina",price:"18",availabilityStatus:"sold_out"};
+ const product=nodes(exports.MenuItem({p,qty:0,money:String,onPick:()=>assert.fail("el ojo no agrega platos"),onPreview:()=>opened.push(p.id)}));
+ const combo=nodes(exports.ComboItem({combo:{id:"combo",name:"Menú familiar",price:"25",groupCount:2},qty:0,money:String,onConfigure:()=>assert.fail("el ojo no elige opciones"),onPreview:()=>opened.push("combo")}));
+ for(const [view,name] of [[product,p.name],[combo,"Menú familiar"]]){
+  const eye=view.find(node=>node.type==="IconButton"&&node.props.icon==="eye");
+  assert.equal(eye.props.label,`Ver detalle de ${name}`);
+  assert.equal(eye.props["aria-haspopup"],"dialog");
+  assert.ok(!eye.props.disabled);
+  assert.ok(view.filter(node=>node.type==="button").every(button=>!nodes(button).includes(eye)));
+  eye.props.onClick();
+ }
+ assert.deepEqual(opened,["plato","combo"]);
+});
 test("categorías y carta se deslizan sin barras visibles; el resumen muestra barra fina solo en desktop",()=>{
  const css=postcss.parse(read("src/modules/operations/styles/salon-comanda.css"));const seen=new Set();
  css.walkRules(rule=>{for(const selector of rule.selectors){const key=`${rule.parent.type==="atrule"?rule.parent.params:"root"}|${selector}`;assert.equal(seen.has(key),false,key);seen.add(key);}});
@@ -157,4 +172,47 @@ test("las tarjetas de la carta no llevan tooltip: la foto es decorativa y la des
  assert.equal(visual.props["aria-hidden"],"true");
  assert.ok(nodes(visual.props.children).some(node=>node.type==="img"),"la foto del plato sigue en la tarjeta");
  assert.equal(view.filter(node=>node.type==="button").length,1,"el + sigue siendo el único botón nativo de la tarjeta");
+});
+test("el detalle de solo lectura de plato y menú no anida modal-body ni agrega pie de acciones",()=>{
+ const detailSource=read("src/modules/operations/salon/presentation/comanda-catalog-detail.tsx");
+ let queryResult={isPending:false,isError:false,isFetching:false,data:null,error:null,refetch:()=>{}};
+ const detailExports={};
+ vm.runInNewContext(ts.transpileModule(detailSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:detailExports,require:name=>{
+  if(name==="@tanstack/react-query")return {useQuery:options=>({...queryResult,options})};
+  if(name==="@/design-system")return Object.fromEntries(["DetailFacts","ErrorState","Modal","ModalBody","ModalError","ModalLoading","Skeleton","Status","Tag"].map(key=>[key,key]));
+  if(name==="@/providers")return {useMoney:()=>value=>`S/ ${Number(value).toFixed(2)}`};
+  if(name==="@/shared/format/plain-text")return {plainText:value=>String(value??"").replace(/<[^>]*>/g,"").trim()};
+  if(name==="../infrastructure/catalog-api")return {orderComboQuery:id=>({queryKey:["order-combo",id]}),orderProductModifiersQuery:id=>({queryKey:["order-product-modifiers",id]})};
+  return require(name);
+ }});
+ const expand=tree=>{
+  if(Array.isArray(tree))return tree.flatMap(expand);
+  if(!tree||typeof tree!=="object")return [];
+  if(typeof tree.type==="function")return expand(tree.type(tree.props));
+  return [tree,...expand(tree.props?.children)];
+ };
+ assert.equal(detailExports.ProductCatalogDetail({id:"p",name:"Plato",open:false,onClose:()=>{}}),null);
+ queryResult={isPending:true,isError:false,isFetching:true,data:null,error:null,refetch:()=>{}};
+ const comboLoading=expand(detailExports.ComboCatalogDetail({id:"c",name:"Menú familiar",open:true,onClose:()=>{}}));
+ assert.equal(comboLoading.some(node=>node.type==="ModalLoading"),true);
+ assert.equal(comboLoading.some(node=>node.type==="ModalBody"),false,"ModalLoading ya aporta modal-body");
+ queryResult={isPending:false,isError:true,isFetching:false,data:null,error:new Error("Sin red"),refetch:()=>{}};
+ const comboError=expand(detailExports.ComboCatalogDetail({id:"c",name:"Menú familiar",open:true,onClose:()=>{}}));
+ assert.equal(comboError.some(node=>node.type==="ModalError"),true);
+ assert.equal(comboError.some(node=>node.type==="ModalBody"),false,"ModalError ya aporta modal-body");
+ queryResult={isPending:false,isError:false,isFetching:false,data:{id:"c",name:"Menú familiar",description:"<p>Para compartir.</p>",price:"45",groups:[{id:"g1",name:"Entrada",required:true,minSelections:1,maxSelections:1,options:[{productId:"w",name:"Wantán",quantity:4,surcharge:"0",available:true},{productId:"a",name:"Ají",quantity:1,surcharge:"3",available:false}]}]},error:null,refetch:()=>{}};
+ const comboLoaded=expand(detailExports.ComboCatalogDetail({id:"c",name:"Menú familiar",open:true,onClose:()=>{}}));
+ assert.equal(comboLoaded.filter(node=>node.type==="ModalBody").length,1);
+ assert.ok(comboLoaded.some(node=>node.type==="Status"&&node.props.children==="No disponible"));
+ assert.ok(comboLoaded.some(node=>node.type==="strong"&&node.props.children?.join?.("")==="+ S/ 3.00"));
+ queryResult={isPending:true,isError:false,isFetching:true,data:null,error:null,refetch:()=>{}};
+ const productLoading=expand(detailExports.ProductCatalogDetail({id:"p",name:"Chaufa",open:true,product:{id:"p",name:"Chaufa",price:"20",description:"<p>Salteado.</p>",allergens:["Soja"],hasModifiers:true},onClose:()=>{}}));
+ assert.equal(productLoading.filter(node=>node.type==="ModalBody").length,1);
+ assert.equal(productLoading.some(node=>node.type==="ModalLoading"),false,"el cargador de opciones no anida otro modal-body");
+ assert.ok(productLoading.some(node=>node.type==="Tag"&&node.props.children==="Soja"));
+ queryResult={isPending:false,isError:true,isFetching:false,data:null,error:new Error("Error"),refetch:()=>{}};
+ const productError=expand(detailExports.ProductCatalogDetail({id:"p",name:"Chaufa",open:true,product:{id:"p",name:"Chaufa",price:"20",hasModifiers:true},onClose:()=>{}}));
+ assert.equal(productError.some(node=>node.type==="ModalError"),false,"el error de opciones no anida otro modal-body");
+ assert.equal(productError.some(node=>node.type==="ErrorState"),true);
+ assert.doesNotMatch(detailSource,/ModalFooter|Button[^>]*>Cerrar</,"detalle de lectura sin pie ni botón Cerrar");
 });

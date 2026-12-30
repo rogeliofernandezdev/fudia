@@ -3,10 +3,19 @@ package domain
 import "strings"
 
 type ComboOptionInput struct {
+	Quantity  *int   `json:"quantity"`
 	ProductID string `json:"productId"`
 	Surcharge string `json:"surcharge"`
 	Quota     *int   `json:"quota"`
 }
+
+func (o ComboOptionInput) Units() int {
+	if o.Quantity == nil {
+		return 1
+	}
+	return *o.Quantity
+}
+
 type ComboGroupInput struct {
 	Name          string             `json:"name"`
 	Required      bool               `json:"required"`
@@ -35,8 +44,14 @@ func ValidateCombo(in ComboInput) string {
 	groupNames := map[string]bool{}
 	for _, group := range in.Groups {
 		for _, option := range group.Options {
+			if option.Units() < 1 || option.Units() > 2147483647 {
+				return "La cantidad por combo debe ser un entero entre 1 y 2147483647."
+			}
 			if option.Quota != nil && *option.Quota <= 0 {
 				return "El tope diario debe ser mayor a cero."
+			}
+			if option.Quota != nil && *option.Quota < option.Units() {
+				return "El tope diario debe cubrir al menos la cantidad de un combo."
 			}
 		}
 		groupName := strings.TrimSpace(group.Name)
@@ -85,12 +100,14 @@ type OrderComboSummary struct {
 	OptionCount int     `json:"optionCount"`
 }
 type ComboOption struct {
+	Quantity  int    `json:"quantity"`
 	ProductID string `json:"productId"`
 	Name      string `json:"name"`
 	Surcharge string `json:"surcharge"`
 	Quota     *int   `json:"quota"`
 }
 type OrderComboOption struct {
+	Quantity       int      `json:"quantity"`
 	ProductID      string   `json:"productId"`
 	Name           string   `json:"name"`
 	Surcharge      string   `json:"surcharge"`

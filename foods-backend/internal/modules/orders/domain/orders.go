@@ -1,6 +1,7 @@
 package domain
 
 type OrderItemSelection struct {
+	Quantity  int    `json:"quantity"`
 	GroupID   string `json:"groupId"`
 	GroupName string `json:"groupName"`
 	ProductID string `json:"productId"`
@@ -108,12 +109,18 @@ type OrderItemInput struct {
 	Reprice    bool                      `json:"reprice"`
 }
 type PreparedOrderSelection struct {
+	Quantity  int
 	GroupID   string
 	GroupName string
 	ProductID string
 	Name      string
 	Surcharge float64
 }
+
+func (s PreparedOrderSelection) Units() int {
+	return max(1, s.Quantity)
+}
+
 type ComboOptionUsageKey struct {
 	ComboProductID string
 	GroupName      string
@@ -308,6 +315,7 @@ func PaymentStatus(total, paid float64) string {
 }
 
 type ComboOption struct {
+	Quantity  int
 	ProductID string
 	Name      string
 	Surcharge float64

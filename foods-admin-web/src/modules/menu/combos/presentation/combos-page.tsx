@@ -12,7 +12,7 @@ import {useSession} from "@/providers/session-context";
 import {formatRegionalCalendarDate,formatRegionalDateTime} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import type {Combo,ComboDetail,Draft,Group,Product} from "../domain/types";
-import {createComboOption,isCapValid,availableUnits} from "../domain/option-quantity";
+import {createComboOption,isCapValid,isComboQuantityValid,availableUnits} from "../domain/option-quantity";
 import {validateComboDraft,type WizardIssue} from "../domain/wizard-validation";
 import {applySaleWindow,changeSaleDate,fullDaySchedule,isOutsideDates,isoToZonedInput,saleWindowOf,zonedInputToIso,type SaleWindow} from "../domain/sale-window";
 import {belongsToGroup,normalize} from "../domain/option-groups";
@@ -23,6 +23,7 @@ const blank:Draft={name:"",description:"",price:"",groups:[],availableFrom:"",av
 const templates:Group[]=[{name:"Entrada",required:true,minSelections:1,maxSelections:1,options:[]},{name:"Segundo",required:true,minSelections:1,maxSelections:1,options:[]},{name:"Postre",required:false,minSelections:0,maxSelections:1,options:[]},{name:"Bebidas",required:false,minSelections:0,maxSelections:1,options:[]}];
 /** Ayuda de «Costo extra»: «Recargo» sonaba a penalización. */
 const EXTRA_COST_HINT="Monto que se suma si se elige este plato.";
+const QUANTITY_HINT="Unidades de este producto que incluye cada combo cuando se elige esta opción.";
 const CAP_HINT="Máximo que este menú vende de este plato cada día, sin superar lo disponible. No separa porciones: la carta usa el mismo stock. Vacío: hasta agotar.";
 const DAYS=[{d:1,n:"Lun"},{d:2,n:"Mar"},{d:3,n:"Mié"},{d:4,n:"Jue"},{d:5,n:"Vie"},{d:6,n:"Sáb"},{d:0,n:"Dom"}];
 const SALE_WINDOWS:{value:SaleWindow;label:string}[]=[{value:"always",label:"Siempre"},{value:"days",label:"Elegir días"}];
@@ -80,7 +81,9 @@ export function CombosPage(){
       const edited=Boolean(editingId);
       // Un menú guardado fuera de sus fechas no se vende todavía (o ya no): el aviso no debe decir que está disponible.
       const outside=isOutsideDates(zonedInputToIso(value.availableFrom,location?.timezone),zonedInputToIso(value.availableUntil,location?.timezone));
-      setDraft(null);setEditingId(null);void client.invalidateQueries({queryKey:["combos"]});void client.invalidateQueries({queryKey:["combo-detail"]});void client.invalidateQueries({queryKey:["products"]});
+      setDraft(null);setEditingId(null);void client.invalidateQueries({queryKey:["combos"]});void client.invalidateQueries({queryKey:["combo-detail"]});
+      // Guardar el combo actualiza Carta. La disponibilidad de sus opciones no cambia.
+      void client.invalidateQueries({queryKey:["products"],predicate:({queryKey})=>queryKey[1]!=="combo-picker"&&queryKey[1]!=="combo-picker-chosen"});
       notify({tone:"success",title:edited?"Menú actualizado":"Menú registrado",message:outside?"Está fuera de sus fechas de venta: se venderá solo en las fechas indicadas.":edited?"Los cambios ya están disponibles para la operación.":"El menú ya está disponible para la operación."});
     },
     onError:error=>notify({tone:"danger",title:"No se pudo guardar",message:error.message})
@@ -93,7 +96,7 @@ export function CombosPage(){
       const toLocalInput=(source:string|null)=>isoToZonedInput(source,location?.timezone);
       setEditingId(value.id);
       const schedule=fullDaySchedule({availableFrom:toLocalInput(value.availableFrom),availableUntil:toLocalInput(value.availableUntil),availableDays:value.availableDays??[]});
-      setDraft({name:value.name,description:value.description,price:value.price,...schedule,groups:value.groups.map(group=>({name:group.name,required:group.required,minSelections:group.minSelections,maxSelections:group.maxSelections,options:group.options.map(option=>({productId:option.productId,surcharge:option.surcharge==="0.00"?"":option.surcharge,quota:option.quota===null?"":String(option.quota)}))}))});
+      setDraft({name:value.name,description:value.description,price:value.price,...schedule,groups:value.groups.map(group=>({name:group.name,required:group.required,minSelections:Math.max(group.required?1:0,group.minSelections),maxSelections:group.maxSelections,options:group.options.map(option=>({productId:option.productId,quantity:String(option.quantity??1),surcharge:option.surcharge==="0.00"?"":option.surcharge,quota:option.quota===null?"":String(option.quota)}))}))});
     },
     onError:(error,requestedId)=>{if(editingId===requestedId)setEditingId(null);notify({tone:"danger",title:"No se pudo abrir el menú",message:error.message})}
   });
@@ -182,7 +185,7 @@ function ComboDetailDialog({query,previewName,currencySymbol,close}:{query:Retur
             <section className="combo-detail-section" aria-labelledby="combo-detail-groups"><h3 id="combo-detail-groups" className="modal-section-title">Platos y opciones</h3>
               {value.groups.length?<ModalItemList className="combo-detail-parts">{value.groups.map((group,index)=>{const style=partTone(group.name,index);return <div className="modal-item-row combo-detail-part" role="listitem" key={group.id}>
                 <IconTile name={style.icon} tone={PART_TILE[style.tone]} size="sm"/>
-                <div className="combo-detail-part-copy"><small>{group.name}</small><span>{group.options.map((option,optionIndex)=><span className="combo-detail-option" key={option.productId}>{optionIndex>0&&<span aria-hidden="true">·</span>}{option.name}{Number(option.surcharge)>0&&<small>+ {money(option.surcharge)}</small>}</span>)}</span></div>
+                <div className="combo-detail-part-copy"><small>{group.name}</small><span>{group.options.map((option,optionIndex)=><span className="combo-detail-option" key={option.productId}>{optionIndex>0&&<span aria-hidden="true">·</span>}{(option.quantity??1)>1?`${option.quantity} × `:""}{option.name}{Number(option.surcharge)>0&&<small>+ {money(option.surcharge)}</small>}</span>)}</span></div>
               </div>})}</ModalItemList>:<p className="combo-detail-empty">Este menú aún no tiene platos.</p>}
             </section>
           </div>
@@ -343,48 +346,69 @@ function CompositionStep({draft,products,productsLoading,productsError,retryProd
   return <div className="combo-parts">
     {draft.groups.map((group,index)=>{
       const prefix=`combo-group-${index}`;
-      const label=group.name.trim()||"esta parte";
+      const removeLabel=group.name.trim()?`Quitar la parte ${group.name.trim()}`:"Quitar esta parte";
       const nameError=errorFor(`${prefix}-name`),productError=errorFor(`${prefix}-product`);
+      const minId=`${prefix}-min`,maxId=`${prefix}-max`;
       const style=partTone(group.name,index);
       const count=group.options.length;
       return <section className={`combo-part tone-${style.tone}`} key={index} aria-label={group.name.trim()||`Parte ${index+1}`}>
         <header className="combo-part-header">
-          <span className="combo-part-icon" aria-hidden="true"><Icon name={style.icon} size={20}/></span>
-          <div className="combo-part-heading">
-            <label className="combo-part-title">
-              <Input id={`${prefix}-name`} className="combo-part-name" aria-label="Nombre de la parte" aria-invalid={Boolean(nameError)} aria-describedby={nameError?`${prefix}-name-error`:undefined} value={group.name} onChange={e=>groupAt(index,{...group,name:e.target.value})} placeholder="Ej. Entrada"/>
-              <Icon name="edit" size={16}/>
-            </label>
-            <span className="combo-part-rule">{count} {count===1?"opción":"opciones"} · {group.required?"El cliente elige 1":"Puede omitirse"}</span>
+          <div className="combo-part-identity">
+            <span className="combo-part-icon" aria-hidden="true"><Icon name={style.icon} size={20}/></span>
+            <div className="combo-part-heading">
+              <label className="combo-part-title">
+                <Input id={`${prefix}-name`} className="combo-part-name" aria-label="Nombre de la parte" aria-invalid={Boolean(nameError)} aria-describedby={nameError?`${prefix}-name-error`:undefined} value={group.name} onChange={e=>groupAt(index,{...group,name:e.target.value})} placeholder="Ej. Entrada"/>
+                <Icon name="edit" size={16}/>
+              </label>
+              <span className="combo-part-rule">{count} {count===1?"opción":"opciones"}{group.minSelections===0?" · Opcional":""}</span>
+            </div>
           </div>
-          <label className="combo-toggle"><input type="checkbox" checked={group.required} onChange={e=>groupAt(index,{...group,required:e.target.checked,minSelections:e.target.checked?1:0,maxSelections:1})}/><span aria-hidden="true"/><b>Obligatorio</b></label>
-          <IconButton icon="trash" label={`Quitar ${label}`} className="combo-part-remove" onClick={()=>removeGroup(index)}/>
+          <div className="combo-part-limits" role="group" aria-label="Límites de elección">
+            <FormField label="Mínimo" icon={false} error={errorFor(minId)}>
+              <Input id={minId} type="number" inputMode="numeric" min={0} step={1} aria-label="Mínimo a elegir" aria-describedby={`${minId}-optional`} value={Number.isNaN(group.minSelections)?"":group.minSelections} onChange={e=>{const minSelections=e.target.valueAsNumber;groupAt(index,{...group,minSelections,required:minSelections>0})}}/>
+            </FormField>
+            <FormField label="Máximo" icon={false} error={errorFor(maxId)}>
+              <Input id={maxId} type="number" inputMode="numeric" min={1} step={1} aria-label="Máximo a elegir" value={Number.isNaN(group.maxSelections)?"":group.maxSelections} onChange={e=>groupAt(index,{...group,maxSelections:e.target.valueAsNumber})}/>
+            </FormField>
+            <span id={`${minId}-optional`} className="sr-only">Con 0, el cliente puede omitir esta parte.</span>
+          </div>
+          <IconButton icon="trash" label={removeLabel} className="combo-part-remove danger" onClick={()=>removeGroup(index)}/>
         </header>
         {nameError&&<small id={`${prefix}-name-error`} className="field-error" role="alert">{nameError}</small>}
         {group.options.length>0&&<div className="combo-option-table">
-          <div className="combo-option-head"><span aria-hidden="true">Opción</span><FieldLabel hint={CAP_HINT}>Tope</FieldLabel><FieldLabel hint={EXTRA_COST_HINT}>Costo extra</FieldLabel></div>
+          <div className="combo-option-head"><span aria-hidden="true">Opción</span><FieldLabel hint={QUANTITY_HINT}>Cantidad</FieldLabel><FieldLabel hint={CAP_HINT}>Tope</FieldLabel><FieldLabel hint={EXTRA_COST_HINT}>Costo extra</FieldLabel></div>
           <ul className="combo-part-options">
             {group.options.map((option,optIndex)=>{
               const product=products.find(p=>p.id===option.productId);
               const limit=product?availableUnits(product):null;
-              const quotaId=`${prefix}-quota-${optIndex}`,surchargeId=`${prefix}-surcharge-${optIndex}`,errorId=`${prefix}-option-${optIndex}-error`;
-              const quotaInvalid=Boolean(product&&!isCapValid(option.quota,product))||Boolean(errorFor(quotaId));
-              const message=product&&!isCapValid(option.quota,product)?(limit===null?"Escribe un entero mayor a cero o déjalo vacío.":`Escribe un entero de 1 a ${limit} o déjalo vacío.`):errorFor(quotaId)??errorFor(surchargeId);
+              const exhausted=limit===0;
+              const quantityId=`${prefix}-quantity-${optIndex}`,quotaId=`${prefix}-quota-${optIndex}`,surchargeId=`${prefix}-surcharge-${optIndex}`,removeId=`${prefix}-remove-${optIndex}`,errorId=`${prefix}-option-${optIndex}-error`;
+              const invalidQuantity=!exhausted&&!isComboQuantityValid(option.quantity,limit);
+              const quantityInvalid=invalidQuantity||Boolean(errorFor(quantityId));
+              const minimumQuota=invalidQuantity?1:Number(option.quantity);
+              const invalidCap=Boolean(product&&!exhausted&&!isCapValid(option.quota,product,minimumQuota));
+              const quotaInvalid=invalidCap||Boolean(errorFor(quotaId));
+              const quantityMessage=limit===null||exhausted?"Escribe una cantidad entera mayor a cero.":limit===1?"Solo hay 1 unidad disponible.":`Escribe una cantidad entera de 1 a ${limit}.`;
+              const capMessage=limit===null?`Escribe un entero de al menos ${minimumQuota} o déjalo vacío.`:minimumQuota===limit?`Escribe ${limit} o déjalo vacío.`:`Escribe un entero de ${minimumQuota} a ${limit} o déjalo vacío.`;
+              const message=invalidQuantity?quantityMessage:invalidCap?capMessage:errorFor(removeId)??errorFor(quantityId)??errorFor(quotaId)??errorFor(surchargeId);
               const name=product?.name??"Producto eliminado";
-              const soldOut=option.quota==="0"||limit===0;
+              const soldOut=option.quota==="0"||exhausted;
               const setOption=(next:typeof option)=>groupAt(index,{...group,options:group.options.map((item,position)=>position===optIndex?next:item)});
               return <li className="combo-option" key={option.productId}>
                 <span className="combo-option-name"><span className="combo-option-title"><b>{name}</b>{soldOut&&<Status tone="gray">Agotado</Status>}</span><small>{product?.categoryName??"Sin categoría"}</small></span>
+                <div className="combo-option-cell"><FieldLabel hint={QUANTITY_HINT}><label htmlFor={quantityId} className="combo-cell-label">Cantidad</label></FieldLabel>
+                  <Input id={quantityId} type="number" inputMode="numeric" min="1" step="1" max={limit===null||exhausted?2147483647:limit} value={option.quantity} onChange={e=>setOption({...option,quantity:e.target.value})} disabled={exhausted} aria-invalid={quantityInvalid} aria-describedby={quantityInvalid?errorId:undefined}/>
+                </div>
                 <div className="combo-option-cell"><FieldLabel hint={CAP_HINT}><label htmlFor={quotaId} className="combo-cell-label">Tope</label></FieldLabel>
-                  <span className={quotaInvalid?"money-input suffix combo-quota invalid":"money-input suffix combo-quota"}>
-                    <Input id={quotaId} type="number" inputMode="numeric" min="1" step="1" max={limit??undefined} value={option.quota} onChange={e=>setOption({...option,quota:e.target.value})} placeholder="Sin tope" aria-invalid={quotaInvalid} aria-describedby={message?errorId:undefined}/>
+                  <span className={`money-input suffix combo-quota${quotaInvalid?" invalid":""}${exhausted?" disabled":""}`}>
+                    <Input id={quotaId} type="number" inputMode="numeric" min={minimumQuota} step="1" max={limit===null||exhausted?undefined:limit} value={option.quota} onChange={e=>setOption({...option,quota:e.target.value})} disabled={exhausted} placeholder="Sin tope" aria-invalid={quotaInvalid} aria-describedby={message?errorId:undefined}/>
                     {limit!==null&&<span aria-hidden="true">de {limit}</span>}
                   </span>
                 </div>
                 <div className="combo-option-cell"><FieldLabel hint={EXTRA_COST_HINT}><label htmlFor={surchargeId} className="combo-cell-label">Costo extra</label></FieldLabel>
-                  <MoneyInput id={surchargeId} symbol={currencySymbol} position={currencyPosition} value={option.surcharge} onChange={e=>setOption({...option,surcharge:decimal(e.target.value)})} placeholder="0.00" aria-invalid={Boolean(errorFor(surchargeId))}/>
+                  <MoneyInput id={surchargeId} symbol={currencySymbol} position={currencyPosition} value={option.surcharge} onChange={e=>setOption({...option,surcharge:decimal(e.target.value)})} disabled={exhausted} placeholder="0.00" aria-invalid={Boolean(errorFor(surchargeId))}/>
                 </div>
-                <IconButton icon="trash" label={`Quitar ${name}`} className="combo-option-remove" onClick={()=>groupAt(index,{...group,options:group.options.filter((_,position)=>position!==optIndex)})}/>
+                <IconButton id={removeId} icon="trash" label={`Quitar ${name}`} className="combo-option-remove" aria-describedby={errorFor(removeId)?errorId:undefined} onClick={()=>groupAt(index,{...group,options:group.options.filter((_,position)=>position!==optIndex)})}/>
                 {message&&<small id={errorId} className="field-error combo-option-error" role="alert">{message}</small>}
               </li>;
             })}

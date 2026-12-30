@@ -3,11 +3,12 @@
 
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type RefObject} from "react";
 import {useInfiniteQuery,useQuery} from "@tanstack/react-query";
-import {Button,EmptyState,ErrorState,Icon,Modal,ModalBody,ModalFooter,NumberStepper,SearchField,Skeleton} from "@/design-system";
+import {Button,EmptyState,ErrorState,Icon,IconButton,Modal,ModalBody,ModalFooter,NumberStepper,SearchField,Skeleton} from "@/design-system";
 import {useMoney} from "@/providers";
 import {plainText} from "@/shared/format/plain-text";
 import type {CatalogProduct,ComboGroup,ComboOption,ComboSelection,ComboSummary,ConfiguredCombo,ConfiguredProduct,ModifierSelection,ProductModifierGroup} from "../domain/catalog-types";
-import {getOrderCombo,getProductModifiers,listOrderCategories,listOrderCombos,listSalonProducts,listSelectedProductAvailability} from "../infrastructure/catalog-api";
+import {listOrderCategories,listOrderCombos,listSalonProducts,listSelectedProductAvailability,orderComboQuery,orderProductModifiersQuery} from "../infrastructure/catalog-api";
+import {ComboCatalogDetail,ProductCatalogDetail} from "./comanda-catalog-detail";
 
 export type {CatalogProduct,ComboSelection,ConfiguredCombo,ConfiguredProduct,ModifierSelection} from "../domain/catalog-types";
 
@@ -51,6 +52,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
   const[pq,setPq]=useState("");
   const[cat,setCat]=useState("");
   const[categoriesOpen,setCategoriesOpen]=useState(false);
+  const[preview,setPreview]=useState<{kind:"product"|"combo";id:string;name:string;open:boolean}|null>(null);
   const categoryTrack=useRef<HTMLDivElement>(null);
   const scrollRef=useRef<HTMLDivElement>(null);
   const sentinel=useRef<HTMLDivElement>(null);
@@ -128,7 +130,8 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
     const left=selected.offsetLeft;
     if(left<track.scrollLeft||left+selected.offsetWidth>track.scrollLeft+track.clientWidth)track.scrollTo({left:Math.max(0,left)});
   },[cat]);
-  const choose=(next:string)=>{setCat(next);setPq("");setCategoriesOpen(false);scrollRef.current?.scrollTo({top:0})};
+  const closePreview=()=>setPreview(current=>current&&{...current,open:false});
+  const choose=(next:string)=>{setCat(next);setPq("");setPreview(null);setCategoriesOpen(false);scrollRef.current?.scrollTo({top:0})};
   const quickAdd=(event:KeyboardEvent<HTMLInputElement>)=>{
     if(event.key!=="Enter"||combos||disabled)return;
     event.preventDefault();
@@ -137,7 +140,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
   };
 
   return(
-    <div className="cmd-catalog">
+    <><div className="cmd-catalog">
       <div className="cmd-toolbar">
         <SearchField className="cmd-search" value={pq} onChange={event=>setPq(event.target.value)} onKeyDown={quickAdd} enterKeyHint="done" placeholder={combos?"Buscar menú o combo":"Buscar plato o bebida"} label={combos?"Buscar menú o combo":"Buscar en la carta"}/>
         <CategoryFilters categories={cats} category={cat} loading={categories.isLoading} error={categories.isError} retrying={categories.isFetching} onRetry={()=>void categories.refetch()} onChange={choose} trackRef={categoryTrack} expanded={categoriesOpen} onExpand={()=>setCategoriesOpen(true)} onDismiss={()=>setCategoriesOpen(false)}/>
@@ -151,7 +154,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
             <ErrorState title="No pudimos cargar los menús" text={comboCatalog.error.message} onRetry={()=>comboCatalog.refetch()} retrying={comboCatalog.isFetching}/>
           ):comboItems.length?(
             <ul className="cmd-list">
-              {comboItems.map(combo=><ComboItem key={combo.id} combo={combo} qty={qtyByProduct[combo.id]??0} money={money} disabled={disabled} onConfigure={()=>onConfigureCombo?.(combo.id)}/>)}
+              {comboItems.map(combo=><ComboItem key={combo.id} combo={combo} qty={qtyByProduct[combo.id]??0} money={money} disabled={disabled} onConfigure={()=>onConfigureCombo?.(combo.id)} onPreview={()=>setPreview({kind:"combo",id:combo.id,name:combo.name,open:true})}/>)}
             </ul>
           ):(
             <EmptyState icon={searching?"search":"combo"} title={searching?"Sin coincidencias":"Aún no hay menús ni combos"} text={searching?"Ningún menú coincide con la búsqueda.":"Cuando la carta tenga menús o combos activos aparecerán aquí."}/>
@@ -160,7 +163,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
           <ErrorState title="No pudimos cargar la carta" text={salonCatalog.error.message} onRetry={()=>salonCatalog.refetch()} retrying={salonCatalog.isFetching}/>
         ):salonItems.length?(
           <ul className="cmd-list">
-            {salonItems.map(p=><MenuItem key={p.id} p={availabilityByProduct[p.id]??p} qty={qtyByProduct[p.id]??0} lineQty={lineQtyByProduct[p.id]??0} reserved={reservedByProduct[p.id]??0} money={money} onPick={onPick} onSetQty={onSetQty} disabled={disabled}/>)}
+            {salonItems.map(p=><MenuItem key={p.id} p={availabilityByProduct[p.id]??p} qty={qtyByProduct[p.id]??0} lineQty={lineQtyByProduct[p.id]??0} reserved={reservedByProduct[p.id]??0} money={money} onPick={onPick} onSetQty={onSetQty} disabled={disabled} onPreview={()=>setPreview({kind:"product",id:p.id,name:p.name,open:true})}/>)}
           </ul>
         ):(
           <EmptyState icon={searching?"search":"dish"} title={searching?"Sin coincidencias":"Aún no hay platos"} text={searching?"Ningún plato coincide con la búsqueda.":"Activa productos en Carta y productos para venderlos aquí."}/>
@@ -170,6 +173,8 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
         {active.hasNextPage&&!active.isFetchingNextPage&&<Button kind="secondary" className="cmd-load-more" onClick={()=>void active.fetchNextPage()}>Ver más</Button>}
       </div>
     </div>
+    {preview?.kind==="combo"&&<ComboCatalogDetail id={preview.id} name={preview.name} open={preview.open} onClose={closePreview}/>}
+    {preview?.kind==="product"&&<ProductCatalogDetail id={preview.id} name={preview.name} open={preview.open} product={availabilityByProduct[preview.id]??salonItems.find(item=>item.id===preview.id)} onClose={closePreview}/>}</>
   );
 }
 
@@ -206,7 +211,7 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
     return result;
   });
   const money=useMoney();
-  const combo=useQuery({queryKey:["order-combo",comboId],queryFn:()=>getOrderCombo(comboId),staleTime:0,refetchOnMount:"always",meta:{live:["availability","catalog","orders"]},refetchIntervalInBackground:false});
+  const combo=useQuery(orderComboQuery(comboId));
   const data=combo.data;
   const initialMapped=useRef(false);
 
@@ -223,7 +228,7 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
     initialMapped.current=true;
   },[data,initialSelections]);
 
-  const choices=(values:Record<string,string[]>)=>data?data.groups.flatMap(group=>(values[group.id]??[]).flatMap(id=>{const option=group.options.find(item=>item.productId===id);return option?[{groupId:group.id,groupName:group.name,productId:id,name:option.name,surcharge:Number(option.surcharge)||0}]:[]})):[];
+  const choices=(values:Record<string,string[]>)=>data?data.groups.flatMap(group=>(values[group.id]??[]).flatMap(id=>{const option=group.options.find(item=>item.productId===id);return option?[{groupId:group.id,groupName:group.name,productId:id,name:option.name,quantity:option.quantity??1,surcharge:Number(option.surcharge)||0}]:[]})):[];
   const optionAvailable=(group:ComboGroup,option:ComboOption)=>{
     if(!data)return false;
     const existing=initialSelections.some(selection=>selection.productId===option.productId&&(selection.groupId===group.id||selection.groupName.trim().toLowerCase()===group.name.trim().toLowerCase()));
@@ -251,12 +256,7 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
     return count>=minimum&&count<=group.maxSelections&&allAvailable;
   }));
 
-  const selections:ComboSelection[]=data?data.groups.flatMap(group=>
-    (selected[group.id]??[]).map(productId=>{
-      const option=group.options.find(o=>o.productId===productId);
-      return option?{groupId:group.id,groupName:group.name,productId:option.productId,name:option.name,surcharge:Number(option.surcharge)||0}:null;
-    }).filter((value):value is ComboSelection=>Boolean(value))
-  ):[];
+  const selections:ComboSelection[]=choices(selected);
   const finalPrice=Number(data?.price??0)+selections.reduce((sum,sel)=>sum+sel.surcharge,0);
 
   return(
@@ -273,6 +273,7 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
             const minimum=group.required?Math.max(1,group.minSelections):group.minSelections;
             const ready=selectedIds.length>=minimum&&selectedIds.length<=group.maxSelections;
             const optional=minimum===0&&selectedIds.length===0;
+            const atLimit=group.maxSelections>1&&selectedIds.length>=group.maxSelections;
             return(
               <section className="cmd-combo-group" key={group.id} aria-labelledby={`cmd-group-${group.id}`}>
                 <header>
@@ -287,9 +288,9 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
                     const picked=selectedIds.includes(option.productId);
                     const available=optionAvailable(group,option);
                     return(
-                      <button type="button" key={option.productId} className="cmd-combo-option" aria-pressed={picked} disabled={!available&&!picked} onClick={()=>toggle(group,option)}>
+                      <button type="button" key={option.productId} className="cmd-combo-option" aria-pressed={picked} disabled={!picked&&(!available||atLimit)} onClick={()=>toggle(group,option)}>
                         <span className="cmd-combo-check" aria-hidden="true">{picked&&<Icon name="check" size={14}/>}</span>
-                        <span className="cmd-combo-option-copy"><b>{option.name}</b>{!available&&<small>{option.available?"Sin saldo disponible en la comanda":"Agotado"}</small>}</span>
+                        <span className="cmd-combo-option-copy"><b>{(option.quantity??1)>1?`${option.quantity} × `:""}{option.name}</b>{!available&&<small>{option.available?"Sin saldo disponible en la comanda":"Agotado"}</small>}</span>
                         <span className="cmd-combo-option-price">{Number(option.surcharge)>0?`+ ${money(option.surcharge)}`:"Incluido"}</span>
                       </button>
                     );
@@ -325,7 +326,7 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
   onConfirm:(product:ConfiguredProduct)=>void;
 }){
   const money=useMoney();
-  const config=useQuery({queryKey:["order-product-modifiers",product.id],queryFn:()=>getProductModifiers(product.id),staleTime:30000});
+  const config=useQuery(orderProductModifiersQuery(product.id));
   const groups=config.data?.groups??[];
   const[selected,setSelected]=useState<Record<string,string[]>>(()=>{
     const result:Record<string,string[]>={};
@@ -407,9 +408,9 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
   );
 }
 
-function ComboItem({combo,qty,money,onConfigure,disabled=false}:{combo:ComboSummary;qty:number;money:Money;onConfigure:()=>void;disabled?:boolean}){
+function ComboItem({combo,qty,money,onConfigure,onPreview,disabled=false}:{combo:ComboSummary;qty:number;money:Money;onConfigure:()=>void;onPreview:()=>void;disabled?:boolean}){
   return(
-    <li>
+    <li className="cmd-combo-card">
       <button type="button" className={"cmd-item cmd-item-combo"+(qty>0?" picked":"")} disabled={disabled} onClick={onConfigure} aria-label={`Elegir opciones de ${combo.name}${qty>0?`, llevas ${qty}`:""}`}>
         <span className="cmd-item-visual" aria-hidden="true"><Icon name="combo" size={32}/>{combo.imageUrl&&<img className="cmd-item-thumb" src={combo.imageUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/>}</span>
         <span className="cmd-item-copy">
@@ -421,6 +422,7 @@ function ComboItem({combo,qty,money,onConfigure,disabled=false}:{combo:ComboSumm
           </span>
         </span>
       </button>
+      <IconButton icon="eye" label={`Ver detalle de ${combo.name}`} aria-haspopup="dialog" className="cmd-item-preview" onClick={onPreview}/>
     </li>
   );
 }
@@ -430,7 +432,7 @@ function ComboItem({combo,qty,money,onConfigure,disabled=false}:{combo:ComboSumm
  * «+ Agregar» pasa a contador cuando el plato simple ya tiene línea propia en la comanda;
  * los platos con opciones siempre abren su hoja con «Elegir».
  */
-function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=false}:{p:CatalogProduct;qty:number;lineQty?:number;reserved?:number;money:Money;onPick:(p:CatalogProduct)=>void;onSetQty?:(p:CatalogProduct,qty:number)=>void;disabled?:boolean}){
+function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,onPreview,disabled=false}:{p:CatalogProduct;qty:number;lineQty?:number;reserved?:number;money:Money;onPick:(p:CatalogProduct)=>void;onSetQty?:(p:CatalogProduct,qty:number)=>void;onPreview:()=>void;disabled?:boolean}){
   const availability=p.availabilityStatus??"available";
   const unavailable=availability==="sold_out"||availability==="unavailable";
   const stockMax=typeof p.remaining==="number"&&Number.isFinite(p.remaining)?Math.max(0,Math.floor(p.remaining+reserved)):undefined;
@@ -447,9 +449,9 @@ function MenuItem({p,qty,lineQty=0,reserved=0,money,onPick,onSetQty,disabled=fal
     <li>
       <article className={"cmd-item"+(qty>0?" picked":"")+(unavailable?" unavailable":"")} aria-label={p.name}>
         <div className="cmd-item-media">
-          {/* Sin tooltip en la carta (2026-12-04): la tarjeta ya muestra nombre y descripción; el tooltip vive solo en el resumen. */}
           <span className="cmd-item-visual" aria-hidden="true">{visual}</span>
           {badge&&<small className={"cmd-item-badge "+badge.tone}>{badge.text}</small>}
+          <IconButton icon="eye" label={`Ver detalle de ${p.name}`} aria-haspopup="dialog" className="cmd-item-preview" onClick={onPreview}/>
         </div>
         <div className="cmd-item-copy">
           <strong>{p.name}</strong>

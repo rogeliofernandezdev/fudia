@@ -1,15 +1,15 @@
 package postgres
 
 import (
-	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"context"
 	"github.com/foods-platform/foods-backend/internal/modules/orders/domain"
+	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"strings"
 )
 
 func (r *Orders) ExistingSelections(ctx context.Context, s scope, itemID string) ([]domain.PreparedOrderSelection, error) {
 	rows, err := r.db(ctx).Query(ctx, `
-					SELECT group_id::text,group_name,option_product_id::text,option_name,surcharge::float8
+					SELECT group_id::text,group_name,option_product_id::text,option_name,surcharge::float8,quantity
 					FROM order_item_combo_selections
 					WHERE order_item_id=$1 AND organization_id=$2
 					ORDER BY created_at,id`, itemID, s.OrganizationID)
@@ -20,7 +20,7 @@ func (r *Orders) ExistingSelections(ctx context.Context, s scope, itemID string)
 	out := []domain.PreparedOrderSelection{}
 	for rows.Next() {
 		var v domain.PreparedOrderSelection
-		if err = rows.Scan(&v.GroupID, &v.GroupName, &v.ProductID, &v.Name, &v.Surcharge); err != nil {
+		if err = rows.Scan(&v.GroupID, &v.GroupName, &v.ProductID, &v.Name, &v.Surcharge, &v.Quantity); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
@@ -33,7 +33,7 @@ func (r *Orders) ComboGroups(ctx context.Context, s scope, productID string) (ma
 	groupOrder := []string{}
 	rows, err := r.db(ctx).Query(ctx, `
 			SELECT g.id::text,g.name,g.required,g.min_selections,g.max_selections,
-			       COALESCE(o.option_product_id::text,''),COALESCE(op.name,''),COALESCE(o.surcharge::float8,0),
+			       COALESCE(o.option_product_id::text,''),COALESCE(op.name,''),COALESCE(o.surcharge::float8,0),COALESCE(o.quantity,1),
 			       CASE WHEN op.id IS NULL THEN false ELSE
 			         op.active
 			         AND (op.available_from IS NULL OR now() >= op.available_from)
@@ -44,14 +44,14 @@ func (r *Orders) ComboGroups(ctx context.Context, s scope, productID string) (ma
 			         AND (
 			           op.quantity_control='none'
 			           OR (op.quantity_control='portions' AND opa.portion_quantity IS NOT NULL
-			               AND COALESCE(opa.sold_quantity,0) < opa.portion_quantity)
+			               AND opa.portion_quantity - COALESCE(opa.sold_quantity,0) >= o.quantity)
 			           OR (op.quantity_control='inventory' AND COALESCE((
 			               SELECT sb.quantity
 			               FROM inventory_items ii
 			               JOIN stock_balances sb ON sb.organization_id=ii.organization_id
 			                 AND sb.inventory_item_id=ii.id AND sb.location_id=l.id
 			               WHERE ii.organization_id=op.organization_id AND ii.product_id=op.id AND ii.active
-			             ),0) > 0)
+			             ),0) >= o.quantity)
 			         )
 			       END
 			FROM menu_combo_groups g
@@ -68,10 +68,10 @@ func (r *Orders) ComboGroups(ctx context.Context, s scope, productID string) (ma
 	for rows.Next() {
 		var groupID, groupName, optionID, optionName string
 		var required bool
-		var minSel, maxSel int
+		var minSel, maxSel, quantity int
 		var surcharge float64
 		var available bool
-		if err := rows.Scan(&groupID, &groupName, &required, &minSel, &maxSel, &optionID, &optionName, &surcharge, &available); err != nil {
+		if err := rows.Scan(&groupID, &groupName, &required, &minSel, &maxSel, &optionID, &optionName, &surcharge, &quantity, &available); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
@@ -82,7 +82,7 @@ func (r *Orders) ComboGroups(ctx context.Context, s scope, productID string) (ma
 			groupOrder = append(groupOrder, groupID)
 		}
 		if optionID != "" {
-			group.Options[optionID] = domain.ComboOption{ProductID: optionID, Name: optionName, Surcharge: surcharge, Available: available}
+			group.Options[optionID] = domain.ComboOption{ProductID: optionID, Name: optionName, Surcharge: surcharge, Quantity: quantity, Available: available}
 		}
 	}
 	rows.Close()
@@ -219,6 +219,7 @@ func (r *Orders) ComboForOrder(ctx context.Context, s scope, productID *string) 
 			WHERE p.id=$1 AND p.organization_id=$2`, *productID, s.OrganizationID, s.LocationID).Scan(&comboName, &basePrice, &comboAvailable)
 	return comboName, basePrice, comboAvailable, orderError(err)
 }
+
 // optionKeys reparte las claves de opción en arreglos paralelos para unnest.
 func optionKeys(keys []domain.ComboOptionUsageKey) ([]any, []string, []any) {
 	combos, groups, products := make([]any, len(keys)), make([]string, len(keys)), make([]any, len(keys))
@@ -274,7 +275,7 @@ func (r *Orders) OptionUsages(ctx context.Context, s scope, existingOrderID stri
 			SELECT k.idx::int,
 			       -- Ya en este pedido (al editarlo).
 			       CASE WHEN $6::uuid IS NULL THEN 0 ELSE COALESCE((
-			         SELECT sum(oi.qty)
+			         SELECT sum(oi.qty * ssel.quantity)
 			         FROM order_item_combo_selections ssel
 			         JOIN order_items oi ON oi.id=ssel.order_item_id AND oi.organization_id=ssel.organization_id
 			         WHERE ssel.organization_id=$4 AND oi.order_id=$6::uuid
@@ -286,7 +287,7 @@ func (r *Orders) OptionUsages(ctx context.Context, s scope, existingOrderID stri
 			       -- salen de un CTE de una fila para recorrer solo los pedidos de hoy con
 			       -- orders_location_created_idx.
 			       COALESCE((
-			         SELECT sum(oi.qty)
+			         SELECT sum(oi.qty * ssel.quantity)
 			         FROM order_item_combo_selections ssel
 			         JOIN order_items oi ON oi.id=ssel.order_item_id AND oi.organization_id=ssel.organization_id
 			         JOIN orders ord ON ord.id=oi.order_id AND ord.organization_id=oi.organization_id

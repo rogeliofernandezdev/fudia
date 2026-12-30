@@ -1,9 +1,9 @@
 package postgres
 
 import (
-	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"context"
 	"github.com/foods-platform/foods-backend/internal/modules/menu/domain"
+	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"time"
 )
 
@@ -130,7 +130,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 	// Las opciones de todos los grupos en una consulta (antes, una por grupo en
 	// cada turno de Concierge que muestra el menú).
 	rows, err := r.db(ctx).Query(ctx, `
-			SELECT o.group_id::text,o.option_product_id::text,p.name,o.surcharge::text,
+			SELECT o.group_id::text,o.option_product_id::text,p.name,o.surcharge::text,o.quantity,
 			       p.active
 			       AND (p.available_from IS NULL OR now() >= p.available_from)
 			       AND (p.available_until IS NULL OR now() <= p.available_until)
@@ -140,7 +140,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			       AND (
 			         p.quantity_control='none'
 			         OR (p.quantity_control='portions' AND pa.portion_quantity IS NOT NULL
-			             AND COALESCE(pa.sold_quantity,0) < pa.portion_quantity)
+			             AND pa.portion_quantity - COALESCE(pa.sold_quantity,0) >= o.quantity)
 			         OR (p.quantity_control='inventory' AND COALESCE((
 			           SELECT sb.quantity
 			           FROM inventory_items ii
@@ -148,7 +148,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			             ON sb.organization_id=ii.organization_id
 			            AND sb.inventory_item_id=ii.id AND sb.location_id=l.id
 			           WHERE ii.organization_id=p.organization_id AND ii.product_id=p.id AND ii.active
-			         ),0) > 0)
+			         ),0) >= o.quantity)
 			       )
 			       AND (
 			         NOT $6 OR NOT EXISTS (
@@ -158,13 +158,13 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			           LEFT JOIN stock_balances rsb
 			             ON rsb.organization_id=ri.organization_id AND rsb.location_id=l.id AND rsb.inventory_item_id=ri.inventory_item_id
 			           WHERE pr.organization_id=p.organization_id AND pr.product_id=p.id AND pr.active
-			             AND COALESCE(rsb.quantity,0) + 0.000000001 < (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
+			             AND COALESCE(rsb.quantity,0) + 0.000000001 < o.quantity * (ri.quantity / pr.yield_quantity) / NULLIF(1 - ri.waste_percent / 100, 0)
 			         )
 			       )
 			       AND (
 			         o.default_quota IS NULL OR
 			         COALESCE((
-			           SELECT sum(oi.qty)
+			           SELECT sum(oi.qty * sel.quantity)
 			           FROM order_item_combo_selections sel
 			           JOIN order_items oi ON oi.id=sel.order_item_id AND oi.organization_id=sel.organization_id
 			           JOIN orders ord ON ord.id=oi.order_id AND ord.organization_id=oi.organization_id
@@ -176,7 +176,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 			             AND ord.status<>'cancelado'
 			             AND ord.created_at >= ($4::date::timestamp AT TIME ZONE l.timezone)
 			             AND ord.created_at < (($4::date + 1)::timestamp AT TIME ZONE l.timezone)
-			         ),0) < o.default_quota
+			         ),0) + o.quantity <= o.default_quota
 			       )
 			FROM menu_combo_options o
 			JOIN menu_combo_groups g ON g.id=o.group_id AND g.organization_id=o.organization_id
@@ -195,7 +195,7 @@ func (r *Catalog) PublicComboGroups(ctx context.Context, s scope, id string, day
 	for rows.Next() {
 		var groupID string
 		var option domain.PublicComboOption
-		if err := rows.Scan(&groupID, &option.ProductID, &option.Name, &option.Surcharge, &option.Available); err != nil {
+		if err := rows.Scan(&groupID, &option.ProductID, &option.Name, &option.Surcharge, &option.Quantity, &option.Available); err != nil {
 			return nil, err
 		}
 		if i, ok := index[groupID]; ok {
