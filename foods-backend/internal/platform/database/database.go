@@ -40,6 +40,15 @@ func Open(ctx context.Context) (*pgxpool.Pool, error) {
 // (after the DATABASE_*_TIMEOUT overrides). A value already present in
 // DATABASE_URL (runtime parameter) wins over both.
 func OpenWith(ctx context.Context, defaults SessionTimeouts) (*pgxpool.Pool, error) {
+	return open(ctx, defaults, nil)
+}
+
+// OpenWithRuntimeParams applies application-specific settings to every connection.
+func OpenWithRuntimeParams(ctx context.Context, params map[string]string) (*pgxpool.Pool, error) {
+	return open(ctx, APISessionTimeouts, params)
+}
+
+func open(ctx context.Context, defaults SessionTimeouts, params map[string]string) (*pgxpool.Pool, error) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		return nil, errors.New("DATABASE_URL is required")
@@ -53,6 +62,9 @@ func OpenWith(ctx context.Context, defaults SessionTimeouts) (*pgxpool.Pool, err
 		return nil, err
 	}
 	ApplySessionTimeouts(config.ConnConfig.RuntimeParams, timeouts)
+	for key, value := range params {
+		config.ConnConfig.RuntimeParams[key] = value
+	}
 	max := int32(12)
 	if raw := os.Getenv("DATABASE_MAX_CONNS"); raw != "" {
 		if n, e := strconv.Atoi(raw); e == nil && n > 0 {

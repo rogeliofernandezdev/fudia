@@ -55,19 +55,16 @@ func (a *Orders) SendUnsent(ctx context.Context, s scope, id string) (domain.Ord
 	if err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos validar la comanda.")
 	}
+	// Like order creation, write the header before the items so the SQL triggers
+	// acquire the location's orders and kitchen signals in the same order.
+	if err = a.repo.StartKitchenSend(tx.Context(), s, id); err != nil {
+		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar la comanda.")
+	}
 	if _, err = a.repo.SendUnsentItems(tx.Context(), s, id); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar los productos.")
 	}
-	if current == "nuevo" {
-		if _, err = a.repo.SetStatus(tx.Context(), s, id, OrderStatusInput{Status: "confirmado"}); err != nil {
-			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar la comanda.")
-		}
-	}
 	if err = a.repo.SyncServiceStatus(tx.Context(), s, id); err != nil {
 		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar la atención.")
-	}
-	if err = a.repo.AssignAttendant(tx.Context(), s, id, s.UserID); err != nil {
-		return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos registrar quién atiende.")
 	}
 	o, err := a.Get(tx.Context(), s, id)
 	if err != nil {

@@ -30,6 +30,46 @@ func signalTestDB(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
+func TestDispatchAcknowledgesUnlockedSignalsWhileAnotherTransactionHoldsARow(t *testing.T) {
+	db := signalTestDB(t)
+	ctx := context.Background()
+	channel := t.Name()
+	t.Cleanup(func() { _, _ = db.Exec(ctx, `DELETE FROM async_signals WHERE channel=$1`, channel) })
+	if _, err := db.Exec(ctx, `INSERT INTO async_signals(channel,scope) VALUES($1,'held'),($1,'free')`, channel); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT id FROM async_signals WHERE channel=$1 AND scope='held' FOR UPDATE`, channel); err != nil {
+		t.Fatal(err)
+	}
+	dispatcher := &Dispatcher{DB: db, Senders: map[string]Sender{channel: SenderFunc(func(context.Context, []Signal) error {
+		return nil
+	})}}
+	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := dispatcher.Dispatch(bounded); err != nil {
+		t.Fatal(err)
+	}
+	var remaining string
+	if err := db.QueryRow(ctx, `SELECT scope FROM async_signals WHERE channel=$1`, channel).Scan(&remaining); err != nil || remaining != "held" {
+		t.Fatalf("expected the locked signal to remain, got %q: %v", remaining, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := dispatcher.Dispatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM async_signals WHERE channel=$1`, channel).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("expected replay to acknowledge the remaining signal, got %d: %v", count, err)
+	}
+}
+
 func TestDurableSignalRecoversAfterCommitAndFailedPublisher(t *testing.T) {
 	db := signalTestDB(t)
 	ctx := context.Background()

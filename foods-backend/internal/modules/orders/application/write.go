@@ -420,11 +420,6 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 		}
 	}
 
-	if in.Status == "confirmado" {
-		if _, err = a.repo.SubmitServiceItems(tx.Context(), s, id); err != nil {
-			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar los productos.")
-		}
-	}
 	if in.Status == "entregado" {
 		var pending bool
 		if err = func() error {
@@ -446,6 +441,10 @@ func (a *Orders) SetStatus(ctx context.Context, s scope, id string, in OrderStat
 		return result, orderFailure(apperror.NotFound, "order_not_found", "El pedido no existe.")
 	}
 	if in.Status == "confirmado" {
+		// Write the order signal before the kitchen signal, as in SendUnsent.
+		if _, err = a.repo.SubmitServiceItems(tx.Context(), s, id); err != nil {
+			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos enviar los productos.")
+		}
 		if err = a.repo.SyncServiceStatus(tx.Context(), s, id); err != nil {
 			return result, orderFailure(apperror.Unavailable, "order_unavailable", "No pudimos actualizar la atención.")
 		}

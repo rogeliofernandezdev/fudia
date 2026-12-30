@@ -78,6 +78,24 @@ no es una lectura recurrente de pedidos. Si el API no tiene Firestore
 configurado, devuelve 503 y el cliente reintenta ese inicio: revisar primero
 la configuración y los permisos ADC. La reconexión no relee las pantallas.
 
+Para separar el procesamiento de Firestore, aplicar las migraciones 000205 y
+000206. Desplegar la misma imagen en un servicio dedicado con
+`LIVE_DEFERRED_PROJECTIONS=true`, `LIVE_PROJECTION_WORKER_ONLY=true` y su
+propio `DATABASE_MAX_CONNS`. Apuntar `LIVE_TASKS_TARGET` de ambos servicios
+a la URL de ese publicador y activar `LIVE_DEFERRED_PROJECTIONS=true` en la
+API. Las conexiones de revisiones anteriores conservan el marcado original
+durante el despliegue. La bandeja marca los cambios después de confirmar la
+escritura. El acuse de Firestore corresponde a una generación de la fuente
+y preserva los cambios confirmados durante la publicación. El publicador valida
+la identidad OIDC de las tareas y conserva la autorización normal en cada lectura.
+Al dimensionar
+PostgreSQL, contar los pools de ambos servicios, incluidos los de reportes.
+Mantener el reconciliador apuntando al servicio de tareas. En
+`foods-backend-gcp`, habilitar el publicador con
+`GCP_LIVE_PROJECTION_SERVICE` y dirigir
+`GCP_BACKEND_LIVE_TASKS_TARGET` a su URL de Cloud Run. El despliegue
+promueve primero el publicador y luego la API con el mismo digest.
+
 
 ## Fudia Concierge
 

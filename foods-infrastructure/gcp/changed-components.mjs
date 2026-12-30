@@ -30,6 +30,7 @@ export function changedComponents(paths) {
     }
     // Coordination/tests have no runtime image changes; changes verifies them.
     if (path === ".github/workflows/foods-gcp.yml" || path === "foods-infrastructure/gcp/changed-components.mjs" ||
+        path.startsWith("foods-infrastructure/gcp/capacity") ||
         path.startsWith("foods-infrastructure/tests/")) continue;
     if (path.startsWith("foods-infrastructure/")) {
       return {processor: true, backend: true, frontend: true, concierge: true};

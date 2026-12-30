@@ -26,6 +26,7 @@ type Projector struct {
 	limitOnce        sync.Once
 	readSlots        *semaphore.Weighted
 	Registry         *Registry
+	PendingOnly      bool
 	Firebase         *Firebase
 	Handler          http.Handler
 	Authorize        Authorizer
@@ -43,7 +44,9 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		return err
 	}
 	rows, err := p.Registry.DB.Query(ctx, `WITH matched AS MATERIALIZED(
-		SELECT p.* FROM live_read_models p WHERE p.expires_at>now() AND ($2='' OR p.id::text>$2) AND EXISTS (
+		SELECT p.* FROM live_read_models p
+		WHERE p.expires_at>now() AND ($2='' OR p.id::text>$2) AND (NOT $4 OR p.dirty_since IS NOT NULL)
+		AND EXISTS (
 		  SELECT 1 FROM jsonb_array_elements($1::jsonb) s
 		  WHERE s->'payload'->>'initial'=p.id::text OR (
 		    p.principal_kind <> 'partner' AND s->'payload'->>'organization'=p.organization_id::text
@@ -51,14 +54,14 @@ func (p *Projector) PublishPage(ctx context.Context, signals []asyncsignals.Sign
 		    AND (s->'payload'->>'topic'=ANY(p.topics) OR s->'payload'->>'topic'='access'))
 		    OR (p.principal_kind='partner' AND s->'payload'->>'partner'=p.partner_id::text)
 		    OR (s->'payload'->>'user'=p.user_id::text AND s->'payload'->>'topic'=ANY(p.topics))
-		) ORDER BY p.id LIMIT $3 FOR UPDATE
+		) ORDER BY p.id LIMIT $3 FOR NO KEY UPDATE
 	), claimed AS(
 		UPDATE live_read_models p SET refresh_after=now()+make_interval(secs=>p.throttle_ms/1000.0)
 		FROM matched m WHERE p.id=m.id AND m.refresh_after<=now() RETURNING p.id,p.refresh_after
 	) SELECT m.id::text,m.uid,m.source,COALESCE(m.organization_id::text,''),COALESCE(m.location_id::text,''),
 		COALESCE(m.user_id::text,m.principal_id::text,''),m.session_hash,m.topics,m.payload,m.status,nextval('async_signal_revision_seq'),m.principal_kind,COALESCE(m.partner_id::text,''),
 		c.id IS NOT NULL,COALESCE(c.refresh_after,m.refresh_after),m.dirty_revision
-	FROM matched m LEFT JOIN claimed c ON c.id=m.id ORDER BY m.id`, string(data), cursor, projectionPageSize)
+	FROM matched m LEFT JOIN claimed c ON c.id=m.id ORDER BY m.id`, string(data), cursor, projectionPageSize, p.PendingOnly)
 	if err != nil {
 		return err
 	}

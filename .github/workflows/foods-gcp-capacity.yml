@@ -1,0 +1,81 @@
+name: Fudia · Capacidad GCP
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Entorno de GitHub y GCP
+        type: choice
+        required: true
+        default: gcp-dev
+        options: [gcp-dev, gcp-staging, gcp-production]
+      mode:
+        description: Vista previa (plan) o aplicar perfil (apply)
+        type: choice
+        required: true
+        default: plan
+        options: [plan, apply]
+      profile:
+        description: Nombre de un perfil versionado en foods-infrastructure/gcp/capacity-profiles
+        type: string
+        required: true
+        default: restaurants-400
+      allow_data_vm_restart:
+        description: Hay ventana de mantenimiento para reiniciar PostgreSQL y Redis si cambia el tipo de VM
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 45
+    concurrency:
+      group: foods-${{ inputs.environment }}-gcp-schema-deploy
+      queue: max
+      cancel-in-progress: false
+    env:
+      CAPACITY_MODE: ${{ inputs.mode }}
+      CAPACITY_PROFILE: ${{ inputs.profile }}
+      ALLOW_DATA_VM_RESTART: ${{ inputs.allow_data_vm_restart }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_BACKEND_SERVICE: ${{ vars.GCP_BACKEND_SERVICE }}
+      GCP_FRONTEND_SERVICE: ${{ vars.GCP_FRONTEND_SERVICE }}
+      GCP_LIVE_PROJECTION_SERVICE: ${{ vars.GCP_LIVE_PROJECTION_SERVICE }}
+      GCP_BACKEND_LIVE_TASKS_TARGET: ${{ vars.GCP_BACKEND_LIVE_TASKS_TARGET }}
+      GCP_LIVE_TASKS_QUEUE: ${{ vars.GCP_LIVE_TASKS_QUEUE }}
+      GCP_CONCIERGE_TASKS_QUEUE: ${{ vars.GCP_CONCIERGE_TASKS_QUEUE }}
+      GCP_CAPACITY_DATA_VM: ${{ vars.GCP_CAPACITY_DATA_VM }}
+      GCP_CAPACITY_DATA_ZONE: ${{ vars.GCP_CAPACITY_DATA_ZONE }}
+      GCP_CAPACITY_DATABASE_SECRET: ${{ vars.GCP_CAPACITY_DATABASE_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: node --test foods-infrastructure/tests/capacity.test.mjs
+      - run: bash -n foods-infrastructure/gcp/capacity-vm.sh
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_CAPACITY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 3600s
+          create_credentials_file: false
+      - uses: google-github-actions/setup-gcloud@v3
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+      - name: Revisar o aplicar capacidad sobre las imágenes activas
+        env:
+          CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node foods-infrastructure/gcp/capacity.mjs "$CAPACITY_MODE" "$CAPACITY_PROFILE"

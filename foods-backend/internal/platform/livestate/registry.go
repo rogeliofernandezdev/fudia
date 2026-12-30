@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/foods-platform/foods-backend/internal/platform/asyncsignals"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -32,6 +33,21 @@ type Model struct {
 }
 
 type Registry struct{ DB *pgxpool.Pool }
+
+// StageSignals records downstream work from the committed outbox before Tasks
+// accepts its wakeup. Failed enqueues can repeat this step without changing a
+// source that already observed this revision.
+func (r *Registry) StageSignals(ctx context.Context, signals []asyncsignals.Signal) error {
+	if len(signals) == 0 {
+		return nil
+	}
+	data, err := json.Marshal(signals)
+	if err != nil {
+		return err
+	}
+	_, err = r.DB.Exec(ctx, `SELECT stage_live_projections($1::jsonb)`, data)
+	return err
+}
 
 // Scheduler only requeues stale authorized sources; it never reads screen data.
 func (r *Registry) RequeueStalled(ctx context.Context) error {
@@ -58,10 +74,14 @@ func (r *Registry) Acknowledge(ctx context.Context, models []Model) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.DB.Exec(ctx, `UPDATE live_read_models p SET
+	_, err = r.DB.Exec(ctx, `WITH receipts AS MATERIALIZED (
+	  SELECT p.id,a.dirty,a.version FROM live_read_models p
+	  JOIN jsonb_to_recordset($1::jsonb) AS a(id uuid,dirty bigint,version bigint) ON p.id=a.id
+	  ORDER BY p.id FOR NO KEY UPDATE OF p
+	) UPDATE live_read_models p SET
 	  published_revision=GREATEST(p.published_revision,a.version),last_published_at=now(),
 	  dirty_since=CASE WHEN p.dirty_revision=a.dirty THEN NULL ELSE p.dirty_since END
-	  FROM jsonb_to_recordset($1::jsonb) AS a(id uuid,dirty bigint,version bigint) WHERE p.id=a.id`, data)
+	  FROM receipts a WHERE p.id=a.id`, data)
 	return err
 }
 
@@ -173,7 +193,7 @@ func (r *Registry) Renew(ctx context.Context, uid string, ids []string) (Renewal
 	rows, err := tx.Query(ctx, `WITH requested AS MATERIALIZED (
 	  SELECT id,expires_at<=now() AND dirty_since IS NOT NULL AS missed
 	  FROM live_read_models
-	  WHERE uid=$1 AND id::text=ANY($2::text[]) FOR UPDATE
+	  WHERE uid=$1 AND id::text=ANY($2::text[]) ORDER BY id FOR NO KEY UPDATE
 	), renewed AS (
 	  UPDATE live_read_models p SET expires_at=now()+interval '5 minutes'
 	  FROM requested r WHERE p.id=r.id RETURNING p.id,p.source,p.user_id,r.missed

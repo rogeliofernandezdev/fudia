@@ -100,6 +100,17 @@ func (r *Orders) ConciergeOrderRecipients(ctx context.Context, s scope, orderID 
 	return out, rows.Err()
 }
 
+// StartKitchenSend confirms a new order and fills in its attendant once.
+func (r *Orders) StartKitchenSend(ctx context.Context, s scope, orderID string) error {
+	_, err := r.db(ctx).Exec(ctx, `
+		UPDATE orders
+		SET status=CASE WHEN status='nuevo' THEN 'confirmado' ELSE status END,
+		    waiter_id=COALESCE(waiter_id,(SELECT id FROM users WHERE id=$4::uuid AND organization_id=$2)),
+		    updated_at=now()
+		WHERE id=$1 AND organization_id=$2 AND location_id=$3`, orderID, s.OrganizationID, s.LocationID, s.UserID)
+	return orderError(err)
+}
+
 // SendUnsentItems pasa a Cocina/Barra lo guardado sin enviar. La hora del ticket
 // empieza al enviarlo, no cuando el cliente lo pidió.
 func (r *Orders) SendUnsentItems(ctx context.Context, s scope, orderID string) (int64, error) {

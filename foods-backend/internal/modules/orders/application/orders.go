@@ -168,6 +168,7 @@ type OrderRepository interface {
 	HoldRoundItems(ctx context.Context, s scope, orderID, roundID string) (int64, error)
 	HasUnsentItems(ctx context.Context, s scope, orderID string) (bool, error)
 	UnsentRecipients(ctx context.Context, s scope, orderID string) ([]domain.SendRecipient, error)
+	StartKitchenSend(ctx context.Context, s scope, orderID string) error
 	SendUnsentItems(ctx context.Context, s scope, orderID string) (int64, error)
 	AssignAttendant(ctx context.Context, s scope, orderID, userID string) error
 	AuditQRAppend(ctx context.Context, s scope, tableID string, in QROrderInput, openOrderID string, openChannel string) (int64, error)

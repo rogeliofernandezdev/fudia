@@ -11,6 +11,7 @@ import (
 
 	"github.com/felixge/httpsnoop"
 	"github.com/foods-platform/foods-backend/internal/platform/asyncsignals"
+	"github.com/foods-platform/foods-backend/internal/platform/livestate"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -83,6 +84,16 @@ func configureAsyncSignals(ctx context.Context, db *pgxpool.Pool) (*asyncsignals
 			} else {
 				d.Senders["firestore"] = liveTasks
 			}
+			if os.Getenv("LIVE_DEFERRED_PROJECTIONS") == "true" {
+				registry := &livestate.Registry{DB: db}
+				next := d.Senders["firestore"]
+				d.Senders["firestore"] = asyncsignals.SenderFunc(func(ctx context.Context, signals []asyncsignals.Signal) error {
+					if err := registry.StageSignals(ctx, signals); err != nil {
+						return err
+					}
+					return next.Send(ctx, signals)
+				})
+			}
 		}
 	}
 	return d, nil
@@ -94,8 +105,10 @@ func dispatchSignals(next http.Handler, dispatcher *asyncsignals.Dispatcher, log
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		metrics := httpsnoop.CaptureMetrics(next, w, r)
-		// Internal consumer acknowledgements must never enqueue another relay.
+		// Publication acknowledgements and explicit reconciliation already handle
+		// their own work. Neither should scan the outbox again.
 		if metrics.Code < 200 || metrics.Code >= 300 || r.Method == http.MethodGet || r.Method == http.MethodHead ||
+			r.URL.Path == "/internal/live/publish" || r.URL.Path == "/internal/live/reconcile" ||
 			strings.HasSuffix(r.URL.Path, "/dispatched") {
 			return
 		}

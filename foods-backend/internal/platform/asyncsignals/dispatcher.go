@@ -107,15 +107,25 @@ func (d *Dispatcher) deliver(ctx context.Context, channel string, signals []Sign
 		// bounded exponential backoff; another channel can still make progress.
 		// Do not store provider errors, capabilities or business payloads.
 		retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-		_, retryErr := d.DB.Exec(retryCtx, `UPDATE async_signals s SET
+		_, retryErr := d.DB.Exec(retryCtx, `WITH pending AS MATERIALIZED (
+				SELECT s.id FROM async_signals s
+				JOIN jsonb_to_recordset($1::jsonb) AS failed(id uuid,revision bigint)
+				  ON s.id=failed.id AND s.revision=failed.revision
+				ORDER BY s.id FOR NO KEY UPDATE OF s SKIP LOCKED
+			) UPDATE async_signals s SET
 				attempts=LEAST(s.attempts,1000000)+1,last_error_code='enqueue_failed',
 				next_attempt_at=now()+make_interval(secs=>LEAST(60,power(2,LEAST(s.attempts,6)))::int)
-				FROM jsonb_to_recordset($1::jsonb) AS failed(id uuid,revision bigint)
-				WHERE s.id=failed.id AND s.revision=failed.revision`, data)
+				FROM pending WHERE s.id=pending.id`, data)
 		cancel()
 		return errors.Join(deliveryErr, retryErr)
 	}
-	_, err = d.DB.Exec(ctx, `DELETE FROM async_signals s USING jsonb_to_recordset($1::jsonb)
-			AS done(id uuid,revision bigint) WHERE s.id=done.id AND s.revision=done.revision`, data)
+	// Overlapping dispatchers may have enqueued the same revisions. Claim
+	// acknowledgements in order and leave locked rows for the next dispatch.
+	_, err = d.DB.Exec(ctx, `WITH pending AS MATERIALIZED (
+			SELECT s.id FROM async_signals s
+			JOIN jsonb_to_recordset($1::jsonb) AS done(id uuid,revision bigint)
+			  ON s.id=done.id AND s.revision=done.revision
+			ORDER BY s.id FOR UPDATE OF s SKIP LOCKED
+		) DELETE FROM async_signals s USING pending WHERE s.id=pending.id`, data)
 	return err
 }

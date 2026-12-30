@@ -240,6 +240,35 @@ test("deploy uses digest, awaits migrations, checks candidate then promotes exac
   assert.ok(mock.calls[deployment].includes(`fudia-commit=${config.sha},fudia-component=backend`));
 });
 
+test("the optional Firestore worker is promoted before the API with the same image", async () => {
+  const envWithWorker = {
+    ...env,
+    GCP_LIVE_TRANSPORT: "firestore",
+    GCP_CONCIERGE_QUEUE_TRANSPORT: "cloud_tasks",
+    GCP_CONCIERGE_TASKS_QUEUE: "fudia-events",
+    GCP_CONCIERGE_TASKS_TARGET: "https://events.example.com",
+    GCP_CONCIERGE_TASKS_IDENTITY: env.GCP_BACKEND_SERVICE_ACCOUNT,
+    GCP_LIVE_TASKS_QUEUE: "fudia-live",
+    GCP_FIREBASE_WEB_API_KEY: "AIza" + "a".repeat(35),
+    GCP_BACKEND_LIVE_TASKS_TARGET: "https://fudia-projections-123.us-central1.run.app",
+    GCP_LIVE_PROJECTION_SERVICE: "fudia-projections",
+    GCP_LIVE_PROJECTION_DATABASE_MAX_CONNS: "6",
+  };
+  const config = configuration("backend", envWithWorker);
+  const mock = runner(config);
+  await deploy(config, {}, mock.run, async () => {});
+  const deployments = mock.calls.filter(args => args.slice(0, 3).join(" ") === "gcloud run deploy");
+  assert.deepEqual(deployments.map(args => args[3]), ["fudia-projections", config.service]);
+  assert.ok(deployments.every(args => args.includes(mock.digest)));
+  const environment = args => args[args.indexOf("--set-env-vars") + 1];
+  assert.match(environment(deployments[0]), /DATABASE_MAX_CONNS=6.*LIVE_DEFERRED_PROJECTIONS=true,LIVE_PROJECTION_WORKER_ONLY=true/);
+  assert.match(environment(deployments[1]), /LIVE_DEFERRED_PROJECTIONS=true/);
+  assert.ok(!environment(deployments[1]).includes("LIVE_PROJECTION_WORKER_ONLY"));
+  const promote = mock.calls.findIndex(args => args.includes("update-traffic") && args.includes("fudia-projections"));
+  assert.ok(promote >= 0 && promote < mock.calls.indexOf(deployments[1]));
+  assert.throws(() => configuration("backend", {...envWithWorker, GCP_BACKEND_LIVE_TASKS_TARGET: "https://api.example.com"}));
+});
+
 test("migration and smoke failures do not promote a revision", async () => {
   const config = configuration("backend", env);
   const failedMigration = runner(config, {failMigration: true});

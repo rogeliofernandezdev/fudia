@@ -1,0 +1,9 @@
+{
+  "services": {
+    "backend": { "minInstances": 1, "maxInstances": 2, "concurrency": 40, "maxConnections": 8 },
+    "frontend": { "minInstances": 1, "maxInstances": 2, "concurrency": 40 },
+    "projection": { "minInstances": 1, "maxInstances": 3, "concurrency": 12, "maxConnections": 6 }
+  },
+  "queue": { "dispatchesPerSecond": 50, "concurrentDispatches": 22 },
+  "postgres": { "machineType": "e2-standard-2", "memoryMiB": 3072, "reservedConnections": 16 }
+}

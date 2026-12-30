@@ -4,6 +4,7 @@ import {appendFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 import {candidateRevision, promotionArgs, releaseLabels} from "./release-state.mjs";
+import {CAPACITY_LABEL, preserveCapacity} from "./capacity-state.mjs";
 
 const resourceName = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const secretEntry = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9_-]+):([1-9][0-9]*)$/;
@@ -83,6 +84,22 @@ export function configuration(target, env) {
   };
   if (target === "backend") {
     config.live=liveConfiguration(env,project,config.identity);
+    if (env.GCP_LIVE_PROJECTION_SERVICE) {
+      const service = required(env, "GCP_LIVE_PROJECTION_SERVICE", resourceName);
+      if (!config.live || [backendService, env.GCP_FRONTEND_SERVICE, env.GCP_IMAGE_PROCESSOR_SERVICE].includes(service)) {
+        throw new Error("El publicador requiere Firestore y un servicio Cloud Run independiente.");
+      }
+      const hostname = new URL(config.live.target).hostname;
+      if (!hostname.startsWith(`${service}-`) || !hostname.endsWith(".run.app")) {
+        throw new Error("GCP_BACKEND_LIVE_TASKS_TARGET debe apuntar al publicador de Firestore.");
+      }
+      config.live.worker = {
+        service,
+        maxInstances: integer(env, "GCP_LIVE_PROJECTION_MAX_INSTANCES", 1, 1, 20),
+        concurrency: integer(env, "GCP_LIVE_PROJECTION_CONCURRENCY", 12, 1, 80),
+        maxConnections: integer(env, "GCP_LIVE_PROJECTION_DATABASE_MAX_CONNS", 4, 1, 100),
+      };
+    }
     config.conciergeURL = env.FUDIA_CONCIERGE_URL ? httpsURL(env.FUDIA_CONCIERGE_URL, "FUDIA_CONCIERGE_URL") : "";
     if (env.GCP_DATABASE_READY !== "true") throw new Error("Confirma primero PostgreSQL restaurado, datos verificados y backup; no se ejecutará ninguna migración.");
     if (env.GCP_DATABASE_NETWORK || env.GCP_DATABASE_SUBNET) {
@@ -187,7 +204,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
     "--execution-environment", "gen2", "--port", "8080", "--cpu", "1", "--memory", "1Gi",
     "--min-instances", "0", "--max-instances", config.maxInstances, "--concurrency", config.concurrency,
     "--timeout", config.live||config.liveTransport==="firestore"?"300s":"1200s", "--ingress", "all", "--no-invoker-iam-check", "--tag", "candidate",
-    "--update-labels", releaseLabels(config.sha, config.target),
+    "--update-labels", releaseLabels(config.sha, config.target) + (config.capacityManaged ? `,${CAPACITY_LABEL}=true` : ""),
     "--startup-probe", `httpGet.path=${config.target === "backend" ? "/health" : "/login"},httpGet.port=8080,periodSeconds=10,timeoutSeconds=3,failureThreshold=24`];
   if (exists) args.push("--no-traffic");
   const references = [...[...config.secrets].map(([key, ref]) => `${key}=${ref}`), ...databaseCertificateReferences(config)].join(",");
@@ -195,8 +212,10 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
   if (references) args.push(references);
   if (config.target === "backend") {
     if (!/^\d+$/.test(uid) || !/^\d+$/.test(gid) || uid === "0") throw new Error("La imagen backend debe usar un usuario no-root.");
+    const projectionMode = config.live?.worker ? ",LIVE_DEFERRED_PROJECTIONS=true" : "";
+    const workerOnly = config.projectionWorkerOnly ? ",LIVE_PROJECTION_WORKER_ONLY=true" : "";
     args.push(...databaseArgs(config),
-      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}`,
+      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}${projectionMode}${workerOnly}`,
       "--remove-volume-mount", "/app/uploads/products", "--remove-volume", "product-images");
   } else {
     args.push("--set-env-vars", `FOODS_API_URL=${httpsURL(config.apiURL, "FOODS_API_URL")}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}`);
@@ -275,6 +294,11 @@ export async function deploy(config, env, run = command, check = smoke) {
     config.apiURL = httpsURL(JSON.parse(backend).status.url, "FOODS_API_URL");
   }
   const previous = describe(config.service);
+  const describeRevision = name => JSON.parse(gcloud(["run", "revisions", "describe", name, "--format=json"], true));
+  const liveWorker = config.live?.worker && {...config, ...config.live.worker, projectionWorkerOnly: true};
+  const previousWorker = liveWorker && describe(liveWorker.service);
+  const serviceConfig = preserveCapacity(config, previous && JSON.parse(previous), describeRevision);
+  const workerConfig = liveWorker && preserveCapacity(liveWorker, previousWorker && JSON.parse(previousWorker), describeRevision);
   if(config.target==="backend"){
     const processor=describe(config.processorService);
     if(!processor||!JSON.parse(processor).status?.latestReadyRevisionName)throw new Error("Despliega primero fudia-image-processor y su trigger Eventarc.");
@@ -291,20 +315,23 @@ export async function deploy(config, env, run = command, check = smoke) {
     uid = run("docker", ["run", "--rm", "--entrypoint", "id", config.image, "-u"], true);
     gid = run("docker", ["run", "--rm", "--entrypoint", "id", config.image, "-g"], true);
   }
-  const deploymentArgs = serviceArgs(config, digest, Boolean(previous), uid, gid);
+  const deployService = async (serviceConfig, exists) => {
+    gcloud(serviceArgs(serviceConfig, digest, exists, uid, gid));
+    const current = JSON.parse(describe(serviceConfig.service));
+    const candidate = candidateRevision(current);
+    if (!candidate.url) {
+      throw new Error("No se pudo verificar la revisión candidata; no se promueve tráfico.");
+    }
+    await check(httpsURL(candidate.url, "URL candidata"), serviceConfig.target, config.sha.slice(0, 8));
+    gcloud(promotionArgs(serviceConfig.service, candidate.revisionName));
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY,
+      `\n### Cloud Run · ${serviceConfig.projectionWorkerOnly ? "Firestore" : serviceConfig.target}\n\nServicio: ${current.status.url}\n\nRevisión: \`${candidate.revisionName}\`\n\nImagen: \`${digest}\`\n`);
+  };
   if (config.target === "backend") {
     runMigrations(config, digest, gcloud);
+    if (workerConfig) await deployService(workerConfig, Boolean(previousWorker));
   }
-  gcloud(deploymentArgs);
-  const current = JSON.parse(describe(config.service));
-  const candidate = candidateRevision(current);
-  if (!candidate.url) {
-    throw new Error("No se pudo verificar la revisión candidata; no se promueve tráfico.");
-  }
-  await check(httpsURL(candidate.url, "URL candidata"), config.target, config.sha.slice(0, 8));
-  gcloud(promotionArgs(config.service, candidate.revisionName));
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY,
-    `\n### Cloud Run · ${config.target}\n\nServicio: ${current.status.url}\n\nRevisión: \`${candidate.revisionName}\`\n\nImagen: \`${digest}\`\n`);
+  await deployService(serviceConfig, Boolean(previous));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

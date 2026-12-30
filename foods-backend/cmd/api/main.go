@@ -49,12 +49,30 @@ func main() {
 		logger.Warn("tracing_unavailable", observability.ErrorAttrs(err)...)
 		shutdownTracing = func(context.Context) error { return nil }
 	}
-	db, err := database.Open(ctx)
+	deferredProjections := os.Getenv("LIVE_DEFERRED_PROJECTIONS") == "true"
+	projectionWorker := os.Getenv("LIVE_PROJECTION_WORKER_ONLY") == "true"
+	if (projectionWorker && !deferredProjections) ||
+		(deferredProjections && (os.Getenv("LIVE_TRANSPORT") != "firestore" || os.Getenv("LIVE_TASKS_QUEUE") == "")) {
+		logger.Error("projection_mode_requires_firestore_queue")
+		os.Exit(1)
+	}
+	var dbParams map[string]string
+	if deferredProjections {
+		dbParams = map[string]string{"fudia.defer_live_projections": "on"}
+	}
+	db, err := database.OpenWithRuntimeParams(ctx, dbParams)
 	if err != nil {
 		logger.Error("database_unavailable", observability.ErrorAttrs(err)...)
 		os.Exit(1)
 	}
 	defer db.Close()
+	if deferredProjections {
+		var installed bool
+		if err := db.QueryRow(ctx, `SELECT to_regprocedure('mark_live_projection_rows(jsonb)') IS NOT NULL`).Scan(&installed); err != nil || !installed {
+			logger.Error("projection_migration_unavailable", observability.ErrorAttrs(err)...)
+			os.Exit(1)
+		}
+	}
 	reportDB, err := database.NewReportPool(ctx, db)
 	if err != nil {
 		logger.Error("report_pool_unavailable", observability.ErrorAttrs(err)...)
@@ -116,6 +134,7 @@ func main() {
 	var handler http.Handler = dispatchSignals(mux, signals, logger)
 	if liveModels != nil {
 		liveModels.projector.Handler = mux
+		liveModels.projector.PendingOnly = deferredProjections
 		if err := registerLiveTasks(mux, liveModels, signals); err != nil {
 			logger.Error("live_task_configuration_unavailable", observability.ErrorAttrs(err)...)
 			os.Exit(1)
@@ -125,6 +144,9 @@ func main() {
 				logger.WarnContext(c, "live_initial_dispatch_failed", observability.ErrorAttrs(err)...)
 			}
 		})
+	}
+	if projectionWorker {
+		handler = projectionWorkerHandler(handler)
 	}
 	server := newServer(requestLogger(logger, requestDeadline(requestTimeout, hardenRequests(db, handler)), metrics))
 	logger.Info("api_started", "address", server.Addr, "version", version, "tracing", observability.Tracer() != nil)
@@ -147,6 +169,21 @@ func main() {
 	flushCtx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
 	_ = shutdownTracing(flushCtx)
+}
+
+// The worker replays authorized reads against the private mux. Only task
+// handlers and health/metrics are reachable over its network listener.
+func projectionWorkerHandler(mux http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/internal/live/publish", "/internal/live/reconcile",
+			"/internal/live/reservation-tick", "/internal/live/housekeeping",
+			"/internal/operations/metrics", "/health", "/health/live", "/health/ready":
+			mux.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
 }
 
 // deliverySweepInterval es cada cuánto se revisan ofertas vencidas a centrales,

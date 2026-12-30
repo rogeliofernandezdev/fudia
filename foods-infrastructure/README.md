@@ -37,6 +37,9 @@ El API GCP ya no monta el bucket ni recibe los bytes de las nuevas fotos.
 Verificación local: `node --check gcp/deploy.mjs` y
 `node --test tests/*.test.mjs` (Node 22; comandos cloud simulados).
 
+El [workflow manual de capacidad](docs/17_GCP_CAPACITY.md) aplica el perfil
+validado de 400 restaurantes sobre las imágenes que ya sirven tráfico.
+
 Concierge se integra al coordinador y conserva ejecución manual:
 [Concierge GCP](docs/12_CONCIERGE_GCP.md). Un cambio exclusivo suyo no fuerza
 despliegues de los otros componentes si están al día. Documentación/tests y

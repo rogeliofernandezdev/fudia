@@ -50,7 +50,7 @@ jobs:
       contents: read
       id-token: write
     concurrency:
-      group: foods-${{ inputs.environment }}-frontend-deploy
+      group: foods-${{ inputs.environment }}-gcp-schema-deploy
       cancel-in-progress: false
     env:
       GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
