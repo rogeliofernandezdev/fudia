@@ -131,7 +131,8 @@ test("en vivo: layout, BFF y QueryClient conectan el canal sin plazo de 40 s",()
 test("en vivo: inventario, Kardex, compras, delivery y accesos escuchan los temas de 000159",()=>{
   const state=read("src/shared/live/live-state.ts");
   for(const topic of ["inventory","purchases","access"])assert.ok(state.includes(`"${topic}"`),`LiveTopic incluye ${topic}`);
-  assert.match(read("src/modules/supply/inventory/presentation/inventory-page.tsx"),/listInventory\([^)]*\),meta:\{live:\["inventory"\]\}/,"el stock se refresca con movimientos confirmados");
+  assert.match(read("src/modules/supply/inventory/presentation/inventory-page.tsx"),/listInventory\([^)]*\),meta:\{live:\["inventory","catalog"\]\}/,"el listado refleja cambios de stock y de área");
+  assert.match(read("src/modules/supply/inventory/presentation/inventory-item-detail-dialog.tsx"),/queryKey:\["inventory-item",itemId\][\s\S]*?meta:\{live:\["inventory","catalog"\]\}/,"el detalle en vivo observa el artículo por ID");
   assert.match(read("src/modules/supply/inventory/presentation/kardex-page.tsx"),/meta:\{live:\["inventory"\]\}/,"el Kardex relee sus movimientos persistidos");
   const purchases=read("src/modules/supply/purchases/presentation/purchases-page.tsx");
   assert.ok((purchases.match(/meta:\{live:\["purchases"\]\}/g)??[]).length>=8,"listados, resúmenes, orden y recepción de compras");

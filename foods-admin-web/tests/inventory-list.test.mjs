@@ -15,20 +15,23 @@ function compile(path,resolve){
  return exports;
 }
 const regional=compile("shared/i18n/regional-format.ts",require);
+const inventoryLabels=compile("modules/supply/inventory/presentation/inventory-item-labels.tsx",name=>name==="@/design-system"?{Status:"Status",Tag:"Tag"}:require(name));
 function nodes(tree,result=[]){if(Array.isArray(tree)){tree.forEach(node=>nodes(node,result));return result}if(tree&&typeof tree==="object"){result.push(tree);nodes(tree.props?.children,result)}return result}
-const base={inventoryItemId:"water",name:"Agua mineral San Luis",kind:"product",unit:"botella",quantity:"0",minimumStock:"2",reorderPoint:"2",optimalStock:"5",averageUnitCost:"0",stockValue:"0",status:"out"};
-function mount(items){
+const base={inventoryItemId:"water",name:"Agua mineral San Luis",kind:"product",unit:"botella",quantity:"0",minimumStock:"2",reorderPoint:"2",optimalStock:"5",averageUnitCost:"0",stockValue:"0",status:"out",serviceAreaLabels:[]};
+function mount(items,canManage=true){
  const {InventoryPage}=compile("modules/supply/inventory/presentation/inventory-page.tsx",name=>{
   if(name==="@/shared/live/confirmed-queries")return confirmedQueryStub;
   if(name==="react")return {useState:value=>[value,()=>{}]};
   if(name==="next/dynamic")return {default:()=>"DynamicDialog"};
+  if(name==="./inventory-item-detail-dialog")return {InventoryItemDetailDialog:"InventoryItemDetailDialog"};
+  if(name==="./inventory-item-labels")return inventoryLabels;
   if(name.endsWith(".css")||name.startsWith("../"))return {};
   if(name==="@tanstack/react-query")return {useQueryClient:()=>({}),useMutation:()=>({}),useQuery:options=>({data:{items:options.queryKey[0]==="inventory"?items:[],total:items.length},isLoading:false,isError:false})};
   if(name==="@/providers")return {useFeedback:()=>({notify:()=>{}}),useCurrency:()=>({symbol:"S/",position:"prefix"})};
-  if(name==="@/providers/session-context")return {useSession:()=>({can:()=>true,location:{id:"local",country:"PE"}})};
+  if(name==="@/providers/session-context")return {useSession:()=>({can:()=>canManage,location:{id:"local",country:"PE"}})};
   if(name==="@/shared/hooks/use-debounced-value")return {useDebouncedValue:value=>value};
   if(name==="@/shared/i18n/regional-format")return regional;
-  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","EmptyState","ErrorState","Icon","Input","PageHeader","Pagination","RemoteModalSkeleton","RowActionButton","SearchField","Select","Status","TableSkeleton","Dialog"].map(key=>[key,key]));
+  if(name.startsWith("@/design-system"))return Object.fromEntries(["Button","EmptyState","ErrorState","Icon","Input","PageHeader","Pagination","RemoteModalSkeleton","RowActionButton","SearchField","Select","Status","TableSkeleton","Tag","Dialog"].map(key=>[key,key]));
   return require(name);
  });
  return nodes(InventoryPage());
@@ -58,6 +61,21 @@ test("inventario muestra solo stock mínimo, con cero y cantidades fraccionarias
  assert.equal(view.filter(node=>node.type==="Pagination").length,1);
  assert.ok(view.some(node=>node.type==="th"&&node.props.children==="Stock mínimo"));
  assert.equal(view.some(node=>node.type==="th"&&String(node.props.children).toLowerCase().includes("reorden")),false);
+});
+
+test("inventario muestra el área y ofrece el detalle antes de la edición",()=>{
+ const item={...base,active:true,serviceAreaLabels:["Cocina","Barra"]};
+ const view=mount([item]);
+ const headers=view.filter(node=>node.type==="th").map(node=>node.props.children);
+ assert.equal(headers[5],"Área");
+ assert.ok(!headers.includes("Costo prom."));
+ const areas=view.find(node=>node.type===inventoryLabels.InventoryAreaTags);
+ assert.deepEqual(nodes(areas.type(areas.props)).filter(node=>node.type==="Tag").map(node=>node.props.children),["Cocina","Barra"]);
+ const actions=tree=>tree.filter(node=>node.type==="RowActionButton").map(node=>node.props.action);
+ assert.deepEqual(actions(view),["view","edit","deactivate"]);
+ assert.deepEqual(actions(mount([item],false)),["view"]);
+ const withoutArea=mount([base]).find(node=>node.type===inventoryLabels.InventoryAreaTags);
+ assert.equal(withoutArea.type(withoutArea.props),"Sin área");
 });
 
 test("la tabla conserva el nowrap compartido y desplazamiento horizontal en móvil sin sobrescribir textos secundarios",()=>{

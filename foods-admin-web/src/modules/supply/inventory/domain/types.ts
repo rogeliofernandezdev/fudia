@@ -17,6 +17,7 @@ export type InventoryItem={
   name:string;
   kind:InventoryKind;
   categoryName:string|null;
+  serviceAreaLabels:string[];
   active:boolean;
   unit:string;
   unitCountable:boolean;
@@ -121,7 +122,11 @@ export type InventoryItemDetail={
   unitName:string;
   unitCountable:boolean;
   active:boolean;
+  status:InventoryStatus;
+  serviceAreaLabels:string[];
   quantity:string;
+  averageUnitCost:string;
+  stockValue:string;
   minimumStock:string;
   optimalStock:string;
   hasHistory:boolean;

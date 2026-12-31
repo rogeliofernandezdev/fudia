@@ -86,9 +86,9 @@ test("menús y combos: las acciones siguen el permiso asignado, también al revo
  assert.equal(ui.queries.filter(query=>query.queryKey.includes("combo-picker")).at(-1).enabled,false);
 });
 
-test("toda opción nueva empieza con lo disponible; sin control queda vacía",()=>{
- for(const [availableQuantity,expected] of [[15,"15"],[12,"12"],[2.75,"2"],[null,""]]){
-  assert.equal(quantities.createComboOption({...base,availableQuantity}).quota,expected);
+test("toda opción nueva empieza sin tope, tenga o no control de stock",()=>{
+ for(const availableQuantity of [15,12,2.75,null]){
+  assert.equal(quantities.createComboOption({...base,availableQuantity}).quota,"");
  }
  for(const [availableQuantity,expected] of [[15,15],[0,0],[2.75,2],[null,null]]){
   assert.equal(quantities.availableUnits({...base,availableQuantity}),expected);
@@ -105,23 +105,23 @@ test("no permite incorporar una opción agotada ni un tope de cero",()=>{
  assert.equal(ui.wizard().node.props.draft.groups[0].options.length,0);
 });
 
-test("agregar una opción la llena con lo disponible y permite reducirlo",()=>{
+test("agregar una opción deja el tope vacío y permite definirlo hasta el saldo disponible",()=>{
  const ui=mount({products:[{...base,availableQuantity:12}]});
  ui.composition().find(node=>node.type==="Button"&&node.props.id==="combo-add-group").props.onClick();
  const picker=ui.composition().find(node=>node.type==="ComboOptionPicker");
  picker.props.onPick(picker.props.products.find(product=>product.id==="lomo"));
- let input=quotaInput(adjust(ui));assert.equal(input.props.value,"12");assert.equal(input.props.placeholder,"Sin tope");assert.equal(input.props.max,12,"el tope se acota a lo disponible");assert.equal(input.props.step,"1");
+ let input=quotaInput(adjust(ui));assert.equal(input.props.value,"");assert.equal(input.props.placeholder,"Sin tope");assert.equal(input.props.max,12,"el tope se acota a lo disponible");assert.equal(input.props.step,"1");
  input.props.onChange({target:{value:"7"}});assert.equal(quotaInput(ui.composition()).props.value,"7");
  ui.setProducts([{...base,availableQuantity:10}]);input=quotaInput(ui.composition());
  assert.equal(input.props.value,"7","el refresco no pisa una cantidad elegida");assert.equal(input.props.max,10,"el máximo sigue al stock refrescado");
 });
 
-test("la plantilla Menú del día llena la entrada y el segundo con lo disponible",()=>{
+test("la plantilla Menú del día incluye la entrada y el segundo sin tope",()=>{
  const ui=mount();
  template(ui);
  const draft=ui.wizard().node.props.draft;
- assert.equal(draft.groups.find(group=>group.name==="Entrada").options[0].quota,"12");
- assert.equal(draft.groups.find(group=>group.name==="Segundo").options[0].quota,"15");
+ assert.equal(draft.groups.find(group=>group.name==="Entrada").options[0].quota,"");
+ assert.equal(draft.groups.find(group=>group.name==="Segundo").options[0].quota,"");
 });
 
 test("una parte admite elegir tres de cinco opciones o ampliar el máximo a cinco",()=>{
@@ -249,13 +249,13 @@ test("las cantidades del selector se aíslan por empresa/local y se refrescan co
  assert.notDeepEqual(chosen.queryKey,query(b,"combo-picker-chosen").queryKey);assert.notDeepEqual(chosen.queryKey,query(c,"combo-picker-chosen").queryKey);
 });
 
-test("el payload envía lo disponible como tope de una opción nueva y vacío como null",async()=>{
+test("el payload envía null para el tope por defecto y conserva un tope explícito",async()=>{
  let payload;
  const api=compile("infrastructure/combos-api.ts",name=>name==="@/shared/api/client"?{apiFetch:async(_,options)=>{payload=JSON.parse(options.body);return{id:"combo"}}}:name==="../domain/sale-window"?saleWindow:require(name));
- await api.saveCombo({name:"Menú",description:"",price:"25",availableFrom:"2026-10-18T00:00",availableUntil:"2026-10-24T23:59",availableDays:[],groups:[{name:"Segundo",required:true,minSelections:1,maxSelections:1,options:[{...quantities.createComboOption(base),quantity:"4"},quantities.createComboOption({...base,id:"libre",availableQuantity:null})]}]},null,"America/Lima");
- assert.equal(payload.groups[0].options[0].quota,15);
+ await api.saveCombo({name:"Menú",description:"",price:"25",availableFrom:"2026-10-18T00:00",availableUntil:"2026-10-24T23:59",availableDays:[],groups:[{name:"Segundo",required:true,minSelections:1,maxSelections:1,options:[{...quantities.createComboOption(base),quantity:"4"},{...quantities.createComboOption(cause),quota:"7"}]}]},null,"America/Lima");
+ assert.equal(payload.groups[0].options[0].quota,null,"el stock del producto no se convierte en tope");
  assert.deepEqual(payload.groups[0].options.map(option=>option.quantity),[4,1]);
- assert.equal(payload.groups[0].options[1].quota,null,"sin control no envía tope");
+ assert.equal(payload.groups[0].options[1].quota,7);
  assert.deepEqual([payload.availableFrom,payload.availableUntil],["2026-10-18T05:00:00.000Z","2026-10-25T04:59:00.000Z"],"el API recibe las fechas en la hora del local");
  for(const file of ["domain/types.ts","domain/wizard-validation.ts","presentation/combos-page.tsx"]){assert.equal(read(file).includes("defaultDailyQuota"),false,file)}
 });

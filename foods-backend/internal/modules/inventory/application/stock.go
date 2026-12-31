@@ -649,9 +649,17 @@ type ItemsPage struct {
 }
 
 func (a *Stock) Items(ctx context.Context, s scope, f StockFilter) (ItemsPage, error) {
-	out, err := a.repo.Items(ctx, s, f)
+	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
 	if err != nil {
-		return out, stockFailure(apperror.Unavailable, "inventory_unavailable", "No pudimos cargar el inventario.")
+		return ItemsPage{}, itemUnavailable("No pudimos cargar el inventario.")
+	}
+	defer tx.Rollback(ctx)
+	out, err := a.repo.Items(tx.Context(), s, f)
+	if err != nil {
+		return out, itemUnavailable("No pudimos cargar el inventario.")
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return out, itemUnavailable("No pudimos cargar el inventario.")
 	}
 	return out, nil
 }

@@ -434,10 +434,10 @@ y servidor temporal al terminar. Es verificación aislada de composición;
 no sustituye una ruta autenticada ni la revisión de teclado, toque y áreas
 seguras en un teléfono físico, que no se ha realizado en esta iteración.
 
-`combo-quantity.test.mjs` renderiza la hoja real (`ComboEditor`) para comprobar la precarga de
-«Reservar» en la selección manual y la plantilla con `availableQuantity` del API,
-incluidos agotado y Sin control. Cubre límites compartidos, stock fraccionario
-en opciones de unidades completas, reserva reducida, edición sin reemplazo,
+`combo-quantity.test.mjs` renderiza la hoja real (`ComboEditor`) para comprobar que
+«Tope» empieza vacío al agregar una opción o usar la plantilla. Cubre límites
+con `availableQuantity` del API, agotado, productos sin control, stock fraccionario
+en opciones de unidades completas, topes escritos manualmente, edición sin reemplazo,
 caché por empresa/local, refresco sin sobrescribir valores y transporte de
 `quota`. Protege la eliminación de `defaultDailyQuota` en Menús y combos. También
 cubre Reservar visible en cada línea, el error junto al campo al guardar, la coma

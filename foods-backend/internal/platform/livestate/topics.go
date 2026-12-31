@@ -33,6 +33,9 @@ func Topics(path string) []string {
 		return []string{"whatsapp-link"}
 	}
 	path = strings.TrimPrefix(path, "/v1/admin/")
+	if path == "inventory" || strings.HasPrefix(path, "inventory/items/") {
+		return []string{"inventory", "purchases", "availability", "catalog"}
+	}
 	if strings.HasPrefix(path, "locations/") && strings.Contains(path, "/pay-devices") {
 		return []string{"pay", "access"}
 	}

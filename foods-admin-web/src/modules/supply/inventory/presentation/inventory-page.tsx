@@ -6,24 +6,21 @@ import dynamic from "next/dynamic";
 import "./inventory.css";
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
-import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,InlineNotice,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Skeleton,Status,TableSkeleton,ModalHeader} from "@/design-system";
+import {Button,ConfirmDialog,EmptyState,ErrorState,Icon,InlineNotice,PageHeader,Pagination,RemoteModalSkeleton,RowActionButton,SearchField,Select,Skeleton,TableSkeleton,ModalHeader} from "@/design-system";
 import {useCurrency,useFeedback} from "@/providers";
 import {useSession} from "@/providers/session-context";
 import {formatRegionalNumber} from "@/shared/i18n/regional-format";
 import {useDebouncedValue} from "@/shared/hooks/use-debounced-value";
 import {createInventoryAdjustment,createInventoryTransfer,getInventoryItem,listInventory,listInventoryAdjustmentReasons,listInventoryUnitOptions,listTransferLocations,setInventoryItemActive,updateInventorySettings} from "../infrastructure/inventory-api";
 import type {InventoryAdjustmentDraft,InventoryItem,InventoryStatusFilter} from "../domain/types";
+import {InventoryItemDetailDialog} from "./inventory-item-detail-dialog";
+import {InventoryAreaTags,InventoryStockStatus} from "./inventory-item-labels";
 
 const InventoryAdjustmentDialog=dynamic(()=>import("./inventory-adjustment-dialog").then(module=>module.InventoryAdjustmentDialog),{ssr:false});
 const InventorySettingsDialog=dynamic(()=>import("./inventory-settings-dialog").then(module=>module.InventorySettingsDialog),{ssr:false});
 const InventoryTransferDialog=dynamic(()=>import("./inventory-transfer-dialog").then(module=>module.InventoryTransferDialog),{ssr:false});
 
-const inventoryColumns=["Artículo","Tipo","Unidad","Existencia","Stock mínimo","Costo prom.","Valor","Estado","Acciones"];
-const statusMeta={
- ok:{label:"Saludable",tone:"green" as const},
- low:{label:"Stock bajo",tone:"orange" as const},
- out:{label:"Sin stock",tone:"gray" as const},
-};
+const inventoryColumns=["Artículo","Tipo","Unidad","Existencia","Stock mínimo","Área","Valor","Estado","Acciones"];
 // Un cambio de ficha o de estado se ve en Compras, Recetas, Carta y Kárdex.
 const inventoryQueries=["inventory","inventory-item","inventory-products","inventory-movements","purchase-inventory","purchase-item-picker","purchase-assignable-items","purchase-linkable-products","products","product-availability","order-catalog","order-catalog-availability","order-selected-availability","order-selected-combos","order-combo","recipes","recipe-inventory-options"];
 
@@ -39,12 +36,13 @@ export function InventoryPage(){
  const[page,setPage]=useState(1);
  const[size,setSize]=useState(10);
  const[adjustmentOpen,setAdjustmentOpen]=useState(false);
+ const[detailId,setDetailId]=useState<string|null>(null);
  const[settingsItem,setSettingsItem]=useState<InventoryItem|null>(null);
  const[statusTarget,setStatusTarget]=useState<InventoryItem|null>(null);
  const[transferOpen,setTransferOpen]=useState(false);
  const refresh=()=>refreshQueriesAfterWrite(client,inventoryQueries.map(key=>[key]));
 
- const inventory=useQuery({queryKey:["inventory",debouncedSearch,status,page,size],queryFn:()=>listInventory({q:debouncedSearch,status,page,pageSize:size}),meta:{live:["inventory"]}});
+ const inventory=useQuery({queryKey:["inventory",debouncedSearch,status,page,size],queryFn:()=>listInventory({q:debouncedSearch,status,page,pageSize:size}),meta:{live:["inventory","catalog"]}});
  const locations=useQuery({queryKey:["transfer-locations"],queryFn:listTransferLocations,enabled:transferOpen,staleTime:30000});
  const adjustmentReasons=useQuery({queryKey:["inventory-adjustment-reasons"],queryFn:listInventoryAdjustmentReasons,enabled:adjustmentOpen,staleTime:300000});
  const detail=useQuery({queryKey:["inventory-item",settingsItem?.inventoryItemId],queryFn:()=>getInventoryItem(settingsItem?.inventoryItemId??""),enabled:Boolean(settingsItem)});
@@ -103,23 +101,26 @@ export function InventoryPage(){
    :<DataTable label="Inventario del local" containerClassName="hover-scroll inventory-table-wrap">
      <thead><tr>{inventoryColumns.map(column=><th key={column}>{column}</th>)}</tr></thead>
      <tbody>{items.map((item,index)=>{
-      const meta=statusMeta[item.status];
       return <tr className={index%2?"alternate":""} key={item.inventoryItemId}>
        <td className="inventory-product-cell"><span className={"row-icon r"+index%3}><Icon name="stock" size={18}/></span><b>{item.name}</b></td>
        <td>{item.kind==="ingredient"?"Insumo":"Producto"}</td>
        <td>{item.unit}</td>
        <td><b className="inventory-quantity">{formatRegionalNumber(Number(item.quantity),location?.country,{maximumFractionDigits:6})}</b></td>
        <td><b>{formatRegionalNumber(Number(item.minimumStock),location?.country,{maximumFractionDigits:6})}</b></td>
-       <td>{formatRegionalNumber(Number(item.averageUnitCost),location?.country,{minimumFractionDigits:2,maximumFractionDigits:4})}</td>
+       <td><InventoryAreaTags labels={item.serviceAreaLabels}/></td>
        <td><b className="table-amount">{formatRegionalNumber(Number(item.stockValue),location?.country,{minimumFractionDigits:2,maximumFractionDigits:2})}</b></td>
-       <td>{item.active?<Status tone={meta.tone}>{meta.label}</Status>:<Status active={false}>Inactivo</Status>}</td>
-       <td>{canManage?<div className="table-actions"><RowActionButton action="edit" label="Editar artículo" onClick={()=>setSettingsItem(item)}/><RowActionButton action={item.active?"deactivate":"activate"} stateLabel={`Estado de ${item.name} en este local`} onClick={()=>setStatusTarget(item)}/></div>:null}</td>
+       <td><InventoryStockStatus active={item.active} status={item.status}/></td>
+       <td><div className="table-actions">
+        <RowActionButton action="view" label={`Ver detalle de ${item.name}`} onClick={()=>setDetailId(item.inventoryItemId)}/>
+        {canManage&&<><RowActionButton action="edit" label="Editar artículo" onClick={()=>setSettingsItem(item)}/><RowActionButton action={item.active?"deactivate":"activate"} stateLabel={`Estado de ${item.name} en este local`} onClick={()=>setStatusTarget(item)}/></>}
+       </div></td>
       </tr>;
      })}</tbody>
     </DataTable>}
    {!inventory.isLoading&&!inventory.isError&&<Pagination page={page} size={size} total={inventory.data?.total??0} onPage={setPage} onSize={value=>{setSize(value);setPage(1)}}/>}
   </section>
 
+  {detailId&&<InventoryItemDetailDialog itemId={detailId} listedItem={items.find(item=>item.inventoryItemId===detailId)} close={()=>setDetailId(null)}/>}
   {settingsItem&&(detail.isLoading||units.isLoading?
    <RemoteModalSkeleton className="crud-modal compact" label="Cargando artículo" rows={4} title="Editar artículo" close={closeSettings}/>
    :detail.isError||units.isError?

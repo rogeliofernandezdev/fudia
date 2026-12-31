@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/application"
 	"github.com/foods-platform/foods-backend/internal/modules/inventory/domain"
+	menucontracts "github.com/foods-platform/foods-backend/internal/modules/menu/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/database"
 	"github.com/foods-platform/foods-backend/internal/platform/requestscope"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,6 +43,8 @@ var _ application.StockRepository = (*Stock)(nil)
 // flag, or active when a balance exists without assignment (older data), or
 // NULL when the location does not use the article.
 const hereStateSQL = `COALESCE(ils.active,CASE WHEN sb.inventory_item_id IS NOT NULL THEN true END)`
+
+const stockValueSQL = `round(COALESCE(sb.quantity,0)*COALESCE(sb.average_unit_cost,0),4)::text`
 
 const itemStockStatusSQL = `CASE
 		         WHEN COALESCE(sb.quantity,0)<=0 THEN 'out'
@@ -148,6 +152,7 @@ func (r *Stock) LockBalance(ctx context.Context, s scope, inventoryItemID string
 	`, s.OrganizationID, s.LocationID, inventoryItemID).Scan(&out.ProductID, &out.Name, &out.Unit, &out.Quantity, &out.AverageUnitCost)
 	return out, stockError(err)
 }
+
 // movementSourceLineSQL traduce la línea del evento: domain.TransactionSourceLine
 // se identifica con la transacción que aplica el evento (pg_current_xact_id).
 const movementSourceLineSQL = `CASE WHEN $15::text='` + domain.TransactionSourceLine + `' THEN 'tx:'||pg_current_xact_id()::text ELSE $15::text END`
@@ -452,17 +457,17 @@ func (r *Stock) Items(ctx context.Context, s scope, f application.StockFilter) (
 		return out, err
 	}
 	rows, err := r.db(ctx).Query(ctx, `
-		SELECT ii.id,p.id,COALESCE(p.sku,ii.sku),COALESCE(p.name,ii.name),
-		       CASE WHEN p.id IS NULL THEN 'ingredient' ELSE 'product' END,
-		       c.name,`+hereStateSQL+`,ii.unit,COALESCE(u.countable,false),
-		       COALESCE(sb.quantity,0)::text,
-		       COALESCE(ils.minimum_stock,ii.minimum_stock)::text,
-		       COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock))::text,
-		       COALESCE(ils.optimal_stock,COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock)))::text,
-		       COALESCE(sb.average_unit_cost,0)::text,
-		       round(COALESCE(sb.quantity,0)*COALESCE(sb.average_unit_cost,0),4)::text,
-		       `+itemStockStatusSQL+`,
-		       COALESCE(sb.updated_at,ii.updated_at)
+		WITH page_items AS (
+		SELECT ii.id,p.id AS product_id,COALESCE(p.sku,ii.sku) AS sku,COALESCE(p.name,ii.name) AS name,
+		       CASE WHEN p.id IS NULL THEN 'ingredient' ELSE 'product' END AS kind,
+		       c.name AS category_name,`+hereStateSQL+` AS active,ii.unit,COALESCE(u.countable,false) AS countable,
+		       COALESCE(sb.quantity,0)::text AS quantity,
+		       COALESCE(ils.minimum_stock,ii.minimum_stock)::text AS minimum_stock,
+		       COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock))::text AS reorder_point,
+		       COALESCE(ils.optimal_stock,COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock)))::text AS optimal_stock,
+		       COALESCE(sb.average_unit_cost,0)::text AS average_unit_cost,
+		       `+stockValueSQL+` AS stock_value,`+itemStockStatusSQL+` AS status,
+		       COALESCE(sb.updated_at,ii.updated_at) AS updated_at,p.service_destination
 		FROM inventory_items ii
 		LEFT JOIN products p
 		  ON p.id=ii.product_id AND p.organization_id=ii.organization_id
@@ -481,8 +486,23 @@ func (r *Stock) Items(ctx context.Context, s scope, f application.StockFilter) (
 		WHERE ii.organization_id=$1 AND ii.active
 		  AND `+itemStatusFilter("$6")+`
 		  AND (p.name ILIKE $3 OR ii.name ILIKE $3 OR p.sku ILIKE $3 OR ii.sku ILIKE $3)
-		ORDER BY `+hereStateSQL+` DESC,COALESCE(p.name,ii.name),ii.id
-		LIMIT $4 OFFSET $5`,
+		ORDER BY active DESC,name,ii.id
+		LIMIT $4 OFFSET $5
+		), recipe_areas AS (
+		  SELECT ri.inventory_item_id,array_agg(DISTINCT p.service_destination) AS destinations
+		  FROM page_items pi
+		  JOIN product_recipe_items ri ON ri.organization_id=$1 AND ri.inventory_item_id=pi.id
+		  JOIN product_recipes pr ON pr.organization_id=ri.organization_id AND pr.id=ri.recipe_id AND pr.active
+		  JOIN products p ON p.organization_id=pr.organization_id AND p.id=pr.product_id AND p.active
+		  WHERE pi.product_id IS NULL
+		  GROUP BY ri.inventory_item_id
+		)
+		SELECT pi.id,pi.product_id,pi.sku,pi.name,pi.kind,pi.category_name,pi.active,pi.unit,pi.countable,
+		       pi.quantity,pi.minimum_stock,pi.reorder_point,pi.optimal_stock,pi.average_unit_cost,pi.stock_value,
+		       pi.status,pi.updated_at,CASE WHEN pi.product_id IS NOT NULL THEN ARRAY[pi.service_destination]
+		          ELSE COALESCE(ra.destinations,ARRAY[]::text[]) END
+		FROM page_items pi LEFT JOIN recipe_areas ra ON ra.inventory_item_id=pi.id
+		ORDER BY pi.active DESC,pi.name,pi.id`,
 		s.OrganizationID, s.LocationID, search, size, (page-1)*size, f.Status)
 	if err != nil {
 		return out, err
@@ -491,14 +511,16 @@ func (r *Stock) Items(ctx context.Context, s scope, f application.StockFilter) (
 	items := []domain.InventoryItemView{}
 	for rows.Next() {
 		var item domain.InventoryItemView
+		var destinations []string
 		if err := rows.Scan(
 			&item.InventoryItemID, &item.ProductID, &item.SKU, &item.Name, &item.Kind,
 			&item.CategoryName, &item.Active, &item.Unit, &item.UnitCountable, &item.Quantity, &item.MinimumStock,
 			&item.ReorderPoint, &item.OptimalStock, &item.AverageUnitCost, &item.StockValue,
-			&item.Status, &item.UpdatedAt,
+			&item.Status, &item.UpdatedAt, &destinations,
 		); err != nil {
 			return out, err
 		}
+		item.ServiceAreaLabels = serviceAreaLabels(destinations, item.ProductID != nil)
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -508,6 +530,18 @@ func (r *Stock) Items(ctx context.Context, s scope, f application.StockFilter) (
 	out.Total = total
 	return out, rows.Err()
 }
+
+func serviceAreaLabels(destinations []string, isProduct bool) []string {
+	labels := make([]string, 0, len(destinations))
+	for _, option := range menucontracts.ServiceDestinations {
+		value := option["value"]
+		if (isProduct || value == "kitchen" || value == "bar") && slices.Contains(destinations, value) {
+			labels = append(labels, option["shortLabel"])
+		}
+	}
+	return labels
+}
+
 func (r *Stock) Products(ctx context.Context, s scope, f application.StockFilter) (application.ProductsPage, error) {
 	out := application.ProductsPage{Page: f.Page, PageSize: f.Size}
 	page, size := f.Page, f.Size

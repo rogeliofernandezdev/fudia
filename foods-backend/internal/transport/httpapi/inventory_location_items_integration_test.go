@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -139,6 +141,62 @@ func (h *locationItemsHarness) grantManage(actor scope) {
 		actor.OrganizationID, actor.UserID, actor.LocationID, fmt.Sprintf("Almacén %d", time.Now().UnixNano()))
 	if err != nil {
 		h.t.Fatal(err)
+	}
+}
+
+func TestInventoryAreasAndStockValue(t *testing.T) {
+	h := newLocationItemsHarness(t)
+	ctx := context.Background()
+	shared := h.create(h.a, `{"newIngredient":{"name":"Limón"},"unit":"kg"}`)
+	unused := h.create(h.a, `{"newIngredient":{"name":"Sal"},"unit":"kg"}`)
+	h.entry(h.a, shared.ID, "kg", 2.5)
+	if _, err := h.pool.Exec(ctx, `
+		WITH prepared AS (
+		  INSERT INTO products(organization_id,name,sku,price,quantity_control,service_destination)
+		  VALUES($1,'Ceviche','area-kitchen',20,'none','kitchen'),($1,'Limonada','area-bar',10,'none','bar')
+		  RETURNING id,organization_id
+		), recipes AS (
+		  INSERT INTO product_recipes(organization_id,product_id)
+		  SELECT organization_id,id FROM prepared RETURNING id,organization_id
+		)
+		INSERT INTO product_recipe_items(organization_id,recipe_id,inventory_item_id,quantity)
+		SELECT organization_id,id,$2,0.1 FROM recipes`, h.a.OrganizationID, shared.ID); err != nil {
+		t.Fatal(err)
+	}
+	var barProductID string
+	if err := h.pool.QueryRow(ctx, `INSERT INTO products(organization_id,name,sku,price,quantity_control,service_destination)
+		VALUES($1,'Cerveza','area-bottle',10,'none','bar') RETURNING id`, h.a.OrganizationID).Scan(&barProductID); err != nil {
+		t.Fatal(err)
+	}
+	barItem := h.create(h.a, fmt.Sprintf(`{"productId":%q,"unit":"botella"}`, barProductID))
+	rec := h.call(h.a, "GET", "/v1/admin/inventory?pageSize=100", "", h.api.listInventory, nil)
+	var list struct {
+		Items []inventorydomain.InventoryItemView
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &list) != nil {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	areas := make(map[string][]string, len(list.Items))
+	for _, item := range list.Items {
+		areas[item.InventoryItemID] = item.ServiceAreaLabels
+	}
+	if !slices.Equal(areas[shared.ID], []string{"Cocina", "Barra"}) || !slices.Equal(areas[barItem.ID], []string{"Barra"}) || areas[unused.ID] == nil || len(areas[unused.ID]) != 0 {
+		t.Fatalf("unexpected service areas: %+v", areas)
+	}
+	status, detail := h.detail(h.a, shared.ID)
+	cost, costErr := strconv.ParseFloat(detail.AverageUnitCost, 64)
+	value, valueErr := strconv.ParseFloat(detail.StockValue, 64)
+	if status != http.StatusOK || detail.Quantity != "2.5" || costErr != nil || cost != 2 || valueErr != nil || value != 5 {
+		t.Fatalf("detail valuation: status %d, quantity %s, cost %s, value %s", status, detail.Quantity, detail.AverageUnitCost, detail.StockValue)
+	}
+	if detail.Status != "ok" || !slices.Equal(detail.ServiceAreaLabels, areas[shared.ID]) {
+		t.Fatalf("detail stock state and areas: status %s, areas %v", detail.Status, detail.ServiceAreaLabels)
+	}
+	if _, detail := h.detail(h.a, barItem.ID); !slices.Equal(detail.ServiceAreaLabels, areas[barItem.ID]) {
+		t.Fatalf("linked product areas: %v", detail.ServiceAreaLabels)
+	}
+	if status, _ := h.detail(h.b, shared.ID); status != http.StatusNotFound {
+		t.Fatalf("item is not assigned to the other location: status %d", status)
 	}
 }
 

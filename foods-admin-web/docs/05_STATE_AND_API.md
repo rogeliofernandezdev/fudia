@@ -546,8 +546,8 @@ cuando se acaba el stock aunque le quede tope. El contador se reinicia cada día
 también en menús que se venden «Siempre».
 
 Selección manual y plantilla Menú del día comparten `createComboOption`, que
-llena el tope con lo disponible hoy (parte entera); el usuario puede reducirlo o
-vaciarlo («Sin tope»: vende hasta agotar). Sin control de cantidad queda vacío. La ayuda del encabezado lo explica.
+deja el tope vacío («Sin tope», vende hasta agotar). El usuario puede fijar un
+tope diario para la opción. Al editar se muestra el valor guardado.
 La validación compartida acepta vacío (consume todo lo disponible) o un entero
 de 1 a lo disponible: con 10 registrados, 20 se rechaza junto al campo
 («Escribe un entero de 1 a 10 o déjalo vacío.») y el backend lo vuelve a

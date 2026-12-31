@@ -51,7 +51,7 @@ export function createInventoryTransfer(draft:InventoryTransferDraft){
   })});
 }
 export function listTransferLocations(){return apiFetch<{items:LocationOption[]}>("locations/available")}
-export function getInventoryItem(id:string){return apiFetch<InventoryItemDetail>(`inventory/items/${id}`)}
+export function getInventoryItem(id:string,signal?:AbortSignal){return apiFetch<InventoryItemDetail>(`inventory/items/${id}`,{signal})}
 export function previewInventoryUnitChange(id:string,unit:string){
   return apiFetch<InventoryUnitChangePreview>(`inventory/items/${id}/unit-change?${new URLSearchParams({unit}).toString()}`);
 }

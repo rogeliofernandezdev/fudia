@@ -34,24 +34,30 @@ type ItemRecipeUse struct {
 // ItemFacts is everything the rules need to know about one article, read in
 // one place so the detail screen and the commands apply the same rules.
 type ItemFacts struct {
-	InventoryItemID    string
-	ProductID          *string
-	ProductName        *string
-	Name               string
-	Unit               string
-	UnitName           string
-	UnitFamily         string
-	UnitCountable      bool
-	AssignedHere       bool
-	ActiveHere         bool
-	QuantityHere       float64
+	InventoryItemID     string
+	ProductID           *string
+	ProductName         *string
+	Name                string
+	Unit                string
+	UnitName            string
+	UnitFamily          string
+	UnitCountable       bool
+	AssignedHere        bool
+	ActiveHere          bool
+	QuantityHere        float64
+	AverageUnitCost     string
+	StockValue          string
+	MinimumStock        float64
+	OptimalStock        float64
+	Status              string
+	ServiceAreaLabels   []string
 	HasHistory          bool
 	OpenOrdersHere      int
 	DraftOrdersAny      int
 	InProgressOrdersAny int
 	Recipes             []ItemRecipeUse
-	OtherLocations     []ItemLocationUse
-	FractionalAnyStock bool
+	OtherLocations      []ItemLocationUse
+	FractionalAnyStock  bool
 }
 
 // ItemDetail is the management view of an article for the active location.
@@ -65,8 +71,12 @@ type ItemDetail struct {
 	UnitCountable      bool               `json:"unitCountable"`
 	Active             bool               `json:"active"`
 	Quantity           string             `json:"quantity"`
+	AverageUnitCost    string             `json:"averageUnitCost"`
+	StockValue         string             `json:"stockValue"`
 	MinimumStock       string             `json:"minimumStock"`
 	OptimalStock       string             `json:"optimalStock"`
+	Status             string             `json:"status"`
+	ServiceAreaLabels  []string           `json:"serviceAreaLabels"`
 	HasHistory         bool               `json:"hasHistory"`
 	Recipes            []ItemRecipeUse    `json:"recipes"`
 	OtherLocations     []ItemLocationUse  `json:"otherLocations"`

@@ -16,7 +16,6 @@ type ItemAdminRepository interface {
 	// ItemFacts reads the article as seen from the active location; lock takes
 	// the article row so concurrent rule checks serialize until commit.
 	ItemFacts(ctx context.Context, s scope, id string, lock bool) (domain.ItemFacts, error)
-	ItemLevels(ctx context.Context, s scope, id string) (string, string, error)
 	ItemPresentations(ctx context.Context, s scope, id string) ([]domain.ItemPresentation, error)
 	UnitTarget(ctx context.Context, s scope, code string) (domain.UnitChangeTarget, error)
 	LocationsWithoutPermission(ctx context.Context, s scope, id, permission string) ([]string, error)
@@ -58,23 +57,29 @@ func (a *Stock) facts(ctx context.Context, s scope, id string, lock bool) (domai
 // ItemDetail returns the article with the rules already evaluated for the screen.
 func (a *Stock) ItemDetail(ctx context.Context, s scope, id string) (domain.ItemDetail, error) {
 	var out domain.ItemDetail
-	f, err := a.facts(ctx, s, id, false)
+	tx, err := a.work.Begin(ctx, unitofwork.Options{ReadOnly: true, RepeatableRead: true})
+	if err != nil {
+		return out, itemUnavailable("No pudimos cargar el artículo.")
+	}
+	defer tx.Rollback(ctx)
+	f, err := a.facts(tx.Context(), s, id, false)
 	if err != nil {
 		return out, err
 	}
-	minimum, optimal, err := a.repo.ItemLevels(ctx, s, id)
-	if err != nil {
-		return out, itemUnavailable("No pudimos cargar los niveles de stock.")
-	}
-	presentations, err := a.repo.ItemPresentations(ctx, s, id)
+	presentations, err := a.repo.ItemPresentations(tx.Context(), s, id)
 	if err != nil {
 		return out, itemUnavailable("No pudimos cargar las presentaciones.")
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return out, itemUnavailable("No pudimos cargar el artículo.")
 	}
 	blockers := domain.DeactivateBlockers(f)
 	return domain.ItemDetail{
 		InventoryItemID: f.InventoryItemID, ProductID: f.ProductID, ProductName: f.ProductName, Name: f.Name,
 		Unit: f.Unit, UnitName: f.UnitName, UnitCountable: f.UnitCountable, Active: f.ActiveHere,
-		Quantity: domain.FormatQuantity(f.QuantityHere), MinimumStock: minimum, OptimalStock: optimal,
+		Quantity: domain.FormatQuantity(f.QuantityHere), MinimumStock: domain.FormatQuantity(f.MinimumStock), OptimalStock: domain.FormatQuantity(f.OptimalStock),
+		AverageUnitCost: f.AverageUnitCost, StockValue: f.StockValue,
+		Status: f.Status, ServiceAreaLabels: f.ServiceAreaLabels,
 		HasHistory: f.HasHistory, Recipes: f.Recipes, OtherLocations: f.OtherLocations, Presentations: presentations,
 		CanDeactivate: f.ActiveHere && len(blockers) == 0, DeactivateBlockers: blockers,
 	}, nil

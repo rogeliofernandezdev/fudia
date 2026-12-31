@@ -5,10 +5,8 @@ export function availableUnits(product:Product):number|null{
   return product.availableQuantity==null?null:Math.max(0,Math.floor(product.availableQuantity));
 }
 
-/** A new option starts capped at today's available units; without quantity control it stays empty. */
 export function createComboOption(product:Product):Option{
-  const limit=availableUnits(product);
-  return {productId:product.id,quantity:"1",surcharge:"",quota:limit===null?"":String(limit)};
+  return {productId:product.id,quantity:"1",surcharge:"",quota:""};
 }
 
 export function isComboQuantityValid(quantity:string,limit:number|null):boolean{

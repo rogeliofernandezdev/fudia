@@ -1941,7 +1941,7 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   y «Sin categoría» al final; el nombre de la sección lleva mayúscula inicial aunque el
   API lo envíe en minúsculas, y una sección sin productos disponibles no se muestra.
   Cada plato muestra su saldo a la derecha («12 disp.» o «Agotado»; sin control, nada).
-  Al elegir, la opción se agrega con su reserva precargada, la búsqueda se limpia y el
+  Al elegir, la opción se agrega con el tope vacío, la búsqueda se limpia y el
   menú **se cierra** (2026-10-20): abierto, el resaltado saltaba al plato siguiente y la
   lista crecía, como si avanzara solo. El foco queda en el buscador; escribir o pulsar ↓
   lo reabre para agregar otro. Lo ya agregado no se repite. Filas de
@@ -1980,10 +1980,10 @@ descargar y alternar al detalle HTML del informe sin depender del visor nativo.
   El pie del detalle muestra el mismo estado (`isOutsideDates` con sus fechas) y el
   aviso de guardado dice «Está fuera de sus fechas de venta: se venderá solo en las
   fechas indicadas.» en vez de «ya está disponible».
-- «Reservar» se precarga con la cantidad disponible del producto en el local,
-  tanto en la plantilla como al agregar una opción. Permite reducir el valor,
-  pero no superar el saldo ni introducir fracciones. Cero indica agotado; un
-  producto sin control conserva el campo vacío con «Sin límite», sin simular cero.
+- «Tope» empieza vacío al agregar una opción o usar la plantilla. Muestra
+  «Sin tope» y el combo vende hasta agotar el stock compartido. Si se fija un valor,
+  se valida como entero positivo y se acota al saldo disponible cuando el producto
+  controla existencias. Al editar se muestra el tope guardado.
 - La hoja de menús y combos no solicita categoría de producto. Cada alternativa
   conserva su propia categoría; el producto técnico que representa al menú se
   registra sin `categoryId` para no mezclar clasificación de platos con composición.
@@ -4086,6 +4086,16 @@ aprobado (Cerrar turno, resultado del ajuste de inventario, barra de cuadre).
   misma regla.
 - **Nueva reserva:** política del local con Tolerancia `sky` y Garantía
   `warning` o `neutral` (ver Reservas).
+- **Detalle del artículo (Inventario):** modal de solo lectura (560 px en
+  escritorio, hoja inferior en ≤600 px) sin pie ni tarjetas anidadas: abre con
+  una tarjeta hero de existencia con degradado suave según estado (`brand-50`
+  saludable, `warning-50` stock bajo, `danger-50` sin stock, `cloud-50`
+  inactivo), `IconTile` `lg`, cifra protagonista, `Status` real y umbrales
+  (Stock mínimo y Stock óptimo) bajo una línea fina; continúa con «Datos del
+  artículo» en plano (`modal-section-title modal-section-rule` + `DetailFacts`
+  de tres columnas: Tipo como `Tag`, Unidad y Área) y cierra con «Costos» en
+  dos `SummaryTiles` («Costo promedio por unidad» `tag` en `sky` y «Valor total
+  del stock» `cash` en `primary`, o `neutral` si no están disponibles).
 
 ### Opciones al pedir (Carta y productos)
 

@@ -37,11 +37,16 @@ const itemHistorySQL = `(
 
 func (r *Stock) ItemFacts(ctx context.Context, s scope, id string, lock bool) (domain.ItemFacts, error) {
 	var f domain.ItemFacts
+	var productDestination *string
 	query := `
 		SELECT ii.id,ii.product_id,p.name,COALESCE(p.name,ii.name),ii.unit,COALESCE(u.name,ii.unit),
 		       COALESCE(m.family,''),COALESCE(u.countable,false),
 		       ils.inventory_item_id IS NOT NULL OR sb.inventory_item_id IS NOT NULL,
 		       COALESCE(ils.active,sb.inventory_item_id IS NOT NULL),COALESCE(sb.quantity,0)::float8,
+		       COALESCE(sb.average_unit_cost,0)::text,` + stockValueSQL + `,
+		       COALESCE(ils.minimum_stock,ii.minimum_stock)::float8,
+		       COALESCE(ils.optimal_stock,COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock)))::float8,
+		       ` + itemStockStatusSQL + `,p.service_destination,
 		       ` + itemHistorySQL + `,
 		       (SELECT count(DISTINCT po.id) FROM purchase_order_items poi
 		         JOIN purchase_orders po ON po.id=poi.purchase_order_id AND po.organization_id=poi.organization_id
@@ -71,38 +76,49 @@ func (r *Stock) ItemFacts(ctx context.Context, s scope, id string, lock bool) (d
 	}
 	err := r.db(ctx).QueryRow(ctx, query, s.OrganizationID, id, s.LocationID).Scan(
 		&f.InventoryItemID, &f.ProductID, &f.ProductName, &f.Name, &f.Unit, &f.UnitName, &f.UnitFamily, &f.UnitCountable,
-		&f.AssignedHere, &f.ActiveHere, &f.QuantityHere, &f.HasHistory, &f.OpenOrdersHere, &f.DraftOrdersAny, &f.InProgressOrdersAny, &f.FractionalAnyStock)
+		&f.AssignedHere, &f.ActiveHere, &f.QuantityHere, &f.AverageUnitCost, &f.StockValue,
+		&f.MinimumStock, &f.OptimalStock, &f.Status, &productDestination,
+		&f.HasHistory, &f.OpenOrdersHere, &f.DraftOrdersAny, &f.InProgressOrdersAny, &f.FractionalAnyStock)
 	if err != nil {
 		return f, stockError(err)
 	}
-	if f.Recipes, err = r.itemRecipes(ctx, s, id); err != nil {
+	recipes, destinations, err := r.itemRecipes(ctx, s, id)
+	if err != nil {
 		return f, err
 	}
+	f.Recipes = recipes
+	if productDestination != nil {
+		destinations = []string{*productDestination}
+	}
+	f.ServiceAreaLabels = serviceAreaLabels(destinations, productDestination != nil)
 	f.OtherLocations, err = r.itemOtherLocations(ctx, s, id)
 	return f, err
 }
 
-func (r *Stock) itemRecipes(ctx context.Context, s scope, id string) ([]domain.ItemRecipeUse, error) {
+func (r *Stock) itemRecipes(ctx context.Context, s scope, id string) ([]domain.ItemRecipeUse, []string, error) {
 	rows, err := r.db(ctx).Query(ctx, `
-		SELECT p.name,COALESCE(ri.consumption_unit,'')
+		SELECT p.name,COALESCE(ri.consumption_unit,''),p.service_destination
 		FROM product_recipe_items ri
 		JOIN product_recipes pr ON pr.id=ri.recipe_id AND pr.organization_id=ri.organization_id AND pr.active
 		JOIN products p ON p.id=pr.product_id AND p.organization_id=pr.organization_id AND p.active
 		WHERE ri.organization_id=$1 AND ri.inventory_item_id=$2
 		ORDER BY p.name`, s.OrganizationID, id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	out := []domain.ItemRecipeUse{}
+	var destinations []string
 	for rows.Next() {
 		var item domain.ItemRecipeUse
-		if err := rows.Scan(&item.ProductName, &item.ConsumptionUnit); err != nil {
-			return nil, err
+		var destination string
+		if err := rows.Scan(&item.ProductName, &item.ConsumptionUnit, &destination); err != nil {
+			return nil, nil, err
 		}
 		out = append(out, item)
+		destinations = append(destinations, destination)
 	}
-	return out, rows.Err()
+	return out, destinations, rows.Err()
 }
 
 func (r *Stock) itemOtherLocations(ctx context.Context, s scope, id string) ([]domain.ItemLocationUse, error) {
@@ -128,17 +144,6 @@ func (r *Stock) itemOtherLocations(ctx context.Context, s scope, id string) ([]d
 		out = append(out, item)
 	}
 	return out, rows.Err()
-}
-
-func (r *Stock) ItemLevels(ctx context.Context, s scope, id string) (string, string, error) {
-	var minimum, optimal float64
-	err := r.db(ctx).QueryRow(ctx, `
-		SELECT COALESCE(ils.minimum_stock,ii.minimum_stock)::float8,
-		       COALESCE(ils.optimal_stock,COALESCE(ils.reorder_point,COALESCE(ils.minimum_stock,ii.minimum_stock)))::float8
-		FROM inventory_items ii
-		LEFT JOIN inventory_location_settings ils ON ils.organization_id=ii.organization_id AND ils.location_id=$3 AND ils.inventory_item_id=ii.id
-		WHERE ii.organization_id=$1 AND ii.id=$2`, s.OrganizationID, id, s.LocationID).Scan(&minimum, &optimal)
-	return domain.FormatQuantity(minimum), domain.FormatQuantity(optimal), stockError(err)
 }
 
 func (r *Stock) ItemPresentations(ctx context.Context, s scope, id string) ([]domain.ItemPresentation, error) {

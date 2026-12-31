@@ -14,23 +14,24 @@ import (
 const TransactionSourceLine = "@transaction"
 
 type InventoryItemView struct {
-	InventoryItemID string    `json:"inventoryItemId"`
-	ProductID       *string   `json:"productId"`
-	SKU             string    `json:"sku"`
-	Name            string    `json:"name"`
-	Kind            string    `json:"kind"`
-	CategoryName    *string   `json:"categoryName"`
-	Active          bool      `json:"active"`
-	Unit            string    `json:"unit"`
-	UnitCountable   bool      `json:"unitCountable"`
-	Quantity        string    `json:"quantity"`
-	MinimumStock    string    `json:"minimumStock"`
-	ReorderPoint    string    `json:"reorderPoint"`
-	OptimalStock    string    `json:"optimalStock"`
-	AverageUnitCost string    `json:"averageUnitCost"`
-	StockValue      string    `json:"stockValue"`
-	Status          string    `json:"status"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	InventoryItemID   string    `json:"inventoryItemId"`
+	ProductID         *string   `json:"productId"`
+	SKU               string    `json:"sku"`
+	Name              string    `json:"name"`
+	Kind              string    `json:"kind"`
+	CategoryName      *string   `json:"categoryName"`
+	ServiceAreaLabels []string  `json:"serviceAreaLabels"`
+	Active            bool      `json:"active"`
+	Unit              string    `json:"unit"`
+	UnitCountable     bool      `json:"unitCountable"`
+	Quantity          string    `json:"quantity"`
+	MinimumStock      string    `json:"minimumStock"`
+	ReorderPoint      string    `json:"reorderPoint"`
+	OptimalStock      string    `json:"optimalStock"`
+	AverageUnitCost   string    `json:"averageUnitCost"`
+	StockValue        string    `json:"stockValue"`
+	Status            string    `json:"status"`
+	UpdatedAt         time.Time `json:"updatedAt"`
 }
 type InventoryPresentationOption struct {
 	ID                   string `json:"id"`
