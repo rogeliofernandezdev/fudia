@@ -34,6 +34,13 @@ type AvailabilityItem struct {
 	// BatchMode indica que el plato se prepara por lotes en cocina y sus porciones salen de lotes abiertos.
 	BatchMode      bool `json:"batchMode"`
 	BatchRemaining *int `json:"batchRemaining"`
+	// PrepMinutes, Featured y ventana de venta enriquecen el detalle del plato en comanda sin consultas adicionales.
+	PrepMinutes        *int    `json:"prepMinutes,omitempty"`
+	Featured           bool    `json:"featured,omitempty"`
+	AvailableFrom      *string `json:"availableFrom,omitempty"`
+	AvailableUntil     *string `json:"availableUntil,omitempty"`
+	AvailableDays      []int   `json:"availableDays,omitempty"`
+	AvailableUntilTime *string `json:"availableUntilTime,omitempty"`
 }
 type AvailabilityInput struct {
 	Status          string `json:"status"`

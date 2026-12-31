@@ -1197,12 +1197,25 @@ tope, la línea muestra «Máximo disponible: N» en `warning-800`. El backend v
 validar al guardar y responde con el mismo criterio («La cantidad excede las existencias:
 solo quedan N porciones/unidades de {producto}»; «{producto} está agotado por hoy» si
 se agotó manualmente).
-El botón de ojo (44 px) abre un detalle de solo lectura desde la esquina
-superior derecha de la foto en platos, menús y combos. La disponibilidad
-ocupa la esquina izquierda. El detalle del plato muestra la descripción
-completa, los alérgenos registrados y las opciones al pedir. Para menús y
-combos muestra los grupos, las reglas de elección, las cantidades incluidas y
-los recargos. El modal se cierra con la X y la comanda conserva su borrador.
+El botón de ojo (44 px) abre un detalle de solo lectura alineado al estándar
+de detalles (`DetailHero`, `SummaryTiles`, `DetailFacts` y secciones con
+`modal-section-title modal-section-rule` sobre cuerpo `cloud-50` y tarjetas
+blancas `radius-card`) desde la esquina superior derecha de la foto en platos,
+menús y combos. La disponibilidad ocupa la esquina izquierda. El modal
+(`size="md"`, cabecera «Detalle del producto» o «Detalle del menú», sin pie de
+acciones) presenta cada dato una sola vez, sin redundancias: (1) tarjeta de
+identidad con miniatura cuadrada proporcional (`112 px`, `88 px` en móvil —foto
+real o marcador «Sin foto»—) junto a `DetailHero` (nombre, `Status` real de
+disponibilidad y `Tag` «Recomendado» cuando aplica) y la descripción completa;
+(2) `SummaryTiles` con los tres indicadores clave (en platos: precio, categoría
+y preparación; en combos: precio base, partes y opciones); (3) nota operativa
+del día si existe (`modal-detail-notes`); (4) tarjeta «Información del
+producto» con `DetailFacts` (tiempo estimado, alérgenos y horario de venta solo
+cuando tiene restricción; en combos, solo si tiene horario de venta); y (5)
+tarjeta «Opciones al pedir» o «Qué incluye» con bloques estructurados por
+grupo, `IconTile`, regla en `Tag` y filas con cantidades incluidas,
+existencias/tope cuando aplica, disponibilidad y recargos (o «Incluido»). La X
+es el único cierre y la comanda conserva su borrador.
 Acción de la tarjeta (2026-12-04, reemplaza la regla del único +): el plato simple
 muestra la píldora primaria «+ Agregar». Cuando ya tiene su línea simple en la comanda,
 la píldora pasa a `NumberStepper appearance="soft"` con la cantidad de esa línea

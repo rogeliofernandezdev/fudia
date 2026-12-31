@@ -60,7 +60,9 @@ func (r *Catalog) OrderComboDetails(ctx context.Context, s scope, ids []string, 
      AND (p.available_until_time IS NULL OR (now() AT TIME ZONE p.timezone)::time<=p.available_until_time)
      AND COALESCE(pa.manual_status,'available')<>'sold_out',
    jsonb_build_object('id',p.id,'name',p.name,'description',p.description,'price',p.price::text,
-     'imageUrl',p.image_url,'groups',COALESCE(groups.value,'[]'::jsonb))
+     'imageUrl',p.image_url,'availableFrom',p.available_from::text,'availableUntil',p.available_until::text,
+     'availableDays',p.available_days,'availableUntilTime',p.available_until_time::text,
+     'groups',COALESCE(groups.value,'[]'::jsonb))
  FROM selected p
  LEFT JOIN product_availability pa ON pa.organization_id=p.organization_id AND pa.location_id=$3
    AND pa.product_id=p.id AND pa.business_date=$4

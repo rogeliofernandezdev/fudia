@@ -26,6 +26,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 			SELECT p.id,p.name,COALESCE(p.description,'') AS description,COALESCE(p.allergens,'{}') AS allergens,
 			       p.price::text AS price,p.category_id,c.name AS category_name,p.image_url,p.quantity_control,
 			       COALESCE(p.service_destination,'kitchen') AS service_destination,
+			       p.prep_minutes,p.featured,
 			       p.available_from,p.available_until,p.available_days,p.available_until_time,
 			       l.timezone,c.sort_order
 			FROM products p
@@ -75,7 +76,8 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 		       p.service_destination,
 		       EXISTS (SELECT 1 FROM product_recipes pr WHERE pr.organization_id=$1 AND pr.product_id=p.id AND pr.active AND pr.consumption_mode='batch'),
 		       COALESCE((SELECT sum(kb.remaining_portions) FROM kitchen_batches kb WHERE kb.organization_id=$1 AND kb.location_id=$2 AND kb.product_id=p.id AND kb.status='open'),0)::int,
-		       COALESCE(ds.qty,0)::int
+		       COALESCE(ds.qty,0)::int,
+		       p.prep_minutes,p.featured,p.available_from::text,p.available_until::text,p.available_days,p.available_until_time::text
 		FROM page_products p
 		LEFT JOIN product_availability pa
 		  ON pa.organization_id=$1 AND pa.location_id=$2
@@ -94,7 +96,7 @@ func (r *Catalog) Availability(ctx context.Context, s scope, f application.Catal
 	for rows.Next() {
 		var raw domain.AvailabilitySnapshot
 		item := &raw.Item
-		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &item.ServiceDestination, &raw.BatchMode, &raw.BatchRemaining, &raw.DailyOrderSold); err != nil {
+		if err = rows.Scan(&item.ProductID, &item.Name, &item.Description, &item.Allergens, &item.Price, &item.CategoryID, &item.CategoryName, &item.ImageURL, &item.QuantityControl, &item.PortionQuantity, &item.SoldQuantity, &raw.ManualStatus, &item.Note, &raw.ScheduleAvailable, &raw.IsCombo, &raw.InventoryQuantity, &item.InventoryUnit, &raw.MinimumStock, &item.HasModifiers, &item.ServiceDestination, &raw.BatchMode, &raw.BatchRemaining, &raw.DailyOrderSold, &item.PrepMinutes, &item.Featured, &item.AvailableFrom, &item.AvailableUntil, &item.AvailableDays, &item.AvailableUntilTime); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, raw)

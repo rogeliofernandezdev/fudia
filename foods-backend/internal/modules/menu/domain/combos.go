@@ -144,10 +144,14 @@ type Combo struct {
 }
 type OrderCombo struct {
 	ImageView
-	ID          string            `json:"id"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Price       string            `json:"price"`
-	ImageURL    *string           `json:"imageUrl"`
-	Groups      []OrderComboGroup `json:"groups"`
+	ID                 string            `json:"id"`
+	Name               string            `json:"name"`
+	Description        string            `json:"description"`
+	Price              string            `json:"price"`
+	ImageURL           *string           `json:"imageUrl"`
+	AvailableFrom      *string           `json:"availableFrom,omitempty"`
+	AvailableUntil     *string           `json:"availableUntil,omitempty"`
+	AvailableDays      []int             `json:"availableDays,omitempty"`
+	AvailableUntilTime *string           `json:"availableUntilTime,omitempty"`
+	Groups             []OrderComboGroup `json:"groups"`
 }

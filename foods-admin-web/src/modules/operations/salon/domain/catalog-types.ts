@@ -1,8 +1,36 @@
-export type CatalogProduct={id:string;name:string;description?:string;allergens?:string[];price:string;categoryId:string|null;imageUrl:string|null;availabilityStatus?:"available"|"low"|"sold_out"|"unavailable";remaining?:number|null;
+export type CatalogProduct={
+ id:string;
+ name:string;
+ description?:string;
+ allergens?:string[];
+ price:string;
+ categoryId:string|null;
+ categoryName?:string|null;
+ imageUrl:string|null;
+ availabilityStatus?:"available"|"low"|"sold_out"|"unavailable";
+ availabilitySource?:"always"|"portions"|"inventory"|"recipe"|"manual_override"|"schedule"|"combo_components"|"batch";
+ quantityControl?:"none"|"portions"|"inventory";
+ portionQuantity?:number|null;
+ soldQuantity?:number;
+ remaining?:number|null;
+ inventoryUnit?:string|null;
+ note?:string;
  /** El plato pide opciones al tomarlo (término, acompañamiento, adicionales). */
  hasModifiers?:boolean;
  /** Destino de atención del producto (cocina, barra o entrega directa). */
- serviceDestination?:"kitchen"|"bar"|"direct"};
+ serviceDestination?:"kitchen"|"bar"|"direct";
+ hasRecipe?:boolean;
+ recipeMaxPortions?:number|null;
+ recipeLimitingIngredient?:string|null;
+ batchMode?:boolean;
+ batchRemaining?:number|null;
+ prepMinutes?:number|null;
+ featured?:boolean;
+ availableFrom?:string|null;
+ availableUntil?:string|null;
+ availableDays?:number[]|null;
+ availableUntilTime?:string|null;
+};
 /** Opción elegida de un plato simple; el recargo se suma al precio del plato. */
 export type ModifierSelection={groupId:string;groupName:string;optionId:string;name:string;surcharge:number};
 export type ProductModifierOption={id:string;name:string;surcharge:string};
@@ -16,4 +44,15 @@ export type ComboSummary={id:string;name:string;description:string;price:string;
 export type ComboList={items:ComboSummary[];total:number};
 export type ComboOption={productId:string;name:string;surcharge:string;quantity?:number;available:boolean;remaining?:number|null;quotaRemaining?:number|null};
 export type ComboGroup={id:string;name:string;required:boolean;minSelections:number;maxSelections:number;options:ComboOption[]};
-export type ComboDetail={id:string;name:string;description:string;price:string;imageUrl:string|null;groups:ComboGroup[]};
+export type ComboDetail={
+ id:string;
+ name:string;
+ description:string;
+ price:string;
+ imageUrl:string|null;
+ availableFrom?:string|null;
+ availableUntil?:string|null;
+ availableDays?:number[]|null;
+ availableUntilTime?:string|null;
+ groups:ComboGroup[];
+};

@@ -10,7 +10,7 @@ export async function listSalonProducts(input:{categoryId:string;q:string;page:n
  if(input.categoryId)params.set("categoryId",input.categoryId);
  if(input.q.trim())params.set("q",input.q.trim());
  if(input.productIds?.length)params.set("productIds",input.productIds.join(","));
- const data=await apiFetch<{items:Array<{productId:string;name:string;description:string;allergens:string[];price:string;categoryId:string|null;imageUrl:string|null;status:"available"|"low"|"sold_out"|"unavailable";remaining:number|null;hasModifiers?:boolean;serviceDestination?:"kitchen"|"bar"|"direct"}>;total:number}>(`product-availability?${params.toString()}`,{signal});
+ const data=await apiFetch<{items:Array<{productId:string;name:string;description:string;allergens:string[];price:string;categoryId:string|null;categoryName?:string|null;imageUrl:string|null;quantityControl?:"none"|"portions"|"inventory";status:"available"|"low"|"sold_out"|"unavailable";source?:"always"|"portions"|"inventory"|"recipe"|"manual_override"|"schedule"|"combo_components"|"batch";portionQuantity?:number|null;soldQuantity?:number;remaining:number|null;inventoryUnit?:string|null;note?:string;hasModifiers?:boolean;serviceDestination?:"kitchen"|"bar"|"direct";hasRecipe?:boolean;recipeMaxPortions?:number|null;recipeLimitingIngredient?:string|null;batchMode?:boolean;batchRemaining?:number|null;prepMinutes?:number|null;featured?:boolean;availableFrom?:string|null;availableUntil?:string|null;availableDays?:number[]|null;availableUntilTime?:string|null}>;total:number}>(`product-availability?${params.toString()}`,{signal});
  return{
   total:data.total,
   items:data.items.map(item=>({
@@ -20,11 +20,29 @@ export async function listSalonProducts(input:{categoryId:string;q:string;page:n
    allergens:item.allergens??[],
    price:item.price,
    categoryId:item.categoryId,
+   categoryName:item.categoryName??null,
    imageUrl:item.imageUrl,
    availabilityStatus:item.status,
+   availabilitySource:item.source,
+   quantityControl:item.quantityControl,
+   portionQuantity:item.portionQuantity??null,
+   soldQuantity:item.soldQuantity,
    remaining:item.remaining,
+   inventoryUnit:item.inventoryUnit??null,
+   note:item.note?.trim()??"",
    hasModifiers:Boolean(item.hasModifiers),
    serviceDestination:item.serviceDestination,
+   hasRecipe:Boolean(item.hasRecipe),
+   recipeMaxPortions:item.recipeMaxPortions??null,
+   recipeLimitingIngredient:item.recipeLimitingIngredient??null,
+   batchMode:Boolean(item.batchMode),
+   batchRemaining:item.batchRemaining??null,
+   prepMinutes:item.prepMinutes??null,
+   featured:Boolean(item.featured),
+   availableFrom:item.availableFrom??null,
+   availableUntil:item.availableUntil??null,
+   availableDays:item.availableDays??null,
+   availableUntilTime:item.availableUntilTime??null,
   })),
  };
 }

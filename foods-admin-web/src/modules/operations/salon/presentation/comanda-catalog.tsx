@@ -174,7 +174,7 @@ export function ComandaCatalog({qtyByProduct,lineQtyByProduct={},reservedByProdu
       </div>
     </div>
     {preview?.kind==="combo"&&<ComboCatalogDetail id={preview.id} name={preview.name} open={preview.open} onClose={closePreview}/>}
-    {preview?.kind==="product"&&<ProductCatalogDetail id={preview.id} name={preview.name} open={preview.open} product={availabilityByProduct[preview.id]??salonItems.find(item=>item.id===preview.id)} onClose={closePreview}/>}</>
+    {preview?.kind==="product"&&(()=>{const product=availabilityByProduct[preview.id]??salonItems.find(item=>item.id===preview.id);const categoryName=product?.categoryId?cats.find(item=>item.id===product.categoryId)?.name:null;return <ProductCatalogDetail id={preview.id} name={preview.name} open={preview.open} product={product} categoryName={categoryName} onClose={closePreview}/>})()}</>
   );
 }
 

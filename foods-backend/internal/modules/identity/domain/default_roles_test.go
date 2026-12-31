@@ -26,6 +26,23 @@ func TestDefaultRolesAreNamedAfterThePerson(t *testing.T) {
 	}
 }
 
+func TestWarehouseRoleCanManageSupply(t *testing.T) {
+	role := defaultRole(t, "warehouse")
+	for _, menu := range []string{"inventario", "kardex", "compras"} {
+		if !slices.Contains(role.MenuAccess, menu) {
+			t.Errorf("warehouse must open %s: %v", menu, role.MenuAccess)
+		}
+	}
+	for _, permission := range []string{"inventory.read", "inventory.manage", "inventory.transfer", "purchases.read", "purchases.manage", "purchases.receive"} {
+		if !slices.Contains(role.Permissions, permission) {
+			t.Errorf("warehouse must have %s: %v", permission, role.Permissions)
+		}
+	}
+	if slices.Contains(role.Permissions, "purchases.approve") {
+		t.Error("warehouse must require a separate grant to approve purchases")
+	}
+}
+
 // Reservas (2026-11-26): las atiende el Cajero; el Mesero no las ve ni opera.
 func TestCashierHandlesReservationsNotWaiter(t *testing.T) {
 	cashier := defaultRole(t, "cashier")
