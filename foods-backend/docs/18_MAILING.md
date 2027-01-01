@@ -132,6 +132,11 @@ Agregar `MAILING_HTTP_KEY` y `MAILING_LINK_MASTER_KEY` a `GCP_BACKEND_SECRETS`
 como referencias versionadas. Para el transporte HTTP se usa una clave de la
 pestaña «Claves API y MCP» de Brevo.
 
+En el despliegue con un servicio separado de proyecciones, el API encola los
+mensajes y Cloud Scheduler llama a la reconciliación de ese servicio para
+despacharlos. Ambos reciben la configuración de correo y las mismas referencias
+versionadas bajo la identidad de ejecución del backend.
+
 Prueba local con buzón desechable:
 
 ```

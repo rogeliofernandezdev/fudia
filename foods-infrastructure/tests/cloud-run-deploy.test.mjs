@@ -284,6 +284,11 @@ test("the optional Firestore worker is promoted before the API with the same ima
     GCP_BACKEND_LIVE_TASKS_TARGET: "https://fudia-projections-123.us-central1.run.app",
     GCP_LIVE_PROJECTION_SERVICE: "fudia-projections",
     GCP_LIVE_PROJECTION_DATABASE_MAX_CONNS: "6",
+    GCP_MAILING_ENABLED: "true",
+    GCP_MAILING_HTTP_SENDER: "acceso@example.test",
+    GCP_MAILING_APP_URL: "https://admin.example.test",
+    GCP_BACKEND_SECRETS: env.GCP_BACKEND_SECRETS +
+      ",MAILING_HTTP_KEY=brevo-key:1,MAILING_LINK_MASTER_KEY=mail-link-key:1",
   };
   const config = configuration("backend", envWithWorker);
   const mock = runner(config);
@@ -295,6 +300,10 @@ test("the optional Firestore worker is promoted before the API with the same ima
   assert.match(environment(deployments[0]), /DATABASE_MAX_CONNS=6.*LIVE_DEFERRED_PROJECTIONS=true,LIVE_PROJECTION_WORKER_ONLY=true/);
   assert.match(environment(deployments[1]), /LIVE_DEFERRED_PROJECTIONS=true/);
   assert.ok(!environment(deployments[1]).includes("LIVE_PROJECTION_WORKER_ONLY"));
+  for (const deployment of deployments) {
+    assert.match(environment(deployment), /MAILING_ENABLED=true,MAILING_TRANSPORT=http/);
+    assert.match(deployment[deployment.indexOf("--set-secrets") + 1], /MAILING_HTTP_KEY=brevo-key:1,MAILING_LINK_MASTER_KEY=mail-link-key:1/);
+  }
   const promote = mock.calls.findIndex(args => args.includes("update-traffic") && args.includes("fudia-projections"));
   assert.ok(promote >= 0 && promote < mock.calls.indexOf(deployments[1]));
   assert.throws(() => configuration("backend", {...envWithWorker, GCP_BACKEND_LIVE_TASKS_TARGET: "https://api.example.com"}));

@@ -254,9 +254,7 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
     if (!/^\d+$/.test(uid) || !/^\d+$/.test(gid) || uid === "0") throw new Error("La imagen backend debe usar un usuario no-root.");
     const projectionMode = config.live?.worker ? ",LIVE_DEFERRED_PROJECTIONS=true" : "";
     const workerOnly = config.projectionWorkerOnly ? ",LIVE_PROJECTION_WORKER_ONLY=true" : "";
-    const mailing = config.mailing?.length && !config.projectionWorkerOnly
-      ? `,${config.mailing.join(",")}`
-      : "";
+    const mailing = config.mailing?.length ? `,${config.mailing.join(",")}` : "";
     args.push(...databaseArgs(config),
       "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}${projectionMode}${workerOnly}${mailing}`,
       "--remove-volume-mount", "/app/uploads/products", "--remove-volume", "product-images");
