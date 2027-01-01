@@ -3,7 +3,7 @@
 
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent,type RefObject} from "react";
 import {useInfiniteQuery,useQuery} from "@tanstack/react-query";
-import {Button,EmptyState,ErrorState,Icon,IconButton,Modal,ModalBody,ModalFooter,NumberStepper,SearchField,Skeleton} from "@/design-system";
+import {Button,EmptyState,ErrorState,Icon,IconButton,IconTile,Modal,ModalBody,ModalFooter,NumberStepper,SearchField,Skeleton,type IconName,type IconTileTone} from "@/design-system";
 import {useMoney} from "@/providers";
 import {plainText} from "@/shared/format/plain-text";
 import type {CatalogProduct,ComboGroup,ComboOption,ComboSelection,ComboSummary,ConfiguredCombo,ConfiguredProduct,ModifierSelection,ProductModifierGroup} from "../domain/catalog-types";
@@ -15,6 +15,18 @@ export type {CatalogProduct,ComboSelection,ConfiguredCombo,ConfiguredProduct,Mod
 type Money=(value:string|number)=>string;
 const COMBOS="__combos";
 const pageSize=24;
+type ConfigGroupVisual={icon:IconName;tone:IconTileTone};
+const COMBO_PART_VISUALS:{pattern:RegExp;style:ConfigGroupVisual}[]=[
+  {pattern:/entrada|sopa|ensalada|piqueo|aperitivo/,style:{icon:"salad",tone:"brand"}},
+  {pattern:/segundo|principal|fondo|plato|chaufa|tallarin|arroz/,style:{icon:"dish",tone:"primary"}},
+  {pattern:/postre|dulce/,style:{icon:"dessert",tone:"digital"}},
+  {pattern:/bebida|refresco|jugo|trago|cafe/,style:{icon:"drink",tone:"teal"}},
+];
+const normalizeGroupName=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function comboPartVisual(name:string,index:number):ConfigGroupVisual{
+  const normalized=normalizeGroupName(name);
+  return COMBO_PART_VISUALS.find(item=>item.pattern.test(normalized))?.style??{icon:"utensils",tone:COMBO_PART_VISUALS[index%COMBO_PART_VISUALS.length].style.tone};
+}
 
 /** Acento visual estable por UUID, independiente del nombre y del orden del API. */
 function categoryTone(id:string){
@@ -248,6 +260,10 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
     });
   };
 
+  const pendingRequired=data?data.groups.filter(group=>{
+    const minimum=group.required?Math.max(1,group.minSelections):group.minSelections;
+    return minimum>0&&(selected[group.id]?.length??0)<minimum;
+  }).length:0;
   const valid=Boolean(data&&data.groups.every(group=>{
     const selectedIds=selected[group.id]??[];
     const count=selectedIds.length;
@@ -257,41 +273,59 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
   }));
 
   const selections:ComboSelection[]=choices(selected);
-  const finalPrice=Number(data?.price??0)+selections.reduce((sum,sel)=>sum+sel.surcharge,0);
+  const extrasTotal=selections.reduce((sum,sel)=>sum+sel.surcharge,0);
+  const finalPrice=Number(data?.price??0)+extrasTotal;
+  const description=plainText(data?.description);
 
   return(
     <Modal title={data?.name??"Elige las opciones"} size="md" onClose={onClose} closeLabel="Cerrar selección de opciones" className="cmd-combo">
       <ModalBody className="cmd-combo-body">
-        {plainText(data?.description)&&<p className="modal-description">{plainText(data?.description)}</p>}
+        {description&&<div className="cmd-combo-intro"><p className="modal-description">{description}</p></div>}
         {combo.isLoading?(
           <ComboConfiguratorSkeleton/>
         ):combo.isError?(
           <ErrorState title="No pudimos cargar este menú" text={combo.error.message} onRetry={()=>combo.refetch()} retrying={combo.isFetching}/>
         ):data?(
-          data.groups.map(group=>{
+          data.groups.map((group,index)=>{
             const selectedIds=selected[group.id]??[];
             const minimum=group.required?Math.max(1,group.minSelections):group.minSelections;
-            const ready=selectedIds.length>=minimum&&selectedIds.length<=group.maxSelections;
-            const optional=minimum===0&&selectedIds.length===0;
+            const optional=minimum===0;
+            const ready=optional?selectedIds.length>0:selectedIds.length>=minimum&&selectedIds.length<=group.maxSelections;
             const atLimit=group.maxSelections>1&&selectedIds.length>=group.maxSelections;
+            const visual=comboPartVisual(group.name,index);
+            const ruleLabel=optional
+              ?`Opcional · hasta ${group.maxSelections}`
+              :`Obligatorio · elige ${minimum}${group.maxSelections>minimum?` a ${group.maxSelections}`:""}`;
             return(
-              <section className="cmd-combo-group" key={group.id} aria-labelledby={`cmd-group-${group.id}`}>
+              <section className={"cmd-combo-group"+(ready?" is-ready":"")} key={group.id} aria-labelledby={`cmd-group-${group.id}`}>
                 <header>
-                  <div>
-                    <h3 id={`cmd-group-${group.id}`}>{group.name}</h3>
-                    <small>{minimum>0?`Elige ${minimum}${group.maxSelections>minimum?` a ${group.maxSelections}`:""}`:`Opcional, hasta ${group.maxSelections}`}</small>
+                  <div className="cmd-combo-group-heading">
+                    <IconTile name={visual.icon} tone={visual.tone} size="sm"/>
+                    <div className="cmd-combo-group-copy">
+                      <h3 id={`cmd-group-${group.id}`}>{group.name}</h3>
+                      <small>{ruleLabel}</small>
+                    </div>
                   </div>
-                  <span className={`cmd-combo-progress${optional?" optional":ready?" ready":""}`}>{optional?"Opcional":ready?<><Icon name="check" size={14}/>Listo</>:<>{selectedIds.length} de {minimum}</>}</span>
+                  <span className={`cmd-combo-progress${optional&&!selectedIds.length?" optional":ready?" ready":""}`}>
+                    {optional
+                      ?(selectedIds.length?`${selectedIds.length} de ${group.maxSelections}`:"Opcional")
+                      :ready?<><Icon name="check" size={14}/>Listo</>:<>{selectedIds.length} de {minimum}</>}
+                  </span>
                 </header>
                 <div className="cmd-combo-options">
                   {group.options.map(option=>{
                     const picked=selectedIds.includes(option.productId);
                     const available=optionAvailable(group,option);
+                    const surcharge=Number(option.surcharge)||0;
+                    const quantity=option.quantity??1;
                     return(
                       <button type="button" key={option.productId} className="cmd-combo-option" aria-pressed={picked} disabled={!picked&&(!available||atLimit)} onClick={()=>toggle(group,option)}>
                         <span className="cmd-combo-check" aria-hidden="true">{picked&&<Icon name="check" size={14}/>}</span>
-                        <span className="cmd-combo-option-copy"><b>{(option.quantity??1)>1?`${option.quantity} × `:""}{option.name}</b>{!available&&<small>{option.available?"Sin saldo disponible en la comanda":"Agotado"}</small>}</span>
-                        <span className="cmd-combo-option-price">{Number(option.surcharge)>0?`+ ${money(option.surcharge)}`:"Incluido"}</span>
+                        <span className="cmd-combo-option-copy">
+                          <span className="cmd-combo-option-title">{quantity>1&&<span className="cmd-combo-qty">{quantity} ×</span>}<b>{option.name}</b></span>
+                          {!available&&<small>{option.available?"Sin saldo disponible en la comanda":"Agotado"}</small>}
+                        </span>
+                        <span className={`cmd-combo-option-price${surcharge>0?"":" is-included"}`}>{surcharge>0?`+ ${money(surcharge)}`:"Incluido"}</span>
                       </button>
                     );
                   })}
@@ -302,7 +336,12 @@ export function ComboConfigurator({comboId,initialSelections=[],editing=false,on
         ):null}
       </ModalBody>
       <ModalFooter className="cmd-combo-foot">
-        <p className="cmd-combo-total"><small>Total del menú</small><strong>{combo.isLoading?<Skeleton width="var(--size-72)" height="var(--size-18)"/>:money(finalPrice)}</strong></p>
+        <div className="cmd-combo-total">
+          <small>Total del menú</small>
+          <strong>{combo.isLoading?<Skeleton width="var(--size-72)" height="var(--size-18)"/>:money(finalPrice)}</strong>
+          {!combo.isLoading&&pendingRequired>0&&<span className="cmd-combo-foot-hint is-pending">Falta elegir en {pendingRequired} {pendingRequired===1?"grupo obligatorio":"grupos obligatorios"}</span>}
+          {!combo.isLoading&&pendingRequired===0&&extrasTotal>0&&<span className="cmd-combo-foot-hint">Incluye + {money(extrasTotal)} en extras</span>}
+        </div>
         <Button icon={editing?"check":"plus"} disabled={!valid||combo.isLoading||combo.isError||combo.isFetching} onClick={()=>data&&onConfirm({productId:data.id,name:data.name,unitPrice:finalPrice,selections,imageUrl:data.imageUrl,availability:data})}>
           {editing?"Guardar":"Agregar menú"}
         </Button>
@@ -349,7 +388,8 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
     const option=group.options.find(item=>item.id===optionId);
     return option?[{groupId:group.id,groupName:group.name,optionId:option.id,name:option.name,surcharge:Number(option.surcharge)||0}]:[];
   }));
-  const unitPrice=(Number(product.price)||0)+modifiers.reduce((sum,modifier)=>sum+modifier.surcharge,0);
+  const extrasTotal=modifiers.reduce((sum,modifier)=>sum+modifier.surcharge,0);
+  const unitPrice=(Number(product.price)||0)+extrasTotal;
   const confirm=()=>{
     const pending=groups.filter(group=>(selected[group.id]?.length??0)<modifierMinimum(group)).map(group=>group.id);
     if(pending.length){setInvalid(pending);groupRefs.current[pending[0]]?.scrollIntoView({behavior:"smooth",block:"start"});return}
@@ -358,7 +398,7 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
   return(
     <Modal title={product.name} size="md" onClose={onClose} closeLabel="Cerrar opciones del plato" className="cmd-combo cmd-options">
       <ModalBody className="cmd-combo-body">
-        {plainText(product.description)&&<p className="modal-description">{plainText(product.description)}</p>}
+        {plainText(product.description)&&<div className="cmd-combo-intro"><p className="modal-description">{plainText(product.description)}</p></div>}
         {config.isLoading?(
           <ComboConfiguratorSkeleton/>
         ):config.isError?(
@@ -368,19 +408,27 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
         ):groups.map(group=>{
           const picked=selected[group.id]??[];
           const minimum=modifierMinimum(group);
-          const ready=picked.length>=minimum;
           const optional=minimum===0;
+          const ready=optional?picked.length>0:picked.length>=minimum;
           const single=group.maxSelections===1;
           const full=!single&&picked.length>=group.maxSelections;
           const hasError=invalid.includes(group.id);
+          const ruleLabel=optional
+            ?`Opcional · hasta ${group.maxSelections}`
+            :`Obligatorio · elige ${minimum}${group.maxSelections>minimum?` a ${group.maxSelections}`:""}`;
           return(
-            <section className={"cmd-combo-group"+(hasError?" invalid":"")} key={group.id} ref={node=>{groupRefs.current[group.id]=node}} aria-labelledby={`cmd-modifier-${group.id}`}>
+            <section className={"cmd-combo-group"+(hasError?" invalid":ready?" is-ready":"")} key={group.id} ref={node=>{groupRefs.current[group.id]=node}} aria-labelledby={`cmd-modifier-${group.id}`}>
               <header>
-                <div>
-                  <h3 id={`cmd-modifier-${group.id}`}>{group.name}</h3>
-                  <small>{optional?`Opcional, hasta ${group.maxSelections}`:group.maxSelections>minimum?`Elige ${minimum} a ${group.maxSelections}`:`Elige ${minimum}`}</small>
+                <div className="cmd-combo-group-heading">
+                  <IconTile name="checklist" tone={hasError?"danger":"primary"} size="sm"/>
+                  <div className="cmd-combo-group-copy">
+                    <h3 id={`cmd-modifier-${group.id}`}>{group.name}</h3>
+                    <small>{ruleLabel}</small>
+                  </div>
                 </div>
-                <span className={`cmd-combo-progress${optional?" optional":ready?" ready":""}`}>{optional?(picked.length?`${picked.length} de ${group.maxSelections}`:"Opcional"):ready?<><Icon name="check" size={14}/>Listo</>:<>{picked.length} de {minimum}</>}</span>
+                <span className={`cmd-combo-progress${optional&&!picked.length?" optional":ready?" ready":""}`}>
+                  {optional?(picked.length?`${picked.length} de ${group.maxSelections}`:"Opcional"):ready?<><Icon name="check" size={14}/>Listo</>:<>{picked.length} de {minimum}</>}
+                </span>
               </header>
               <div className="cmd-combo-options" role={single?"radiogroup":"group"} aria-labelledby={`cmd-modifier-${group.id}`}>
                 {group.options.map(option=>{
@@ -389,19 +437,23 @@ export function ProductOptionsConfigurator({product,initialModifiers=[],editing=
                   return(
                     <button type="button" key={option.id} className="cmd-combo-option" role={single?"radio":undefined} aria-checked={single?on:undefined} aria-pressed={single?undefined:on} data-picked={on} disabled={full&&!on} onClick={()=>toggle(group,option.id)}>
                       <span className="cmd-combo-check" aria-hidden="true">{on&&<Icon name="check" size={14}/>}</span>
-                      <span className="cmd-combo-option-copy"><b>{option.name}</b></span>
-                      <span className="cmd-combo-option-price">{surcharge>0?`+ ${money(surcharge)}`:"Incluido"}</span>
+                      <span className="cmd-combo-option-copy"><span className="cmd-combo-option-title"><b>{option.name}</b></span></span>
+                      <span className={`cmd-combo-option-price${surcharge>0?"":" is-included"}`}>{surcharge>0?`+ ${money(surcharge)}`:"Incluido"}</span>
                     </button>
                   );
                 })}
               </div>
-              {hasError&&<p className="cmd-combo-error" role="alert">Elige una opción de {group.name} para continuar</p>}
+              {hasError&&<p className="cmd-combo-error" role="alert"><Icon name="alert" size={14}/>Elige una opción de {group.name} para continuar</p>}
             </section>
           );
         })}
       </ModalBody>
       <ModalFooter className="cmd-combo-foot">
-        <p className="cmd-combo-total"><small>Total del plato</small><strong>{config.isLoading?<Skeleton width="var(--size-72)" height="var(--size-18)"/>:money(unitPrice)}</strong></p>
+        <div className="cmd-combo-total">
+          <small>Total del plato</small>
+          <strong>{config.isLoading?<Skeleton width="var(--size-72)" height="var(--size-18)"/>:money(unitPrice)}</strong>
+          {!config.isLoading&&extrasTotal>0&&<span className="cmd-combo-foot-hint">Incluye + {money(extrasTotal)} en extras</span>}
+        </div>
         <Button icon={editing?"check":"plus"} disabled={config.isLoading||config.isError} onClick={confirm}>{editing?"Guardar":"Agregar"}</Button>
       </ModalFooter>
     </Modal>
@@ -492,18 +544,21 @@ function MenuRows({n}:{n:number}){
   );
 }
 
-/** Opciones del menú en carga: grupos con encabezado y opciones seleccionables. */
+/** Opciones del menú en carga: tarjetas de grupo con encabezado y filas seleccionables. */
 function ComboConfiguratorSkeleton(){
   return(
-    <div role="status" aria-label="Cargando opciones del menú">
+    <div className="cmd-combo-skeleton" role="status" aria-label="Cargando opciones del menú">
       {Array.from({length:2},(_,group)=>(
         <section className="cmd-combo-group" key={group} aria-hidden="true">
           <header>
-            <div><Skeleton width="var(--size-138)" height="var(--size-14)"/><Skeleton width="var(--size-92)" height="var(--size-10)"/></div>
-            <Skeleton width="var(--size-48)" height="var(--size-22)" radius="var(--radius-pill)"/>
+            <div className="cmd-combo-group-heading">
+              <Skeleton width="var(--size-28)" height="var(--size-28)" radius="var(--radius-tile)"/>
+              <div className="cmd-combo-group-copy"><Skeleton width="var(--size-138)" height="var(--size-14)"/><Skeleton width="var(--size-92)" height="var(--size-10)"/></div>
+            </div>
+            <Skeleton width="var(--size-56)" height="var(--size-22)" radius="var(--radius-pill)"/>
           </header>
-          <div className="cmd-combo-options">
-            {Array.from({length:3},(_,option)=><Skeleton key={option} height="var(--size-48)" radius="var(--radius-tile)"/>)}
+          <div className="cmd-combo-skeleton-rows">
+            {Array.from({length:3},(_,option)=><Skeleton key={option} height="var(--size-44)" radius="var(--radius-control)"/>)}
           </div>
         </section>
       ))}

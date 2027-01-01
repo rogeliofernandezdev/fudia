@@ -194,35 +194,49 @@
 /* Barra móvil y hoja: ocultas en escritorio */
 .cmd-scrim,.cmd-bar{display:none}
 
-/* Opciones de menú o combo */
-.cmd-combo-body{display:grid;align-content:start;gap:var(--space-6)}
-.cmd-combo-group{display:grid;gap:var(--space-3)}
-.cmd-combo-group>header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
-.cmd-combo-group>header>div{display:grid;gap:var(--space-1);min-width:0}
-.cmd-combo-group h3{margin:0;font-size:var(--font-size-md);letter-spacing:var(--letter-spacing-snug);line-height:var(--line-height-tight)}
-.cmd-combo-group header small{color:var(--ink-500);font-size:var(--font-size-xs)}
-.cmd-combo-progress{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2-5);border-radius:var(--radius-pill);background:var(--warning-100);color:var(--warning-800);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Opciones de menú o combo: lienzo cloud-50, tarjetas blancas por grupo con IconTile y filas táctiles limpias. */
+.cmd-combo-body{display:grid;align-content:start;gap:var(--space-4);padding:var(--space-5) var(--space-6) var(--space-6);background:var(--cloud-50)}
+.cmd-combo-intro{padding:var(--space-3) var(--space-4);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface)}
+.cmd-combo-intro>.modal-description{margin:0}
+.cmd-combo-skeleton{display:grid;gap:var(--space-4)}
+.cmd-combo-skeleton-rows{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4)}
+.cmd-combo-group{min-width:0;display:grid;border:var(--stroke-1) solid var(--line);border-radius:var(--radius-card);background:var(--surface);box-shadow:var(--elevation-1);overflow:hidden}
+.cmd-combo-group>header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) var(--space-4);border-bottom:var(--stroke-1) solid var(--line);background:var(--cloud-25)}
+.cmd-combo-group-heading{min-width:0;display:flex;align-items:center;gap:var(--space-2-5)}
+.cmd-combo-group-copy{min-width:0;display:grid;gap:var(--space-0-5)}
+.cmd-combo-group h3{margin:0;color:var(--ink-950);font-size:var(--font-size-md);font-weight:var(--weight-bold);letter-spacing:var(--letter-spacing-snug);line-height:var(--line-height-tight);overflow-wrap:anywhere}
+.cmd-combo-group header small{color:var(--ink-500);font-size:var(--font-size-xs);font-weight:var(--weight-medium)}
+.cmd-combo-progress{flex:none;display:inline-flex;align-items:center;gap:var(--space-1);padding:var(--space-1) var(--space-2-5);border-radius:var(--radius-pill);background:var(--warning-100);color:var(--warning-800);font-size:var(--font-size-badge);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmd-combo-progress.ready{background:var(--brand-100);color:var(--brand-800)}
-.cmd-combo-progress.optional{background:var(--cloud-100);color:var(--ink-500)}
-.cmd-combo-options{display:grid;gap:var(--space-2)}
-.cmd-combo-option{width:100%;min-height:var(--size-52);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2-5) var(--space-4);border:var(--stroke-1) solid var(--line);border-radius:var(--radius-tile);background:var(--surface);color:var(--ink-950);text-align:left;cursor:pointer;user-select:none;transition:background var(--duration-fast) var(--easing-out),border-color var(--duration-fast) var(--easing-out)}
-.cmd-combo-option[aria-pressed=true]{border-color:var(--primary-600);background:var(--primary-25);box-shadow:var(--ring-selected-soft)}
-.cmd-combo-option:disabled{border-style:dashed;background:var(--cloud-25);color:var(--ink-500);cursor:not-allowed}
+.cmd-combo-progress.optional{background:var(--cloud-100);color:var(--ink-600)}
+.cmd-combo-options{display:grid}
+.cmd-combo-option{width:100%;min-height:var(--size-56);display:flex;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);border:0;border-bottom:var(--stroke-1) solid var(--line);border-radius:0;background:var(--surface);color:var(--ink-950);text-align:left;cursor:pointer;user-select:none;touch-action:manipulation;transition:var(--transition-surface)}
+.cmd-combo-option:last-child{border-bottom:0}
+.cmd-combo-option:focus-visible{outline:var(--stroke-2) solid var(--primary-600);outline-offset:calc(var(--stroke-2) * -1)}
+.cmd-combo-option[aria-pressed=true]{background:var(--primary-50)}
+.cmd-combo-option:disabled{background:var(--cloud-25);color:var(--ink-400);opacity:var(--opacity-busy);cursor:not-allowed}
 /* Check circular como el medio de pago del POS y el editor de roles: elegido = círculo azul con check blanco (también en «Elige 1»). */
 .cmd-combo-check{flex:none;display:grid;place-items:center;width:var(--size-20);height:var(--size-20);border:var(--stroke-1-5) solid var(--line-strong);border-radius:50%;background:var(--surface);color:var(--surface);transition:var(--transition-surface)}
 .cmd-combo-option:is([aria-pressed=true],[aria-checked=true]) .cmd-combo-check{border-color:var(--primary-600);background:var(--primary-600)}
-.cmd-combo-option[aria-checked=true]{border-color:var(--primary-600);background:var(--primary-25);box-shadow:var(--ring-selected-soft)}
-/* Grupo obligatorio sin elegir al tocar «Agregar»: título y aviso en rojo, sin bloquear el botón. */
+.cmd-combo-option[aria-checked=true]{background:var(--primary-50)}
+/* Grupo obligatorio sin elegir al tocar «Agregar»: cabecera y aviso en rojo, sin bloquear el botón. */
+.cmd-combo-group.invalid{border-color:var(--danger-200)}
+.cmd-combo-group.invalid>header{border-bottom-color:var(--danger-200);background:var(--danger-50)}
 .cmd-combo-group.invalid h3{color:var(--danger-700)}
-.cmd-combo-group.invalid .cmd-combo-option{border-color:var(--danger-200)}
-.cmd-combo-error{margin:0;color:var(--danger-700);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
+.cmd-combo-error{display:flex;align-items:center;gap:var(--space-1-5);margin:0;padding:var(--space-2-5) var(--space-4);border-top:var(--stroke-1) solid var(--danger-200);background:var(--danger-50);color:var(--danger-700);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
 .cmd-combo-option-copy{flex:1 1 auto;min-width:0;display:grid;gap:var(--space-0-5)}
-.cmd-combo-option-copy>b{font-size:var(--font-size-sm);font-weight:var(--weight-semibold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
+.cmd-combo-option-title{min-width:0;display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--space-1-5)}
+.cmd-combo-option-title>b{font-size:var(--font-size-base);font-weight:var(--weight-semibold);line-height:var(--line-height-snug);overflow-wrap:anywhere}
+.cmd-combo-qty{display:inline-flex;align-items:center;padding:var(--space-0-5) var(--space-1-5);border-radius:var(--radius-chip);background:var(--primary-100);color:var(--primary-700);font-size:var(--font-size-badge);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmd-combo-option-copy>small{color:var(--danger-700);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
-.cmd-combo-option-price{flex:none;color:var(--ink-700);font-size:var(--font-size-sm);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cmd-combo-total{display:grid;gap:var(--space-0-5);margin:0 auto 0 0}
-.cmd-combo-total>small{color:var(--ink-600);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
-.cmd-combo-total>strong{font-size:var(--font-size-lg);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;line-height:var(--line-height-tight)}
+.cmd-combo-option-price{flex:none;color:var(--primary-700);font-size:var(--font-size-sm);font-weight:var(--weight-bold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmd-combo-option-price.is-included{color:var(--ink-400);font-size:var(--font-size-label);font-weight:var(--weight-medium)}
+.cmd-combo-foot.modal-footer{position:relative;z-index:1;align-items:center;background:var(--surface);box-shadow:var(--elevation-up)}
+.cmd-combo-total{display:grid;gap:var(--space-0-5);margin:0 auto 0 0;min-width:0}
+.cmd-combo-total>small{color:var(--ink-500);font-size:var(--font-size-xs);font-weight:var(--weight-semibold)}
+.cmd-combo-total>strong{color:var(--ink-950);font-family:var(--font-display);font-size:var(--font-size-xl);font-weight:var(--weight-heavy);font-variant-numeric:tabular-nums;letter-spacing:var(--letter-spacing-tight);line-height:var(--line-height-none)}
+.cmd-combo-foot-hint{color:var(--primary-700);font-size:var(--font-size-xs);font-weight:var(--weight-semibold);line-height:var(--line-height-snug)}
+.cmd-combo-foot-hint.is-pending{color:var(--warning-800)}
 /* Detalle estándar de producto y combo en comanda: lienzo cloud-50, tarjeta de identidad con miniatura proporcional
    junto a DetailHero y descripción, SummaryTiles sin datos repetidos y tarjetas blancas con DetailFacts. */
 .cmd-catalog-detail{display:grid;align-content:start;gap:var(--space-4);padding:var(--space-5) var(--space-6) var(--space-6);background:var(--cloud-50)}
@@ -282,7 +296,8 @@
   .cmd-category-option:hover:not([aria-pressed=true]){background:var(--cloud-25)}
   .cmd-text-button:hover:not(:disabled){background:var(--cloud-100)}
   .cmd-line-head .cmd-text-button:hover:not(:disabled){background:transparent;color:var(--primary-800)}
-  .cmd-combo-option:hover:not(:disabled,[aria-pressed=true]){border-color:var(--line-strong);background:var(--cloud-25)}
+  .cmd-combo-option:hover:not(:disabled,[aria-pressed=true],[aria-checked=true]){background:var(--cloud-25)}
+  .cmd-combo-option:hover:not(:disabled,[aria-pressed=true],[aria-checked=true]) .cmd-combo-check{border-color:var(--primary-300)}
 }
 
 /* Desktop: el resumen muestra su barra fina cuando hay más líneas; en la hoja móvil sigue oculta. */
@@ -336,6 +351,9 @@
   /* Móvil: la zona queda a la izquierda y el resto del contexto (personas, cliente) a la derecha. */
   .cmd-shell .modal-header-details,.cmd-context{flex:1 1 100%}
   .cmd-context li:nth-child(2){margin-left:auto}
+  .cmd-combo-body{gap:var(--space-3-5);padding:var(--space-4)}
+  .cmd-combo-group>header,.cmd-combo-option{padding-inline:var(--space-3-5)}
+  .cmd-combo-foot.modal-footer{padding-inline:var(--space-4)}
   .cmd-catalog-detail{gap:var(--space-3-5);padding:var(--space-4) var(--space-4) calc(var(--space-4) + var(--safe-area-bottom))}
   .cmd-detail-card{padding:var(--space-4)}
   .cmd-detail-identity-card{grid-template-columns:var(--size-88) minmax(0,1fr);gap:var(--space-3)}
