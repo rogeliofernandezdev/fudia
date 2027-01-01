@@ -47,6 +47,21 @@ func TestRenderSignup(t *testing.T) {
 	}
 }
 
+func TestRenderActivationEscapesUserDataAndKeepsTheLink(t *testing.T) {
+	const link = "https://admin.example.test/establecer-contrasena#token=abc"
+	content, err := Render(TypeSignup, map[string]string{"name": "Ana <script>", "organization": "A&B", "link": link})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content.Subject != "Bienvenido a FudIA" || !strings.Contains(content.Body, link) ||
+		!strings.Contains(content.HTML, `src="https://fudia-os.com/brand/logo-mark.png"`) ||
+		!strings.Contains(content.HTML, `src="https://fudia-os.com/images/hero-restaurants/kitchen.webp"`) ||
+		!strings.Contains(content.HTML, `href="`+link+`"`) || !strings.Contains(content.HTML, "Crear mi contraseña") ||
+		!strings.Contains(content.HTML, "Ana &lt;script&gt;") || !strings.Contains(content.HTML, ">A&amp;B</strong>") {
+		t.Fatal("invalid activation email")
+	}
+}
+
 func TestRenderOpsAlert(t *testing.T) {
 	content, err := Render(TypeOpsAlert, map[string]string{"condition": "Bandeja de salida estancada", "detail": "600 segundos", "detectedAt": "2026-11-29T12:00:00Z"})
 	if err != nil {

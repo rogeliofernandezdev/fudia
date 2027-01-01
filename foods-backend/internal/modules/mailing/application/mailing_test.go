@@ -105,14 +105,31 @@ type fakeTransport struct {
 	available bool
 	sent      []queuedMessage
 	fail      bool
+	reject    bool
 }
 
 func (f *fakeTransport) Send(_ context.Context, recipient, subject, body string) error {
+	if f.reject {
+		return domain.ErrRecipientRejected
+	}
 	if f.fail {
 		return errors.New("smtp dial: refused")
 	}
 	f.sent = append(f.sent, queuedMessage{"", recipient, subject, body})
 	return nil
+}
+
+func TestDispatchDoesNotRetryPermanentRejection(t *testing.T) {
+	messages := &fakeMessages{claimed: []domain.ClaimedMessage{
+		{ID: "rejected", Type: domain.TypeSignup, Recipient: "ana@example.test"},
+	}}
+	service := newTestService(&fakeSettings{}, messages, &fakeTransport{available: true, reject: true}, true)
+	if err := service.Dispatch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(messages.failed) != 1 || !messages.failed[0].dead || messages.failed[0].attempts != 1 {
+		t.Fatalf("permanent rejection must end retries: %+v", messages.failed)
+	}
 }
 func (f *fakeTransport) Describe() string { return "fake transport" }
 func (f *fakeTransport) Available() bool  { return f.available }

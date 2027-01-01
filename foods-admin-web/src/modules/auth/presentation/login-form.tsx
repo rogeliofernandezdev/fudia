@@ -4,15 +4,17 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/design-system/icons";
-import { Button, Dialog, FormField, FullScreenLoader, Input ,ModalHeader} from "@/design-system";
+import { Button, FormField, FullScreenLoader, Input } from "@/design-system";
 import { ActiveSessionError, login, logout } from "../infrastructure/auth-api";
 import { loginResolver, type LoginDraft } from "../domain/login-schema";
 import {loadSessionContext} from "@/shared/session/session-api";
 import {resetSessionExpiration} from "@/shared/session/expire-session";
 import {firstAccessibleRoute} from "@/shell/navigation";
 import {broadcastSessionChange} from "@/shared/session/session-events";
+import {pageRoutes} from "@/shared/routing/page-routes";
 
 /** `hasSession` lo resuelve el servidor desde la cookie; solo entonces se valida la sesión. */
 export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
@@ -23,7 +25,6 @@ export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
   const [error, setError] = useState("");
   const [activeSession,setActiveSession]=useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showRecoveryHelp, setShowRecoveryHelp] = useState(false);
   // Tras un login correcto la pantalla pasa al loader hasta que la ruta destino reemplace al login.
   const [redirecting,setRedirecting]=useState(false);
 
@@ -132,7 +133,7 @@ export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
                 </div>
               </FormField>
               <div className="admin-auth-actions">
-                <button className="admin-auth-recovery" type="button" disabled={loading} onClick={() => setShowRecoveryHelp(true)}>Recuperar contraseña</button>
+                <Link className="admin-auth-recovery" href={pageRoutes.requestPasswordLink} prefetch={false}>Recuperar contraseña</Link>
                 <button className="admin-auth-submit" type="submit" disabled={loading} aria-live="polite">
                   {loading ? <><i aria-hidden="true"/>Verificando acceso…</> : <>Ingresar<Icon name="key" size={20}/></>}
                 </button>
@@ -144,11 +145,5 @@ export function LoginForm({hasSession=false}:{hasSession?:boolean}={}) {
       </div>
       <footer className="admin-auth-footer">© 2026 fudIA · Todos los derechos reservados</footer>
     </section>
-    {showRecoveryHelp && <div className="modal-backdrop modal-overlay-in">
-      <Dialog className="crud-modal compact modal-panel-in" aria-labelledby="login-recovery-title" onResponseClose={() => setShowRecoveryHelp(false)}>
-
-        <ModalHeader title="Próximamente" titleId="login-recovery-title" onClose={() => setShowRecoveryHelp(false)} closeLabel="Cerrar ayuda"/>
-      </Dialog>
-    </div>}
   </main>;
 }

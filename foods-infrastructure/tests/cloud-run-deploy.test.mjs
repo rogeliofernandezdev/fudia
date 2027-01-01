@@ -24,6 +24,37 @@ const socketEnv = {...env, GCP_VPC_CONNECTOR: "", GCP_CLOUD_SQL_INSTANCE: "foods
 const directEnv = {...env, GCP_VPC_CONNECTOR: "", GCP_DATABASE_NETWORK: "foods-dev",
   GCP_DATABASE_SUBNET: "foods-run-dev", GCP_DATABASE_CA_SECRET: "postgres-ca:1"};
 
+test("Cloudflare mail uses its own API secret and works without Brevo configuration", () => {
+  const mailing = {
+    ...env, GCP_MAILING_ENABLED: "true", GCP_MAILING_TRANSPORT: "cloudflare",
+    GCP_MAILING_CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    GCP_MAILING_CLOUDFLARE_SENDER: "acceso@example.test",
+    GCP_MAILING_APP_URL: "https://admin.example.test",
+    GCP_BACKEND_SECRETS: env.GCP_BACKEND_SECRETS +
+      ",MAILING_CLOUDFLARE_API_TOKEN=mail-token:1,MAILING_LINK_MASTER_KEY=mail-link-key:1",
+  };
+  const config = configuration("backend", mailing);
+  const args = serviceArgs(config, "digest", true);
+  const runtime = args[args.indexOf("--set-env-vars") + 1].split(",");
+  for (const value of ["MAILING_TRANSPORT=cloudflare", "MAILING_ENABLED=true",
+    `MAILING_CLOUDFLARE_ACCOUNT_ID=${mailing.GCP_MAILING_CLOUDFLARE_ACCOUNT_ID}`,
+    "MAILING_CLOUDFLARE_SENDER=acceso@example.test", "MAILING_APP_URL=https://admin.example.test"]) {
+    assert.ok(runtime.includes(value), value);
+  }
+  assert.ok(!runtime.some(value => /^(MAILING_HTTP_|MAILING_CLOUDFLARE_API_TOKEN=)/.test(value)));
+  assert.match(args[args.indexOf("--set-secrets") + 1], /MAILING_CLOUDFLARE_API_TOKEN=mail-token:1/);
+  assert.throws(() => configuration("backend", {...mailing,
+    GCP_BACKEND_SECRETS: env.GCP_BACKEND_SECRETS + ",MAILING_LINK_MASTER_KEY=mail-link-key:1",
+  }), /MAILING_CLOUDFLARE_API_TOKEN/);
+  assert.throws(() => configuration("backend", {...mailing, GCP_MAILING_CLOUDFLARE_ACCOUNT_ID: "invalid"}), /ACCOUNT_ID/);
+
+  const legacy = configuration("backend", {...mailing, GCP_MAILING_TRANSPORT: "",
+    GCP_MAILING_HTTP_SENDER: "acceso@example.test",
+    GCP_BACKEND_SECRETS: env.GCP_BACKEND_SECRETS + ",MAILING_HTTP_KEY=legacy-token:1,MAILING_LINK_MASTER_KEY=mail-link-key:1",
+  });
+  assert.ok(legacy.mailing.includes("MAILING_HTTP_URL=https://api.brevo.com/v3/smtp/email"));
+});
+
 test("VM mode reaches only private ranges, removes the old SQL socket and mounts a versioned CA", () => {
   const config = configuration("backend", directEnv);
   const service = serviceArgs(config, "digest", true), job = migrationArgs(config, "digest");

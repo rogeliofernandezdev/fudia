@@ -38,10 +38,14 @@ export const locationSchema=z.object({
 export const adminSchema=z.object({
   adminName:z.string().trim().min(2,"Ingresa el nombre del administrador"),
   adminEmail:z.string().email("Correo inválido"),
-  adminPassword:z.string().min(8,"Mínimo 8 caracteres"),
+  adminPassword:z.string(),
+  sendActivationEmail:z.boolean().optional(),
 });
 
-const onboardingSchema=companySchema.extend(planSchema.shape).extend(fiscalSchema.shape).extend(locationSchema.shape).extend(adminSchema.shape).superRefine((value,ctx)=>{if(value.country==="PE"&&!value.districtCode)ctx.addIssue({code:"custom",path:["districtCode"],message:"Selecciona el distrito del local."});});
+const onboardingSchema=companySchema.extend(planSchema.shape).extend(fiscalSchema.shape).extend(locationSchema.shape).extend(adminSchema.shape).superRefine((value,ctx)=>{
+  if(value.country==="PE"&&!value.districtCode)ctx.addIssue({code:"custom",path:["districtCode"],message:"Selecciona el distrito del local."});
+  if(!value.sendActivationEmail&&value.adminPassword.length<8)ctx.addIssue({code:"custom",path:["adminPassword"],message:"Mínimo 8 caracteres"});
+});
 
 /** Campos que valida cada paso del wizard, en el mismo orden de los pasos. */
 export const onboardingStepFields:Array<Array<keyof PlatformOnboardingDraft>>=[

@@ -3,9 +3,6 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import postcss from "postcss";
 import {resolveDesignScales} from "./helpers/design-tokens.mjs";
-import {createRequire} from "node:module";
-import vm from "node:vm";
-import ts from "typescript";
 
 const source=readFileSync(new URL("../src/modules/auth/presentation/login.css",import.meta.url),"utf8");
 const ast=postcss.parse(resolveDesignScales(source));
@@ -68,48 +65,18 @@ test("acceso: Ingresar conserva estados y no incorpora selectores ni enlaces sin
  assert.match(form,/firstAccessibleRoute\(context\)/);
 });
 
-test("acceso: Recuperar contraseña muestra solo Próximamente sin solicitudes ni envío simulado",()=>{
- const require=createRequire(import.meta.url),exports={},state=[false,false,"","",false,false];
- let cursor=0,calls=0;
- const source=readFileSync(new URL("../src/modules/auth/presentation/login-form.tsx",import.meta.url),"utf8");
- const imports={
-  "react":{useEffect(){},useState:()=>{const index=cursor++;return[state[index],value=>{state[index]=value;}];}},
-  "react-hook-form":{useForm:()=>({register:name=>({name}),handleSubmit:fn=>fn,formState:{errors:{}}})},
-  "next/navigation":{useRouter:()=>({})},"next/image":{default:"img"},
-  "@tanstack/react-query":{useQueryClient:()=>({})},
-  "@/design-system/icons":{Icon:"svg"},
-  "@/design-system":{Button:"Button",Dialog:"Dialog",ModalHeader:"ModalHeader",FormField:"FormField",Input:"input"},
-  "../infrastructure/auth-api":{login:()=>calls++,logout:()=>calls++},
-  "../domain/login-schema":{},
-  "@/shared/session/session-api":{loadSessionContext:()=>calls++},
-  "@/shared/session/expire-session":{resetSessionExpiration:()=>{}},
-  "@/shell/navigation":{},"@/shared/session/session-events":{},
- };
- vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>name.endsWith(".css")?{}:imports[name]??require(name)});
- const render=()=>{cursor=0;return exports.LoginForm();};
- function find(node,predicate){if(!node||typeof node!=="object")return null;if(Array.isArray(node))return node.map(child=>find(child,predicate)).find(Boolean)??null;if(predicate(node))return node;return find(node.props?.children,predicate);}
- const opener=find(render(),node=>node.props?.className==="admin-auth-recovery");
- assert.equal(opener.props.type,"button");assert.equal(opener.props.children,"Recuperar contraseña");
- opener.props.onClick();
- const dialog=find(render(),node=>node.type==="Dialog");
- assert.ok(dialog);assert.equal(dialog.props["aria-labelledby"],"login-recovery-title");
- assert.ok(dialog.props.onResponseClose);
- assert.equal(find(dialog,node=>node.type==="form"),null);
- const title=find(dialog,node=>node.type==="ModalHeader");
- assert.equal(title.props.title,"Próximamente");
- assert.equal(find(dialog,node=>node.type==="p"||node.type==="small"),null);
- const textContent=node=>typeof node==="string"?node:Array.isArray(node)?node.map(textContent).join(""):node&&typeof node==="object"?textContent(node.props?.children):"";
- assert.equal(textContent(dialog),"");
- assert.equal(calls,0,"La ayuda no consulta identidad ni envía correos");
- assert.equal(title.props.closeLabel,"Cerrar ayuda");
- title.props.onClose();assert.equal(find(render(),node=>node.type==="Dialog"),null);
+test("acceso: Recuperar contraseña abre un formulario sin enviar al navegar",()=>{
+ const form=readFileSync(new URL("../src/modules/auth/presentation/login-form.tsx",import.meta.url),"utf8");
+ const route=readFileSync(new URL("../src/app/recuperar-contrasena/page.tsx",import.meta.url),"utf8");
+ assert.match(form,/href=\{pageRoutes.requestPasswordLink\} prefetch=\{false\}>Recuperar contraseña/);
+ assert.match(route,/<PasswordLinkForm mode="request"/);
 });
 
 test("acceso: recuperar conserva texto plano al pasar el cursor y foco visible con teclado",()=>{
  assert.equal(ast.nodes.some(node=>node.selector===".admin-auth-recovery:hover"),false);
  assert.equal(values(".admin-auth-recovery").background,"transparent");
  assert.equal(values(".admin-auth-recovery")["box-shadow"],undefined);
- assert.equal(values(".admin-auth-recovery")["text-decoration"],undefined);
+ assert.equal(values(".admin-auth-recovery")["text-decoration"],"none");
  assert.ok(values(".admin-auth-recovery:focus-visible").outline.includes("var(--primary-600)"));
  assert.equal(ast.nodes.some(node=>node.selector===".admin-auth-field button:hover"),false);
  assert.equal(values(".admin-auth-field button").background,"transparent");

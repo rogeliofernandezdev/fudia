@@ -3,7 +3,23 @@
 // never reaches the caller's use case.
 package contracts
 
-import "context"
+import (
+	"context"
+	"time"
+)
+
+type PasswordLink struct {
+	Name, Email, Organization, Token string
+	Activation                       bool
+	ExpiresAt                        time.Time
+}
+
+// PasswordLinkSender separates readiness (including the catalog switch) from
+// enqueue so identity can persist the link and message in the same transaction.
+type PasswordLinkSender interface {
+	PasswordLinksAvailable(context.Context, bool) (bool, error)
+	QueuePasswordLink(context.Context, PasswordLink) error
+}
 
 // SignupWelcome asks for the registration welcome of a newly created user.
 type SignupWelcome struct {

@@ -175,6 +175,8 @@ type Handlers struct {
 }
 type IdentityHandler interface {
 	Login(http.ResponseWriter, *http.Request)
+	RequestPasswordLink(http.ResponseWriter, *http.Request)
+	ConfirmPasswordLink(http.ResponseWriter, *http.Request)
 	Logout(http.ResponseWriter, *http.Request)
 	Auth(http.Handler) http.Handler
 	RequirePermission(string, http.Handler) http.Handler

@@ -1,18 +1,15 @@
 # Correo de la plataforma
 
 Funcionalidad global de envío de correo con tipos catálogo, switch por tipo y
-bandeja de salida con reintentos. Fecha de aprobación técnica: 2026-11-29.
-Alcance acordado: infraestructura + tipos `signup` (bienvenida de registro) y
-`ops_alert` (alertas operativas); `password_recovery` queda registrado con su
-plantilla y su switch, a la espera del flujo completo de restablecimiento
-(token de un solo uso, endpoints y pantalla), que es una funcionalidad aparte.
+bandeja de salida con reintentos. La activación y recuperación de cuentas
+usan esta misma bandeja.
 
 ## Catálogo y switches
 
 | Tipo | Etiqueta | Qué envía hoy |
 | --- | --- | --- |
-| `signup` | Registro de usuario | Bienvenida al crear un integrante con acceso desde Personal y roles |
-| `password_recovery` | Recuperación de contraseña | Reservado: sin flujo de reset todavía |
+| `signup` | Registro de usuario | Enlace de activación para un nuevo acceso de Personal y roles o de Plataforma. El alta manual de personal conserva su bienvenida. |
+| `password_recovery` | Recuperación de contraseña | Enlace para restablecer la contraseña de una cuenta de empresa habilitada. |
 | `ops_alert` | Alertas operativas | Condiciones críticas al personal configurado |
 
 El catálogo vive en `mailing/domain`; agregar un tipo exige migración y no se
@@ -60,18 +57,87 @@ envío sigue siendo asíncrono; kill-switch, switch apagado o correo mal formado
 solo omiten la bienvenida. Un fallo de la base al encolar o auditar sí falla el
 guardado con `user_unavailable`, porque la transacción ya no puede confirmarse.
 
+## Activación y recuperación por enlace
+
+En Personal y roles y en Plataforma, el alta por correo reserva el acceso y
+encola una invitación que vence en 24 horas. La persona abre el enlace, define
+su contraseña e inicia sesión. Si el correo de activación está apagado, el
+alta por correo se revierte y la interfaz permite elegir contraseña manual.
+
+`POST /v1/auth/password-links` responde de forma genérica para correos con
+y sin cuenta. Para una cuenta pendiente emite una nueva invitación y para
+una cuenta habilitada emite un enlace de recuperación de una hora. Si un
+correo tiene cuentas en varias empresas, cada mensaje identifica la empresa
+correspondiente. Se aplica un límite por dirección y correo, y el enlace
+vigente solo se reemplaza después de dos minutos. El restablecimiento público
+corresponde a cuentas de empresa.
+
+El enlace viaja en el fragmento de la URL de la aplicación. Abrirlo solo
+muestra el formulario. El POST de confirmación exige un token vigente,
+guarda la contraseña, invalida el enlace, revoca sesiones y audita el cambio
+en una transacción. PostgreSQL conserva el hash del token y cualquier cambio
+de correo, contraseña o estado de acceso invalida el enlace pendiente. El
+texto que contiene el enlace queda cifrado en la bandeja hasta el despacho.
+
 ## Transportes
 
 | Modo | Uso | Configuración |
 | --- | --- | --- |
 | `smtp` | Local con MailHog y autoalojado | `MAILING_SMTP_HOST/PORT/USERNAME/PASSWORD/FROM` |
-| `http` | **Cloud Run** (bloquea puertos SMTP salientes) | `MAILING_HTTP_URL/KEY/SENDER`, JSON compatible con Brevo |
+| `cloudflare` | Cloudflare Email Sending desde Cloud Run | `MAILING_CLOUDFLARE_ACCOUNT_ID`, `MAILING_CLOUDFLARE_SENDER`, `MAILING_CLOUDFLARE_API_TOKEN` |
+| `http` | API compatible con Brevo desde Cloud Run | `MAILING_HTTP_URL/KEY/SENDER` |
+
+Para enlaces, configurar además `MAILING_APP_URL` con el origen público del
+admin web y `MAILING_LINK_MASTER_KEY` con una clave base64 de 32 bytes. Para
+rotar la clave usar `MAILING_LINK_KEY_VERSION` y `MAILING_LINK_PREVIOUS_KEYS`.
+Solo desarrollo local admite un origen HTTP de loopback.
+
+### Cloudflare Email Sending
+
+1. Dar de alta el dominio en Compute → Email Service → Email Sending. Cloudflare
+   publica los registros de envío en el DNS del dominio. Crear un token limitado
+   a la cuenta remitente con el permiso `Email Sending: Edit`.
+   [Configuración de Cloudflare](https://developers.cloudflare.com/email-service/get-started/send-emails/)
+2. En el entorno del workflow de Cloud Run, activar `GCP_MAILING_ENABLED=true`
+   y seleccionar `GCP_MAILING_TRANSPORT=cloudflare`. Indicar el ID de cuenta
+   en `GCP_MAILING_CLOUDFLARE_ACCOUNT_ID`, la dirección de envío en
+   `GCP_MAILING_CLOUDFLARE_SENDER` y el origen del admin en
+   `GCP_MAILING_APP_URL`.
+3. Agregar referencias versionadas para `MAILING_CLOUDFLARE_API_TOKEN` y
+   `MAILING_LINK_MASTER_KEY` en `GCP_BACKEND_SECRETS` y conceder acceso a la
+   identidad del backend.
+4. Registrar una cuenta de prueba autorizada, confirmar que el correo llega y
+   que el enlace permite iniciar sesión. Plataforma → Correos registra la
+   aceptación de la API. El registro de actividad de Cloudflare muestra el
+   resultado final de entrega. Los rechazos permanentes se cierran en la
+   bandeja y los errores transitorios conservan el reintento.
+   [Respuestas de la API](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/#response)
+
+Workers Free admite destinos verificados en la cuenta. Workers Paid permite
+enviar a usuarios externos y aplica una cuota diaria por cuenta, que aumenta
+según el historial de envío. [Límites de Cloudflare](https://developers.cloudflare.com/email-service/platform/limits/)
+
+### API compatible con Brevo
+
+Autenticar el dominio remitente con Brevo y publicar en Cloudflare DNS los
+registros que indique. Los CNAME de DKIM usan solo DNS y requieren desactivar
+el aplanamiento de esos registros. [Autenticación del dominio](https://help.brevo.com/hc/en-us/articles/35337929909778-Set-up-your-domain-in-Brevo)
+
+En Cloud Run, activar `GCP_MAILING_ENABLED` y usar `GCP_MAILING_TRANSPORT=http`
+(valor predeterminado). Configurar `GCP_MAILING_HTTP_SENDER=acceso@fudia-os.com`
+y `GCP_MAILING_APP_URL` con el origen del admin. Dar de alta el remitente
+**FudIA <acceso@fudia-os.com>** una vez autenticado el dominio en Brevo.
+`GCP_MAILING_HTTP_URL` usa el endpoint transaccional de Brevo por defecto.
+Agregar `MAILING_HTTP_KEY` y `MAILING_LINK_MASTER_KEY` a `GCP_BACKEND_SECRETS`
+como referencias versionadas. Para el transporte HTTP se usa una clave de la
+pestaña «Claves API y MCP» de Brevo.
 
 Prueba local con buzón desechable:
 
 ```
 docker run -d --name mailhog -p 1025:1025 -p 8025:8025 mailhog/mailhog
 # .env: MAILING_ENABLED=true, MAILING_TRANSPORT=smtp, MAILING_SMTP_HOST=localhost, MAILING_SMTP_PORT=1025
+# Añadir MAILING_APP_URL=http://localhost:5175 y MAILING_LINK_MASTER_KEY.
 # Crear un integrante con acceso en Personal y roles; ver el correo en http://localhost:8025
 ```
 
@@ -137,9 +203,8 @@ la misma transacción. Los comprobantes fiscales no se reencolan aquí: usan
 
 ## Extremos y límites conocidos
 
-- La bienvenida se engancha en `identity.SaveUser` / `SaveStaff` (Personal y roles); el alta
-  atómica de empresa de Plataforma crea su administrador por otra vía y no
-  envía bienvenida todavía.
-- El correo es texto plano UTF-8; sin HTML ni adjuntos.
+- La activación usa el asunto «Bienvenido a FudIA». La variante HTML de Brevo
+  reutiliza el logo oficial de `fudia-os.com` y la paleta de la web, con el botón
+  «Crear mi contraseña». Los demás envíos y transportes admiten texto plano UTF-8.
 - `docs/17` mantiene la trazabilidad del endurecimiento: la entrega real a
   destinatarios externos sigue requiriendo credenciales del proveedor elegido.

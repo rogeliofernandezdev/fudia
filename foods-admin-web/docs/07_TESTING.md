@@ -376,10 +376,10 @@ de marca destacada sin panel lateral ni títulos añadidos, campos neutros, geom
 visible, scroll en viewport bajo y texto «Ingresar», conservando carga,
 validación y contexto posterior. Se revisa su geometría en escritorio y móvil
 desde 390 px, incluidos errores y la sesión activa, en navegador aislado.
-Comprueba que Recuperar contraseña muestra solo «Próximamente», sin consultas ni
-envíos, conservando foco y cierre compartido. Su hover no añade fondo, sombra ni
-subrayado; el icono de mostrar contraseña tampoco añade fondo ni sombra al pasar
-el cursor. Ambos mantienen foco visible con teclado. No añade recuperación por correo.
+Comprueba que «Recuperar contraseña» abre el formulario de solicitud y mantiene
+el foco visible con teclado. La navegación no envía correos. El formulario de
+solicitud solo envía al confirmar y el enlace temporal espera la nueva contraseña
+antes de cambiar el acceso.
 
 `payment-ticket.test.mjs` verifica ancho real de 80 mm, PDF/impresión con la misma
 composición, negro/blanco, nombres y tildes, cantidades, pagos divididos y saldo

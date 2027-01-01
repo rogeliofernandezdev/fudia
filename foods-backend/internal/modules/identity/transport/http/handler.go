@@ -13,10 +13,11 @@ import (
 )
 
 type Handler struct {
-	service      *application.Service
-	secureCookie bool
-	limits       shared.RateLimiter
-	address      shared.ClientAddress
+	service       *application.Service
+	passwordLinks *application.PasswordLinks
+	secureCookie  bool
+	limits        shared.RateLimiter
+	address       shared.ClientAddress
 	// sessionLimits counts authenticated requests; it may pre-aggregate in
 	// memory (platform/ratelimit). Falls back to limits.
 	sessionLimits shared.RateLimiter

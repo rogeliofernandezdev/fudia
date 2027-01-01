@@ -44,7 +44,15 @@ func (r *SessionRepository) FirstLocation(ctx context.Context, c domain.Candidat
 	return id, translate(err)
 }
 func (r *SessionRepository) CreateSession(ctx context.Context, s domain.Session) error {
-	_, err := database.ExecutorFor(ctx, r.db).Exec(ctx, `INSERT INTO sessions(token_hash,user_id,organization_id,location_id,expires_at) VALUES($1,$2,$3,$4,$5)`, s.Hash, s.UserID, s.OrganizationID, s.LocationID, s.ExpiresAt)
+	tag, err := database.ExecutorFor(ctx, r.db).Exec(ctx, `
+		INSERT INTO sessions(token_hash,user_id,organization_id,location_id,expires_at)
+		SELECT $1, id, organization_id, $4, $5 FROM users
+		WHERE id=$2 AND organization_id=$3 AND active AND password_hash=$6
+		FOR UPDATE
+	`, s.Hash, s.UserID, s.OrganizationID, s.LocationID, s.ExpiresAt, s.PasswordHash)
+	if err == nil && tag.RowsAffected() == 0 {
+		return application.ErrNotFound
+	}
 	return err
 }
 func (r *SessionRepository) RevokeSession(ctx context.Context, hash []byte) error {

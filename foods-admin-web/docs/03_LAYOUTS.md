@@ -149,7 +149,9 @@ En viewport bajo conserva scroll
 de página y acceso a la acción. No añade panel lateral, títulos decorativos,
 selección de empresa/local/rol ni indicadores operativos ficticios.
 «Recuperar contraseña» se muestra bajo el campo como acción secundaria de texto
-y abre únicamente el aviso «Próximamente», sin recuperación funcional ni solicitudes.
+y abre la solicitud de un enlace por correo. El enlace temporal de activación o
+recuperación abre la tarjeta de acceso con los campos de nueva contraseña y
+confirmación. Al guardar muestra el ingreso como siguiente acción.
 La pestaña usa «FudIA · Gestión de restaurantes» y las páginas con título propio
 usan «Título · FudIA». `app/favicon.ico` y `app/apple-icon.png` contienen el
 símbolo oficial existente de `logo-mark.png`, sin modificar el dibujo de marca.

@@ -9,6 +9,7 @@ type Candidate struct {
 type Session struct {
 	Hash                               []byte
 	UserID, OrganizationID, LocationID string
+	PasswordHash                       string
 	ExpiresAt                          time.Time
 }
 type LoginResult struct {

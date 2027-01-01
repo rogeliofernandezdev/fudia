@@ -71,9 +71,11 @@ function buildStaffPayload(draft:StaffDraft,canManageUsers:boolean,canManageAtte
     employeeId:draft.employeeId||undefined,
   };
   if(draft.hasAccess&&canManageUsers){
+    const sendActivationEmail=!draft.userId&&Boolean(draft.sendActivationEmail);
     payload.access={
       email:draft.email.trim(),
-      password:draft.password,
+      password:sendActivationEmail?"":draft.password,
+      sendActivationEmail,
       assignments:draft.assignments.map(a=>({roleId:a.roleId,locationId:a.locationId})),
     };
   }
@@ -143,10 +145,12 @@ export function UsersRolesManager(){
 
   const saveStaff=useMutation({
     mutationFn:(v:StaffDraft)=>persistStaff(v.id,buildStaffPayload(v,canManage,canManageAttendance)),
-    onSuccess:()=>{
+    onSuccess:(_result,draft)=>{
       setStaffDraft(null);
       setEditingActive(undefined);
-      notify({tone:"success",title:"Integrante guardado",message:"Los datos, accesos y condiciones quedaron actualizados."});
+      notify({tone:"success",title:"Integrante guardado",message:canManage&&!draft.userId&&draft.hasAccess&&draft.sendActivationEmail
+        ?"Enviaremos un enlace de activación a su correo."
+        :"Los datos, accesos y condiciones quedaron actualizados."});
       void qc.invalidateQueries({queryKey:["staff"]});
       void qc.invalidateQueries({queryKey:["users"]});
       void qc.invalidateQueries({queryKey:["roles"]});
@@ -265,6 +269,7 @@ export function UsersRolesManager(){
       fullName:"",
       email:"",
       password:"",
+      sendActivationEmail:true,
       assignments:[{roleId:defaultRoleId,locationId:first?.id??""}],
       employment:blankEmployment(first?.id??"",startWithAccess?defaultRoleName:""),
     });
@@ -288,6 +293,7 @@ export function UsersRolesManager(){
       fullName:m.fullName,
       email:m.email??"",
       password:"",
+      sendActivationEmail:!m.userId,
       assignments:fallbackAssignments,
       employment:{
         documentType:parsedDoc.documentType,
@@ -463,6 +469,7 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
   const assignments=useFieldArray({control,name:"assignments"});
   const rows=useWatch({control,name:"assignments"});
   const passwordValue=useWatch({control,name:"password"})??"";
+  const sendActivationEmail=useWatch({control,name:"sendActivationEmail"});
   const hasAccess=useWatch({control,name:"hasAccess"});
   const hasEmployment=useWatch({control,name:"hasEmployment"});
   const employmentMode=useWatch({control,name:"employment.mode"});
@@ -580,6 +587,17 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
     </button>
   </span>;
 
+  const newAccountAccess=<>
+    <label className="switch-row span-2">
+      <input type="checkbox" {...register("sendActivationEmail")}/>
+      <span aria-hidden="true"/>
+      <b>Enviar enlace de activación<small>La persona define su contraseña desde el correo.</small></b>
+    </label>
+    {!sendActivationEmail&&<FormField label="Contraseña temporal" help="Mínimo 8 caracteres." error={errors.password?.message}>
+      {passwordControl}
+    </FormField>}
+  </>;
+
   return <><div className="modal-backdrop modal-overlay-in"><Dialog onResponseClose={close} className="crud-modal access-modal modal-panel-in" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" aria-busy={busy||undefined}>
     <ModalHeader title={editing?"Editar integrante":"Nuevo integrante"} titleId="user-dialog-title" onClose={requestClose} busy={busy} closeLabel="Cerrar"/>
     <ModalForm onSubmit={submit} noValidate inert={busy}>
@@ -594,9 +612,7 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
                 <FormField label="Correo electrónico" help={existingUser?undefined:"Será su usuario de acceso."} error={errors.email?.message}>
                   <Input icon="mail" type="email" inputMode="email" autoComplete="off" placeholder="ana@restaurante.pe" {...register("email")}/>
                 </FormField>
-                {!existingUser&&<FormField label="Contraseña temporal" help="Mínimo 8 caracteres." error={errors.password?.message}>
-                  {passwordControl}
-                </FormField>}
+                {!existingUser&&newAccountAccess}
               </>}
             </div>
             {!attendanceEnabled&&existingUser&&<FormDisclosure className="access-password-disclosure" title="Cambiar contraseña" summary={<span className={`access-summary-pill${passwordValue?" is-primary":""}`}>{passwordValue?"Se actualizará":"Opcional"}</span>} open={showPasswordSection} onToggle={()=>setShowPasswordSection(open=>!open)}>
@@ -627,9 +643,7 @@ function StaffDialog({value:initial,active,roles,locations,allLocations,scope,at
                 <FormField className={existingUser?"span-2":""} label="Correo electrónico" help={existingUser?undefined:"Será su usuario de acceso."} error={errors.email?.message}>
                   <Input icon="mail" type="email" inputMode="email" autoComplete="off" placeholder="ana@restaurante.pe" {...register("email")}/>
                 </FormField>
-                {!existingUser&&<FormField label="Contraseña temporal" help="Mínimo 8 caracteres." error={errors.password?.message}>
-                  {passwordControl}
-                </FormField>}
+                {!existingUser&&newAccountAccess}
               </div>
               {existingUser&&<FormDisclosure className="access-password-disclosure" title="Cambiar contraseña" summary={<span className={`access-summary-pill${passwordValue?" is-primary":""}`}>{passwordValue?"Se actualizará":"Opcional"}</span>} open={showPasswordSection} onToggle={()=>setShowPasswordSection(open=>!open)}>
                 <div className="access-password-panel">

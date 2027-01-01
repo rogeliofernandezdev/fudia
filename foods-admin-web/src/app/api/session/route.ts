@@ -1,18 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
+import {clientAddressHeaders} from "@/shared/session/client-address";
 
 const apiUrl=()=>process.env.FOODS_API_URL??"http://localhost:8080";
-
-// El API limita el login también por dirección del navegador. Detrás de este BFF
-// solo vería la salida del servidor, así que se la pasa con la clave compartida
-// (secreto de servidor, nunca NEXT_PUBLIC). En Cloud Run el último valor de
-// X-Forwarded-For lo agrega el Google Front End; lo anterior lo escribe el cliente.
-function clientAddressHeaders(request:NextRequest):Record<string,string>{
-  const key=process.env.FOODS_PROXY_CLIENT_IP_KEY?.trim();
-  const hops=(request.headers.get("x-forwarded-for")??"").split(",").map(value=>value.trim()).filter(Boolean);
-  const address=hops.at(-1);
-  if(!key||key.length<32||!address||address.length>64)return {};
-  return {"X-Fudia-Client-IP":address,"X-Fudia-Proxy-Key":key};
-}
 
 export async function POST(request:NextRequest){
   const api=apiUrl();

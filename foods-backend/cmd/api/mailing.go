@@ -13,6 +13,7 @@ import (
 	mailingapp "github.com/foods-platform/foods-backend/internal/modules/mailing/application"
 	reportapp "github.com/foods-platform/foods-backend/internal/modules/reporting/application"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
+	"github.com/foods-platform/foods-backend/internal/platform/secretbox"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -23,6 +24,14 @@ func mailingMaster() bool {
 }
 
 func mailingAppLink() string { return strings.TrimSpace(os.Getenv("MAILING_APP_URL")) }
+
+func mailingPasswordLinkKeys() *secretbox.Keyring {
+	keys, err := secretbox.FromEnv("MAILING_LINK")
+	if err != nil && mailingMaster() {
+		slog.Warn("mailing_password_links_unconfigured", "reason", err.Error())
+	}
+	return keys
+}
 
 // mailingOpsRecipients resolves the operational staff addresses from
 // configuration; they never come from callers or the database.

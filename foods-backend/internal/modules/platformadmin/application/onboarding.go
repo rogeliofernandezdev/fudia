@@ -185,7 +185,10 @@ func (a *Platform) Onboard(ctx context.Context, s scope, in domain.TenantOnboard
 	if !domain.ValidOnboardingEmail(in.AdminEmail) {
 		return result, a.reject(ctx, "invalid_admin_email", "Ingresa un correo electrónico válido para el administrador.")
 	}
-	if len(in.AdminPassword) < 8 {
+	if in.SendActivationEmail && in.AdminPassword != "" {
+		return result, a.reject(ctx, "invalid_activation_request", "Elige el enlace de activación o la contraseña manual.")
+	}
+	if !in.SendActivationEmail && len(in.AdminPassword) < 8 {
 		return result, a.reject(ctx, "invalid_admin_password", "La contraseña del administrador debe tener al menos 8 caracteres.")
 	}
 	if len([]byte(in.AdminPassword)) > 72 {
@@ -202,9 +205,13 @@ func (a *Platform) Onboard(ctx context.Context, s scope, in domain.TenantOnboard
 	}
 	a.flow.Log(ctx, "application_flow_step_completed", onboardingStepValidate, nil)
 
-	hash, err := a.passwords.Hash(in.AdminPassword)
-	if err != nil {
-		return result, a.onboardingFailure(ctx, onboardingStepHashPassword, err)
+	hash := identitycontracts.PendingPasswordHash
+	if !in.SendActivationEmail {
+		var err error
+		hash, err = a.passwords.Hash(in.AdminPassword)
+		if err != nil {
+			return result, a.onboardingFailure(ctx, onboardingStepHashPassword, err)
+		}
 	}
 	a.flow.Log(ctx, "application_flow_step_completed", onboardingStepHashPassword, nil)
 
@@ -278,6 +285,15 @@ func (a *Platform) Onboard(ctx context.Context, s scope, in domain.TenantOnboard
 		return result, a.onboardingFailure(ctx, onboardingStepWriteAudit, err)
 	}
 	a.flow.Log(ctx, "application_flow_step_completed", onboardingStepWriteAudit, nil, "organization_id", organizationID)
+
+	if in.SendActivationEmail {
+		if a.inviter == nil {
+			return result, platformFailure(apperror.Unavailable, "activation_email_unavailable", "El correo de activación no está disponible. Intenta nuevamente o asigna una contraseña manual.")
+		}
+		if err = a.inviter.Invite(tx.Context(), identitycontracts.Invitation{UserID: userID, Name: in.AdminName, Email: in.AdminEmail, Organization: in.TradeName}); err != nil {
+			return result, err
+		}
+	}
 
 	if err = tx.Commit(ctx); err != nil {
 		return result, a.onboardingFailure(ctx, onboardingStepCommitTransaction, err)

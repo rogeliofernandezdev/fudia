@@ -7,7 +7,7 @@ import {deployVM, vmConfiguration} from "../gcp/chat-vm/deploy.mjs";
 const base = JSON.parse(readFileSync(new URL("../gcp/gcp-dev.variables.example.json", import.meta.url)));
 const concierge = JSON.parse(readFileSync(new URL("../gcp/concierge-dev.variables.example.json", import.meta.url)));
 const env = {...base, ...concierge,
-  GCP_BACKEND_SECRETS: `${base.GCP_BACKEND_SECRETS},FUDIA_CONCIERGE_API_KEY=concierge-api-key-fudia-dev:1`,
+  GCP_BACKEND_SECRETS: `${base.GCP_BACKEND_SECRETS},FUDIA_CONCIERGE_API_KEY=concierge-api-key-fudia-dev:1,MAILING_CLOUDFLARE_API_TOKEN=mail-token:1,MAILING_LINK_MASTER_KEY=mail-link-key:1`,
   WHATSAPP_PHONE_ID: "123456", WHATSAPP_GRAPH_VERSION: "v26.0",
   GITHUB_SHA: "a".repeat(40), GITHUB_RUN_ID: "123", GITHUB_RUN_ATTEMPT: "1",
   GCP_CONCIERGE_DEPLOY_APPROVED: "true", GCP_IMAGE_BUILT: "true"};
@@ -49,6 +49,7 @@ test("Concierge uses existing environment identity, numeric secret refs and safe
   assert.equal(config.instances, "1");
   assert.equal(config.location, "global");
   assert.equal(config.secrets.get("REDIS_URL"), "redis-url-fudia-dev:1");
+  assert.equal(config.secrets.has("MAILING_CLOUDFLARE_API_TOKEN"), false);
   for (const key of ["GCP_CONCIERGE_NETWORK", "GCP_CONCIERGE_SUBNET", "WHATSAPP_PHONE_ID", "WHATSAPP_GRAPH_VERSION", "GCP_CONCIERGE_REDIS_CA_SECRET"]) {
     assert.throws(() => conciergeConfiguration({...env, [key]: ""}));
   }

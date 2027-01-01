@@ -55,6 +55,8 @@ export const pageRoutes={
   platformMailing:"/platform/mailing",
   platformTaxes:"/platform/taxes",
   login:"/login",
+  requestPasswordLink:"/recuperar-contrasena",
+  setPassword:"/establecer-contrasena",
 } as const;
 
 export const legacyPageAliases=[

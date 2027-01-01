@@ -141,7 +141,7 @@ test("confirmación abierta bloquea activar acceso si otro registro consume el �
 
 test("las mutaciones de personal refrescan cupo, staff y asistencias; consultas aisladas por empresa",async()=>{
   const ui=mount();ui.render();
-  await ui.mutations[0].onSuccess();await ui.mutations[2].onSuccess();await ui.mutations[0].onError(new Error("Límite alcanzado"));await ui.mutations[2].onError(new Error("Límite alcanzado"));
+  await ui.mutations[0].onSuccess({id:"new-staff"},{hasAccess:true,sendActivationEmail:true});await ui.mutations[2].onSuccess();await ui.mutations[0].onError(new Error("Límite alcanzado"));await ui.mutations[2].onError(new Error("Límite alcanzado"));
   assert.equal(ui.invalidations.filter(key=>key[0]==="organization-subscription").length,4);
   assert.ok(ui.invalidations.some(key=>key[0]==="attendance"));
   assert.ok(ui.queries.some(query=>query.queryKey[0]==="staff"&&query.queryKey[1]==="panchita"));

@@ -35,6 +35,7 @@ type OrganizationPage struct {
 }
 type Platform struct {
 	tips          billingcontracts.InitialTipConfigurator
+	inviter       identitycontracts.EmailInviter
 	catalogs      FiscalCatalog
 	subscriptions SubscriptionCreator
 	passwords     PasswordHasher
@@ -48,6 +49,11 @@ type Platform struct {
 
 func (a *Platform) WithTips(tips billingcontracts.InitialTipConfigurator) *Platform {
 	a.tips = tips
+	return a
+}
+
+func (a *Platform) WithInvitations(inviter identitycontracts.EmailInviter) *Platform {
+	a.inviter = inviter
 	return a
 }
 

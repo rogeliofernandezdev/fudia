@@ -117,14 +117,22 @@ func (h *HTTP) Available() bool {
 }
 
 func (h *HTTP) Send(ctx context.Context, recipient, subject, body string) error {
+	return h.send(ctx, recipient, subject, "textContent", body)
+}
+
+func (h *HTTP) SendHTML(ctx context.Context, recipient, subject, html string) error {
+	return h.send(ctx, recipient, subject, "htmlContent", html)
+}
+
+func (h *HTTP) send(ctx context.Context, recipient, subject, bodyField, body string) error {
 	if !h.Available() {
 		return fmt.Errorf("http transport not configured")
 	}
 	payload, err := json.Marshal(map[string]any{
-		"sender":      map[string]string{"email": h.From},
-		"to":          []map[string]string{{"email": recipient}},
-		"subject":     subject,
-		"textContent": body,
+		"sender":  map[string]string{"email": h.From, "name": "FudIA"},
+		"to":      []map[string]string{{"email": recipient}},
+		"subject": subject,
+		bodyField: body,
 	})
 	if err != nil {
 		return err
@@ -151,7 +159,7 @@ func (h *HTTP) Send(ctx context.Context, recipient, subject, body string) error 
 	return nil
 }
 
-// Transport is the interface both implementations satisfy; cmd/api injects it
+// Transport is the interface all senders satisfy; cmd/api injects it
 // into the mailing service.
 type Transport interface {
 	Send(ctx context.Context, recipient, subject, body string) error
@@ -182,10 +190,16 @@ func FromEnvironment() Transport {
 			Password: os.Getenv("MAILING_SMTP_PASSWORD"),
 			From:     from,
 		}
+	case "cloudflare":
+		return &Cloudflare{
+			AccountID: strings.TrimSpace(os.Getenv("MAILING_CLOUDFLARE_ACCOUNT_ID")),
+			APIToken:  strings.TrimSpace(os.Getenv("MAILING_CLOUDFLARE_API_TOKEN")),
+			From:      strings.TrimSpace(os.Getenv("MAILING_CLOUDFLARE_SENDER")),
+		}
 	case "http":
 		from := strings.TrimSpace(os.Getenv("MAILING_HTTP_SENDER"))
 		if from == "" {
-			from = "no-reply@fudia.app"
+			from = "acceso@fudia-os.com"
 		}
 		return &HTTP{
 			Endpoint: strings.TrimSpace(os.Getenv("MAILING_HTTP_URL")),

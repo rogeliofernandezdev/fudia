@@ -29,7 +29,7 @@ const blank:PlatformOnboardingDraft={
  planId:"",billingCycle:"monthly",termsAccepted:false,
  country:"",currency:"",currencyPosition:"before",taxName:"IGV",taxRate:"18",taxIncluded:false,specialTaxRegime:"",
  locationName:"",locationCode:"",districtCode:"",address:"",locationPhone:"",locationHours:"",latitude:"",longitude:"",
- adminName:"",adminEmail:"",adminPassword:"",
+ adminName:"",adminEmail:"",adminPassword:"",sendActivationEmail:true,
 };
 
 const steps:Array<{key:string;title:string;icon:IconName;heading:string}>=[
@@ -58,6 +58,7 @@ export function PlatformOnboardingPage(){
   });
   const[planId,billingCycle,address,latitude,longitude,districtCode]=useWatch({control,name:["planId","billingCycle","address","latitude","longitude","districtCode"]});
   const country=useWatch({control,name:"country"});
+  const sendActivationEmail=useWatch({control,name:"sendActivationEmail"});
   const[enrolled,taxName,taxRate]=useWatch({control,name:["specialTaxRegime","taxName","taxRate"]});
   const selectedPlan=ctx?.plans.find(plan=>plan.id===planId)??null;
 
@@ -84,13 +85,15 @@ export function PlatformOnboardingPage(){
  await saveRestaurantProfile(identity,id,id);
  return id;
  },
-    onSuccess:()=>{
+    onSuccess:(_id,values)=>{
       setCreatedId(null);setIdentity({foundedOn:"",logo:null,pages:[]});
       const country=ctx?.countryOptions[0];
       const currency=country&&ctx?.currencyOptions.some(option=>option.code===country.defaultCurrency)
         ?country.defaultCurrency
         :ctx?.currencyOptions[0]?.code??"";
-      notify({tone:"success",title:"Empresa registrada",message:"La empresa, su suscripción, el local y el Administrador de empresa quedaron listos."});
+      notify({tone:"success",title:"Empresa registrada",message:values.sendActivationEmail
+        ?"Enviaremos el enlace de activación al administrador de la empresa."
+        :"La empresa, su suscripción, el local y el Administrador de empresa quedaron listos."});
       reset({...blank,planId:firstPlanId,country:country?.code??"",currency,timezone:country?.defaultTimezone??""});
       setStep(0);setReached(0);
     },
@@ -211,7 +214,12 @@ export function PlatformOnboardingPage(){
         {step===4&&<div className="form-grid">
           <Field className="span-2" label="Nombre completo" error={err("adminName")}><Input {...register("adminName")} placeholder="Juan Pérez" autoComplete="off"/></Field>
           <Field className="span-2" label="Correo electrónico" error={err("adminEmail")}><Input icon="mail" type="email" {...register("adminEmail")} placeholder="admin@restaurante.com" autoComplete="off"/></Field>
-          <Field className="span-2" label="Contraseña" error={err("adminPassword")}><Input type="password" {...register("adminPassword")} placeholder="Mínimo 8 caracteres" autoComplete="new-password"/></Field>
+          <label className="switch-row span-2">
+            <input type="checkbox" {...register("sendActivationEmail")}/>
+            <span aria-hidden="true"/>
+            <b>Enviar enlace de activación<small>El administrador define su contraseña desde el correo.</small></b>
+          </label>
+          {!sendActivationEmail&&<Field className="span-2" label="Contraseña" error={err("adminPassword")}><Input type="password" {...register("adminPassword")} placeholder="Mínimo 8 caracteres" autoComplete="new-password"/></Field>}
         </div>}
       </section>
 

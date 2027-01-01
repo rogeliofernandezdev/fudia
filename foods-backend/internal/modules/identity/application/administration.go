@@ -6,6 +6,7 @@ import (
 	"errors"
 	attendance "github.com/foods-platform/foods-backend/internal/modules/attendance/contracts"
 	audit "github.com/foods-platform/foods-backend/internal/modules/audit/application"
+	"github.com/foods-platform/foods-backend/internal/modules/identity/contracts"
 	"github.com/foods-platform/foods-backend/internal/modules/identity/domain"
 	mailing "github.com/foods-platform/foods-backend/internal/modules/mailing/contracts"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
@@ -81,7 +82,8 @@ type Administration struct {
 	authorizer    StaffAuthorizer
 	// mailer envía la bienvenida de registro; es de mejor esfuerzo y nunca
 	// bloquea la operación que la origina.
-	mailer mailing.Sender
+	mailer  mailing.Sender
+	inviter contracts.EmailInviter
 }
 
 type CashCollector interface {
@@ -98,6 +100,10 @@ func (a *Administration) WithCashCollection(collector CashCollector) *Administra
 }
 func (a *Administration) WithMailing(mailer mailing.Sender) *Administration {
 	a.mailer = mailer
+	return a
+}
+func (a *Administration) WithInvitations(inviter contracts.EmailInviter) *Administration {
+	a.inviter = inviter
 	return a
 }
 func (a *Administration) WithStaffDirectory(staff attendance.Directory) *Administration {
@@ -250,7 +256,10 @@ func (a *Administration) Users(ctx context.Context, s requestscope.Scope, f User
 func validateUserInput(id string, in *domain.UserInput) error {
 	in.FullName = strings.TrimSpace(in.FullName)
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
-	if in.FullName == "" || len(in.FullName) > 180 || !strings.Contains(in.Email, "@") || len(in.Email) > 180 || (id == "" && len(in.Password) < 8) || len(in.Assignments) == 0 {
+	if in.SendActivationEmail && (id != "" || in.Password != "") {
+		return failure(apperror.Invalid, "invalid_activation_request", "El enlace de activación se envía al registrar un acceso con contraseña por definir.")
+	}
+	if in.FullName == "" || len(in.FullName) > 180 || !strings.Contains(in.Email, "@") || len(in.Email) > 180 || (id == "" && !in.SendActivationEmail && len(in.Password) < 8) || len(in.Assignments) == 0 {
 		return failure(apperror.Invalid, "invalid_user", "Completa nombre, correo, rol, local y una contraseña de al menos 8 caracteres.")
 	}
 	if in.Password != "" && len(in.Password) < 8 {
@@ -305,7 +314,9 @@ func (a *Administration) saveUserInTx(txCtx context.Context, s requestscope.Scop
 		return "", err
 	}
 	hash := ""
-	if in.Password != "" {
+	if in.SendActivationEmail {
+		hash = contracts.PendingPasswordHash
+	} else if in.Password != "" {
 		hash, err = a.passwords.Hash(in.Password)
 		if err != nil {
 			return "", failure(apperror.Internal, "user_unavailable", "No pudimos preparar la contraseña.")
@@ -335,7 +346,18 @@ func (a *Administration) saveUserInTx(txCtx context.Context, s requestscope.Scop
 	if err = a.audit.Record(txCtx, s, action, "user", saved); err != nil {
 		return "", failure(apperror.Unavailable, "user_unavailable", "No pudimos registrar la auditoría del usuario.")
 	}
-	if id == "" {
+	if in.SendActivationEmail {
+		if a.inviter == nil {
+			return "", ActivationEmailUnavailable()
+		}
+		destination, err := a.repo.ContextDestination(txCtx, s.OrganizationID, s.LocationID)
+		if err != nil {
+			return "", ActivationEmailUnavailable()
+		}
+		if err = a.inviter.Invite(txCtx, contracts.Invitation{UserID: saved, Name: in.FullName, Email: in.Email, Organization: destination.OrganizationName}); err != nil {
+			return "", err
+		}
+	} else if id == "" {
 		if err = a.notifySignup(txCtx, s, in); err != nil {
 			return "", err
 		}

@@ -3073,9 +3073,10 @@ El fondo mantiene halos suaves azules y menta; la cabecera conserva el
 degradado blanco/azul y la franja superior de marca. La acción primaria
 «Ingresar» ocupa todo el ancho del formulario, conserva el tono
 `primary-600` y usa el icono `lock` del design system (candado),
-con trazo discreto y coherente con los controles del formulario. La recuperación de contraseña
-permanece como acción secundaria de texto y muestra únicamente el diálogo
-«Próximamente»; no debe insinuar que ya envía solicitudes.
+con trazo discreto y coherente con los controles del formulario. «Recuperar
+contraseña» es una acción secundaria de texto que abre el formulario de
+solicitud. La solicitud y la definición de contraseña reutilizan la tarjeta
+de acceso, sus campos y la jerarquía de acciones.
 
 La franja informativa de la tarjeta dice «Mesas, pedidos y cocina en un solo
 lugar.», con icono de cubiertos. No añadir «Bienvenido», frases genéricas de

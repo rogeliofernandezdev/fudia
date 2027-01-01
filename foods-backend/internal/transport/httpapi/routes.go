@@ -155,6 +155,10 @@ func (a *API) Routes() *http.ServeMux {
 	}
 	m.HandleFunc("POST /v1/auth/login", a.login)
 	m.HandleFunc("POST /v1/auth/logout", a.logout)
+	if a.handlers.Identity != nil {
+		m.HandleFunc("POST /v1/auth/password-links", a.handlers.Identity.RequestPasswordLink)
+		m.HandleFunc("POST /v1/auth/password-links/confirm", a.handlers.Identity.ConfirmPasswordLink)
+	}
 	m.Handle("GET /v1/platform/onboarding/catalogs", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.getPlatformOnboardingCatalogs))))
 	m.Handle("GET /v1/platform/whatsapp-channels", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.listPlatformWhatsAppChannels))))
 	m.Handle("POST /v1/platform/whatsapp-channels", a.auth(a.requirePlatformAdmin(http.HandlerFunc(a.createPlatformWhatsAppChannel))))

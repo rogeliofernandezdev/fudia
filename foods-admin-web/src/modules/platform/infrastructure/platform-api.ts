@@ -94,6 +94,7 @@ export async function saveSubscriptionPlan(draft:SubscriptionPlanDraft):Promise<
 export async function createPlatformOrganization(draft:PlatformOnboardingDraft){
  const payload={
   ...draft,
+  adminPassword:draft.sendActivationEmail?"":draft.adminPassword,
   districtCode:draft.country==="PE"?draft.districtCode:"",
   locationCode:draft.locationCode||draft.locationName.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8).padStart(3,"L"),
   taxRate:String(Number(draft.taxRate)/100),

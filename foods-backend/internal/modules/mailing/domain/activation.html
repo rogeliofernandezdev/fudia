@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Subject}}</title>
+  <style>
+    @media screen and (max-width: 480px) {
+      .email-frame { padding: 16px 12px !important; }
+      .email-section { padding-right: 22px !important; padding-left: 22px !important; }
+      .email-heading { font-size: 30px !important; line-height: 36px !important; }
+      .email-photo-cell { padding-left: 12px !important; }
+      .email-photo { width: 90px !important; }
+      .email-action { width: 100% !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f6fa;color:#1a202c;font-family:Inter,'Segoe UI',Arial,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{{.Intro}} {{.Organization}}.</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f5f6fa">
+  <tr>
+    <td class="email-frame" align="center" style="padding:36px 16px">
+      <!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #e5e7eb;border-radius:16px;text-align:left">
+        <tr>
+          <td class="email-section" bgcolor="#fff5f0" style="padding:24px 32px;border-top:4px solid #ff5b1f;border-radius:15px 15px 0 0">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+              <tr>
+                <td valign="middle">
+                  <table role="presentation" cellspacing="0" cellpadding="0">
+                    <tr>
+                      <td bgcolor="#ffffff" style="padding:6px;border:1px solid #e5e7eb;border-radius:12px">
+                        <img src="https://fudia-os.com/brand/logo-mark.png" alt="" width="34" height="34" style="display:block;border:0">
+                      </td>
+                      <td style="padding-left:10px;color:#1a202c;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif;font-size:25px;line-height:30px;font-weight:800;letter-spacing:-0.5px">fud<span style="color:#ff5b1f">IA</span></td>
+                    </tr>
+                  </table>
+                  <h1 class="email-heading" style="margin:16px 0 0;color:#1a202c;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif;font-size:36px;line-height:42px;font-weight:800;letter-spacing:-0.9px">{{.Subject}}</h1>
+                </td>
+                <td class="email-photo-cell" align="right" valign="middle" style="padding-left:16px">
+                  <img class="email-photo" src="https://fudia-os.com/images/hero-restaurants/kitchen.webp" alt="" width="128" style="display:block;width:128px;height:auto;border:0;border-radius:12px">
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-section" style="padding:28px 32px 30px;color:#4a5568;font-size:16px;line-height:25px;overflow-wrap:anywhere">
+            <p style="margin:0 0 10px;color:#1a202c;font-weight:700">Hola, {{.Name}}:</p>
+            <p style="margin:0 0 22px">{{.Intro}} <strong style="color:#1a202c">{{.Organization}}</strong>.</p>
+            <table class="email-action" role="presentation" cellspacing="0" cellpadding="0">
+              <tr>
+                <td align="center" bgcolor="#ff5b1f" style="border-radius:10px;mso-padding-alt:11px 22px">
+                  <a href="{{.Link}}" style="display:block;padding:11px 22px;color:#ffffff;font-size:19px;line-height:24px;font-weight:700;text-decoration:none;mso-padding-alt:0">{{.Action}}</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:16px 0 22px;color:#475569;font-size:14px;line-height:21px">{{.Expiry}}</p>
+            <p style="margin:0;color:#1a202c;font-size:15px;line-height:22px;font-weight:700">{{.Signoff}}</p>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-section" bgcolor="#f8fafc" style="padding:14px 32px;border-top:1px solid #e5e7eb;border-radius:0 0 15px 15px;color:#475569;font-size:13px;line-height:19px">{{.Notice}}</td>
+        </tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td>
+  </tr>
+</table>
+</body>
+</html>

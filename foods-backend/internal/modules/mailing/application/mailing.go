@@ -14,6 +14,7 @@ import (
 	"github.com/foods-platform/foods-backend/internal/modules/mailing/domain"
 	"github.com/foods-platform/foods-backend/internal/platform/apperror"
 	"github.com/foods-platform/foods-backend/internal/platform/observability"
+	"github.com/foods-platform/foods-backend/internal/platform/secretbox"
 )
 
 // ErrLeaseLost means another dispatcher owns the message now: the processing
@@ -51,6 +52,17 @@ type Transport interface {
 	Available() bool
 }
 
+type htmlTransport interface {
+	SendHTML(ctx context.Context, recipient, subject, html string) error
+}
+
+func sendContent(ctx context.Context, transport Transport, recipient, subject string, content domain.Content) error {
+	if sender, ok := transport.(htmlTransport); ok && content.HTML != "" {
+		return sender.SendHTML(ctx, recipient, subject, content.HTML)
+	}
+	return transport.Send(ctx, recipient, subject, content.Body)
+}
+
 const (
 	defaultDispatchLimit = 20
 	defaultMaxAttempts   = 5
@@ -64,8 +76,9 @@ type Service struct {
 	messages  MessagesRepository
 	transport Transport
 	// master is the environment kill-switch; it overrides every DB switch.
-	master  func() bool
-	appLink func() string
+	master   func() bool
+	appLink  func() string
+	linkKeys *secretbox.Keyring
 	// opsRecipients resolves the operational staff addresses from configuration.
 	opsRecipients func() []string
 	now           func() time.Time
@@ -228,7 +241,21 @@ func (s *Service) Dispatch(ctx context.Context) error {
 			slog.WarnContext(ctx, "mailing_dispatch_released", "count", len(batch)-index)
 			return nil
 		}
-		sendErr := s.transport.Send(ctx, message.Recipient, message.Subject, message.Body)
+		content := domain.Content{Body: message.Body}
+		protected := strings.HasPrefix(message.Body, protectedBodyPrefix)
+		var sendErr error
+		var expiredOrInvalid bool
+		var recipientRejected bool
+		if protected {
+			content, expiredOrInvalid, sendErr = s.openPasswordLink(message)
+		}
+		if sendErr == nil {
+			sendErr = sendContent(ctx, s.transport, message.Recipient, message.Subject, content)
+			recipientRejected = errors.Is(sendErr, domain.ErrRecipientRejected)
+			if sendErr != nil && protected && !recipientRejected {
+				sendErr = errors.New("password link delivery failed")
+			}
+		}
 		if sendErr == nil {
 			markErr := s.messages.MarkDelivered(ctx, message.ID, message.Token)
 			if errors.Is(markErr, ErrLeaseLost) {
@@ -241,7 +268,7 @@ func (s *Service) Dispatch(ctx context.Context) error {
 			slog.InfoContext(ctx, "mailing_delivered", "type", message.Type)
 			continue
 		}
-		dead := message.Attempts >= defaultMaxAttempts
+		dead := expiredOrInvalid || recipientRejected || message.Attempts >= defaultMaxAttempts
 		retryAt := s.now().Add(s.backoff(message.Attempts))
 		markErr := s.messages.MarkFailed(ctx, message.ID, message.Token, retryAt, storedError(sendErr), dead)
 		if errors.Is(markErr, ErrLeaseLost) {

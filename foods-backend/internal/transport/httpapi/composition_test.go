@@ -110,6 +110,10 @@ func (h testOrderHandoff) RestoreDeliveryFee(ctx context.Context, s requestscope
 
 // The integration suite exercises exactly the adapters composed by cmd/api.
 func New(db *pgxpool.Pool) *integrationAPI {
+	return newIntegrationAPI(db, nil)
+}
+
+func newIntegrationAPI(db *pgxpool.Pool, mailingService *mailingapp.Service) *integrationAPI {
 	identityService := identityapp.New(identitypg.New(db), credentials.Credentials{})
 	notices := noticeapp.New(noticepg.New(db), identityService)
 	orders := orderapp.New(orderpg.New(db), database.NewUnitOfWork(db), auditpg.New(db), inventoryapp.NewStock(inventorypg.NewStock(db), database.NewUnitOfWork(db), auditpg.New(db))).WithNotices(notices)
@@ -134,7 +138,11 @@ func New(db *pgxpool.Pool) *integrationAPI {
 	reservations := serviceapp.NewReservations(servicepg.NewReservations(db), database.NewUnitOfWork(db), auditpg.New(db)).WithNotices(notices).WithDeposits(payments)
 	platform := platformapp.New(platformpg.New(db), database.NewUnitOfWork(db), orgapp.New(orgpg.New(db), database.NewUnitOfWork(db), subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)), subscriptionapp.New(subscriptionpg.New(db), database.NewUnitOfWork(db), auditpg.New(db)), credentials.Credentials{}, platformdiag.Diagnostics{}, platformdiag.Diagnostics{}).WithTips(tips)
 	concierge := conciergeapp.New(conciergepg.New(db), menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), menufiles.Images{Directory: "./uploads/products"}), orders, auditpg.New(db)).WithCustomers(customerapp.New(customerpg.New(db))).WithNotices(notices).WithDirectory(conciergepg.New(db), platform, database.NewUnitOfWork(db)).WithDeliveryTracking(dispatcher)
-	mailingService := mailingapp.NewService(mailingpg.NewSettings(db), mailingpg.NewMessages(db), nil, func() bool { return false }, nil, nil)
+	if mailingService == nil {
+		mailingService = mailingapp.NewService(mailingpg.NewSettings(db), mailingpg.NewMessages(db), nil, func() bool { return false }, nil, nil)
+	}
+	passwordLinks := identityapp.NewPasswordLinks(identitypg.New(db), database.NewUnitOfWork(db), credentials.Credentials{}, mailingService, auditpg.New(db))
+	platform.WithInvitations(passwordLinks)
 	concierge.WithReservations(serviceapp.NewOnlineReservations(reservations, servicepg.NewReservations(db), access))
 	return &integrationAPI{db: db, fiscal: fiscal, dispatcher: dispatcher, payments: payments, reservations: reservations, API: NewWithHandlers(Handlers{
 		Attendance: attendancehttp.New(attendance), Personnel: billinghttp.NewPersonnel(personnel),
@@ -162,8 +170,8 @@ func New(db *pgxpool.Pool) *integrationAPI {
 		Reporting:              reporthttp.New(reportapp.New(reportpg.New(db), database.NewUnitOfWork(db), identitypg.NewAdministration(db)).WithReports(reportpg.New(db))),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), database.NewUnitOfWork(db), billingapp.NewMethods(billingpg.NewMethods(db), database.NewUnitOfWork(db)), auditpg.New(db))),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(subscriptionpg.NewAccess(db), subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db))),
-		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identitypg.NewAdministration(db), database.NewUnitOfWork(db), credentials.Credentials{}, subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)).WithCashCollection(payments).WithStaffDirectory(attendance).WithAuthorizer(identityService)),
-		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)),
+		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identitypg.NewAdministration(db), database.NewUnitOfWork(db), credentials.Credentials{}, subscriptionapp.NewAccess(subscriptionpg.NewAccess(db)), auditpg.New(db)).WithCashCollection(payments).WithStaffDirectory(attendance).WithAuthorizer(identityService).WithInvitations(passwordLinks)),
+		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)).WithPasswordLinks(passwordLinks),
 		Customers:              customerhttp.New(customerapp.New(customerpg.New(db))),
 		InventoryStock:         inventoryhttp.NewStock(inventoryapp.NewStock(inventorypg.NewStock(db), database.NewUnitOfWork(db), auditpg.New(db)).WithProductNames(menuapp.NewCatalog(menupg.NewCatalog(db), database.NewUnitOfWork(db), auditpg.New(db), nil))),
 		Purchasing:             purchasehttp.New(purchaseapp.New(purchasepg.New(db), database.NewUnitOfWork(db), auditpg.New(db), inventoryapp.NewPurchaseLedger(inventorypg.NewStock(db)))),

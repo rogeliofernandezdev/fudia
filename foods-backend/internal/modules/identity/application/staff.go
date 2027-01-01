@@ -343,10 +343,11 @@ func (a *Administration) SaveStaff(ctx context.Context, s requestscope.Scope, id
 	savedEmployeeID := employeeID
 	if in.Access != nil {
 		savedUserID, err = a.saveUserInTx(tx.Context(), s, userID, domain.UserInput{
-			FullName:    in.FullName,
-			Email:       in.Access.Email,
-			Password:    in.Access.Password,
-			Assignments: in.Access.Assignments,
+			FullName:            in.FullName,
+			Email:               in.Access.Email,
+			Password:            in.Access.Password,
+			SendActivationEmail: in.Access.SendActivationEmail,
+			Assignments:         in.Access.Assignments,
 		})
 		if err != nil {
 			return out, err

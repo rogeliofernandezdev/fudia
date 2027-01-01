@@ -32,6 +32,7 @@ export const staffSchema=z.object({
   fullName:z.string().trim().min(1,"Ingresa el nombre completo.").max(180,"El nombre no puede superar 180 caracteres."),
   email:z.string(),
   password:z.string(),
+  sendActivationEmail:z.boolean().optional(),
   assignments:z.array(z.object({
     roleId:z.string(),
     locationId:z.string(),
@@ -59,7 +60,7 @@ export const staffSchema=z.object({
     }else if(!z.string().email().safeParse(email).success){
       ctx.addIssue({code:"custom",path:["email"],message:"Ingresa un correo válido."});
     }
-    if(!value.userId&&value.password.length<8){
+    if(!value.userId&&!value.sendActivationEmail&&value.password.length<8){
       ctx.addIssue({code:"custom",path:["password"],message:"La contraseña temporal debe tener al menos 8 caracteres."});
     }
     if(value.userId&&value.password&&value.password.length<8){

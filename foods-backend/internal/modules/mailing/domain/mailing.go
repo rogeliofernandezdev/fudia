@@ -1,4 +1,4 @@
-// Package mailing defines the platform email catalog and plain-text templates.
+// Package mailing defines the platform email catalog and templates.
 package domain
 
 import (
@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// Cataloged email types. The settings switch and template selection depend on
-// them; password_recovery stays registered while its reset flow lands.
+// Cataloged email types control the settings switch and template selection.
 const (
 	TypeSignup           = "signup"
 	TypePasswordRecovery = "password_recovery"
@@ -23,8 +22,8 @@ type CatalogItem struct {
 // Catalog is the only source of valid types; new types require a migration.
 func Catalog() []CatalogItem {
 	return []CatalogItem{
-		{Type: TypeSignup, Label: "Registro de usuario", Description: "Bienvenida al crear un usuario en una empresa."},
-		{Type: TypePasswordRecovery, Label: "Recuperación de contraseña", Description: "Reservado: se envía cuando exista el flujo de restablecimiento."},
+		{Type: TypeSignup, Label: "Registro de usuario", Description: "Activación por correo y bienvenida al registrar una cuenta."},
+		{Type: TypePasswordRecovery, Label: "Recuperación de contraseña", Description: "Enlace temporal para que el usuario restablezca su contraseña."},
 		{Type: TypeOpsAlert, Label: "Alertas operativas", Description: "Avisa al equipo de plataforma cuando una condición crítica se cumple."},
 	}
 }
@@ -58,10 +57,11 @@ func ValidRecipient(value string) bool {
 	return at > 0 && at < len(value)-1 && !strings.Contains(value[at+1:], "@")
 }
 
-// Content is the rendered plain-text message stored in the outbox.
+// Content is the rendered email. Every message has a plain-text version.
 type Content struct {
 	Subject string
 	Body    string
+	HTML    string
 }
 
 // ClaimedMessage is a due message leased to a dispatcher.
@@ -88,6 +88,9 @@ func Render(kind string, data map[string]string) (Content, error) {
 		if organization == "" {
 			organization = "tu empresa"
 		}
+		if link := get("link"); link != "" {
+			return renderActivation(name, organization, link)
+		}
 		link := get("appLink")
 		if link == "" {
 			link = "la aplicación de administración de Fudia"
@@ -112,10 +115,11 @@ func Render(kind string, data map[string]string) (Content, error) {
 		if link == "" {
 			link = "Usa el enlace que te compartirá la pantalla de recuperación."
 		}
+		organization := get("organization")
 		return Content{
 			Subject: "Recupera tu acceso a Fudia",
 			Body: name + ".\n\n" +
-				"Recibimos una solicitud para restablecer tu contraseña. El enlace caduca pronto:\n" + link + "\n\n" +
+				"Recibimos una solicitud para restablecer tu contraseña en " + organization + ". El enlace es válido durante una hora y se puede usar una sola vez:\n" + link + "\n\n" +
 				"Si no fuiste tú, ignora este correo: tu contraseña no cambia." + templateFooter,
 		}, nil
 	case TypeOpsAlert:
@@ -159,3 +163,6 @@ type stringError string
 func (e stringError) Error() string { return string(e) }
 
 const ErrUnknownType = stringError("mailing type not cataloged")
+
+// ErrRecipientRejected marks a hard bounce or a suppression at the provider.
+const ErrRecipientRejected = stringError("El proveedor rechazó el envío de forma permanente.")

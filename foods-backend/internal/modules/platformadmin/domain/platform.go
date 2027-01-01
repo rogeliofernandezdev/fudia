@@ -21,22 +21,23 @@ type TenantOnboardingInput struct {
 	TaxIncluded      bool                `json:"taxIncluded"`
 	// SpecialTaxRegime enrolls the first fiscal profile in its country's
 	// reduced IGV (Peru: MYPE restaurants in the SUNAT padrón); nil = general.
-	SpecialTaxRegime *string  `json:"specialTaxRegime"`
-	LocationName     string   `json:"locationName"`
-	LocationCode     string   `json:"locationCode"`
-	DistrictCode     string   `json:"districtCode"`
-	Address          string   `json:"address"`
-	LocationPhone    string   `json:"locationPhone"`
-	LocationOpenedOn string   `json:"locationOpenedOn"`
-	LocationHours    string   `json:"locationHours"`
-	Latitude         *float64 `json:"latitude,omitempty"`
-	Longitude        *float64 `json:"longitude,omitempty"`
-	AdminName        string   `json:"adminName"`
-	AdminEmail       string   `json:"adminEmail"`
-	AdminPassword    string   `json:"adminPassword"`
-	PlanID           string   `json:"planId"`
-	BillingCycle     string   `json:"billingCycle"`
-	TermsAccepted    bool     `json:"termsAccepted"`
+	SpecialTaxRegime    *string  `json:"specialTaxRegime"`
+	LocationName        string   `json:"locationName"`
+	LocationCode        string   `json:"locationCode"`
+	DistrictCode        string   `json:"districtCode"`
+	Address             string   `json:"address"`
+	LocationPhone       string   `json:"locationPhone"`
+	LocationOpenedOn    string   `json:"locationOpenedOn"`
+	LocationHours       string   `json:"locationHours"`
+	Latitude            *float64 `json:"latitude,omitempty"`
+	Longitude           *float64 `json:"longitude,omitempty"`
+	AdminName           string   `json:"adminName"`
+	AdminEmail          string   `json:"adminEmail"`
+	AdminPassword       string   `json:"adminPassword"`
+	SendActivationEmail bool     `json:"sendActivationEmail"`
+	PlanID              string   `json:"planId"`
+	BillingCycle        string   `json:"billingCycle"`
+	TermsAccepted       bool     `json:"termsAccepted"`
 }
 
 // Onboarding owns its input. Billing validates and persists it through its port.

@@ -62,6 +62,7 @@ export type StaffDraft={
   fullName:string;
   email:string;
   password:string;
+  sendActivationEmail?:boolean;
   assignments:Assignment[];
   employment:StaffEmploymentDraft;
   previousTerms?:StaffEmploymentTerms[];
@@ -71,7 +72,7 @@ export type StaffPayload={
   fullName:string;
   userId?:string;
   employeeId?:string;
-  access?:{email:string;password:string;assignments:Assignment[]};
+  access?:{email:string;password:string;sendActivationEmail?:boolean;assignments:Assignment[]};
   employment?:{
     document:string;
     contact:string;

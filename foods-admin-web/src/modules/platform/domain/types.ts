@@ -81,7 +81,7 @@ export type PlatformOnboardingDraft={foundedOn?:string;
  // Code of the reduced IGV the company is enrolled in; "" = general rate.
  specialTaxRegime:string;
  locationName:string;locationCode:string;districtCode?:string;address:string;locationPhone:string;locationHours:string;locationOpenedOn?:string;latitude:string;longitude:string;
- adminName:string;adminEmail:string;adminPassword:string;
+ adminName:string;adminEmail:string;adminPassword:string;sendActivationEmail?:boolean;
 };
 
 export type WhatsAppProvider="META_CLOUD_API"|"WHATSMEOW"|"FUDIA_WEB";

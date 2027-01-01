@@ -213,6 +213,9 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 	mailingMessages := mailingpg.NewMessages(db)
 	mailingTransport := mailingsender.FromEnvironment()
 	mailing := mailingapp.NewService(mailingSettings, mailingMessages, mailingTransport, mailingMaster, mailingAppLink, mailingOpsRecipients)
+	mailing.WithPasswordLinks(mailingPasswordLinkKeys())
+	passwordLinks := identityapp.NewPasswordLinks(identitypg.New(db), work, credentials.Credentials{}, mailing, audit)
+	platform.WithInvitations(passwordLinks)
 	operationalReports := reportapp.NewOperationalReports(reportpg.New(db))
 	mailingAlerts := mailingapp.NewAlerts(mailing, operationalConditions{db: db, reports: operationalReports}, mailingpg.NewAlertStates(db), work)
 
@@ -244,8 +247,8 @@ func newAPI(db, reportDB *pgxpool.Pool, images *menuapp.ProductImages, live real
 				WithReports(reportpg.New(reportDB)).WithReportConcurrency(int(reportDB.Config().MaxConns))),
 		Expenses:               billinghttp.NewExpenses(billingapp.NewExpenses(billingpg.NewExpenses(db), work, methods, audit)),
 		Modules:                subscriptionhttp.NewModules(subscriptionapp.NewModules(accessRepo, access, audit)),
-		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing).WithStaffDirectory(attendance).WithAuthorizer(identityService)),
-		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithRateLimiter(database.NewRateLimits(db)).WithSessionRateLimiter(ratelimit.NewAggregating(database.NewRateLimits(db))).WithClientAddress(clientAddressFromEnv()),
+		IdentityAdministration: identityhttp.NewAdministration(identityapp.NewAdministration(identityAdminRepo, work, credentials.Credentials{}, access, audit).WithCashCollection(payments).WithMailing(mailing).WithInvitations(passwordLinks).WithStaffDirectory(attendance).WithAuthorizer(identityService)),
+		Identity:               identityhttp.New(identityService, os.Getenv("FOODS_COOKIE_SECURE") == "true").WithPasswordLinks(passwordLinks).WithRateLimiter(database.NewRateLimits(db)).WithSessionRateLimiter(ratelimit.NewAggregating(database.NewRateLimits(db))).WithClientAddress(clientAddressFromEnv()),
 		Mailing:                mailinghttp.New(mailing),
 		Customers:              customerhttp.New(customers),
 		InventoryStock:         inventoryhttp.NewStock(stock),

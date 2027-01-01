@@ -76,7 +76,10 @@ func (s *Service) Login(ctx context.Context, email, password string) (domain.Log
 		return out, sessionError()
 	}
 	hash := sha256.Sum256([]byte(token))
-	err = s.repository.CreateSession(ctx, domain.Session{Hash: hash[:], UserID: c.UserID, OrganizationID: c.OrganizationID, LocationID: location, ExpiresAt: s.now().Add(12 * time.Hour)})
+	err = s.repository.CreateSession(ctx, domain.Session{Hash: hash[:], UserID: c.UserID, OrganizationID: c.OrganizationID, LocationID: location, PasswordHash: c.Hash, ExpiresAt: s.now().Add(12 * time.Hour)})
+	if errors.Is(err, ErrNotFound) {
+		return out, apperror.New(apperror.Unauthenticated, "invalid_credentials", "Correo o contraseña incorrectos.")
+	}
 	if err != nil {
 		return out, sessionError()
 	}

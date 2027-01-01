@@ -35,10 +35,11 @@ type UserView struct {
 	Manageable bool `json:"manageable"`
 }
 type UserInput struct {
-	FullName    string           `json:"fullName"`
-	Email       string           `json:"email"`
-	Password    string           `json:"password"`
-	Assignments []UserAssignment `json:"assignments"`
+	SendActivationEmail bool             `json:"sendActivationEmail"`
+	FullName            string           `json:"fullName"`
+	Email               string           `json:"email"`
+	Password            string           `json:"password"`
+	Assignments         []UserAssignment `json:"assignments"`
 }
 
 var PermissionCatalog = []map[string]any{

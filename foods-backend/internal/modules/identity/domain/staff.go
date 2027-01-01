@@ -53,9 +53,10 @@ type StaffPage struct {
 }
 
 type StaffAccessInput struct {
-	Email       string           `json:"email"`
-	Password    string           `json:"password"`
-	Assignments []UserAssignment `json:"assignments"`
+	SendActivationEmail bool             `json:"sendActivationEmail"`
+	Email               string           `json:"email"`
+	Password            string           `json:"password"`
+	Assignments         []UserAssignment `json:"assignments"`
 }
 
 type StaffEmploymentInput struct {

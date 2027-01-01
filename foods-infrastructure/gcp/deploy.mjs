@@ -9,6 +9,10 @@ import {CAPACITY_LABEL, preserveCapacity} from "./capacity-state.mjs";
 const resourceName = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const secretEntry = /^([A-Z][A-Z0-9_]*)=([a-zA-Z0-9_-]+):([1-9][0-9]*)$/;
 export const DATABASE_CA_PATH = "/var/run/secrets/postgres/ca.pem";
+export const backendSecretKeys = Object.freeze([
+  "DATABASE_URL", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY",
+  "MAILING_HTTP_KEY", "MAILING_CLOUDFLARE_API_TOKEN", "MAILING_LINK_MASTER_KEY", "MAILING_LINK_PREVIOUS_KEYS",
+]);
 
 export function databaseCertificateReferences(config) {
   return config.databaseCA ? [`${DATABASE_CA_PATH}=${config.databaseCA}`] : [];
@@ -48,6 +52,41 @@ export function secretReferences(value, allowedKeys) {
     result.set(match[1], `${match[2]}:${match[3]}`);
   }
   return result;
+}
+
+function mailingEnvironment(env, secrets) {
+  if (env.GCP_MAILING_ENABLED !== "true") return [];
+  const transport = env.GCP_MAILING_TRANSPORT || "http";
+  if (transport !== "cloudflare" && transport !== "http") {
+    throw new Error("GCP_MAILING_TRANSPORT debe ser cloudflare o http.");
+  }
+  const providerSecret = transport === "cloudflare" ? "MAILING_CLOUDFLARE_API_TOKEN" : "MAILING_HTTP_KEY";
+  if (!secrets.has(providerSecret) || !secrets.has("MAILING_LINK_MASTER_KEY")) {
+    throw new Error(`El correo exige referencias privadas para ${providerSecret} y MAILING_LINK_MASTER_KEY.`);
+  }
+  const addressPattern = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+  const variables = [
+    "MAILING_ENABLED=true",
+    `MAILING_TRANSPORT=${transport}`,
+    `MAILING_APP_URL=${httpsURL(required(env, "GCP_MAILING_APP_URL"), "GCP_MAILING_APP_URL")}`,
+    `MAILING_LINK_KEY_VERSION=${integer(env, "GCP_MAILING_LINK_KEY_VERSION", 1, 1, 1000000)}`,
+  ];
+  if (transport === "cloudflare") {
+    return [
+      ...variables,
+      `MAILING_CLOUDFLARE_ACCOUNT_ID=${required(env, "GCP_MAILING_CLOUDFLARE_ACCOUNT_ID", /^[a-f0-9]{32}$/i)}`,
+      `MAILING_CLOUDFLARE_SENDER=${required(env, "GCP_MAILING_CLOUDFLARE_SENDER", addressPattern)}`,
+    ];
+  }
+  const endpoint = new URL(env.GCP_MAILING_HTTP_URL || "https://api.brevo.com/v3/smtp/email");
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash || endpoint.search || endpoint.href.includes(",")) {
+    throw new Error("GCP_MAILING_HTTP_URL debe ser una URL HTTPS de envío sin credenciales ni parámetros.");
+  }
+  return [
+    ...variables,
+    `MAILING_HTTP_URL=${endpoint.href}`,
+    `MAILING_HTTP_SENDER=${required(env, "GCP_MAILING_HTTP_SENDER", addressPattern)}`,
+  ];
 }
 
 export function liveConfiguration(env, project, identity) {
@@ -121,8 +160,9 @@ export function configuration(target, env) {
     config.job = required(env, "GCP_MIGRATION_JOB", resourceName);
     config.migrationIdentity = required(env, "GCP_MIGRATION_SERVICE_ACCOUNT", accountPattern);
     config.maxConnections = integer(env, "DATABASE_MAX_CONNS", 12, 1, 100);
-    config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), ["DATABASE_URL", "FUDIA_CONCIERGE_API_KEY", "FOODS_PROXY_CLIENT_IP_KEY"]);
+    config.secrets = secretReferences(required(env, "GCP_BACKEND_SECRETS"), backendSecretKeys);
     if (!config.secrets.has("DATABASE_URL")) throw new Error("GCP_BACKEND_SECRETS debe referenciar DATABASE_URL.");
+    config.mailing = mailingEnvironment(env, config.secrets);
     config.migrationSecret = secretReferences(`DATABASE_URL=${required(env, "GCP_MIGRATION_DATABASE_SECRET")}`, ["DATABASE_URL"]).get("DATABASE_URL");
     if (env.GCP_CONCIERGE_QUEUE_TRANSPORT === "cloud_tasks") {
       config.conciergeTasks = {
@@ -214,8 +254,11 @@ export function serviceArgs(config, digest, exists, uid = "100", gid = "101") {
     if (!/^\d+$/.test(uid) || !/^\d+$/.test(gid) || uid === "0") throw new Error("La imagen backend debe usar un usuario no-root.");
     const projectionMode = config.live?.worker ? ",LIVE_DEFERRED_PROJECTIONS=true" : "";
     const workerOnly = config.projectionWorkerOnly ? ",LIVE_PROJECTION_WORKER_ONLY=true" : "";
+    const mailing = config.mailing?.length && !config.projectionWorkerOnly
+      ? `,${config.mailing.join(",")}`
+      : "";
     args.push(...databaseArgs(config),
-      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}${projectionMode}${workerOnly}`,
+      "--set-env-vars", `HTTP_ADDR=:8080,FOODS_COOKIE_SECURE=true,FUDIA_TRUSTED_PROXY_HOPS=1,DATABASE_MAX_CONNS=${config.maxConnections},PRODUCT_IMAGE_STORAGE=gcs,PRODUCT_IMAGES_BUCKET=${config.bucket},PRODUCT_IMAGES_SIGNER=${config.identity},FCM_PROJECT_ID=${config.project}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}${config.conciergeTasks ? `,CONCIERGE_CLOUD_TASKS_QUEUE=${config.conciergeTasks.queue},CONCIERGE_CLOUD_TASKS_TARGET=${config.conciergeTasks.target},CONCIERGE_CLOUD_TASKS_IDENTITY=${config.conciergeTasks.identity}` : ""}${config.live?`,LIVE_TRANSPORT=firestore,LIVE_TASKS_QUEUE=${config.live.queue},FIREBASE_PROJECT_ID=${config.live.project},FIREBASE_SERVICE_ACCOUNT=${config.live.identity},FIREBASE_WEB_API_KEY=${config.live.key},LIVE_TASKS_TARGET=${config.live.target}`:""}${projectionMode}${workerOnly}${mailing}`,
       "--remove-volume-mount", "/app/uploads/products", "--remove-volume", "product-images");
   } else {
     args.push("--set-env-vars", `FOODS_API_URL=${httpsURL(config.apiURL, "FOODS_API_URL")}${config.conciergeURL ? `,FUDIA_CONCIERGE_URL=${config.conciergeURL}` : ""}`);
