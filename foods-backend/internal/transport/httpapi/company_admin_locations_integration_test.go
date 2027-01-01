@@ -30,6 +30,21 @@ func seedCompanyLocation(t *testing.T, api *integrationAPI, s scope, name string
 	return id
 }
 
+func createCompanyTestSession(t *testing.T, api *integrationAPI, s scope, hash []byte) {
+	t.Helper()
+	ctx := context.Background()
+	var passwordHash string
+	if err := api.db.QueryRow(ctx, `SELECT password_hash FROM users WHERE id=$1`, s.UserID).Scan(&passwordHash); err != nil {
+		t.Fatal(err)
+	}
+	if err := identitypostgres.New(api.db).CreateSession(ctx, identitydomain.Session{
+		Hash: hash, UserID: s.UserID, OrganizationID: s.OrganizationID, LocationID: s.LocationID,
+		PasswordHash: passwordHash, ExpiresAt: time.Now().Add(time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func companySession(t *testing.T, api *integrationAPI, s scope) func(string, string, any) *httptest.ResponseRecorder {
 	t.Helper()
 	ctx := context.Background()
@@ -38,9 +53,7 @@ func companySession(t *testing.T, api *integrationAPI, s scope) func(string, str
 		t.Fatal(err)
 	}
 	token := fmt.Sprintf("company-locations-%d", time.Now().UnixNano())
-	if err := identitypostgres.New(api.db).CreateSession(ctx, identitydomain.Session{Hash: sha256Sum(token), UserID: s.UserID, OrganizationID: s.OrganizationID, LocationID: s.LocationID, ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
-		t.Fatal(err)
-	}
+	createCompanyTestSession(t, api, s, sha256Sum(token))
 	t.Cleanup(func() {
 		_, _ = api.db.Exec(context.Background(), `DELETE FROM sessions WHERE token_hash=$1`, sha256Sum(token))
 	})
@@ -144,9 +157,9 @@ func TestCompanyAdministratorUsesAllOwnLocations(t *testing.T) {
 		t.Fatalf("foreign membership allowed: %v %v", ok, err)
 	}
 	foreignHash := sha256Sum(fmt.Sprintf("invalid-company-context-%d", time.Now().UnixNano()))
-	if err := identitypostgres.New(api.db).CreateSession(ctx, identitydomain.Session{Hash: foreignHash, UserID: s.UserID, OrganizationID: s.OrganizationID, LocationID: foreign, ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
-		t.Fatal(err)
-	}
+	foreignScope := s
+	foreignScope.LocationID = foreign
+	createCompanyTestSession(t, api, foreignScope, foreignHash)
 	t.Cleanup(func() {
 		_, _ = api.db.Exec(context.Background(), `DELETE FROM sessions WHERE token_hash=$1`, foreignHash)
 	})

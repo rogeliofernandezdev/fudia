@@ -22,6 +22,15 @@ func TestAccountPasswordLinks(t *testing.T) {
 	fixture, actor, role := seedUserCapacity(t, nil)
 	pool := fixture.db
 	ctx := context.Background()
+	// Leave mail from other integration fixtures pending while this test dispatches its own messages.
+	otherMail, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer otherMail.Rollback(ctx)
+	if _, err := otherMail.Exec(ctx, `SELECT id FROM mailing_messages WHERE status='pending' FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
 	delivery := make(chan string, 5)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct {
