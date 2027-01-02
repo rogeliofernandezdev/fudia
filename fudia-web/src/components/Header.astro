@@ -2,10 +2,17 @@
 import { primaryNav } from "../data/brand";
 import BrandLogo from "./ui/BrandLogo.astro";
 import Icon from "./ui/Icon.astro";
+
+interface Props {
+  activeNav?: string;
+}
+
+const { activeNav = "inicio" } = Astro.props;
 ---
 
 <header
   id="site-header"
+  data-initial-nav={activeNav}
   class="sticky top-0 z-40 border-b border-border backdrop-blur-md"
   style="background-color: var(--site-header-bg);"
 >
@@ -23,9 +30,9 @@ import Icon from "./ui/Icon.astro";
       </button>
 
       <a
-        href="#inicio"
+        href="/"
         class="inline-flex min-h-[44px] shrink-0 items-center focus-visible:rounded-control"
-        aria-label="FudIA Inicio"
+        aria-label="FudIA OS Inicio"
       >
         <BrandLogo />
       </a>
@@ -38,22 +45,26 @@ import Icon from "./ui/Icon.astro";
     >
       <span
         id="nav-active-indicator"
-        class="pointer-events-none absolute top-0 left-0 h-full rounded-control opacity-0"
+        class="pointer-events-none absolute top-0 left-0 h-full w-20 rounded-control opacity-0"
         aria-hidden="true"
       ></span>
       {
-        primaryNav.map((item, idx) => (
-          <a
-            href={item.href}
-            data-nav-link={item.id}
-            class:list={[
-              "desktop-nav-link relative z-10 inline-flex min-h-[38px] items-center rounded-control px-3.5 text-sm font-medium whitespace-nowrap",
-              idx === 0 ? "is-active" : "",
-            ]}
-          >
-            {item.label}
-          </a>
-        ))
+        primaryNav.map((item) => {
+          const isActive = item.id === activeNav;
+          return (
+            <a
+              href={item.href}
+              data-nav-link={item.id}
+              aria-current={isActive ? "page" : undefined}
+              class:list={[
+                "desktop-nav-link relative z-10 inline-flex min-h-[38px] items-center rounded-control px-3.5 text-sm font-medium whitespace-nowrap",
+                isActive ? "is-active" : "",
+              ]}
+            >
+              {item.label}
+            </a>
+          );
+        })
       }
     </nav>
 
@@ -69,7 +80,11 @@ import Icon from "./ui/Icon.astro";
         <span class="theme-icon-sun hidden"><Icon name="sun" size={19} /></span>
       </button>
 
-      <a href="#contacto" class="btn-primary px-3.5 text-xs sm:px-5 sm:text-[0.9375rem]">
+      <a
+        href="/demo/"
+        aria-current={activeNav === "demo" ? "page" : undefined}
+        class="btn-primary px-3.5 text-xs sm:px-5 sm:text-[0.9375rem]"
+      >
         <span>Solicitar demo</span>
       </a>
     </div>
@@ -98,9 +113,10 @@ import Icon from "./ui/Icon.astro";
   style="transition-timing-function: var(--easing-drawer);"
   aria-label="Menú móvil"
   aria-hidden="true"
+  inert
 >
   <div class="flex h-[64px] items-center justify-between border-b border-border px-4">
-    <a href="#inicio" data-mobile-nav-link class="inline-flex min-h-[44px] items-center" aria-label="FudIA Inicio">
+    <a href="/" data-mobile-nav-link class="inline-flex min-h-[44px] items-center" aria-label="FudIA OS Inicio">
       <BrandLogo size="sm" />
     </a>
     <button
@@ -116,21 +132,29 @@ import Icon from "./ui/Icon.astro";
   <div class="flex-1 overflow-y-auto px-4 py-4">
     <nav class="flex flex-col gap-1" aria-label="Navegación móvil">
       {
-        primaryNav.map((item) => (
-          <a
-            href={item.href}
-            data-mobile-nav-link
-            data-nav-link={item.id}
-            class="mobile-nav-link flex min-h-[44px] items-center justify-between rounded-control px-3.5 text-[0.95rem] font-medium text-ink hover:bg-subtle"
-          >
-            <span>{item.label}</span>
-            <Icon name="arrow-right" size={16} />
-          </a>
-        ))
+        primaryNav.map((item) => {
+          const isActive = item.id === activeNav;
+          return (
+            <a
+              href={item.href}
+              data-mobile-nav-link
+              data-nav-link={item.id}
+              aria-current={isActive ? "page" : undefined}
+              class:list={[
+                "mobile-nav-link flex min-h-[44px] items-center justify-between rounded-control px-3.5 text-[0.95rem] font-medium text-ink hover:bg-subtle",
+                isActive ? "is-active" : "",
+              ]}
+            >
+              <span>{item.label}</span>
+              <Icon name="arrow-right" size={16} class="interaction-arrow" />
+            </a>
+          );
+        })
       }
       <a
-        href="#contacto"
+        href="/demo/"
         data-mobile-nav-link
+        aria-current={activeNav === "demo" ? "page" : undefined}
         class="mobile-nav-link flex min-h-[44px] items-center justify-between rounded-control px-3.5 text-[0.95rem] font-semibold text-primary-600 hover:bg-subtle"
       >
         <span>Solicitar demo</span>
@@ -166,13 +190,17 @@ import Icon from "./ui/Icon.astro";
     border: 1px solid var(--site-pill-border);
     transform-origin: left center;
     transition:
-      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
-      width 340ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 220ms ease;
+      transform var(--duration-base) var(--easing-out),
+      opacity var(--duration-fast) var(--easing-out);
   }
 
   .desktop-nav-link {
     color: var(--site-text-muted);
+  }
+
+  .desktop-nav-link:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -221,6 +249,7 @@ import Icon from "./ui/Icon.astro";
       if (!drawer || !backdrop || !openBtn) return;
       drawer.classList.toggle("-translate-x-full", !open);
       drawer.setAttribute("aria-hidden", String(!open));
+      drawer.inert = !open;
       backdrop.classList.toggle("hidden", !open);
       openBtn.setAttribute("aria-expanded", String(open));
       document.body.style.overflow = open ? "hidden" : "";
@@ -246,45 +275,70 @@ import Icon from "./ui/Icon.astro";
       });
     });
 
+    const header = document.getElementById("site-header");
     const desktopNav = document.getElementById("desktop-nav");
     const indicator = document.getElementById("nav-active-indicator");
     const allNavLinks = document.querySelectorAll("[data-nav-link]");
-    let currentSectionId = "inicio";
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const initialNav = header?.getAttribute("data-initial-nav") || "inicio";
+    const isHomePage = initialNav === "inicio" && Boolean(document.getElementById("inicio"));
 
-    const moveIndicatorTo = (linkEl) => {
-      if (!desktopNav || !indicator || !linkEl) return;
+    let currentSectionId = initialNav;
+    let activeDesktopLink = desktopNav?.querySelector(".is-active") ?? null;
+    let hoveredDesktopLink = null;
+
+    const updateIndicator = () => {
+      if (!desktopNav || !indicator) return;
+      const link = hoveredDesktopLink ?? activeDesktopLink;
+      const indicatorWidth = indicator.offsetWidth;
+      if (!link || !indicatorWidth) {
+        indicator.style.opacity = "0";
+        return;
+      }
+
       const navRect = desktopNav.getBoundingClientRect();
-      const linkRect = linkEl.getBoundingClientRect();
-      if (linkRect.width === 0) return;
-
+      const linkRect = link.getBoundingClientRect();
       const x = linkRect.left - navRect.left;
-      indicator.style.width = `${linkRect.width}px`;
-      indicator.style.transform = `translate3d(${x}px, 0, 0)`;
+      const scale = linkRect.width / indicatorWidth;
+      indicator.style.transform = `translateX(${x}px) scaleX(${scale})`;
       indicator.style.opacity = "1";
     };
 
     const setActiveSection = (id) => {
       currentSectionId = id;
-      let activeDesktopLink = null;
+      activeDesktopLink = null;
       allNavLinks.forEach((link) => {
         const match = link.getAttribute("data-nav-link") === id;
         link.classList.toggle("is-active", match);
+        if (match) link.setAttribute("aria-current", isHomePage ? "location" : "page");
+        else link.removeAttribute("aria-current");
         if (match && link.classList.contains("desktop-nav-link")) {
           activeDesktopLink = link;
         }
       });
-
-      if (activeDesktopLink) {
-        moveIndicatorTo(activeDesktopLink);
-      } else if (indicator) {
-        indicator.style.opacity = "0";
-      }
+      updateIndicator();
     };
 
-    requestAnimationFrame(() => setActiveSection("inicio"));
-    window.addEventListener("resize", () => setActiveSection(currentSectionId));
+    const clearHover = () => {
+      if (!hoveredDesktopLink) return;
+      hoveredDesktopLink = null;
+      updateIndicator();
+    };
 
-    const header = document.getElementById("site-header");
+    desktopNav?.addEventListener("pointerover", (event) => {
+      if (!finePointer.matches || event.pointerType === "touch") return;
+      const link = event.target instanceof Element ? event.target.closest(".desktop-nav-link") : null;
+      if (!link || link === hoveredDesktopLink) return;
+      hoveredDesktopLink = link;
+      updateIndicator();
+    });
+    desktopNav?.addEventListener("pointerleave", clearHover);
+    finePointer.addEventListener("change", clearHover);
+
+    requestAnimationFrame(() => updateIndicator());
+    document.fonts.ready.then(updateIndicator);
+    window.addEventListener("resize", updateIndicator);
+
     const progressBar = document.getElementById("scroll-progress-bar");
     let scrollRafId = 0;
     let isProgrammaticScroll = false;
@@ -300,12 +354,6 @@ import Icon from "./ui/Icon.astro";
 
     window.addEventListener("wheel", cancelSmoothScroll, { passive: true });
     window.addEventListener("touchstart", cancelSmoothScroll, { passive: true });
-
-    const normalizeNavId = (id) => {
-      if (id === "bondades") return "ia";
-      if (id === "como-funciona") return "modulos";
-      return id;
-    };
 
     const scrollToSection = (targetId) => {
       const target = document.getElementById(targetId);
@@ -324,8 +372,6 @@ import Icon from "./ui/Icon.astro";
       const destY = Math.min(rawTargetY, maxScroll);
       const distance = destY - startY;
 
-      setActiveSection(normalizeNavId(targetId));
-
       if (history.replaceState) {
         history.replaceState(null, "", `#${targetId}`);
       }
@@ -336,7 +382,7 @@ import Icon from "./ui/Icon.astro";
       }
 
       isProgrammaticScroll = true;
-      const duration = Math.min(860, Math.max(480, Math.abs(distance) * 0.45));
+      const duration = Math.min(820, Math.max(460, Math.abs(distance) * 0.42));
       const startTime = performance.now();
       const easeInOutCubic = (t) =>
         t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -377,18 +423,22 @@ import Icon from "./ui/Icon.astro";
       if (!target) return;
 
       event.preventDefault();
-      setDrawerOpen(false);
-
-      const screenTab = link.getAttribute("data-open-screen");
-      if (screenTab) {
-        const tabBtn = document.querySelector(`[data-screen-tab="${screenTab}"]`);
-        if (tabBtn instanceof HTMLElement) tabBtn.click();
+      if (event.detail > 0 && link instanceof HTMLElement) {
+        link.blur();
       }
-
+      setDrawerOpen(false);
       scrollToSection(targetId);
     });
 
-    const spySections = ["inicio", "sistema", "ia", "bondades", "modulos", "planes", "preguntas", "contacto"];
+    const normalizeHomeNavId = (id) => {
+      if (id === "sistema" || id === "inventario") return "gestion";
+      if (id === "modulos" || id === "pantallas" || id === "implementacion") return "funcionalidades";
+      if (id === "negocios") return "concierge-ia";
+      if (id === "planes" || id === "preguntas") return "planes";
+      return "inicio";
+    };
+
+    const spySections = ["inicio", "sistema", "inventario", "modulos", "pantallas", "implementacion", "negocios", "planes", "preguntas"];
     const updateOnScroll = () => {
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       if (progressBar) {
@@ -396,7 +446,7 @@ import Icon from "./ui/Icon.astro";
         progressBar.style.transform = `scaleX(${ratio})`;
       }
 
-      if (isProgrammaticScroll) return;
+      if (!isHomePage || isProgrammaticScroll) return;
       const headerHeight = header ? header.getBoundingClientRect().height : 66;
       const probeY = window.scrollY + headerHeight + 70;
 
@@ -405,15 +455,12 @@ import Icon from "./ui/Icon.astro";
         const el = document.getElementById(id);
         if (!el) continue;
         if (el.offsetTop <= probeY) {
-          active = normalizeNavId(id);
+          active = normalizeHomeNavId(id);
         }
       }
 
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
-        active = "contacto";
-      }
-
       if (active !== currentSectionId) {
+        hoveredDesktopLink = null;
         setActiveSection(active);
       }
     };

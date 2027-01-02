@@ -117,23 +117,29 @@ func (h *HTTP) Available() bool {
 }
 
 func (h *HTTP) Send(ctx context.Context, recipient, subject, body string) error {
-	return h.send(ctx, recipient, subject, "textContent", body)
+	return h.send(ctx, recipient, subject, body, "")
 }
 
-func (h *HTTP) SendHTML(ctx context.Context, recipient, subject, html string) error {
-	return h.send(ctx, recipient, subject, "htmlContent", html)
+func (h *HTTP) SendHTML(ctx context.Context, recipient, subject, text, html string) error {
+	return h.send(ctx, recipient, subject, text, html)
 }
 
-func (h *HTTP) send(ctx context.Context, recipient, subject, bodyField, body string) error {
+func (h *HTTP) send(ctx context.Context, recipient, subject, text, html string) error {
 	if !h.Available() {
 		return fmt.Errorf("http transport not configured")
 	}
-	payload, err := json.Marshal(map[string]any{
+	body := map[string]any{
 		"sender":  map[string]string{"email": h.From, "name": "FudIA"},
 		"to":      []map[string]string{{"email": recipient}},
 		"subject": subject,
-		bodyField: body,
-	})
+	}
+	if text != "" {
+		body["textContent"] = text
+	}
+	if html != "" {
+		body["htmlContent"] = html
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}

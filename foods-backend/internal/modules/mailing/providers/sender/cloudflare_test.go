@@ -87,3 +87,30 @@ func TestCloudflareFromEnvironment(t *testing.T) {
 		t.Fatal("expected configured Cloudflare sender")
 	}
 }
+
+func TestCloudflareSendHTMLIncludesTextAndHTML(t *testing.T) {
+	sender := &Cloudflare{AccountID: strings.Repeat("a", 32), APIToken: "test-token", From: "acceso@example.test"}
+	sender.Client = &http.Client{Transport: cloudflareRoundTrip(func(r *http.Request) (*http.Response, error) {
+		var got map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{
+			"from":    sender.From,
+			"to":      "ana@example.test",
+			"subject": "Bienvenido a FudIA",
+			"text":    "texto plano",
+			"html":    "<p>hola</p>",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("payload=%v want %v", got, want)
+		}
+		return &http.Response{
+			StatusCode: 200,
+			Body:       io.NopCloser(strings.NewReader(`{"success":true,"result":{"delivered":["ana@example.test"]}}`)),
+		}, nil
+	})}
+	if err := sender.SendHTML(context.Background(), "ana@example.test", "Bienvenido a FudIA", "texto plano", "<p>hola</p>"); err != nil {
+		t.Fatal(err)
+	}
+}

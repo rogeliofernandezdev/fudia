@@ -53,12 +53,64 @@ func TestRenderActivationEscapesUserDataAndKeepsTheLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if content.Subject != "Bienvenido a FudIA" || !strings.Contains(content.Body, link) ||
-		!strings.Contains(content.HTML, `src="https://fudia-os.com/brand/logo-mark.png"`) ||
-		!strings.Contains(content.HTML, `src="https://fudia-os.com/images/hero-restaurants/kitchen.webp"`) ||
-		!strings.Contains(content.HTML, `href="`+link+`"`) || !strings.Contains(content.HTML, "Crear mi contraseña") ||
-		!strings.Contains(content.HTML, "Ana &lt;script&gt;") || !strings.Contains(content.HTML, ">A&amp;B</strong>") {
-		t.Fatal("invalid activation email")
+	for _, want := range []string{
+		`src="https://fudia-os.com/brand/logo-mark.png"`,
+		`src="https://fudia-os.com/images/restaurant-ambiance.jpg"`,
+		`href="` + link + `"`,
+		">Crear mi contraseña</a>",
+		"Hola, Ana &lt;script&gt;:",
+		">A&amp;B</strong>",
+	} {
+		if !strings.Contains(content.HTML, want) {
+			t.Fatalf("activation HTML missing %q", want)
+		}
+	}
+	if strings.Contains(content.HTML, ">"+link+"</a>") {
+		t.Fatal("activation HTML should not display the raw token link outside the CTA button")
+	}
+	if content.Subject != "Bienvenido a FudIA" || !strings.Contains(content.Body, link) || !strings.Contains(content.Body, "Hola, Ana <script>:") {
+		t.Fatalf("invalid activation plain text: subject=%q body=%q", content.Subject, content.Body)
+	}
+}
+
+func TestRenderActivationOmitsIncoherentOrEmptyGreeting(t *testing.T) {
+	const link = "https://admin.example.test/establecer-contrasena#token=abc"
+	for _, genericName := range []string{"", "   ", "el equipo", "Equipo FudIA", "  equipo   fudia  ", "El equipo de FudIA", "FudIA"} {
+		content, err := Render(TypeSignup, map[string]string{"name": genericName, "organization": "Cebichería La Mar", "link": link})
+		if err != nil {
+			t.Fatalf("name=%q err=%v", genericName, err)
+		}
+		if strings.Contains(content.HTML, "Hola,") || strings.Contains(content.Body, "Hola,") {
+			t.Fatalf("generic name %q must not render a self-greeting: body=%q", genericName, content.Body)
+		}
+		if !strings.Contains(content.HTML, ">Cebichería La Mar</strong>") {
+			t.Fatalf("missing organization for name=%q", genericName)
+		}
+	}
+}
+
+func TestRenderPasswordRecoveryBuildsBrandedHTML(t *testing.T) {
+	const link = "https://admin.example.test/establecer-contrasena#token=xyz"
+	content, err := Render(TypePasswordRecovery, map[string]string{"name": "Carlos Mendoza", "organization": "Pollería Don Raúl", "link": link})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content.Subject != "Recupera tu acceso a FudIA" {
+		t.Fatalf("subject=%q", content.Subject)
+	}
+	for _, want := range []string{
+		`src="https://fudia-os.com/brand/logo-mark.png"`,
+		`href="` + link + `"`,
+		">Restablecer contraseña</a>",
+		"Hola, Carlos Mendoza:",
+		">Pollería Don Raúl</strong>",
+	} {
+		if !strings.Contains(content.HTML, want) {
+			t.Fatalf("recovery HTML missing %q", want)
+		}
+	}
+	if !strings.Contains(content.Body, link) || !strings.Contains(content.Body, "Hola, Carlos Mendoza:") {
+		t.Fatalf("invalid recovery plain text: %q", content.Body)
 	}
 }
 

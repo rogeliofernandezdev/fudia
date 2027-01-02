@@ -1,5 +1,6 @@
 import adjustmentsHorizontal from "@tabler/icons/outline/adjustments-horizontal.svg?raw";
 import armchair from "@tabler/icons/outline/armchair.svg?raw";
+import arrowLeft from "@tabler/icons/outline/arrow-left.svg?raw";
 import arrowRight from "@tabler/icons/outline/arrow-right.svg?raw";
 import arrowUpRight from "@tabler/icons/outline/arrow-up-right.svg?raw";
 import bellRinging from "@tabler/icons/outline/bell-ringing.svg?raw";
@@ -14,6 +15,7 @@ import burger from "@tabler/icons/outline/burger.svg?raw";
 import cashRegister from "@tabler/icons/outline/cash-register.svg?raw";
 import chartBar from "@tabler/icons/outline/chart-bar.svg?raw";
 import check from "@tabler/icons/outline/check.svg?raw";
+import checks from "@tabler/icons/outline/checks.svg?raw";
 import chefHat from "@tabler/icons/outline/chef-hat.svg?raw";
 import chevronDown from "@tabler/icons/outline/chevron-down.svg?raw";
 import clock from "@tabler/icons/outline/clock.svg?raw";
@@ -34,13 +36,18 @@ import menu2 from "@tabler/icons/outline/menu-2.svg?raw";
 import message2 from "@tabler/icons/outline/message-2.svg?raw";
 import messageChatbot from "@tabler/icons/outline/message-chatbot.svg?raw";
 import moon from "@tabler/icons/outline/moon.svg?raw";
+import moped from "@tabler/icons/outline/moped.svg?raw";
 import packages from "@tabler/icons/outline/packages.svg?raw";
 import pizza from "@tabler/icons/outline/pizza.svg?raw";
+import playerPause from "@tabler/icons/outline/player-pause.svg?raw";
+import playerPlay from "@tabler/icons/outline/player-play.svg?raw";
 import qrcode from "@tabler/icons/outline/qrcode.svg?raw";
+import receipt from "@tabler/icons/outline/receipt.svg?raw";
 import receiptTax from "@tabler/icons/outline/receipt-tax.svg?raw";
 import scale from "@tabler/icons/outline/scale.svg?raw";
 import shieldCheck from "@tabler/icons/outline/shield-check.svg?raw";
 import shieldLock from "@tabler/icons/outline/shield-lock.svg?raw";
+import shoppingBag from "@tabler/icons/outline/shopping-bag.svg?raw";
 import soup from "@tabler/icons/outline/soup.svg?raw";
 import sparkles from "@tabler/icons/outline/sparkles.svg?raw";
 import sun from "@tabler/icons/outline/sun.svg?raw";
@@ -54,6 +61,7 @@ import x from "@tabler/icons/outline/x.svg?raw";
 export const tablerIcons = {
   "adjustments-horizontal": adjustmentsHorizontal,
   armchair,
+  "arrow-left": arrowLeft,
   "arrow-right": arrowRight,
   "arrow-up-right": arrowUpRight,
   "bell-ringing": bellRinging,
@@ -68,6 +76,7 @@ export const tablerIcons = {
   "cash-register": cashRegister,
   "chart-bar": chartBar,
   check,
+  checks,
   "chef-hat": chefHat,
   "chevron-down": chevronDown,
   clock,
@@ -88,13 +97,18 @@ export const tablerIcons = {
   "message-2": message2,
   "message-chatbot": messageChatbot,
   moon,
+  moped,
   packages,
   pizza,
+  "player-pause": playerPause,
+  "player-play": playerPlay,
   qrcode,
+  receipt,
   "receipt-tax": receiptTax,
   scale,
   "shield-check": shieldCheck,
   "shield-lock": shieldLock,
+  "shopping-bag": shoppingBag,
   soup,
   sparkles,
   sun,

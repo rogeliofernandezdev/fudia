@@ -5,8 +5,8 @@ Este documento es la autoridad visual de `fudia-web` (sitio web público de la m
 ## Identidad de marca
 
 - **Palabra de marca:** `fud` en neutro fuerte (`--site-text`: `#1A202C` en claro, `#F8FAFC` en oscuro) y `IA` en naranja de acción `--primary-600` (`#FF5B1F`), en `Plus Jakarta Sans` peso `800` con tracking ajustado (`-0.02em`).
-- **Emblema:** logotipo oficial de FudIA (`public/brand/logo-mark.png`) en mosaico blanco redondeado (`--radius-tile`, `12 px`), igual que en `foods-admin-web`.
-- **Arquitectura de página:** sitio de **una sola página** con navegación suave por secciones (`#inicio`, `#bondades`, `#sistema`, `#modulos`, `#planes`, `#preguntas`, `#contacto`) y capturas reales del sistema (`public/screenshots/*.png`).
+- **Emblema e iconos de buscador:** logotipo oficial de FudIA (`public/brand/logo-mark.png`) en mosaico blanco redondeado (`--radius-tile`, `12 px`), igual que en `foods-admin-web`, acompañado del set completo de favicons y manifiesto web (`public/favicon.ico`, `favicon-48x48.png`, `favicon-96x96.png`, `apple-touch-icon.png`, `icon-192x192.png`, `icon-512x512.png` y `site.webmanifest`) para buscadores, pestañas y accesos directos.
+- **Arquitectura de página y SEO:** página principal completa en `/` con todas las secciones operativas (`#inicio`, `#sistema`, `#inventario`, `#modulos`, `#pantallas`, `#negocios`, `#planes`, `#preguntas`, `#contacto`), complementada con subpáginas estáticas indexables (`/gestion/`, `/funcionalidades/`, `/concierge-ia/`, `/planes/` y `/demo/`), `sitemap.xml`, `robots.txt` y datos estructurados JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`, `FAQPage`, `BreadcrumbList`) para resultados enriquecidos y enlaces de sitio en buscadores.
 - **Idioma:** español neutro claro, pensado para dueños, administradores y equipos de restaurantes en Latinoamérica. Sin textos ni marcas de terceros.
 
 ## Paleta de colores (sincronizada con `foods-admin-web`)
@@ -18,7 +18,7 @@ Este documento es la autoridad visual de `fudia-web` (sitio web público de la m
 | Neutros claros | `--surface`, `--cloud-25`, `--cloud-50`, `--cloud-100`, `--line`, `--ink-950`, `--ink-600` | `#FFFFFF`, `#F8FAFC`, `#F5F6FA`, `#F1F5F9`, `#E5E7EB`, `#1A202C`, `#475569` | Superficies, bandas alternadas, bordes y tipografía en modo claro |
 | Neutros oscuros | `--dark-bg`, `--dark-bg-alt`, `--dark-surface`, `--dark-elevated` | `#0D1017`, `#121622`, `#151B28`, `#1C2333` | Superficies y tarjetas cuando el usuario activa el modo oscuro |
 | Éxito / SUNAT | `--brand-600`, `--brand-700`, `--brand-50`, `--brand-100` | `#10B981`, `#047857`, `#ECFDF5`, `#D1FAE5` | Estados confirmados, SUNAT aceptado, beneficios de plan |
-| Digital / Concierge | `--digital-500`, `--digital-700`, `--digital-50`, `--digital-100` | `#8B5CF6`, `#6D28D9`, `#F5F3FF`, `#EDE9FE` | FudIA Concierge (QR, WhatsApp y chat web) |
+| Digital / Concierge | `--digital-500`, `--digital-700`, `--digital-50`, `--digital-100` | `#8B5CF6`, `#6D28D9`, `#F5F3FF`, `#EDE9FE` | Chatbot de FudIA Concierge desde el QR |
 | Informativo / Apoyo | `--sky-500`, `--teal-500`, `--indigo-600`, `--warning-500` | `#0EA5E9`, `#0E9AAB`, `#6366F1`, `#F59E0B` | Iconos de módulos, tiempos KDS y alertas informativas |
 | Billeteras Perú | `--wallet-yape`, `--wallet-plin` | `#742284`, `#00B8C8` | Referencias visuales de FudIA Pay (Yape y Plin, sin copiar logotipos) |
 
@@ -36,12 +36,17 @@ Este documento es la autoridad visual de `fudia-web` (sitio web público de la m
 
 ## Fotos del inicio y enlaces legales (2026-12-11)
 
-El círculo del inicio alterna cinco escenas de restaurantes: salón, comensales,
-atención, cocina y terraza. Usa fotografías WebP locales de 640 × 640, un fundido
-de opacidad de 700 ms (`--duration-hero-photo`) cada 5 segundos, sin botones
-superpuestos. La rotación se detiene al ocultar la pestaña, salir de pantalla
-o pasar el puntero. Con movimiento reducido permanece estática. Sin JavaScript permanece la
-primera foto. Las imágenes fallidas se omiten sin vaciar el círculo.
+El círculo del inicio alterna cinco fotografías WebP locales de restaurantes
+con un fundido de 700 ms cada 5 segundos. Alrededor se muestran las tarjetas de
+Concierge, Cocina y Caja. La rotación se detiene al ocultar la pestaña, salir de
+pantalla o pasar el puntero. Con movimiento reducido permanece estática.
+
+La sección Cómo opera (`#sistema`) conserva el carrusel operativo de 6 pasos
+(`01` pedidos validados por los 5 canales propios de FudIA → `02` Cocina KDS →
+`03` Chatbot con IA → `04` Salón → `05` Cobros y FudIA Pay → `06` Dashboard).
+Debajo se suma la sección propia `#inventario` («Tu stock se actualiza solo con
+cada plato») con la constelación flotante de insumos descontando en vivo por
+receta. Ambas respetan `prefers-reduced-motion` y se pausan fuera de pantalla.
 
 Términos y condiciones y Política de privacidad se encuentran únicamente en el pie
 de página, con subrayado y área táctil de 44 px. Ni el inicio ni el formulario de

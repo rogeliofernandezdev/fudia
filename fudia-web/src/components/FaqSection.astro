@@ -1,0 +1,173 @@
+---
+import { getWhatsAppDemoUrl } from "../data/brand";
+import { faqEntries } from "../data/faq";
+import Icon from "./ui/Icon.astro";
+---
+
+<section
+  id="preguntas"
+  data-section-target
+  class="scroll-mt-[66px] border-y border-border bg-canvas-alt pt-5 pb-9 sm:pt-6 sm:pb-11"
+  aria-labelledby="faq-section-title"
+>
+  <div class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-7 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+    <!-- Left Sticky Editorial Column -->
+    <div class="lg:col-span-4">
+      <div class="lg:sticky lg:top-[84px]">
+        <h2
+          id="faq-section-title"
+          class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.08]"
+        >
+          Preguntas <span class="text-primary-600">frecuentes</span>
+        </h2>
+        <p class="mt-2.5 max-w-[36ch] text-sm leading-relaxed text-ink-muted sm:text-base">
+          Respuestas directas sobre nuestra IA, la prueba de 1 día, facturación y FudIA Pay.
+        </p>
+
+        <!-- Clean Solid White Direct Support Card (zero gradients) -->
+        <div class="mt-6 rounded-card border border-border bg-surface p-5 shadow-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile bg-primary-50 text-primary-600 dark:bg-primary-600/18 dark:text-primary-400">
+              <Icon name="brand-whatsapp" size={19} />
+            </span>
+            <p class="font-display text-sm font-extrabold text-ink">
+              ¿Tienes una duda puntual?
+            </p>
+          </div>
+
+          <p class="mt-2.5 text-xs leading-relaxed text-ink-muted sm:text-[13px]">
+            Escríbenos y revisamos en minutos cómo se adapta FudIA a tu carta y operación.
+          </p>
+
+          <a
+            href={getWhatsAppDemoUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-primary mt-4 w-full justify-center text-sm"
+          >
+            <Icon name="brand-whatsapp" size={17} />
+            <span>Escribir por WhatsApp</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Separated Solid White Accordion Cards -->
+    <div class="space-y-2.5 lg:col-span-8" data-lift>
+      {
+        faqEntries.map((item, idx) => (
+          <details
+            class="faq-card group overflow-hidden rounded-card bg-surface"
+            data-smooth-details
+            data-accordion-group="fudia-faq"
+            open={idx === 0}
+          >
+            <summary class="faq-summary flex min-h-[60px] cursor-pointer list-none items-start justify-between gap-4 px-5 py-4">
+              <div class="flex min-w-0 items-start gap-3.5">
+                <span class="faq-index tabular mt-0.5 shrink-0 font-display text-xs font-extrabold">
+                  0{idx + 1}
+                </span>
+                <div class="min-w-0">
+                  <span class="faq-category inline-block rounded-pill px-2 py-0.5 text-[10.5px] font-bold">
+                    {item.category}
+                  </span>
+                  <h3 class="mt-1 font-display text-[0.98rem] font-extrabold leading-snug text-ink sm:text-[1.04rem]">
+                    {item.question}
+                  </h3>
+                </div>
+              </div>
+
+              <span class="faq-toggle mt-1 inline-grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-muted">
+                <Icon name="chevron-down" size={17} />
+              </span>
+            </summary>
+
+            <div class="px-5 pb-5 sm:pl-[52px]" data-details-content>
+              <p class="max-w-[62ch] text-sm leading-relaxed text-ink-body">
+                {item.answer}
+              </p>
+            </div>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq-card {
+    border: 1.5px solid var(--site-border);
+    box-shadow: var(--elevation-1);
+    transition:
+      border-color 240ms var(--easing-out),
+      box-shadow 240ms var(--easing-out);
+  }
+
+  .faq-card summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-card[open]:not([data-closing]) {
+    border-color: var(--primary-600);
+    box-shadow: var(--elevation-2);
+  }
+
+  .faq-index {
+    color: var(--site-text-soft);
+    transition: color 220ms var(--easing-out);
+  }
+
+  .faq-card[open]:not([data-closing]) .faq-index {
+    color: var(--primary-600);
+  }
+
+  .faq-category {
+    background-color: var(--site-control-bg);
+    color: var(--site-text-muted);
+    transition:
+      background-color 220ms var(--easing-out),
+      color 220ms var(--easing-out);
+  }
+
+  .faq-card[open]:not([data-closing]) .faq-category {
+    background-color: var(--site-pill-bg);
+    color: var(--site-pill-text);
+  }
+
+  .faq-toggle {
+    background-color: var(--site-control-bg);
+    transition:
+      background-color 240ms var(--easing-drawer),
+      color 240ms var(--easing-drawer),
+      transform 320ms var(--easing-drawer);
+  }
+
+  .faq-card[open]:not([data-closing]) .faq-toggle {
+    background-color: var(--primary-600);
+    color: #ffffff;
+    transform: rotate(180deg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .faq-card:not([open]):hover,
+    .faq-card[data-closing]:hover {
+      border-color: var(--site-border-strong);
+      box-shadow: var(--elevation-2);
+    }
+
+    .faq-card:not([open]):hover .faq-toggle,
+    .faq-card[data-closing]:hover .faq-toggle {
+      background-color: var(--site-pill-bg);
+      color: var(--primary-600);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .faq-card,
+    .faq-index,
+    .faq-category,
+    .faq-toggle {
+      transition: none !important;
+    }
+  }
+</style>

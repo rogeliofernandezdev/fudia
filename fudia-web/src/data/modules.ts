@@ -1,228 +1,296 @@
-export type ModuleCategory = "todos" | "salon" | "cocina" | "canales" | "control";
+import type { IconName } from "../components/ui/icons";
+
+export type ModuleCategory = "todos" | "salon-ia" | "cocina-control" | "caja-pagos";
 
 export interface BusinessType {
+  id: string;
   name: string;
-  icon: string;
+  detail: string;
+  description: string;
+  fudiaModule: string;
+  fudiaModuleTone: "orange" | "violet" | "green" | "sky";
+  ctaLabel: string;
+  image: string;
+  imageAlt: string;
+  icon: IconName;
   tone: "orange" | "green" | "violet" | "sky" | "amber" | "pink";
 }
 
 export const businessTypes: BusinessType[] = [
-  { name: "Parrillas y brasas", icon: "flame", tone: "orange" },
-  { name: "Marisquerías", icon: "fish", tone: "sky" },
-  { name: "Cocina típica", icon: "soup", tone: "amber" },
-  { name: "Cafeterías", icon: "coffee", tone: "orange" },
-  { name: "Pizzerías", icon: "pizza", tone: "pink" },
-  { name: "Cocina asiática", icon: "bowl-chopsticks", tone: "amber" },
-  { name: "Restobares", icon: "glass-cocktail", tone: "violet" },
-  { name: "Hamburgueserías", icon: "burger", tone: "orange" },
-  { name: "Dark Kitchens", icon: "building-store", tone: "green" },
-  { name: "Multilocales", icon: "map-pin", tone: "sky" },
-];
-
-export interface AiCapability {
-  title: string;
-  description: string;
-  tag: string;
-  icon: string;
-}
-
-export const aiCapabilities: AiCapability[] = [
   {
-    title: "IA multiagente por WhatsApp y QR",
+    id: "01",
+    name: "Restaurantes",
+    detail: "Salón, reservas y comandas al instante",
     description:
-      "Responde en lenguaje natural con agentes de carta, pedido y servicio.",
-    tag: "Carta · Pedido · Servicio",
-    icon: "brain",
-  },
-  {
-    title: "Precios y stock siempre reales",
-    description:
-      "Cada plato, modificador y total se valida contra tu servidor antes de confirmar.",
-    tag: "Validación en servidor",
-    icon: "shield-lock",
-  },
-  {
-    title: "Directo a salón y cocina (KDS)",
-    description:
-      "Los pedidos confirmados entran a cocina y las reservas asignan mesa disponible.",
-    tag: "Sin comisiones por pedido",
-    icon: "bolt",
-  },
-];
-
-export interface BrandProofItem {
-  label: string;
-  detail: string;
-  icon: string;
-  tone: "orange" | "green" | "violet" | "sky";
-}
-
-export const brandProofItems: BrandProofItem[] = [
-  {
-    label: "IA en atención y reservas",
-    detail: "Concierge por QR y WhatsApp",
-    icon: "sparkles",
-    tone: "violet",
-  },
-  {
-    label: "Multidispositivo",
-    detail: "Celular, tablet o computadora",
-    icon: "devices",
+      "Mapa de mesas en vivo, comandas directas a cocina, reservas y cuenta dividida desde cualquier dispositivo.",
+    fudiaModule: "Salón + Reservas",
+    fudiaModuleTone: "orange",
+    ctaLabel: "Probar en mi restaurante",
+    image: "/images/businesses/restaurantes.webp",
+    imageAlt: "Chef emplatando un plato contemporáneo en el pase de un restaurante",
+    icon: "tools-kitchen-2",
     tone: "orange",
   },
   {
-    label: "Multiempresa y multilocal",
-    detail: "Moneda y perfil fiscal por país",
-    icon: "world",
-    tone: "sky",
-  },
-  {
-    label: "1 día de prueba",
-    detail: "Inicia con tu carta cargada",
-    icon: "clock",
-    tone: "green",
-  },
-];
-
-export interface ModuleItem {
-  id: string;
-  name: string;
-  category: Exclude<ModuleCategory, "todos">;
-  categoryLabel: string;
-  summary: string;
-  highlights: string[];
-  planBadge: string;
-  icon: string;
-  tone: "orange" | "green" | "violet" | "sky" | "amber" | "pink";
-}
-
-export const moduleFilters: { id: ModuleCategory; label: string }[] = [
-  { id: "todos", label: "Todos" },
-  { id: "canales", label: "IA, Canales y Pagos" },
-  { id: "salon", label: "Salón y Caja" },
-  { id: "cocina", label: "Cocina e Inventario" },
-  { id: "control", label: "Control y Fiscal" },
-];
-
-export const platformModules: ModuleItem[] = [
-  {
-    id: "fudia-concierge",
-    name: "FudIA Concierge (IA)",
-    category: "canales",
-    categoryLabel: "IA, Canales y Pagos",
-    summary: "Asistente de IA conectado a tu carta real para pedidos y reservas por QR o WhatsApp.",
-    highlights: ["Fotos y modificadores reales", "Confirmación antes de cocina", "Traspaso a tu equipo"],
-    planBadge: "IA en todos los planes",
-    icon: "message-chatbot",
-    tone: "violet",
-  },
-  {
-    id: "salon-mesas",
-    name: "Salón, mesas y reservas",
-    category: "salon",
-    categoryLabel: "Salón y Caja",
-    summary: "Mapa visual de zonas, tiempos de atención, rondas y reservas sin cruces.",
-    highlights: ["Mesas y zonas en vivo", "Pedidos por QR identificados", "Reservas con tolerancia"],
-    planBadge: "Desde Emprende",
-    icon: "armchair",
-    tone: "orange",
-  },
-  {
-    id: "cocina-kds",
-    name: "Cocina y barra (KDS)",
-    category: "cocina",
-    categoryLabel: "Cocina e Inventario",
-    summary: "Separa comandas por estación y controla tiempos sin papeles extraviados.",
-    highlights: ["Tickets por ronda y canal", "Notas claras de cocción", "Aviso inmediato al salón"],
-    planBadge: "Desde Emprende",
-    icon: "chef-hat",
+    id: "02",
+    name: "Parrillas y brasas",
+    detail: "Términos de cocción y tiempos claros",
+    description:
+      "Controla términos, guarniciones y tiempos por estación en cocina KDS para sacar cada corte en su punto.",
+    fudiaModule: "Cocina KDS",
+    fudiaModuleTone: "orange",
+    ctaLabel: "Probar en mi parrilla",
+    image: "/images/businesses/parrillas.webp",
+    imageAlt: "Cortes a la parrilla cocinándose sobre brasas encendidas",
+    icon: "flame",
     tone: "amber",
   },
   {
-    id: "pos-cobros",
-    name: "POS y cuentas divididas",
-    category: "salon",
-    categoryLabel: "Salón y Caja",
-    summary: "Cobra en mesa o mostrador con pagos parciales, propinas y tickets de 80 mm.",
-    highlights: ["División de cuenta rápida", "Mostrador, salón y recojo", "Impresión térmica"],
-    planBadge: "Desde Emprende",
-    icon: "cash-register",
-    tone: "orange",
-  },
-  {
-    id: "fudia-pay",
-    name: "FudIA Pay (Android)",
-    category: "canales",
-    categoryLabel: "IA, Canales y Pagos",
-    summary: "Detecta pagos entrantes de billeteras digitales y los valida directo en Caja.",
-    highlights: ["Sin revisar capturas", "Confirmación en vivo", "Billeteras locales"],
-    planBadge: "App Android",
-    icon: "device-mobile-check",
-    tone: "pink",
-  },
-  {
-    id: "caja-gastos",
-    name: "Caja, turnos y gastos",
-    category: "salon",
-    categoryLabel: "Salón y Caja",
-    summary: "Arqueo por turno, egresos por categoría y auditoría clara por usuario.",
-    highlights: ["Resumen por medio de pago", "Control de egresos", "Historial de anulaciones"],
-    planBadge: "Desde Emprende",
-    icon: "wallet",
-    tone: "green",
-  },
-  {
-    id: "inventario-recetas",
-    name: "Recetas, inventario y compras",
-    category: "cocina",
-    categoryLabel: "Cocina e Inventario",
-    summary: "Proveedores, compras, recetas y kardex trazable por cada local.",
-    highlights: ["Kardex por insumo", "Control de mermas", "Recepción de compras"],
-    planBadge: "Desde Impulso",
-    icon: "packages",
+    id: "03",
+    name: "Marisquerías",
+    detail: "Alta rotación en hora punta sin demoras",
+    description:
+      "Agiliza pedidos por mesa y QR en horas pico con descuento automático de insumos y cobro inmediato.",
+    fudiaModule: "Stock por receta",
+    fudiaModuleTone: "green",
+    ctaLabel: "Probar en mi marisquería",
+    image: "/images/businesses/marisquerias.webp",
+    imageAlt: "Plato de ceviche fresco servido sobre mesa de madera",
+    icon: "fish",
     tone: "sky",
   },
   {
-    id: "fiscal-reportes",
-    name: "Facturación y reportes",
-    category: "control",
-    categoryLabel: "Control y Fiscal",
-    summary: "Emisión electrónica por país conectada a Caja y rentabilidad por sede.",
-    highlights: ["Moneda e impuestos locales", "Emisión con reintentos", "Platos destacados en vivo"],
-    planBadge: "Desde Impulso",
-    icon: "file-certificate",
+    id: "04",
+    name: "Cafeterías",
+    detail: "Cobro rápido en mostrador y combos",
+    description:
+      "Venta ágil en barra, combos, modificadores de leche o tamaño y control exacto de stock por receta.",
+    fudiaModule: "Caja + FudIA Pay",
+    fudiaModuleTone: "green",
+    ctaLabel: "Probar en mi cafetería",
+    image: "/images/businesses/cafeterias.webp",
+    imageAlt: "Barista sirviendo arte latte en una taza cerámica",
+    icon: "coffee",
+    tone: "orange",
+  },
+  {
+    id: "05",
+    name: "Pizzerías",
+    detail: "Modificadores, mitades y delivery propio",
+    description:
+      "Gestiona mitades, extras y bordes sin errores, más pedidos por QR y delivery directo sin comisiones.",
+    fudiaModule: "Concierge IA · QR",
+    fudiaModuleTone: "violet",
+    ctaLabel: "Probar en mi pizzería",
+    image: "/images/businesses/pizzerias.webp",
+    imageAlt: "Pizza artesanal recién salida del horno de piedra",
+    icon: "pizza",
+    tone: "pink",
+  },
+  {
+    id: "06",
+    name: "Restobares",
+    detail: "Barra separada, rondas y cuenta dividida",
+    description:
+      "Envía bebidas a barra y platos a cocina por separado, suma rondas a la mesa y divide la cuenta en segundos.",
+    fudiaModule: "Barra + Rondas",
+    fudiaModuleTone: "violet",
+    ctaLabel: "Probar en mi restobar",
+    image: "/images/businesses/restobares.webp",
+    imageAlt: "Cóctel de autor y cerveza artesanal sobre barra de madera",
+    icon: "glass-cocktail",
+    tone: "violet",
+  },
+  {
+    id: "07",
+    name: "Hamburgueserías",
+    detail: "Pedidos por QR y despacho ágil",
+    description:
+      "Combos, adicionales y pedidos desde el celular con FudIA Concierge directo a plancha y caja.",
+    fudiaModule: "Concierge IA · QR",
+    fudiaModuleTone: "violet",
+    ctaLabel: "Probar en mi hamburguesería",
+    image: "/images/businesses/hamburgueserias.webp",
+    imageAlt: "Hamburguesa smash con queso fundido y papas crocantes",
+    icon: "burger",
+    tone: "amber",
+  },
+  {
+    id: "08",
+    name: "Dark Kitchens",
+    detail: "Múltiples canales en una sola cocina",
+    description:
+      "Centraliza recojo, delivery y varias líneas de menú en una sola pantalla KDS con reportes por canal.",
+    fudiaModule: "Multicanal KDS",
+    fudiaModuleTone: "sky",
+    ctaLabel: "Probar en mi dark kitchen",
+    image: "/images/businesses/dark-kitchens.webp",
+    imageAlt: "Chef salteando al fuego en una cocina de despacho para delivery",
+    icon: "building-store",
     tone: "green",
   },
 ];
 
-export interface WorkflowStep {
-  step: string;
-  title: string;
-  description: string;
-  icon: string;
-  tone: "orange" | "violet" | "green";
+export interface OrderChannel {
+  id: string;
+  shortLabel: string;
+  label: string;
+  icon: IconName;
+  bg: string;
+  accent: string;
 }
 
-export const workflowSteps: WorkflowStep[] = [
+export const orderChannels: OrderChannel[] = [
   {
-    step: "1",
-    title: "Configura tu carta e IA",
-    description: "Carga platos con foto, mesas, roles e impuestos. Tus QR quedan activos en minutos.",
-    icon: "adjustments-horizontal",
-    tone: "orange",
+    id: "concierge",
+    shortLabel: "Chatbot IA",
+    label: "Chatbot con IA (QR)",
+    icon: "message-chatbot",
+    bg: "linear-gradient(135deg, #7c3aed, #8b5cf6)",
+    accent: "#8b5cf6",
   },
   {
-    step: "2",
-    title: "Opera salón, cocina y QR",
-    description: "Mozos, caja y comensales atendidos por IA envían pedidos directo a cocina y barra.",
-    icon: "bolt",
-    tone: "violet",
+    id: "salon",
+    shortLabel: "Salón",
+    label: "Salón POS",
+    icon: "armchair",
+    bg: "linear-gradient(135deg, #ff5b1f, #f97316)",
+    accent: "#ff5b1f",
   },
   {
-    step: "3",
-    title: "Cobra y decide con datos",
-    description: "Valida pagos digitales, emite comprobantes y revisa ventas en tiempo real.",
-    icon: "chart-bar",
-    tone: "green",
+    id: "recojo",
+    shortLabel: "Recojo",
+    label: "Recojo en local",
+    icon: "shopping-bag",
+    bg: "linear-gradient(135deg, #0284c7, #0ea5e9)",
+    accent: "#0ea5e9",
   },
+  {
+    id: "delivery",
+    shortLabel: "Delivery",
+    label: "Delivery",
+    icon: "moped",
+    bg: "linear-gradient(135deg, #d97706, #f59e0b)",
+    accent: "#f59e0b",
+  },
+  {
+    id: "reservas",
+    shortLabel: "Reservas",
+    label: "Reservas en mesa",
+    icon: "clock",
+    bg: "linear-gradient(135deg, #059669, #10b981)",
+    accent: "#10b981",
+  },
+];
+
+export interface AnimatedOrderDish {
+  qty: number;
+  name: string;
+  note: string;
+  station: "Cocina" | "Barra";
+  price: number;
+  image: string;
+}
+
+export interface AnimatedOrderCard {
+  code: string;
+  channelIndex: number;
+  title: string;
+  sourceTag: string;
+  roundTag: string;
+  statusLabel: string;
+  statusTone: "indigo" | "amber" | "purple" | "green";
+  timeLabel: string;
+  total: number;
+  dishes: AnimatedOrderDish[];
+}
+
+export const animatedOrders: AnimatedOrderCard[] = [
+  {
+    code: "PED-2048",
+    channelIndex: 0,
+    title: "Mesa 02 · Valeria Soto",
+    sourceTag: "Chatbot con IA",
+    roundTag: "Ronda 1",
+    statusLabel: "Confirmado",
+    statusTone: "indigo",
+    timeLabel: "Hace 1 min",
+    total: 42,
+    dishes: [
+      { qty: 1, name: "Ceviche clásico", note: "Poco picante", station: "Cocina", price: 18, image: "/images/dishes/ceviche.jpg" },
+      { qty: 1, name: "Lomo saltado", note: "Término medio", station: "Cocina", price: 19, image: "/images/dishes/lomo-saltado.jpg" },
+      { qty: 1, name: "Chicha morada", note: "Vaso frío", station: "Barra", price: 5, image: "/images/dishes/chicha.jpg" },
+    ],
+  },
+  {
+    code: "PED-2050",
+    channelIndex: 1,
+    title: "Mesa 04 · Grupo Morales",
+    sourceTag: "Salón POS",
+    roundTag: "Mozo: Mateo",
+    statusLabel: "Confirmado",
+    statusTone: "indigo",
+    timeLabel: "Hace 2 min",
+    total: 51,
+    dishes: [
+      { qty: 1, name: "Ceviche clásico", note: "Extra limón", station: "Cocina", price: 18, image: "/images/dishes/ceviche.jpg" },
+      { qty: 1, name: "Lomo saltado", note: "Papas aparte", station: "Cocina", price: 19, image: "/images/dishes/lomo-saltado.jpg" },
+      { qty: 1, name: "Causa con palta", note: "Al centro", station: "Cocina", price: 14, image: "/images/dishes/causa.jpg" },
+    ],
+  },
+  {
+    code: "PED-2051",
+    channelIndex: 2,
+    title: "Javier Castillo",
+    sourceTag: "Recojo en local",
+    roundTag: "Mostrador",
+    statusLabel: "Por entregar",
+    statusTone: "purple",
+    timeLabel: "Hace 3 min",
+    total: 37,
+    dishes: [
+      { qty: 1, name: "Ceviche clásico", note: "Con cancha extra", station: "Cocina", price: 18, image: "/images/dishes/ceviche.jpg" },
+      { qty: 1, name: "Causa con palta", note: "Clásica", station: "Cocina", price: 14, image: "/images/dishes/causa.jpg" },
+      { qty: 1, name: "Chicha morada", note: "Para llevar", station: "Barra", price: 5, image: "/images/dishes/chicha.jpg" },
+    ],
+  },
+  {
+    code: "PED-2049",
+    channelIndex: 3,
+    title: "Camila Herrera",
+    sourceTag: "Delivery",
+    roundTag: "Envío directo",
+    statusLabel: "Preparando",
+    statusTone: "amber",
+    timeLabel: "Hace 4 min",
+    total: 38,
+    dishes: [
+      { qty: 1, name: "Lomo saltado", note: "Sin cebolla", station: "Cocina", price: 19, image: "/images/dishes/lomo-saltado.jpg" },
+      { qty: 1, name: "Causa con palta", note: "Extra crema", station: "Cocina", price: 14, image: "/images/dishes/causa.jpg" },
+      { qty: 1, name: "Chicha morada", note: "Sin hielo", station: "Barra", price: 5, image: "/images/dishes/chicha.jpg" },
+    ],
+  },
+  {
+    code: "PED-2052",
+    channelIndex: 4,
+    title: "Mesa 06 · Diego Paredes",
+    sourceTag: "Reservas",
+    roundTag: "20:00 · 4 pers.",
+    statusLabel: "Confirmado",
+    statusTone: "green",
+    timeLabel: "Recién llegado",
+    total: 56,
+    dishes: [
+      { qty: 2, name: "Lomo saltado", note: "Término medio", station: "Cocina", price: 38, image: "/images/dishes/lomo-saltado.jpg" },
+      { qty: 1, name: "Causa con palta", note: "Al centro", station: "Cocina", price: 14, image: "/images/dishes/causa.jpg" },
+      { qty: 1, name: "Chicha morada", note: "Jarra fría", station: "Barra", price: 4, image: "/images/dishes/chicha.jpg" },
+    ],
+  },
+];
+
+export const moduleFilters: { id: ModuleCategory; label: string }[] = [
+  { id: "todos", label: "Todos" },
+  { id: "salon-ia", label: "Salón e IA" },
+  { id: "cocina-control", label: "Cocina y Control" },
+  { id: "caja-pagos", label: "Caja y FudIA Pay" },
 ];

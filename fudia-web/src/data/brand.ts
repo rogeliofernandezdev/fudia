@@ -5,9 +5,10 @@ export const siteConfig = {
   brandAccent: "IA",
   brandSuffix: "OS",
   legalName: "FudIA",
+  title: "Software para restaurantes, bares y cafés con IA | FudIA OS",
   tagline: "El sistema operativo con inteligencia artificial para restaurantes en Latinoamérica.",
   description:
-    "FudIA combina Inteligencia Artificial conversacional (FudIA Concierge por QR y WhatsApp) con el sistema operativo completo para restaurantes en Latinoamérica: Dashboard en vivo, salón, POS, cocina (KDS), caja, inventario, FudIA Pay y facturación electrónica por país.",
+    "FudIA OS es la plataforma con IA para restaurantes: salón, cocina KDS, POS, inventario, facturación electrónica y pedidos por QR. Prueba 1 día gratis.",
   appUrl: import.meta.env.PUBLIC_APP_URL || "https://app.fudia.pe",
   whatsappNumber: import.meta.env.PUBLIC_WHATSAPP_NUMBER || "51999999999",
   contactEmail: import.meta.env.PUBLIC_CONTACT_EMAIL || "hola@fudia.app",
@@ -36,13 +37,13 @@ export interface NavItem {
   id: string;
   label: string;
   href: string;
+  homeSection?: string;
 }
 
 export const primaryNav: NavItem[] = [
-  { id: "inicio", label: "Inicio", href: "#inicio" },
-  { id: "sistema", label: "Producto", href: "#sistema" },
-  { id: "ia", label: "IA", href: "#ia" },
-  { id: "modulos", label: "Módulos", href: "#modulos" },
-  { id: "planes", label: "Planes", href: "#planes" },
-  { id: "preguntas", label: "Preguntas", href: "#preguntas" },
+  { id: "inicio", label: "Inicio", href: "/", homeSection: "inicio" },
+  { id: "gestion", label: "Tu gestión", href: "/gestion/", homeSection: "sistema" },
+  { id: "funcionalidades", label: "Funcionalidades", href: "/funcionalidades/", homeSection: "modulos" },
+  { id: "concierge-ia", label: "Concierge IA", href: "/concierge-ia/" },
+  { id: "planes", label: "Planes", href: "/planes/", homeSection: "planes" },
 ];

@@ -26,7 +26,7 @@ export const planTiers: PlanTier[] = [
     features: [
       "Dashboard en vivo, POS, pedidos, mesas y cocina (KDS)",
       "Caja, turnos, carta con fotos, combos y reportes",
-      "FudIA Concierge IA (QR, WhatsApp y chat web)",
+      "FudIA Concierge IA (chatbot desde el QR)",
       "Roles y permisos para tu equipo",
     ],
   },
@@ -79,7 +79,7 @@ export const planComparisonMatrix: ComparisonRow[] = [
   { module: "Caja, turnos y cierre auditable", emprende: true, impulso: true, escala: true },
   { module: "Carta con fotos, modificadores y combos", emprende: true, impulso: true, escala: true },
   { module: "Clientes, impuestos por país, usuarios y reportes", emprende: true, impulso: true, escala: true },
-  { module: "FudIA Concierge IA (pedidos por QR, WhatsApp y chat web)", emprende: true, impulso: true, escala: true },
+  { module: "FudIA Concierge IA (pedidos por chatbot desde el QR)", emprende: true, impulso: true, escala: true },
   { module: "Reservas con asignación de mesa (salón e IA)", emprende: false, impulso: true, escala: true },
   { module: "Recetas, inventario y kardex por local", emprende: false, impulso: true, escala: true },
   { module: "Compras a proveedores y gestión de gastos", emprende: false, impulso: true, escala: true },

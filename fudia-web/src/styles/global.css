@@ -84,6 +84,7 @@
 
   .btn-primary {
     position: relative;
+    isolation: isolate;
     overflow: hidden;
     display: inline-flex;
     align-items: center;
@@ -102,18 +103,25 @@
     cursor: pointer;
   }
 
+  .btn-primary::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--primary-gradient-hover);
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--easing-out);
+    content: "";
+    pointer-events: none;
+  }
+
   .btn-primary::after {
     content: "";
     position: absolute;
     inset: 0;
     background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.24) 50%, transparent 75%);
     transform: translateX(-130%);
-    transition: transform 520ms var(--easing-out);
+    transition: transform var(--duration-base) var(--easing-out);
     pointer-events: none;
-  }
-
-  .btn-primary:active {
-    transform: scale(0.97);
   }
 
   .btn-secondary {
@@ -134,10 +142,6 @@
     cursor: pointer;
   }
 
-  .btn-secondary:active {
-    transform: scale(0.97);
-  }
-
   .btn-icon {
     display: inline-flex;
     align-items: center;
@@ -149,10 +153,6 @@
     background-color: var(--site-control-bg);
     color: var(--site-text);
     cursor: pointer;
-  }
-
-  .btn-icon:active {
-    transform: scale(0.94);
   }
 
   .fudia-pill {
@@ -229,11 +229,61 @@
     transition: transform 240ms var(--easing-out);
   }
 
+  .interaction-arrow {
+    transition: transform var(--duration-fast) var(--easing-out);
+  }
+
+  .demo-playback {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.4rem;
+    padding-inline: 0.65rem;
+    border-radius: var(--radius-control);
+    color: var(--site-text-muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .demo-playback:hover {
+    background: var(--site-control-bg);
+    color: var(--site-text);
+  }
+
+  .playback-mark {
+    width: 0;
+    height: 0;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 7px solid currentColor;
+  }
+
+  .demo-playback[data-playing="true"] .playback-mark {
+    width: 0.5rem;
+    height: 0.65rem;
+    border: 0;
+    border-inline: 2px solid currentColor;
+  }
+
+  .motion-preview {
+    overflow: hidden;
+    transition: box-shadow var(--duration-base) var(--easing-out);
+  }
+
+  .motion-preview img {
+    transition: transform 300ms var(--easing-out);
+    transform-origin: top center;
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover {
-      background: var(--primary-gradient-hover);
       box-shadow: var(--elevation-primary-hover);
-      transform: translateY(-1px);
+      transform: translateY(-3px);
+    }
+
+    .btn-primary:hover::before {
+      opacity: 1;
     }
 
     .btn-primary:hover::after {
@@ -242,9 +292,9 @@
 
     .btn-secondary:hover {
       border-color: var(--primary-600);
-      color: var(--primary-600);
+      color: var(--site-pill-text);
       background-color: var(--site-pill-bg);
-      transform: translateY(-1px);
+      transform: translateY(-3px);
     }
 
     .btn-icon:hover {
@@ -265,39 +315,39 @@
     .bento-photo-card:hover img {
       transform: scale(1.035);
     }
+
+    :where(a, button):hover .interaction-arrow {
+      transform: translateX(5px);
+    }
+
+    .motion-preview:hover {
+      box-shadow: var(--elevation-3);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .motion-preview:hover img {
+        transform: scale(1.08);
+      }
+    }
   }
 
-  /* Subtle warm radial glow behind circular hero culinary spread */
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.btn-primary, .btn-secondary, .btn-icon, .press-feedback):not(:disabled):active {
+      transform: scale(0.97);
+    }
+  }
+
   .hero-glow {
-    background: radial-gradient(
-      circle at 50% 50%,
-      rgba(255, 91, 31, 0.22) 0%,
-      rgba(249, 115, 22, 0.08) 46%,
-      transparent 72%
-    );
+    background: radial-gradient(circle at 50% 50%, rgba(255, 91, 31, 0.22) 0%, rgba(249, 115, 22, 0.08) 46%, transparent 72%);
   }
 
   :root[data-theme="dark"] .hero-glow {
-    background: radial-gradient(
-      circle at 50% 50%,
-      rgba(255, 91, 31, 0.3) 0%,
-      rgba(249, 115, 22, 0.1) 48%,
-      transparent 72%
-    );
+    background: radial-gradient(circle at 50% 50%, rgba(255, 91, 31, 0.3) 0%, rgba(249, 115, 22, 0.1) 48%, transparent 72%);
   }
 
-  /* Gentle off-main-thread GPU drift for hero status cards */
-  .hero-float-1 {
-    animation: hero-float-a 6s ease-in-out infinite;
-  }
-
-  .hero-float-2 {
-    animation: hero-float-b 6.8s ease-in-out infinite;
-  }
-
-  .hero-float-3 {
-    animation: hero-float-c 6.4s ease-in-out infinite;
-  }
+  .hero-float-1 { animation: hero-float-a 6s ease-in-out infinite; }
+  .hero-float-2 { animation: hero-float-b 6.8s ease-in-out infinite; }
+  .hero-float-3 { animation: hero-float-c 6.4s ease-in-out infinite; }
 
   /* Clean device bezel for real mobile capture */
   .phone-bezel {
@@ -380,10 +430,6 @@
     transform: translateY(0);
   }
 
-  .panel-enter {
-    animation: panel-fade-in 240ms var(--easing-out);
-  }
-
   /* Single seamless marquee for hospitality formats */
   .marquee-viewport {
     position: relative;
@@ -407,6 +453,47 @@
 
   .price-pop {
     animation: price-pop 220ms var(--easing-out);
+  }
+
+  /* =========================================================================
+     UNIFIED FUDIA CARD HOVER + SVG LOGO REDRAW (CLEAN, NO HEAVY BORDER/GLOW)
+     ========================================================================= */
+  [data-tech-card] [data-redraw-icon] {
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  [data-tech-card].is-redrawing [data-redraw-icon] svg path:not([stroke="none"]),
+  [data-tech-card].is-redrawing [data-redraw-icon] svg circle:not([stroke="none"]),
+  [data-tech-card].is-redrawing [data-redraw-icon] svg rect:not([stroke="none"]),
+  [data-tech-card].is-redrawing [data-redraw-icon] svg line:not([stroke="none"]),
+  [data-tech-card].is-redrawing [data-redraw-icon] svg polyline:not([stroke="none"]) {
+    stroke-dasharray: 1;
+    animation: tech-logo-redraw 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-tech-card]:hover {
+      border-color: var(--site-border-strong);
+      box-shadow: var(--elevation-2);
+    }
+
+    [data-tech-card]:hover [data-redraw-icon] {
+      transform: scale(1.06);
+    }
+  }
+}
+
+@keyframes tech-logo-redraw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
 
@@ -432,33 +519,18 @@
 }
 
 @keyframes hero-float-a {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -5px, 0);
-  }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
 }
 
 @keyframes hero-float-b {
-  0%,
-  100% {
-    transform: translate3d(0, -50%, 0);
-  }
-  50% {
-    transform: translate3d(0, calc(-50% - 5px), 0);
-  }
+  0%, 100% { transform: translate3d(0, -50%, 0); }
+  50% { transform: translate3d(0, calc(-50% - 5px), 0); }
 }
 
 @keyframes hero-float-c {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, 5px, 0);
-  }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, 5px, 0); }
 }
 
 @keyframes hero-rise {
@@ -483,17 +555,6 @@
   }
 }
 
-@keyframes panel-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 @keyframes price-pop {
   from {
     opacity: 0.6;
@@ -506,6 +567,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-float-2 { transform: translateY(-50%); }
+
   .live-dot::after,
   .hero-float-1,
   .hero-float-2,
@@ -514,7 +577,6 @@
   .hero-enter-delay-1,
   .hero-enter-delay-2,
   .hero-stage-enter,
-  .panel-enter,
   .price-pop,
   .marquee-track {
     animation: none !important;
@@ -532,16 +594,23 @@
   }
 
   .btn-primary:hover,
-  .btn-primary:active,
   .btn-secondary:hover,
-  .btn-secondary:active,
-  .btn-icon:active,
   .fudia-card-interactive:hover,
-  .bento-photo-card:hover img {
+  .fudia-card-interactive:hover .card-icon-badge,
+  .bento-photo-card:hover img,
+  :where(a, button):hover .interaction-arrow {
     transform: none;
   }
 
   .btn-primary::after {
     display: none;
+  }
+
+  [data-tech-card]:hover [data-redraw-icon] {
+    transform: none;
+  }
+
+  [data-tech-card].is-redrawing [data-redraw-icon] svg * {
+    animation: none !important;
   }
 }

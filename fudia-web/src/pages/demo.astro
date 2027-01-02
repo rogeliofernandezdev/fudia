@@ -1,0 +1,31 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SubpageHero from "../components/SubpageHero.astro";
+import ContactSection from "../components/ContactSection.astro";
+import OnboardingGuarantees from "../components/OnboardingGuarantees.astro";
+import { seoPages } from "../data/seo";
+
+const breadcrumbs = [
+  { name: "Inicio", path: "/" },
+  { name: "Prueba gratis y demo", path: seoPages.demo.path },
+];
+---
+
+<BaseLayout
+  title={seoPages.demo.title}
+  description={seoPages.demo.description}
+  activeNav="demo"
+  breadcrumbs={breadcrumbs}
+>
+  <SubpageHero
+    eyebrow="1 día de prueba gratis"
+    titlePrefix="Prueba FudIA OS"
+    titleAccent="con tu propia carta"
+    description="Sin tarjeta de crédito ni instalación. Configuramos tus mesas, cocina KDS, caja y chatbot con IA para que evalúes el sistema en operación real."
+    breadcrumbs={breadcrumbs}
+    secondaryCta={{ label: "Ver planes", href: "/planes/" }}
+  />
+
+  <ContactSection />
+  <OnboardingGuarantees />
+</BaseLayout>

@@ -1,0 +1,55 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SubpageHero from "../components/SubpageHero.astro";
+import OperationsShowcase from "../components/OperationsShowcase.astro";
+import StockShowcase from "../components/StockShowcase.astro";
+import Icon from "../components/ui/Icon.astro";
+import { seoPages } from "../data/seo";
+
+const breadcrumbs = [
+  { name: "Inicio", path: "/" },
+  { name: "Tu gestión", path: seoPages.gestion.path },
+];
+---
+
+<BaseLayout
+  title={seoPages.gestion.title}
+  description={seoPages.gestion.description}
+  activeNav="gestion"
+  breadcrumbs={breadcrumbs}
+>
+  <SubpageHero
+    eyebrow="Tu gestión en tiempo real"
+    titlePrefix="Comandas, cocina e"
+    titleAccent="inventario automático"
+    description="Controla salón, pantalla KDS, caja, pagos digitales y descuento de insumos por receta desde un mismo tablero en tiempo real."
+    breadcrumbs={breadcrumbs}
+    primaryCta={{ label: "Solicitar demo", href: "/demo/" }}
+    secondaryCta={{ label: "Explorar módulos", href: "/funcionalidades/" }}
+  />
+
+  <OperationsShowcase />
+  <StockShowcase contactHref="/demo/" />
+
+  <section class="border-t border-border bg-canvas-alt py-10 sm:py-12">
+    <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+      <div>
+        <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+          Conecta salón, cocina y caja desde el primer día
+        </h2>
+        <p class="mt-1.5 text-sm text-ink-muted sm:text-base">
+          Prueba 1 día gratis con tu propia carta o conoce nuestros planes con IA incluida.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="/demo/" class="btn-primary px-5">
+          <span>Solicitar demo</span>
+          <Icon name="arrow-right" size={17} class="interaction-arrow" />
+        </a>
+        <a href="/planes/" class="btn-secondary px-5">
+          <span>Ver planes</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -29,12 +29,24 @@ func (c *Cloudflare) Available() bool {
 }
 
 func (c *Cloudflare) Send(ctx context.Context, recipient, subject, body string) error {
+	return c.send(ctx, recipient, subject, body, "")
+}
+
+func (c *Cloudflare) SendHTML(ctx context.Context, recipient, subject, text, html string) error {
+	return c.send(ctx, recipient, subject, text, html)
+}
+
+func (c *Cloudflare) send(ctx context.Context, recipient, subject, text, html string) error {
 	if !c.Available() {
 		return fmt.Errorf("cloudflare email transport not configured")
 	}
-	payload, err := json.Marshal(map[string]string{
-		"from": c.From, "to": recipient, "subject": subject, "text": body,
-	})
+	body := map[string]string{
+		"from": c.From, "to": recipient, "subject": subject, "text": text,
+	}
+	if html != "" {
+		body["html"] = html
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}

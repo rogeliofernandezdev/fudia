@@ -2,49 +2,67 @@
 import { planComparisonMatrix, planTiers } from "../data/plans";
 import Icon from "./ui/Icon.astro";
 
-const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string }> = {
-  emprende: {
-    icon: "building-store",
-    tileBg: "var(--tile-orange)",
-    iconColor: "var(--primary-600)",
-  },
-  impulso: {
-    icon: "sparkles",
-    tileBg: "var(--primary-gradient)",
-    iconColor: "#ffffff",
-  },
-  escala: {
-    icon: "building-community",
-    tileBg: "var(--tile-sky)",
-    iconColor: "var(--sky-500)",
-  },
-};
+interface Props {
+  contactHref?: string;
+}
+
+const { contactHref = "#contacto" } = Astro.props;
+const isExternalContact = contactHref !== "#contacto";
+
+const trustHighlights = [
+  "1 día de prueba gratis",
+  "Sin tarjeta ni permanencia",
+  "Facturable en moneda local",
+];
 ---
 
-<section id="planes" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas py-6 sm:py-8">
+<section
+  id="planes"
+  data-section-target
+  class="scroll-mt-[66px] border-t border-border bg-canvas pt-4 pb-8 sm:pt-5 sm:pb-10"
+  aria-labelledby="pricing-section-title"
+>
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
-      <div class="max-w-xl">
-        <h2 class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-tight">
-          Planes claros, con IA incluida desde el inicio
+    <!-- Clean Editorial Header -->
+    <div class="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-end">
+      <div class="max-w-2xl">
+        <h2
+          id="pricing-section-title"
+          class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.08]"
+        >
+          Planes claros, con <span class="text-primary-600">IA incluida</span> desde el inicio
         </h2>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted sm:text-base">
-          Planes acumulativos con 1 día de prueba gratis, listos para facturar en la moneda de tu país.
+        <p class="mt-2 max-w-[52ch] text-base leading-relaxed text-ink-muted">
+          Escala de un local a cadenas multilocales sin costos ocultos ni cobros por instalación.
         </p>
+
+        <ul class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-ink-muted sm:text-[13px]">
+          {
+            trustHighlights.map((item) => (
+              <li class="inline-flex items-center gap-1.5">
+                <span class="inline-grid h-4 w-4 shrink-0 place-items-center rounded-full bg-primary-600 text-white" aria-hidden="true">
+                  <Icon name="check" size={10} strokeWidth={3.25} />
+                </span>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ul>
       </div>
 
-      <!-- Billing cycle toggle -->
+      <!-- Clean Segmented Billing Toggle -->
       <div
-        class="pricing-billing inline-flex shrink-0 items-center gap-1 rounded-pill border border-border bg-canvas-alt p-1"
+        class="pricing-billing relative inline-flex shrink-0 items-center gap-1 rounded-pill border border-border bg-surface p-1 shadow-xs"
         role="group"
         aria-label="Frecuencia de facturación"
         data-billing-toggle
       >
+        <span class="billing-thumb pointer-events-none absolute top-1 bottom-1 left-0 rounded-pill" data-billing-thumb aria-hidden="true"></span>
         <button
           type="button"
           data-cycle="monthly"
           aria-pressed="true"
-          class="billing-btn is-active min-h-[44px] rounded-pill px-4 text-sm font-semibold"
+          class="billing-btn press-feedback is-active relative z-10 min-h-[44px] rounded-pill px-5 text-sm font-semibold"
         >
           Mensual
         </button>
@@ -52,148 +70,142 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
           type="button"
           data-cycle="annual"
           aria-pressed="false"
-          class="billing-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-pill px-4 text-sm font-semibold"
+          class="billing-btn press-feedback relative z-10 inline-flex min-h-[44px] items-center gap-1.5 rounded-pill px-5 text-sm font-semibold"
         >
           <span>Anual</span>
-          <span class="billing-savings-badge rounded-pill px-2 py-0.5 text-[11px] font-bold">
+          <span class="billing-savings text-xs font-bold">
             2 meses gratis
           </span>
         </button>
       </div>
     </div>
 
-    <div class="pricing-grid mt-5">
+    <!-- Clean 3-Column Subgrid Pricing Cards -->
+    <div class="pricing-grid mt-5 pt-2">
       {
         planTiers.map((plan) => {
-          const meta = planMeta[plan.id] ?? planMeta.emprende;
+          const isAdditive = plan.features[0]?.startsWith("Todo lo incluido en");
+          const leadFeature = isAdditive ? plan.features[0] : null;
+          const bulletFeatures = isAdditive ? plan.features.slice(1) : plan.features;
+
           return (
             <article
               class:list={["plan-card", { "is-featured": plan.highlighted }]}
               aria-labelledby={`plan-${plan.id}-title`}
             >
+              {plan.badge && (
+                <span class="plan-badge">
+                  {plan.badge}
+                </span>
+              )}
+
+              <!-- Row 1: Plan Name & Tagline -->
               <header class="plan-header">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-center gap-3">
-                    <span
-                      class:list={["plan-icon-tile", { "is-vivid": plan.highlighted }]}
-                      style={`background: ${meta.tileBg}; color: ${meta.iconColor};`}
-                    >
-                      <Icon name={meta.icon} size={21} />
-                    </span>
-                    <h3 id={`plan-${plan.id}-title`} class="font-display text-xl font-extrabold text-ink">
-                      {plan.name}
-                    </h3>
-                  </div>
-                  {plan.badge && (
-                    <span class="plan-badge">
-                      {plan.badge}
-                    </span>
-                  )}
-                </div>
+                <h3
+                  id={`plan-${plan.id}-title`}
+                  class="font-display text-xl font-extrabold tracking-tight text-ink sm:text-[1.35rem]"
+                >
+                  {plan.name}
+                </h3>
                 <p class="plan-tagline">{plan.tagline}</p>
               </header>
 
-              <!-- Dinely sculptural price + icon-led capacity strip (no nested bordered boxes) -->
-              <div class="plan-summary">
-                <div class="plan-price">
-                  <div class="flex items-baseline gap-1.5">
-                    <span class="plan-currency">USD</span>
-                    <span
-                      class:list={["plan-price-value tabular", { "is-featured": plan.highlighted }]}
-                      data-price-monthly={String(plan.monthlyPriceUsd)}
-                      data-price-annual={String(plan.annualPriceUsd)}
-                    >
-                      {plan.monthlyPriceUsd}
-                    </span>
-                    <span class="plan-period" data-price-suffix>
-                      / mes
-                    </span>
-                  </div>
-                  <p class="plan-price-note tabular" data-price-note>
-                    USD {plan.annualPriceUsd.toLocaleString("es-419")} al año con pago anual
-                  </p>
+              <!-- Row 2: Price Hero & Primary Action -->
+              <div class="plan-pricing" data-plan-pricing>
+                <div class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                  <span class="plan-currency">USD</span>
+                  <span
+                    class="plan-price-value tabular"
+                    data-price-monthly={String(plan.monthlyPriceUsd)}
+                    data-price-annual={String(plan.annualPriceUsd)}
+                  >
+                    {plan.monthlyPriceUsd}
+                  </span>
+                  <span class="plan-period" data-price-suffix>
+                    / mes
+                  </span>
+                  <span
+                    class="plan-price-compare tabular"
+                    data-price-compare
+                    aria-hidden="true"
+                  >
+                    USD {(plan.monthlyPriceUsd * 12).toLocaleString("es-419")}
+                  </span>
                 </div>
+                <p class="plan-price-note tabular" data-price-note>
+                  O USD {plan.annualPriceUsd.toLocaleString("es-419")} al año (2 meses gratis)
+                </p>
 
-                <dl class="plan-limits" aria-label="Capacidad máxima incluida">
-                  <div class="plan-limit-item">
-                    <span class="plan-limit-icon is-orange">
-                      <Icon name="map-pin" size={16} />
-                    </span>
-                    <div class="min-w-0">
-                      <dt>Locales</dt>
-                      <dd class="tabular">
-                        {plan.maxLocations === 1 ? "1 local" : `Hasta ${plan.maxLocations}`}
-                      </dd>
-                    </div>
-                  </div>
-
-                  <div class="plan-limit-item">
-                    <span class="plan-limit-icon is-sky">
-                      <Icon name="users" size={16} />
-                    </span>
-                    <div class="min-w-0">
-                      <dt>Usuarios</dt>
-                      <dd class="tabular">Hasta {plan.maxUsers}</dd>
-                    </div>
-                  </div>
-                </dl>
+                <a
+                  href={isExternalContact ? `${contactHref}?plan=${plan.id}` : contactHref}
+                  data-select-plan={plan.id}
+                  aria-label={`Solicitar demo del plan ${plan.name}`}
+                  class:list={[
+                    "plan-cta press-feedback mt-5 flex w-full items-center justify-center gap-2",
+                    plan.highlighted ? "plan-cta-primary" : "plan-cta-outline",
+                  ]}
+                >
+                  <span>Solicitar demo</span>
+                </a>
               </div>
 
-              <div class="plan-body">
-                <div class="plan-concierge">
-                  <span class="plan-concierge-icon">
+              <!-- Row 3: Capacities & Concierge IA Quota (clean, borderless hierarchy) -->
+              <div class="plan-capacity">
+                <dl class="plan-limits" aria-label="Capacidad incluida">
+                  <div class="plan-limit-item">
+                    <dt>Locales</dt>
+                    <dd class="tabular">
+                      {plan.maxLocations === 1 ? "1 local" : `Hasta ${plan.maxLocations} locales`}
+                    </dd>
+                  </div>
+                  <div class="plan-limit-item">
+                    <dt>Usuarios</dt>
+                    <dd class="tabular">Hasta {plan.maxUsers} usuarios</dd>
+                  </div>
+                </dl>
+
+                <p class="plan-concierge-line">
+                  <span class="text-digital-500 shrink-0" aria-hidden="true">
                     <Icon name="sparkles" size={15} />
                   </span>
-                  <div class="min-w-0">
-                    <span class="block text-[11px] font-bold tracking-wide text-digital-700 uppercase dark:text-purple-300">
-                      FudIA Concierge IA
-                    </span>
-                    <span class="tabular text-xs font-medium text-ink">
-                      Hasta <strong>{plan.conciergeConversations.toLocaleString("es-419")}</strong> conversaciones / mes
-                    </span>
-                  </div>
-                </div>
+                  <span class="tabular">
+                    <strong class="font-semibold text-digital-700 dark:text-purple-300">Concierge IA:</strong>{" "}
+                    hasta {plan.conciergeConversations.toLocaleString("es-419")} conv./mes
+                  </span>
+                </p>
+              </div>
 
+              <!-- Row 4: Clean Feature List -->
+              <div class="plan-features-wrap">
+                {leadFeature && (
+                  <p class="plan-lead-feature">{leadFeature}:</p>
+                )}
                 <ul class="plan-features">
-                  {plan.features.map((feat) => (
+                  {bulletFeatures.map((feat) => (
                     <li>
-                      <span class:list={["plan-check", { "is-featured": plan.highlighted }]}>
-                        <Icon name="check" size={13} strokeWidth={2.75} />
+                      <span class="plan-check" aria-hidden="true">
+                        <Icon name="check" size={15} strokeWidth={2.5} />
                       </span>
                       <span>{feat}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-
-              <footer class="plan-footer">
-                <a
-                  href="#contacto"
-                  data-select-plan={plan.id}
-                  aria-label={`Solicitar demo del plan ${plan.name}`}
-                  class:list={["plan-cta w-full justify-center", plan.highlighted ? "btn-primary" : "btn-secondary"]}
-                >
-                  <span>Solicitar demo</span>
-                  <Icon name="arrow-right" size={16} />
-                </a>
-                <p class="mt-2 text-center text-[11px] font-medium text-ink-soft">
-                  1 día de prueba gratis · Sin tarjeta
-                </p>
-              </footer>
             </article>
           );
         })
       }
     </div>
 
-    <details class="faq-item fudia-card mt-4 px-4 py-3 sm:px-5 sm:py-3.5" data-smooth-details data-lift>
+    <!-- Expandable Module Comparison Matrix -->
+    <details class="faq-item mt-6 rounded-card border border-border bg-surface px-5 py-3 shadow-xs sm:px-6" data-smooth-details data-lift>
       <summary class="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4">
         <div>
-          <span class="font-display text-lg font-extrabold text-ink">
+          <span class="font-display text-base font-extrabold text-ink sm:text-lg">
             Ver comparativa completa de módulos por plan
           </span>
           <p class="mt-0.5 text-xs text-ink-muted">
-            Detalle exacto de los módulos incluidos en Emprende, Impulso y Escala.
+            Detalle exacto de lo incluido en Emprende, Impulso y Escala.
           </p>
         </div>
         <span class="faq-chevron inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile border border-border bg-canvas-alt text-ink-muted transition-transform duration-200">
@@ -201,43 +213,43 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
         </span>
       </summary>
 
-      <div class="mt-3.5 overflow-x-auto border-t border-border pt-3" data-details-content>
-        <table class="w-full min-w-[540px] border-collapse text-left text-sm">
+      <div class="mt-4 overflow-x-auto border-t border-border pt-4" data-details-content>
+        <table class="w-full min-w-[560px] border-collapse text-left text-sm">
           <thead>
-            <tr class="border-b border-border bg-subtle text-xs font-bold tracking-wider text-ink-muted uppercase">
-              <th class="px-3.5 py-2.5">Módulo / Capacidad</th>
-              <th class="px-3.5 py-2.5 text-center">Emprende</th>
-              <th class="px-3.5 py-2.5 text-center text-primary-600">Impulso</th>
-              <th class="px-3.5 py-2.5 text-center">Escala</th>
+            <tr class="border-b border-border text-xs font-bold tracking-wider text-ink-muted uppercase">
+              <th class="px-4 py-3">Módulo / Capacidad</th>
+              <th class="px-4 py-3 text-center">Emprende</th>
+              <th class="compare-featured-col rounded-t-control px-4 py-3 text-center text-primary-600">Impulso</th>
+              <th class="px-4 py-3 text-center">Escala</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border">
             {
               planComparisonMatrix.map((row) => (
-                <tr class="hover:bg-subtle/60">
-                  <td class="px-3.5 py-2.5 font-medium text-ink">{row.module}</td>
-                  <td class="px-3.5 py-2.5 text-center">
+                <tr class="hover:bg-subtle/50">
+                  <td class="px-4 py-3 font-medium text-ink">{row.module}</td>
+                  <td class="px-4 py-3 text-center">
                     {row.emprende ? (
-                      <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
-                        <Icon name="check" size={14} strokeWidth={2.5} />
+                      <span class="inline-flex text-primary-600" aria-label="Incluido">
+                        <Icon name="check" size={16} strokeWidth={2.5} />
                       </span>
                     ) : (
                       <span class="text-ink-soft" aria-label="No incluido">—</span>
                     )}
                   </td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td class="compare-featured-col px-4 py-3 text-center">
                     {row.impulso ? (
-                      <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
-                        <Icon name="check" size={14} strokeWidth={2.5} />
+                      <span class="inline-flex text-primary-600" aria-label="Incluido">
+                        <Icon name="check" size={16} strokeWidth={2.5} />
                       </span>
                     ) : (
                       <span class="text-ink-soft" aria-label="No incluido">—</span>
                     )}
                   </td>
-                  <td class="px-3.5 py-2.5 text-center">
+                  <td class="px-4 py-3 text-center">
                     {row.escala ? (
-                      <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700" aria-label="Incluido">
-                        <Icon name="check" size={14} strokeWidth={2.5} />
+                      <span class="inline-flex text-primary-600" aria-label="Incluido">
+                        <Icon name="check" size={16} strokeWidth={2.5} />
                       </span>
                     ) : (
                       <span class="text-ink-soft" aria-label="No incluido">—</span>
@@ -251,7 +263,7 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
       </div>
     </details>
 
-    <p class="mt-3.5 text-center text-xs text-ink-soft">
+    <p class="mt-4 text-center text-xs text-ink-soft">
       Precios de referencia en USD, facturables en la moneda local de tu país. Los límites pueden ajustarse al escalar tu operación.
     </p>
   </div>
@@ -261,244 +273,266 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .pricing-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 20px;
   }
 
   .plan-card {
     position: relative;
     display: grid;
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto auto auto 1fr;
     min-width: 0;
-    overflow: hidden;
     border: 1px solid var(--site-border);
     border-radius: var(--radius-card);
     background: var(--site-card);
     box-shadow: var(--elevation-1);
     transition:
-      transform 240ms var(--easing-out),
-      box-shadow 240ms var(--easing-out),
-      border-color 240ms var(--easing-out);
+      transform 220ms var(--easing-out),
+      box-shadow 220ms var(--easing-out),
+      border-color 220ms var(--easing-out);
   }
 
   .plan-card.is-featured {
     border: 1.5px solid var(--primary-600);
     box-shadow:
-      0 18px 42px -18px rgba(255, 91, 31, 0.28),
-      0 4px 12px -4px rgba(15, 23, 42, 0.08);
+      0 18px 40px -20px rgba(255, 91, 31, 0.24),
+      0 4px 12px -4px rgba(15, 23, 42, 0.06);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .plan-card:hover {
-      transform: translateY(-4px);
-      border-color: color-mix(in srgb, var(--primary-600) 45%, var(--site-border));
-      box-shadow: var(--elevation-3);
+      border-color: var(--site-border-strong);
+      box-shadow: var(--elevation-2);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .plan-card:hover {
+        transform: translateY(-3px);
+      }
     }
 
     .plan-card.is-featured:hover {
       border-color: var(--primary-600);
       box-shadow:
-        0 24px 52px -18px rgba(255, 91, 31, 0.34),
-        0 8px 18px -6px rgba(15, 23, 42, 0.12);
+        0 22px 48px -18px rgba(255, 91, 31, 0.3),
+        0 8px 18px -6px rgba(15, 23, 42, 0.09);
     }
   }
 
-  .plan-header {
-    padding: 18px 18px 12px;
-  }
-
-  .plan-card.is-featured .plan-header {
-    background: linear-gradient(180deg, var(--primary-50) 0%, var(--site-card) 100%);
-  }
-
-  :global(:root[data-theme="dark"]) .plan-card.is-featured .plan-header {
-    background: linear-gradient(180deg, rgba(255, 91, 31, 0.14) 0%, var(--site-card) 100%);
-  }
-
-  .plan-icon-tile {
-    display: inline-grid;
-    width: 42px;
-    height: 42px;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: var(--radius-tile);
-  }
-
-  .plan-icon-tile.is-vivid {
-    box-shadow: var(--elevation-primary);
-  }
-
   .plan-badge {
-    flex-shrink: 0;
-    padding: 5px 11px;
+    position: absolute;
+    top: -12px;
+    left: 24px;
+    z-index: 2;
+    padding: 4px 12px;
     border-radius: var(--radius-pill);
-    background: var(--primary-gradient);
+    background: var(--primary-600);
     color: #ffffff;
+    font-family: var(--font-display);
     font-size: 11px;
     font-weight: 700;
-    box-shadow: 0 4px 12px rgba(255, 91, 31, 0.28);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .plan-header {
+    padding: 22px 22px 0;
   }
 
   .plan-tagline {
-    margin-top: 8px;
+    margin-top: 5px;
     color: var(--site-text-muted);
     font-size: 13.5px;
-    line-height: 1.45;
+    line-height: 1.42;
   }
 
-  /* Clean white Dinely summary block (no gray band, no nested bordered boxes) */
-  .plan-summary {
-    padding: 4px 18px 14px;
-    border-bottom: 1px solid var(--site-border);
-  }
-
-  .plan-price {
-    text-align: left;
+  .plan-pricing {
+    padding: 16px 22px 18px;
   }
 
   .plan-currency {
-    align-self: flex-start;
-    margin-top: 5px;
-    color: var(--site-text-soft);
+    color: var(--site-text);
     font-family: var(--font-display);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
 
   .plan-price-value {
+    display: inline-block;
     color: var(--site-text);
     font-family: var(--font-display);
-    font-size: 40px;
+    font-size: 38px;
     font-weight: 800;
     letter-spacing: -0.035em;
     line-height: 1;
+    will-change: transform, opacity, filter;
   }
 
-  .plan-price-value.is-featured {
-    color: var(--primary-600);
+  .plan-price-value.is-roll-up {
+    animation: price-roll-up 320ms var(--easing-out) both;
+  }
+
+  .plan-price-value.is-roll-down {
+    animation: price-roll-down 320ms var(--easing-out) both;
   }
 
   .plan-period {
-    color: var(--site-text-muted);
+    color: var(--site-text-soft);
+    font-size: 14px;
+    font-weight: 500;
+    transition: opacity 200ms var(--easing-out);
+  }
+
+  .plan-price-compare {
+    margin-left: 4px;
+    color: var(--site-text-soft);
     font-size: 14px;
     font-weight: 600;
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+    pointer-events: none;
+    transition:
+      opacity 260ms var(--easing-out),
+      transform 260ms var(--easing-out);
+  }
+
+  .plan-pricing[data-cycle-state="annual"] .plan-price-compare {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
   }
 
   .plan-price-note {
-    display: inline-flex;
-    align-items: center;
-    margin-top: 8px;
-    padding: 3px 9px;
-    border-radius: var(--radius-pill);
-    background: var(--site-bg-alt);
+    margin-top: 6px;
     color: var(--site-text-muted);
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.3;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    transition:
+      color 220ms var(--easing-out),
+      opacity 220ms var(--easing-out),
+      transform 220ms var(--easing-out);
   }
 
-  .plan-card.is-featured .plan-price-note {
-    background: var(--primary-50);
+  .plan-pricing[data-cycle-state="annual"] .plan-price-note {
     color: var(--primary-700);
+    font-weight: 600;
   }
 
-  :global(:root[data-theme="dark"]) .plan-card.is-featured .plan-price-note {
-    background: rgba(255, 91, 31, 0.14);
+  :global(:root[data-theme="dark"]) .plan-pricing[data-cycle-state="annual"] .plan-price-note {
     color: #ff8a5c;
+  }
+
+  .plan-price-note.is-note-swap {
+    animation: note-swap 260ms var(--easing-out) both;
+  }
+
+  .plan-cta {
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--easing-out),
+      border-color var(--duration-fast) var(--easing-out),
+      color var(--duration-fast) var(--easing-out),
+      box-shadow var(--duration-fast) var(--easing-out),
+      transform var(--duration-press) var(--easing-out);
+  }
+
+  .plan-cta-primary {
+    background: var(--primary-gradient);
+    color: #ffffff;
+    box-shadow: var(--elevation-primary);
+  }
+
+  .plan-cta-outline {
+    border: 1.5px solid var(--primary-400);
+    background: transparent;
+    color: var(--primary-600);
+  }
+
+  :global(:root[data-theme="dark"]) .plan-cta-outline {
+    border-color: rgba(255, 112, 56, 0.55);
+    color: #ff8a5c;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .plan-cta-primary:hover {
+      background: var(--primary-gradient-hover);
+      box-shadow: var(--elevation-primary-hover);
+    }
+
+    .plan-cta-outline:hover {
+      border-color: var(--primary-600);
+      background: var(--site-pill-bg);
+      color: var(--primary-700);
+    }
+
+    :global(:root[data-theme="dark"]) .plan-cta-outline:hover {
+      color: #ffb08f;
+    }
+  }
+
+  .plan-capacity {
+    margin: 0 22px;
+    padding: 13px 0;
+    border-top: 1px solid var(--site-border);
+    border-bottom: 1px solid var(--site-border);
   }
 
   .plan-limits {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 12px;
-    padding: 10px;
-    border-radius: var(--radius-tile);
-    background: var(--site-bg-alt);
-  }
-
-  .plan-limit-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .plan-limit-item + .plan-limit-item {
-    border-left: 1px solid var(--site-border);
-    padding-left: 12px;
-  }
-
-  .plan-limit-icon {
-    display: inline-grid;
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: 8px;
-  }
-
-  .plan-limit-icon.is-orange {
-    background: var(--tile-orange);
-    color: var(--primary-600);
-  }
-
-  .plan-limit-icon.is-sky {
-    background: var(--tile-sky);
-    color: var(--sky-500);
+    gap: 14px;
   }
 
   .plan-limit-item dt {
     color: var(--site-text-soft);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.2;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.25;
   }
 
   .plan-limit-item dd {
     margin-top: 2px;
     color: var(--site-text);
-    font-family: var(--font-display);
-    font-size: 13.5px;
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
   }
 
-  .plan-body {
-    padding: 14px 18px 16px;
-  }
-
-  .plan-concierge {
+  .plan-concierge-line {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: var(--radius-tile);
-    border: 1px solid var(--digital-200);
-    background: var(--digital-50);
+    gap: 7px;
+    margin-top: 10px;
+    color: var(--site-text-body);
+    font-size: 13px;
+    line-height: 1.35;
   }
 
-  :global(:root[data-theme="dark"]) .plan-concierge {
-    border-color: rgba(139, 92, 246, 0.3);
-    background: rgba(139, 92, 246, 0.12);
+  .plan-features-wrap {
+    padding: 15px 22px 20px;
   }
 
-  .plan-concierge-icon {
-    display: inline-grid;
-    width: 30px;
-    height: 30px;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: 8px;
-    background: linear-gradient(135deg, #7c3aed, #8b5cf6);
-    color: #ffffff;
+  .plan-lead-feature {
+    margin-bottom: 8px;
+    color: var(--site-text);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.35;
   }
 
   .plan-features {
     display: grid;
     align-content: start;
-    gap: 9px;
-    margin-top: 12px;
+    gap: 8px;
     color: var(--site-text-body);
     font-size: 13.5px;
     line-height: 1.45;
@@ -507,79 +541,145 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   .plan-features li {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 9px;
   }
 
   .plan-check {
-    display: inline-flex;
-    width: 20px;
-    height: 20px;
+    margin-top: 2px;
     flex-shrink: 0;
-    margin-top: 1px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 999px;
-    background: var(--brand-100);
-    color: var(--brand-700);
+    color: var(--primary-600);
   }
 
-  .plan-check.is-featured {
-    background: var(--primary-100);
-    color: var(--primary-700);
+  .compare-featured-col {
+    background-color: color-mix(in srgb, var(--primary-50) 75%, transparent);
   }
 
-  :global(:root[data-theme="dark"]) .plan-check {
-    background: rgba(16, 185, 129, 0.18);
-    color: #34d399;
+  :global(:root[data-theme="dark"]) .compare-featured-col {
+    background-color: rgba(255, 91, 31, 0.08);
   }
 
-  :global(:root[data-theme="dark"]) .plan-check.is-featured {
-    background: rgba(255, 91, 31, 0.2);
-    color: #ff8a5c;
+  /* Clean Billing Toggle with Sliding Thumb */
+  .billing-thumb {
+    z-index: 0;
+    background-color: var(--ink-950);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+    opacity: 0;
   }
 
-  .plan-footer {
-    padding: 14px 18px 16px;
-    border-top: 1px solid var(--site-border);
+  .pricing-billing.is-ready .billing-thumb {
+    opacity: 1;
+    transition:
+      transform 280ms var(--easing-out),
+      width 280ms var(--easing-out);
   }
 
-  .plan-cta {
-    font-size: 14px;
+  :global(:root[data-theme="dark"]) .billing-thumb {
+    background-color: var(--primary-600);
+    box-shadow: var(--elevation-primary);
   }
 
   .billing-btn {
     color: var(--site-text-muted);
     cursor: pointer;
+    transition: color 200ms var(--easing-out);
   }
 
-  .billing-savings-badge {
-    background-color: var(--brand-100);
-    color: var(--brand-700);
-    transition:
-      background-color var(--duration-fast) var(--easing-out),
-      color var(--duration-fast) var(--easing-out);
+  .billing-savings {
+    color: var(--primary-600);
+    transition: color 200ms var(--easing-out);
   }
 
-  :global(:root[data-theme="dark"]) .billing-savings-badge {
-    background-color: rgba(16, 185, 129, 0.18);
-    color: #34d399;
+  @media (hover: hover) and (pointer: fine) {
+    .billing-btn:not(.is-active):hover {
+      color: var(--site-text);
+    }
   }
 
   .billing-btn.is-active {
-    background: var(--primary-gradient);
     color: #ffffff;
-    box-shadow: var(--elevation-primary);
   }
 
-  .billing-btn.is-active .billing-savings-badge {
-    background-color: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
+  .pricing-billing:not(.is-ready) .billing-btn.is-active {
+    background-color: var(--ink-950);
+  }
+
+  :global(:root[data-theme="dark"]) .pricing-billing:not(.is-ready) .billing-btn.is-active {
+    background-color: var(--primary-600);
+  }
+
+  .billing-btn.is-active .billing-savings {
+    color: #ffb08f;
+  }
+
+  :global(:root[data-theme="dark"]) .billing-btn.is-active .billing-savings {
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  @keyframes price-roll-up {
+    0% {
+      opacity: 0.25;
+      transform: translateY(10px) scale(0.95);
+      filter: blur(2.5px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+  }
+
+  @keyframes price-roll-down {
+    0% {
+      opacity: 0.25;
+      transform: translateY(-10px) scale(0.95);
+      filter: blur(2.5px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+  }
+
+  @keyframes note-swap {
+    0% {
+      opacity: 0.2;
+      transform: translateY(4px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pricing-billing.is-ready .billing-thumb,
+    .plan-price-compare,
+    .plan-price-note {
+      transition: opacity 150ms ease;
+    }
+
+    .plan-price-value.is-roll-up,
+    .plan-price-value.is-roll-down,
+    .plan-price-note.is-note-swap {
+      animation: none !important;
+    }
+
+    .plan-price-compare {
+      transform: none;
+    }
+  }
+
+  @media (width >= 640px) {
+    .plan-cta {
+      border-radius: var(--radius-control);
+    }
   }
 
   @media (width >= 1024px) {
     .pricing-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      row-gap: 0;
+      gap: 0 22px;
     }
 
     .plan-card {
@@ -590,12 +690,15 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
   }
 
   @media (width <= 600px) {
-    .plan-header { padding: 16px 16px 12px; }
-    .plan-summary { padding: 4px 16px 14px; }
-    .plan-body { padding: 14px 16px 14px; }
-    .plan-footer { padding: 14px 16px 14px; }
-    .pricing-billing { width: 100%; }
-    .billing-btn { flex: 1; }
+    .pricing-billing {
+      width: 100%;
+    }
+
+    .billing-btn {
+      flex: 1;
+      justify-content: center;
+      padding-inline: 12px;
+    }
   }
 </style>
 
@@ -604,38 +707,118 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
     const toggle = document.querySelector("[data-billing-toggle]");
     if (!toggle) return;
 
-    const buttons = toggle.querySelectorAll("[data-cycle]");
-    const priceEls = document.querySelectorAll("[data-price-monthly]");
-    const suffixEls = document.querySelectorAll("[data-price-suffix]");
-    const noteEls = document.querySelectorAll("[data-price-note]");
+    const thumb = toggle.querySelector("[data-billing-thumb]");
+    const buttons = Array.from(toggle.querySelectorAll("[data-cycle]"));
+    const pricingBlocks = Array.from(document.querySelectorAll("[data-plan-pricing]"));
+    const prefersReducedMotion = () =>
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let currentCycle = "monthly";
+    const activeRafs = new WeakMap();
+    const activeTimeouts = new WeakMap();
+
+    const positionThumb = (cycle, animate = true) => {
+      if (!(thumb instanceof HTMLElement)) return;
+      const activeBtn = buttons.find((btn) => btn.getAttribute("data-cycle") === cycle);
+      if (!(activeBtn instanceof HTMLElement)) return;
+      if (!animate) toggle.classList.remove("is-ready");
+      thumb.style.width = `${activeBtn.offsetWidth}px`;
+      thumb.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+      if (!animate) {
+        requestAnimationFrame(() => toggle.classList.add("is-ready"));
+      }
+    };
+
+    const animateNumber = (el, fromVal, toVal, durationMs) => {
+      const prevRaf = activeRafs.get(el);
+      if (prevRaf) cancelAnimationFrame(prevRaf);
+
+      if (prefersReducedMotion() || fromVal === toVal) {
+        el.textContent = toVal.toLocaleString("es-419");
+        return;
+      }
+
+      const start = performance.now();
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+      const step = (now) => {
+        const progress = Math.min(1, (now - start) / durationMs);
+        const current = Math.round(fromVal + (toVal - fromVal) * easeOutCubic(progress));
+        el.textContent = current.toLocaleString("es-419");
+        if (progress < 1) {
+          activeRafs.set(el, requestAnimationFrame(step));
+        } else {
+          el.textContent = toVal.toLocaleString("es-419");
+          activeRafs.delete(el);
+        }
+      };
+
+      activeRafs.set(el, requestAnimationFrame(step));
+    };
 
     const setCycle = (cycle) => {
+      if (cycle === currentCycle) return;
+      const goingAnnual = cycle === "annual";
+      currentCycle = cycle;
+
       buttons.forEach((btn) => {
         const active = btn.getAttribute("data-cycle") === cycle;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-pressed", String(active));
       });
+      positionThumb(cycle, true);
 
-      priceEls.forEach((el, index) => {
-        const monthly = Number(el.getAttribute("data-price-monthly") || "0");
-        const annual = Number(el.getAttribute("data-price-annual") || "0");
-        el.textContent =
-          cycle === "annual"
-            ? annual.toLocaleString("es-419")
-            : monthly.toLocaleString("es-419");
-        el.classList.remove("price-pop");
-        void el.offsetWidth;
-        el.classList.add("price-pop");
+      const reduce = prefersReducedMotion();
 
-        const suffix = suffixEls[index];
-        if (suffix) suffix.textContent = cycle === "annual" ? "/ año" : "/ mes";
+      pricingBlocks.forEach((block, index) => {
+        const prevTimer = activeTimeouts.get(block);
+        if (prevTimer) clearTimeout(prevTimer);
 
-        const note = noteEls[index];
-        if (note) {
-          note.textContent =
-            cycle === "annual"
-              ? `Equivale a USD ${(annual / 12).toLocaleString("es-419", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / mes · Ahorras 2 meses`
-              : `USD ${annual.toLocaleString("es-419")} al año con pago anual`;
+        const applyUpdate = () => {
+          const priceEl = block.querySelector("[data-price-monthly]");
+          const suffixEl = block.querySelector("[data-price-suffix]");
+          const compareEl = block.querySelector("[data-price-compare]");
+          const noteEl = block.querySelector("[data-price-note]");
+          if (!(priceEl instanceof HTMLElement)) return;
+
+          const monthly = Number(priceEl.getAttribute("data-price-monthly") || "0");
+          const annual = Number(priceEl.getAttribute("data-price-annual") || "0");
+          const currentDisplayed = Number((priceEl.textContent || "0").replace(/[^\d]/g, "")) || (goingAnnual ? monthly : annual);
+          const target = goingAnnual ? annual : monthly;
+          const savings = monthly * 12 - annual;
+
+          block.setAttribute("data-cycle-state", cycle);
+          if (compareEl) compareEl.setAttribute("aria-hidden", String(!goingAnnual));
+
+          if (!reduce) {
+            priceEl.classList.remove("is-roll-up", "is-roll-down");
+            void priceEl.offsetWidth;
+            priceEl.classList.add(goingAnnual ? "is-roll-up" : "is-roll-down");
+          }
+
+          animateNumber(priceEl, currentDisplayed, target, 300);
+
+          if (suffixEl) {
+            suffixEl.textContent = goingAnnual ? "/ año" : "/ mes";
+          }
+
+          if (noteEl instanceof HTMLElement) {
+            noteEl.textContent = goingAnnual
+              ? `Equivale a USD ${(annual / 12).toLocaleString("es-419", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / mes · Ahorras USD ${savings.toLocaleString("es-419")}`
+              : `O USD ${annual.toLocaleString("es-419")} al año (2 meses gratis)`;
+
+            if (!reduce) {
+              noteEl.classList.remove("is-note-swap");
+              void noteEl.offsetWidth;
+              noteEl.classList.add("is-note-swap");
+            }
+          }
+        };
+
+        if (reduce || index === 0) {
+          applyUpdate();
+        } else {
+          activeTimeouts.set(block, setTimeout(applyUpdate, index * 45));
         }
       });
     };
@@ -646,5 +829,9 @@ const planMeta: Record<string, { icon: string; tileBg: string; iconColor: string
         setCycle(cycle);
       });
     });
+
+    requestAnimationFrame(() => positionThumb(currentCycle, false));
+    document.fonts?.ready.then(() => positionThumb(currentCycle, false));
+    window.addEventListener("resize", () => positionThumb(currentCycle, false));
   })();
 </script>

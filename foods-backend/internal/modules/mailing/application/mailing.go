@@ -53,12 +53,12 @@ type Transport interface {
 }
 
 type htmlTransport interface {
-	SendHTML(ctx context.Context, recipient, subject, html string) error
+	SendHTML(ctx context.Context, recipient, subject, text, html string) error
 }
 
 func sendContent(ctx context.Context, transport Transport, recipient, subject string, content domain.Content) error {
 	if sender, ok := transport.(htmlTransport); ok && content.HTML != "" {
-		return sender.SendHTML(ctx, recipient, subject, content.HTML)
+		return sender.SendHTML(ctx, recipient, subject, content.Body, content.HTML)
 	}
 	return transport.Send(ctx, recipient, subject, content.Body)
 }

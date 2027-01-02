@@ -148,6 +148,26 @@ func TestHTTPSendPostsBrevoCompatiblePayload(t *testing.T) {
 	if received.Subject != "Fudia · Prueba" || received.TextContent != "cuerpo" {
 		t.Fatalf("payload=%+v", received)
 	}
+	// SendHTML envía texto plano y HTML juntos para compatibilidad y entregabilidad.
+	var receivedHTML struct {
+		Subject     string `json:"subject"`
+		TextContent string `json:"textContent"`
+		HTMLContent string `json:"htmlContent"`
+	}
+	htmlServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&receivedHTML); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		w.WriteHeader(200)
+	}))
+	defer htmlServer.Close()
+	htmlTransport := &HTTP{Endpoint: htmlServer.URL, APIKey: "test-key", From: "acceso@fudia-os.com", Client: htmlServer.Client()}
+	if err := htmlTransport.SendHTML(context.Background(), "ana@fudia.app", "Bienvenido a FudIA", "texto", "<p>hola</p>"); err != nil {
+		t.Fatal(err)
+	}
+	if receivedHTML.TextContent != "texto" || receivedHTML.HTMLContent != "<p>hola</p>" {
+		t.Fatalf("html payload=%+v", receivedHTML)
+	}
 	// Un error del proveedor se reporta como fallo del envío.
 	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(500)

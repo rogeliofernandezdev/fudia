@@ -1,0 +1,889 @@
+---
+import Icon from "./ui/Icon.astro";
+
+interface Props {
+  contactHref?: string;
+}
+
+const { contactHref = "#contacto" } = Astro.props;
+const recipeCtaHref =
+  contactHref === "#contacto"
+    ? "#contacto"
+    : `${contactHref}?rubro=${encodeURIComponent("Recetas e inventario")}`;
+
+const capabilities = [
+  "Descuento automático por receta en salón, QR y delivery",
+  "Kardex en vivo de salidas, compras a proveedores y mermas",
+  "Alertas tempranas de reposición antes de la hora punta",
+];
+
+const eventTabs = [
+  { id: 0, label: "Lomo" },
+  { id: 1, label: "Ceviche" },
+  { id: 2, label: "Causa" },
+  { id: 3, label: "Compra" },
+];
+---
+
+<section
+  id="inventario"
+  data-section-target
+  data-stock-section
+  class="scroll-mt-[66px] border-t border-border bg-canvas py-11 sm:py-14 lg:py-16"
+  aria-labelledby="stock-section-title"
+>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+      <!-- LEFT: Interactive Animated Recipe -> Stock -> Kardex Stage -->
+      <div class="lg:col-span-7">
+        <div class="stock-stage" data-stock-stage>
+          <!-- Stage Top Controls: Event selector + Playback toggle -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Simular movimiento de inventario">
+              {
+                eventTabs.map((tab) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    data-stock-tab={String(tab.id)}
+                    aria-selected={tab.id === 0 ? "true" : "false"}
+                    class:list={["stock-tab press-feedback", { "is-active": tab.id === 0 }]}
+                  >
+                    {tab.label}
+                  </button>
+                ))
+              }
+            </div>
+
+            <button
+              type="button"
+              class="demo-playback"
+              data-playback-toggle
+              data-playing="true"
+              aria-label="Pausar o reanudar simulación de stock"
+            >
+              <span class="playback-mark" aria-hidden="true"></span>
+              <span data-playback-label>Pausar</span>
+            </button>
+          </div>
+
+          <!-- 1. Active Event Trigger Banner -->
+          <div class="stock-trigger-card mt-3 flex-wrap sm:flex-nowrap" data-stock-trigger>
+            <div class="flex min-w-0 flex-1 items-center gap-3">
+              <div class="relative h-11 w-11 shrink-0">
+                <img
+                  src="/images/dishes/lomo-saltado.jpg"
+                  alt="Lomo saltado"
+                  width="44"
+                  height="44"
+                  loading="lazy"
+                  data-stock-dish-img
+                  class="h-11 w-11 rounded-[10px] object-cover"
+                />
+                <span
+                  data-stock-restock-icon
+                  class="hidden h-11 w-11 place-items-center rounded-[10px] text-brand-700"
+                  style="background: var(--tile-green);"
+                  aria-hidden="true"
+                >
+                  <Icon name="packages" size={21} />
+                </span>
+                <span class="stock-dish-qty tabular" data-stock-qty>5×</span>
+              </div>
+
+              <div class="min-w-0">
+                <p class="font-display text-sm font-extrabold leading-snug text-ink sm:truncate sm:text-[15px]" data-stock-event-title>
+                  Lomo saltado · Receta activa
+                </p>
+                <p class="text-xs text-ink-muted sm:truncate" data-stock-event-sub>
+                  PED-2048 · Salón Mesa 04 · Sede Central
+                </p>
+              </div>
+            </div>
+
+            <span class="stock-pill is-orange shrink-0" data-stock-trigger-pill>
+              Salida por receta
+            </span>
+          </div>
+
+          <!-- 2. Animated Energy Connector -->
+          <div class="flex justify-center" aria-hidden="true">
+            <svg class="stock-connector" viewBox="0 0 24 26" fill="none">
+              <path d="M 12 0 V 26" class="stock-connector-track" />
+              <path d="M 12 0 V 26" pathLength="1" class="stock-connector-beam" data-stock-beam />
+            </svg>
+          </div>
+
+          <!-- 3. Unified Live Stock Meter Board (4 Ingredients) -->
+          <div class="stock-board">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5 sm:px-5">
+              <div class="flex items-center gap-2">
+                <span class="live-dot h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-hidden="true"></span>
+                <span class="font-display text-xs font-extrabold tracking-tight text-ink">
+                  Inventario en vivo
+                </span>
+              </div>
+              <span class="text-[11px] font-medium whitespace-nowrap text-ink-soft" data-stock-board-status>
+                Nivel óptimo
+              </span>
+            </div>
+
+            <div class="divide-y divide-border">
+              <!-- Row 0: Lomo fino -->
+              <div class="stock-row is-deducting" data-stock-row="0">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="font-display text-sm font-bold text-ink">Lomo fino</span>
+                    <span class="stock-pill is-green" data-stock-status="0">En stock</span>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="stock-delta-chip is-out is-visible tabular" data-stock-delta="0">-1.0 kg</span>
+                    <span class="stock-value tabular" data-stock-val="0">13.2 kg</span>
+                  </div>
+                </div>
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-border/80">
+                  <div class="stock-bar is-green" data-stock-bar="0" style="transform: scaleX(0.73);"></div>
+                </div>
+              </div>
+
+              <!-- Row 1: Papa amarilla -->
+              <div class="stock-row is-deducting" data-stock-row="1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="font-display text-sm font-bold text-ink">Papa amarilla</span>
+                    <span class="stock-pill is-green" data-stock-status="1">En stock</span>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="stock-delta-chip is-out is-visible tabular" data-stock-delta="1">-1.0 kg</span>
+                    <span class="stock-value tabular" data-stock-val="1">8.6 kg</span>
+                  </div>
+                </div>
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-border/80">
+                  <div class="stock-bar is-green" data-stock-bar="1" style="transform: scaleX(0.57);"></div>
+                </div>
+              </div>
+
+              <!-- Row 2: Palta hass -->
+              <div class="stock-row" data-stock-row="2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="font-display text-sm font-bold text-ink">Palta hass</span>
+                    <span class="stock-pill is-green" data-stock-status="2">En stock</span>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="stock-delta-chip is-out tabular" data-stock-delta="2">-6 unid.</span>
+                    <span class="stock-value tabular" data-stock-val="2">22 unid.</span>
+                  </div>
+                </div>
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-border/80">
+                  <div class="stock-bar is-green" data-stock-bar="2" style="transform: scaleX(0.73);"></div>
+                </div>
+              </div>
+
+              <!-- Row 3: Pesca del día -->
+              <div class="stock-row" data-stock-row="3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="font-display text-sm font-bold text-ink">Pesca del día</span>
+                    <span class="stock-pill is-green" data-stock-status="3">En stock</span>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="stock-delta-chip is-out tabular" data-stock-delta="3">-1.2 kg</span>
+                    <span class="stock-value tabular" data-stock-val="3">8.4 kg</span>
+                  </div>
+                </div>
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-border/80">
+                  <div class="stock-bar is-green" data-stock-bar="3" style="transform: scaleX(0.70);"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Live Kardex Movement Strip -->
+            <div class="border-t border-border bg-subtle px-4 py-3 sm:px-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold tracking-wide text-ink-soft uppercase">
+                  Últimos movimientos · Kardex
+                </span>
+                <span class="text-[11px] font-semibold text-primary-600" data-stock-kardex-tag>
+                  Automático
+                </span>
+              </div>
+
+              <ul class="mt-2 space-y-1.5 text-xs" data-stock-kardex-list>
+                <li class="stock-kardex-item flex items-center justify-between gap-2">
+                  <span class="flex min-w-0 items-center gap-2 truncate text-ink">
+                    <span class="stock-kardex-dot is-out shrink-0" aria-hidden="true"></span>
+                    <span class="truncate"><strong>Salida</strong> · 5× Lomo saltado (PED-2048) · -1.0 kg Lomo, -1.0 kg Papa</span>
+                  </span>
+                  <span class="shrink-0 text-[11px] text-ink-soft">Ahora</span>
+                </li>
+                <li class="stock-kardex-item flex items-center justify-between gap-2 opacity-70">
+                  <span class="flex min-w-0 items-center gap-2 truncate text-ink-muted">
+                    <span class="stock-kardex-dot is-in shrink-0" aria-hidden="true"></span>
+                    <span class="truncate"><strong>Ingreso</strong> · Reposición de proveedor · 4 insumos actualizados</span>
+                  </span>
+                  <span class="shrink-0 text-[11px] text-ink-soft">Hace 2 min</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Direct Editorial Copy -->
+      <div class="lg:col-span-5" data-lift>
+        <h2
+          id="stock-section-title"
+          class="font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-ink sm:text-4xl lg:text-[2.45rem]"
+        >
+          Tu stock se actualiza solo <span class="text-primary-600">con cada plato</span>
+        </h2>
+
+        <p class="mt-4 max-w-[44ch] text-base leading-relaxed text-ink-muted sm:text-[1.05rem]">
+          Cada pedido descuenta automáticamente tus insumos por receta, registra cada ingreso o merma en el kardex y te avisa antes de quedarte sin stock.
+        </p>
+
+        <ul class="mt-6 space-y-3 text-sm text-ink-body">
+          {
+            capabilities.map((item) => (
+              <li class="flex items-start gap-2.5">
+                <span class="mt-0.5 shrink-0 text-primary-600">
+                  <Icon name="check" size={16} strokeWidth={2.75} />
+                </span>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ul>
+
+        <div class="mt-7">
+          <a
+            href={recipeCtaHref}
+            data-select-business="Recetas e inventario"
+            class="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-primary-600 hover:text-primary-700"
+          >
+            <span>Probar con tus propias recetas</span>
+            <Icon name="arrow-right" size={16} class="interaction-arrow" />
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .stock-stage {
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: 14px;
+    border-radius: var(--radius-sheet);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-bg-alt);
+  }
+
+  @media (min-width: 640px) {
+    .stock-stage {
+      padding: 18px;
+    }
+  }
+
+  .stock-tab {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 13px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    color: var(--site-text-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media (min-width: 640px) {
+    .stock-tab {
+      min-height: 34px;
+    }
+  }
+
+  .stock-tab.is-active {
+    border-color: var(--primary-600);
+    background: var(--primary-gradient);
+    color: #ffffff;
+    box-shadow: var(--elevation-primary);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stock-tab:not(.is-active):hover {
+      border-color: var(--site-border-strong);
+      color: var(--site-text);
+    }
+  }
+
+  .stock-trigger-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    box-shadow: var(--elevation-1);
+    transition: border-color 280ms var(--easing-out);
+  }
+
+  .stock-trigger-card.is-pulse {
+    animation: stock-trigger-pop 320ms var(--easing-out);
+  }
+
+  .stock-trigger-card.is-restock {
+    border-color: color-mix(in srgb, var(--brand-600) 45%, var(--site-border));
+  }
+
+  .stock-dish-qty {
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    display: inline-grid;
+    min-width: 20px;
+    height: 20px;
+    padding-inline: 4px;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    background: var(--primary-600);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  }
+
+  .stock-dish-qty.is-in {
+    background: var(--brand-600);
+  }
+
+  .stock-connector {
+    display: block;
+    width: 24px;
+    height: 26px;
+    overflow: visible;
+  }
+
+  .stock-connector-track {
+    stroke: var(--site-border-strong);
+    stroke-width: 1.5;
+    opacity: 0.7;
+  }
+
+  .stock-connector-beam {
+    stroke: var(--primary-600);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 0.42 1.2;
+    stroke-dashoffset: 1.4;
+    opacity: 0;
+  }
+
+  .stock-connector-beam.is-restock {
+    stroke: var(--brand-600);
+  }
+
+  .stock-connector-beam.is-firing {
+    animation: stock-beam-drop 540ms var(--easing-out) forwards;
+  }
+
+  .stock-board {
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    box-shadow: var(--elevation-1);
+  }
+
+  .stock-row {
+    padding: 12px 16px;
+    transition: background-color 320ms var(--easing-out);
+  }
+
+  @media (min-width: 640px) {
+    .stock-row {
+      padding: 13px 20px;
+    }
+  }
+
+  .stock-row.is-deducting {
+    background-color: color-mix(in srgb, var(--primary-600) 4.5%, var(--site-card));
+  }
+
+  .stock-row.is-restocking {
+    background-color: color-mix(in srgb, var(--brand-600) 5.5%, var(--site-card));
+  }
+
+  .stock-row.is-low-alert {
+    background-color: color-mix(in srgb, var(--warning-500) 7.5%, var(--site-card));
+  }
+
+  .stock-value {
+    min-width: 64px;
+    text-align: right;
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--site-text);
+  }
+
+  .stock-row.is-low-alert .stock-value {
+    color: var(--warning-600);
+  }
+
+  :global(:root[data-theme="dark"]) .stock-row.is-low-alert .stock-value {
+    color: #fcd34d;
+  }
+
+  .stock-bar {
+    height: 100%;
+    width: 100%;
+    border-radius: var(--radius-pill);
+    transform-origin: left center;
+    transition:
+      transform 620ms var(--easing-out),
+      background-color 320ms var(--easing-out);
+  }
+
+  .stock-bar.is-green {
+    background-color: var(--brand-600);
+  }
+
+  .stock-bar.is-orange {
+    background-color: var(--primary-600);
+  }
+
+  .stock-bar.is-amber {
+    background-color: var(--warning-500);
+  }
+
+  .stock-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2.5px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    transition: background-color 260ms ease, color 260ms ease;
+  }
+
+  .stock-pill.is-green { background: var(--brand-100); color: var(--brand-700); }
+  .stock-pill.is-orange { background: var(--primary-100); color: var(--primary-700); }
+  .stock-pill.is-amber { background: var(--warning-100); color: var(--warning-600); }
+
+  :global(:root[data-theme="dark"]) .stock-pill.is-green { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+  :global(:root[data-theme="dark"]) .stock-pill.is-orange { background: rgba(255, 91, 31, 0.22); color: #ff9a6c; }
+  :global(:root[data-theme="dark"]) .stock-pill.is-amber { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+
+  .stock-delta-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(5px) scale(0.95);
+    transition:
+      opacity 260ms var(--easing-out),
+      transform 280ms var(--easing-out);
+  }
+
+  .stock-delta-chip.is-out {
+    background-color: var(--primary-100);
+    color: var(--primary-700);
+  }
+
+  .stock-delta-chip.is-in {
+    background-color: var(--brand-100);
+    color: var(--brand-700);
+  }
+
+  :global(:root[data-theme="dark"]) .stock-delta-chip.is-out {
+    background-color: rgba(255, 91, 31, 0.22);
+    color: #ff9a6c;
+  }
+
+  :global(:root[data-theme="dark"]) .stock-delta-chip.is-in {
+    background-color: rgba(16, 185, 129, 0.22);
+    color: #34d399;
+  }
+
+  .stock-delta-chip.is-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .stock-kardex-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+  }
+
+  .stock-kardex-dot.is-out {
+    background-color: var(--primary-600);
+  }
+
+  .stock-kardex-dot.is-in {
+    background-color: var(--brand-600);
+  }
+
+  .stock-kardex-item.is-entering {
+    animation: kardex-slide-in 320ms var(--easing-out) both;
+  }
+
+  @keyframes stock-beam-drop {
+    0% { stroke-dashoffset: 1.4; opacity: 0; }
+    25% { opacity: 1; }
+    100% { stroke-dashoffset: -0.4; opacity: 0; }
+  }
+
+  @keyframes stock-trigger-pop {
+    0% { opacity: 0.72; transform: translateY(-3px) scale(0.99); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes kardex-slide-in {
+    0% { opacity: 0; transform: translateY(-6px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stock-connector-beam.is-firing,
+    .stock-trigger-card.is-pulse,
+    .stock-kardex-item.is-entering {
+      animation: none !important;
+    }
+
+    .stock-bar,
+    .stock-delta-chip {
+      transition: opacity 150ms ease;
+    }
+  }
+</style>
+
+<script>
+  import { connectViewportPlayback } from "../lib/viewport-playback";
+
+  interface IngredientSpec {
+    unit: string;
+    decimals: number;
+    max: number;
+    lowAt: number;
+    criticalAt: number;
+  }
+
+  interface StockEvent {
+    type: "out" | "in";
+    qty: string;
+    title: string;
+    sub: string;
+    pill: string;
+    img?: string;
+    imgAlt?: string;
+    values: [number, number, number, number];
+    deltas: Record<number, string>;
+    kardexType: "Salida" | "Ingreso";
+    kardexDetail: string;
+  }
+
+  const ingredients: IngredientSpec[] = [
+    { unit: "kg", decimals: 1, max: 18, lowAt: 4.5, criticalAt: 3 },
+    { unit: "kg", decimals: 1, max: 15, lowAt: 4.5, criticalAt: 3 },
+    { unit: "unid.", decimals: 0, max: 30, lowAt: 16, criticalAt: 12 },
+    { unit: "kg", decimals: 1, max: 12, lowAt: 4, criticalAt: 2.5 },
+  ];
+
+  const events: StockEvent[] = [
+    {
+      type: "out",
+      qty: "5×",
+      title: "Lomo saltado · Receta activa",
+      sub: "PED-2048 · Salón Mesa 04 · Sede Central",
+      pill: "Salida por receta",
+      img: "/images/dishes/lomo-saltado.jpg",
+      imgAlt: "Lomo saltado",
+      values: [13.2, 8.6, 22, 8.4],
+      deltas: { 0: "-1.0 kg", 1: "-1.0 kg" },
+      kardexType: "Salida",
+      kardexDetail: "5× Lomo saltado (PED-2048) · -1.0 kg Lomo, -1.0 kg Papa",
+    },
+    {
+      type: "out",
+      qty: "4×",
+      title: "Ceviche clásico · Receta activa",
+      sub: "PED-2051 · Concierge IA · QR Mesa 02",
+      pill: "Salida por receta",
+      img: "/images/dishes/ceviche.jpg",
+      imgAlt: "Ceviche clásico",
+      values: [13.2, 8.6, 16, 7.2],
+      deltas: { 2: "-6 unid.", 3: "-1.2 kg" },
+      kardexType: "Salida",
+      kardexDetail: "4× Ceviche clásico (PED-2051) · -1.2 kg Pesca, -6 unid. Palta",
+    },
+    {
+      type: "out",
+      qty: "6×",
+      title: "Causa con palta · Receta activa",
+      sub: "PED-2054 · Delivery directo · Sede Central",
+      pill: "Alerta generada",
+      img: "/images/dishes/causa.jpg",
+      imgAlt: "Causa con palta",
+      values: [13.2, 7.1, 10, 7.2],
+      deltas: { 1: "-1.5 kg", 2: "-6 unid." },
+      kardexType: "Salida",
+      kardexDetail: "6× Causa con palta (PED-2054) · -1.5 kg Papa, -6 unid. Palta",
+    },
+    {
+      type: "in",
+      qty: "+",
+      title: "Reposición de proveedor · Compra recibida",
+      sub: "Ingreso a almacén · Kardex actualizado",
+      pill: "Ingreso kardex",
+      values: [14.2, 9.6, 22, 8.4],
+      deltas: { 0: "+1.0 kg", 1: "+2.5 kg", 2: "+12 unid.", 3: "+1.2 kg" },
+      kardexType: "Ingreso",
+      kardexDetail: "Compra recibida · +12 unid. Palta, +2.5 kg Papa, +1.2 kg Pesca",
+    },
+  ];
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  document.querySelectorAll<HTMLElement>("[data-stock-section]").forEach((section) => {
+    const tabs = Array.from(section.querySelectorAll<HTMLButtonElement>("[data-stock-tab]"));
+    const triggerCard = section.querySelector<HTMLElement>("[data-stock-trigger]");
+    const dishImg = section.querySelector<HTMLImageElement>("[data-stock-dish-img]");
+    const restockIcon = section.querySelector<HTMLElement>("[data-stock-restock-icon]");
+    const qtyEl = section.querySelector<HTMLElement>("[data-stock-qty]");
+    const titleEl = section.querySelector<HTMLElement>("[data-stock-event-title]");
+    const subEl = section.querySelector<HTMLElement>("[data-stock-event-sub]");
+    const triggerPill = section.querySelector<HTMLElement>("[data-stock-trigger-pill]");
+    const beam = section.querySelector<SVGPathElement>("[data-stock-beam]");
+    const boardStatus = section.querySelector<HTMLElement>("[data-stock-board-status]");
+    const kardexList = section.querySelector<HTMLUListElement>("[data-stock-kardex-list]");
+
+    const rows = [0, 1, 2, 3].map((i) => ({
+      row: section.querySelector<HTMLElement>(`[data-stock-row="${i}"]`),
+      val: section.querySelector<HTMLElement>(`[data-stock-val="${i}"]`),
+      bar: section.querySelector<HTMLElement>(`[data-stock-bar="${i}"]`),
+      status: section.querySelector<HTMLElement>(`[data-stock-status="${i}"]`),
+      delta: section.querySelector<HTMLElement>(`[data-stock-delta="${i}"]`),
+    }));
+
+    const currentVals: [number, number, number, number] = [13.2, 8.6, 22, 8.4];
+    const rafs: Array<number | undefined> = [undefined, undefined, undefined, undefined];
+    let activeStep = 0;
+
+    const formatVal = (index: number, value: number) => {
+      const spec = ingredients[index];
+      const formatted = spec.decimals > 0 ? value.toFixed(spec.decimals) : String(Math.round(value));
+      return `${formatted} ${spec.unit}`;
+    };
+
+    const animateVal = (index: number, toVal: number) => {
+      const el = rows[index]?.val;
+      if (!el) return;
+      const prevRaf = rafs[index];
+      if (prevRaf) cancelAnimationFrame(prevRaf);
+
+      const fromVal = currentVals[index];
+      if (reducedMotion.matches || Math.abs(fromVal - toVal) < 0.01) {
+        currentVals[index] = toVal;
+        el.textContent = formatVal(index, toVal);
+        return;
+      }
+
+      const duration = 520;
+      const start = performance.now();
+      const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - start) / duration);
+        const v = fromVal + (toVal - fromVal) * easeOut(p);
+        currentVals[index] = v;
+        el.textContent = formatVal(index, v);
+        if (p < 1) {
+          rafs[index] = requestAnimationFrame(tick);
+        } else {
+          currentVals[index] = toVal;
+          el.textContent = formatVal(index, toVal);
+          rafs[index] = undefined;
+        }
+      };
+
+      rafs[index] = requestAnimationFrame(tick);
+    };
+
+    const renderKardex = (stepIndex: number, animate: boolean) => {
+      if (!kardexList) return;
+      const current = events[stepIndex];
+      const previous = events[(stepIndex - 1 + events.length) % events.length];
+
+      const buildItem = (ev: StockEvent, timeLabel: string, isLatest: boolean) => {
+        const li = document.createElement("li");
+        li.className = `stock-kardex-item flex items-center justify-between gap-2${isLatest ? (animate ? " is-entering" : "") : " opacity-70"}`;
+
+        const left = document.createElement("span");
+        left.className = `flex min-w-0 items-center gap-2 truncate ${isLatest ? "text-ink" : "text-ink-muted"}`;
+
+        const dot = document.createElement("span");
+        dot.className = `stock-kardex-dot shrink-0 ${ev.type === "in" ? "is-in" : "is-out"}`;
+        dot.setAttribute("aria-hidden", "true");
+
+        const text = document.createElement("span");
+        text.className = "truncate";
+        const strong = document.createElement("strong");
+        strong.textContent = ev.kardexType;
+        text.append(strong, ` · ${ev.kardexDetail}`);
+
+        left.append(dot, text);
+
+        const time = document.createElement("span");
+        time.className = "shrink-0 text-[11px] text-ink-soft";
+        time.textContent = timeLabel;
+
+        li.append(left, time);
+        return li;
+      };
+
+      kardexList.replaceChildren(
+        buildItem(current, "Ahora", true),
+        buildItem(previous, "Hace 1 min", false),
+      );
+    };
+
+    const applyStep = (stepIndex: number, animate = true) => {
+      activeStep = stepIndex;
+      const ev = events[stepIndex];
+      const isRestock = ev.type === "in";
+
+      tabs.forEach((tab, idx) => {
+        const selected = idx === stepIndex;
+        tab.classList.toggle("is-active", selected);
+        tab.setAttribute("aria-selected", String(selected));
+      });
+
+      if (triggerCard) {
+        triggerCard.classList.toggle("is-restock", isRestock);
+        if (animate && !reducedMotion.matches) {
+          triggerCard.classList.remove("is-pulse");
+          void triggerCard.offsetWidth;
+          triggerCard.classList.add("is-pulse");
+        }
+      }
+
+      if (dishImg && restockIcon) {
+        if (ev.img) {
+          dishImg.src = ev.img;
+          dishImg.alt = ev.imgAlt ?? "";
+          dishImg.classList.remove("hidden");
+          restockIcon.classList.add("hidden");
+          restockIcon.classList.remove("inline-grid");
+        } else {
+          dishImg.classList.add("hidden");
+          restockIcon.classList.remove("hidden");
+          restockIcon.classList.add("inline-grid");
+        }
+      }
+
+      if (qtyEl) {
+        qtyEl.textContent = ev.qty;
+        qtyEl.classList.toggle("is-in", isRestock);
+      }
+      if (titleEl) titleEl.textContent = ev.title;
+      if (subEl) subEl.textContent = ev.sub;
+
+      if (triggerPill) {
+        triggerPill.textContent = ev.pill;
+        const tone = isRestock ? "is-green" : ev.pill === "Alerta generada" ? "is-amber" : "is-orange";
+        triggerPill.className = `stock-pill shrink-0 ${tone}`;
+      }
+
+      if (beam && animate && !reducedMotion.matches) {
+        beam.classList.toggle("is-restock", isRestock);
+        beam.classList.remove("is-firing");
+        void beam.getBoundingClientRect();
+        beam.classList.add("is-firing");
+      }
+
+      let alertCount = 0;
+
+      ev.values.forEach((targetVal, idx) => {
+        const spec = ingredients[idx];
+        const item = rows[idx];
+        const deltaText = ev.deltas[idx];
+        const isCritical = targetVal <= spec.criticalAt;
+        const isLow = targetVal <= spec.lowAt;
+        if (isLow) alertCount += 1;
+
+        animateVal(idx, targetVal);
+
+        if (item.bar) {
+          const ratio = Math.max(0.08, Math.min(1, targetVal / spec.max));
+          item.bar.style.transform = `scaleX(${ratio.toFixed(2)})`;
+          item.bar.className = `stock-bar ${isLow ? "is-amber" : deltaText && !isRestock ? "is-orange" : "is-green"}`;
+        }
+
+        if (item.status) {
+          if (isCritical) {
+            item.status.textContent = "Reponer pronto";
+            item.status.className = "stock-pill is-amber";
+          } else if (isLow) {
+            item.status.textContent = "Stock bajo";
+            item.status.className = "stock-pill is-amber";
+          } else {
+            item.status.textContent = "En stock";
+            item.status.className = "stock-pill is-green";
+          }
+        }
+
+        if (item.delta) {
+          if (deltaText) {
+            item.delta.textContent = deltaText;
+            item.delta.className = `stock-delta-chip tabular is-visible ${isRestock ? "is-in" : "is-out"}`;
+          } else {
+            item.delta.classList.remove("is-visible");
+          }
+        }
+
+        if (item.row) {
+          item.row.classList.toggle("is-low-alert", isLow);
+          item.row.classList.toggle("is-deducting", Boolean(deltaText) && !isRestock && !isLow);
+          item.row.classList.toggle("is-restocking", Boolean(deltaText) && isRestock);
+        }
+      });
+
+      if (boardStatus) {
+        boardStatus.textContent =
+          alertCount > 0 ? `${alertCount} alerta activa` : "Nivel óptimo";
+      }
+
+      renderKardex(stepIndex, animate && !reducedMotion.matches);
+    };
+
+    const playback = connectViewportPlayback(
+      section,
+      () => applyStep((activeStep + 1) % events.length, true),
+      3200,
+    );
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => {
+        playback.pause();
+        applyStep(idx, true);
+      });
+    });
+
+    applyStep(0, false);
+  });
+</script>

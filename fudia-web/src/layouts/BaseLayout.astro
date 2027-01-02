@@ -9,18 +9,36 @@ import "@fontsource/plus-jakarta-sans/800.css";
 import "../styles/global.css";
 
 import { siteConfig } from "../data/brand";
+import { buildBaseGraph, toCanonicalHref, type BreadcrumbItem } from "../data/seo";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 
 interface Props {
   title?: string;
   description?: string;
+  activeNav?: string;
+  breadcrumbs?: BreadcrumbItem[];
+  extraJsonLd?: Record<string, unknown>[];
+  socialImage?: string;
+  socialImageAlt?: string;
 }
 
 const {
-  title = `${siteConfig.brandName} · Sistema operativo con IA para restaurantes`,
+  title = siteConfig.title,
   description = siteConfig.description,
+  activeNav = "inicio",
+  breadcrumbs,
+  extraJsonLd = [],
+  socialImage = "/screenshots/dashboard.png",
+  socialImageAlt = "Panel de gestión de restaurantes de FudIA OS",
 } = Astro.props;
+
+const canonicalHref = toCanonicalHref(Astro.url.pathname, Astro.site);
+const socialImageUrl = new URL(socialImage, Astro.site ?? "https://fudia-os.com");
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [...buildBaseGraph(Astro.site, breadcrumbs), ...extraJsonLd],
+};
 ---
 
 <!doctype html>
@@ -29,14 +47,47 @@ const {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ff5b1f" />
+    <meta name="application-name" content={siteConfig.brandSystemName} />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalHref} />
+
+    <!-- Favicons & Web Manifest (Google Search requires square icons >= 48x48 and crawlable /favicon.ico) -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="144x144" href="/brand/logo-mark.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteConfig.brandSystemName} />
+    <meta property="og:url" content={canonicalHref} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content="/screenshots/dashboard.png" />
+    <meta property="og:image" content={socialImageUrl.href} />
+    <meta property="og:image:alt" content={socialImageAlt} />
     <meta property="og:locale" content="es_LA" />
-    <link rel="icon" type="image/png" href="/brand/logo-mark.png" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImageUrl.href} />
+    <meta name="twitter:image:alt" content={socialImageAlt} />
+
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(structuredData).replace(/</g, "\\u003c")}
+    />
+    <slot name="head" />
     <script is:inline>
       (() => {
         try {
@@ -52,18 +103,206 @@ const {
   </head>
   <body class="flex min-h-[100dvh] flex-col">
     <a
-      href="#inicio"
+      href="#contenido-principal"
       class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
     >
       Saltar al contenido principal
     </a>
 
-    <Header />
+    <Header activeNav={activeNav} />
 
-    <main class="flex-1">
+    <main id="contenido-principal" class="flex-1">
       <slot />
     </main>
 
     <Footer />
+
+    <script is:inline>
+      (() => {
+        const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+        document.querySelectorAll("[data-tech-card]").forEach((card) => {
+          card
+            .querySelectorAll(
+              '[data-redraw-icon] svg path:not([stroke="none"]), [data-redraw-icon] svg circle:not([stroke="none"]), [data-redraw-icon] svg rect:not([stroke="none"]), [data-redraw-icon] svg line:not([stroke="none"]), [data-redraw-icon] svg polyline:not([stroke="none"])',
+            )
+            .forEach((shape, idx) => {
+              shape.setAttribute("pathLength", "1");
+              shape.style.animationDelay = `${Math.min(idx * 45, 220)}ms`;
+            });
+
+          let redrawTimer;
+
+          card.addEventListener("pointerenter", (event) => {
+            if (!finePointer.matches || event.pointerType === "touch" || reducedMotion.matches) return;
+            clearTimeout(redrawTimer);
+            card.classList.remove("is-redrawing");
+            void card.offsetWidth;
+            card.classList.add("is-redrawing");
+            redrawTimer = setTimeout(() => card.classList.remove("is-redrawing"), 1250);
+          });
+        });
+
+        const detailsList = Array.from(document.querySelectorAll("details[data-smooth-details]"));
+        if (!detailsList.length) return;
+
+        const prefersReducedMotion = () =>
+          window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
+        const controllers = new WeakMap();
+
+        const getClosedHeight = (details, summary) => {
+          const style = getComputedStyle(details);
+          const pad =
+            parseFloat(style.paddingTop) +
+            parseFloat(style.paddingBottom) +
+            parseFloat(style.borderTopWidth) +
+            parseFloat(style.borderBottomWidth);
+          return summary.getBoundingClientRect().height + pad;
+        };
+
+        const stopAnimations = (details) => {
+          const ctrl = controllers.get(details);
+          if (!ctrl) return;
+          if (ctrl.heightAnim) {
+            ctrl.heightAnim.onfinish = null;
+            ctrl.heightAnim.cancel();
+          }
+          if (ctrl.contentAnim) {
+            ctrl.contentAnim.cancel();
+          }
+          controllers.delete(details);
+        };
+
+        const closeDetails = (details) => {
+          const summary = details.querySelector("summary");
+          const content = details.querySelector("[data-details-content]");
+          if (!summary) return;
+
+          if (prefersReducedMotion()) {
+            details.removeAttribute("data-closing");
+            details.open = false;
+            return;
+          }
+
+          const startHeight = details.getBoundingClientRect().height;
+          const endHeight = getClosedHeight(details, summary);
+          stopAnimations(details);
+
+          details.setAttribute("data-closing", "");
+          details.style.overflow = "hidden";
+          details.style.height = `${startHeight}px`;
+
+          const heightAnim = details.animate(
+            [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+            { duration: 320, easing: EASING, fill: "forwards" },
+          );
+
+          let contentAnim = null;
+          if (content) {
+            contentAnim = content.animate(
+              [
+                { opacity: 1, transform: "translateY(0)" },
+                { opacity: 0, transform: "translateY(-4px)" },
+              ],
+              { duration: 220, easing: EASING, fill: "forwards" },
+            );
+          }
+
+          controllers.set(details, { heightAnim, contentAnim, state: "closing" });
+
+          heightAnim.onfinish = () => {
+            details.open = false;
+            details.removeAttribute("data-closing");
+            details.style.height = "";
+            details.style.overflow = "";
+            heightAnim.cancel();
+            if (contentAnim) contentAnim.cancel();
+            controllers.delete(details);
+          };
+        };
+
+        const openDetails = (details) => {
+          const summary = details.querySelector("summary");
+          const content = details.querySelector("[data-details-content]");
+          if (!summary) return;
+
+          const group = details.getAttribute("data-accordion-group");
+          if (group) {
+            detailsList.forEach((other) => {
+              if (
+                other !== details &&
+                other.getAttribute("data-accordion-group") === group &&
+                other.open
+              ) {
+                const ctrl = controllers.get(other);
+                if (!ctrl || ctrl.state !== "closing") {
+                  closeDetails(other);
+                }
+              }
+            });
+          }
+
+          if (prefersReducedMotion()) {
+            details.removeAttribute("data-closing");
+            details.open = true;
+            return;
+          }
+
+          const startHeight = details.getBoundingClientRect().height;
+          stopAnimations(details);
+
+          details.removeAttribute("data-closing");
+          details.open = true;
+          details.style.height = "";
+          details.style.overflow = "hidden";
+          const endHeight = details.getBoundingClientRect().height;
+          details.style.height = `${startHeight}px`;
+
+          const heightAnim = details.animate(
+            [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+            { duration: 380, easing: EASING, fill: "forwards" },
+          );
+
+          let contentAnim = null;
+          if (content) {
+            contentAnim = content.animate(
+              [
+                { opacity: 0, transform: "translateY(-5px)" },
+                { opacity: 1, transform: "translateY(0)" },
+              ],
+              { duration: 300, delay: 40, easing: EASING, fill: "both" },
+            );
+          }
+
+          controllers.set(details, { heightAnim, contentAnim, state: "opening" });
+
+          heightAnim.onfinish = () => {
+            details.style.height = "";
+            details.style.overflow = "";
+            heightAnim.cancel();
+            if (contentAnim) contentAnim.cancel();
+            controllers.delete(details);
+          };
+        };
+
+        detailsList.forEach((details) => {
+          const summary = details.querySelector("summary");
+          if (!summary) return;
+
+          summary.addEventListener("click", (event) => {
+            event.preventDefault();
+            const ctrl = controllers.get(details);
+            const isClosing = ctrl?.state === "closing" || details.hasAttribute("data-closing");
+            if (details.open && !isClosing) {
+              closeDetails(details);
+            } else {
+              openDetails(details);
+            }
+          });
+        });
+      })();
+    </script>
   </body>
 </html>

@@ -1,0 +1,1045 @@
+---
+import Icon from "./ui/Icon.astro";
+import type { IconName } from "./ui/icons";
+
+interface FlowStep {
+  num: string;
+  shortLabel: string;
+  title: string;
+  summary: string;
+  icon: IconName;
+  activeLabel: string;
+  doneLabel: string;
+  fromLabel: string;
+  toLabel: string;
+}
+
+const steps: FlowStep[] = [
+  {
+    num: "01",
+    shortLabel: "Concierge IA",
+    title: "FudIA Concierge IA",
+    summary: "El comensal escanea el QR en mesa y confirma su pedido validando carta, precios y stock reales.",
+    icon: "message-chatbot",
+    activeLabel: "Validando QR",
+    doneLabel: "Validado",
+    fromLabel: "QR Mesa 02",
+    toLabel: "Salón y mesas",
+  },
+  {
+    num: "02",
+    shortLabel: "Salón",
+    title: "Salón, mesas y reservas",
+    summary: "Mesa 02 se actualiza al instante con Ronda 1 y envía cada ítem a su estación sin redigitar.",
+    icon: "armchair",
+    activeLabel: "En Mesa 02",
+    doneLabel: "Sincronizado",
+    fromLabel: "Concierge IA",
+    toLabel: "Cocina KDS",
+  },
+  {
+    num: "03",
+    shortLabel: "Cocina KDS",
+    title: "Cocina y barra (KDS)",
+    summary: "Separa automáticamente platos a Cocina y bebidas a Barra con notas claras y tiempos en vivo.",
+    icon: "chef-hat",
+    activeLabel: "Preparando",
+    doneLabel: "Despachado",
+    fromLabel: "Salón",
+    toLabel: "Caja POS",
+  },
+  {
+    num: "04",
+    shortLabel: "Caja POS",
+    title: "POS y cuentas divididas",
+    summary: "Agrupa el consumo de la mesa y permite cobrar en pagos parciales o dividir la cuenta en segundos.",
+    icon: "cash-register",
+    activeLabel: "Cobrando",
+    doneLabel: "Cuadrado",
+    fromLabel: "Cocina KDS",
+    toLabel: "FudIA Pay",
+  },
+  {
+    num: "05",
+    shortLabel: "FudIA Pay",
+    title: "FudIA Pay (Android)",
+    summary: "Detecta pagos de billeteras digitales al instante y los concilia directo en Caja sin revisar capturas.",
+    icon: "device-mobile-check",
+    activeLabel: "Detectando",
+    doneLabel: "Confirmado",
+    fromLabel: "Caja POS",
+    toLabel: "Fiscal y Stock",
+  },
+  {
+    num: "06",
+    shortLabel: "Fiscal y Stock",
+    title: "Facturación, stock y reportes",
+    summary: "Emite el comprobante electrónico por país, descuenta cada receta del kardex y actualiza ventas en vivo.",
+    icon: "file-certificate",
+    activeLabel: "Emitiendo",
+    doneLabel: "Completado",
+    fromLabel: "FudIA Pay",
+    toLabel: "Cierre completo",
+  },
+];
+---
+
+<section
+  id="modulos"
+  data-section-target
+  data-animated-modules
+  class="scroll-mt-[66px] border-t border-border bg-canvas-alt pt-4 pb-8 sm:pt-5 sm:pb-10"
+  aria-labelledby="modules-section-title"
+>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <!-- Focused Single-Stack Editorial Header -->
+    <div class="max-w-2xl">
+      <h2
+        id="modules-section-title"
+        class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl lg:text-[2.5rem] leading-[1.06]"
+      >
+        Todos tus módulos <span class="text-primary-600">conectados y en vivo</span>
+      </h2>
+      <p class="mt-2 max-w-[54ch] text-base leading-relaxed text-ink-muted">
+        Sigue el recorrido real de un pedido desde el QR en mesa hasta el comprobante emitido y el stock actualizado, sin doble digitación.
+      </p>
+    </div>
+
+    <!-- Mobile Quick Step Tabs (< lg) -->
+    <div class="mt-6 flex items-center justify-between gap-2 lg:hidden">
+      <ol class="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto py-1" aria-label="Etapas del flujo">
+        {
+          steps.map((step, idx) => (
+            <li class="shrink-0">
+              <button
+                type="button"
+                data-flow-mobile-tab={String(idx)}
+                aria-pressed={idx === 0 ? "true" : "false"}
+                class:list={["flow-mobile-pill press-feedback", { "is-active": idx === 0 }]}
+              >
+                <span class="tabular font-extrabold">{step.num}</span>
+                <span>{step.shortLabel}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+
+    <!-- Architectural Master-Detail Workbench (Zero gradients, zero repetitive 3x2 card grid) -->
+    <div class="mt-4 grid grid-cols-1 items-start gap-6 lg:mt-5 lg:grid-cols-12 lg:gap-8">
+      <!-- LEFT (5 cols): Distinct Step Stack (active pops in crisp white+orange, waiting stays recessed) -->
+      <ol
+        class="hidden space-y-2 lg:col-span-5 lg:block"
+        aria-label="Flujo conectado de módulos FudIA"
+      >
+        {
+          steps.map((step, idx) => (
+            <li
+              class:list={["flow-ledger-row relative overflow-hidden rounded-card", { "is-active": idx === 0 }]}
+              data-flow-row={String(idx)}
+            >
+              <button
+                type="button"
+                data-flow-trigger={String(idx)}
+                aria-current={idx === 0 ? "step" : undefined}
+                class="flex w-full items-start gap-3.5 px-4 py-3 text-left"
+              >
+                <span class="flow-ledger-index mt-0.5 shrink-0" aria-hidden="true">
+                  <span class="flow-index-num tabular">{step.num}</span>
+                  <span class="flow-index-check">
+                    <Icon name="check" size={14} strokeWidth={3} />
+                  </span>
+                </span>
+
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="flow-row-title font-display text-[15px] font-extrabold tracking-tight">
+                      {step.title}
+                    </h3>
+                    <span class="flow-row-state shrink-0" data-flow-state={String(idx)}>
+                      {idx === 0 ? step.activeLabel : "En espera"}
+                    </span>
+                  </div>
+
+                  <div class="flow-row-expand">
+                    <div class="flow-row-expand-inner">
+                      <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                        {step.summary}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </button>
+
+              <!-- Crisp 2.5px solid orange live sweep along active card bottom -->
+              <div class="flow-row-track" aria-hidden="true">
+                <div class="flow-row-fill" data-flow-fill={String(idx)}></div>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+
+      <!-- RIGHT (7 cols): Crisp Elevated White Protagonist Workbench (zero gradients, clear figure-ground) -->
+      <div class="lg:col-span-7">
+        <div class="flow-canvas overflow-hidden rounded-sheet border border-border bg-surface">
+          <!-- Clean App Toolbar Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-subtle px-4 py-3 sm:px-6">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="live-dot h-2 w-2 rounded-full bg-brand-600" aria-hidden="true"></span>
+              <span class="font-display font-extrabold text-ink">PED-2048</span>
+              <span class="text-ink-soft" aria-hidden="true">·</span>
+              <span class="font-medium text-ink-muted">Mesa 02 · Valeria Soto</span>
+              <span class="text-ink-soft" aria-hidden="true">·</span>
+              <span class="tabular font-bold text-ink">$ 42.00</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                class="demo-playback"
+                data-playback-toggle
+                data-playing="true"
+                aria-label="Pausar o reanudar flujo en vivo"
+              >
+                <span class="playback-mark" aria-hidden="true"></span>
+                <span data-playback-label>Pausar</span>
+              </button>
+              <button
+                type="button"
+                data-flow-prev
+                class="flow-nav-btn press-feedback"
+                aria-label="Etapa anterior"
+              >
+                <Icon name="arrow-left" size={15} />
+              </button>
+              <button
+                type="button"
+                data-flow-next
+                class="flow-nav-btn press-feedback"
+                aria-label="Siguiente etapa"
+              >
+                <Icon name="arrow-right" size={15} />
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-6">
+            <!-- Active Module Title on Mobile -->
+            <div class="mb-4 lg:hidden">
+              <p class="font-display text-base font-extrabold text-ink" data-mobile-title>
+                01 · FudIA Concierge IA
+              </p>
+              <p class="mt-0.5 text-xs text-ink-muted" data-mobile-summary>
+                El comensal escanea el QR en mesa y confirma su pedido validando carta, precios y stock reales.
+              </p>
+            </div>
+
+            <!-- Zero-Jump Scene Deck -->
+            <div class="scene-deck">
+            <!-- 01 · FudIA Concierge IA -->
+            <div class="flow-scene is-active" data-flow-scene="0">
+              <div class="overflow-hidden rounded-card border border-border bg-surface">
+                <div class="flex items-center justify-between gap-2 px-4 py-3 text-white" style="background-color: var(--chat-header);">
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <span class="inline-grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/20 text-[11px] font-extrabold">
+                      IA
+                    </span>
+                    <div class="min-w-0">
+                      <p class="truncate text-xs font-bold leading-tight">FudIA Concierge · Mesa 02</p>
+                      <p class="truncate text-[10.5px] text-white/85">Pedido desde QR · Stock validado</p>
+                    </div>
+                  </div>
+                  <span class="shrink-0 whitespace-nowrap rounded-pill bg-white/20 px-2.5 py-0.5 text-[10.5px] font-bold">3 productos</span>
+                </div>
+
+                <div class="divide-y divide-border p-4">
+                  <div class="flex items-center justify-between gap-3 pb-3 text-sm">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <img src="/images/dishes/ceviche.jpg" alt="Ceviche clásico" width="44" height="44" loading="lazy" class="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
+                      <div class="min-w-0">
+                        <p class="truncate font-display text-sm font-bold text-ink">1× Ceviche clásico</p>
+                        <p class="truncate text-xs text-ink-soft">Poco picante · Cocina</p>
+                      </div>
+                    </div>
+                    <span class="tabular shrink-0 whitespace-nowrap font-display text-sm font-extrabold text-ink">$ 18.00</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-3 py-3 text-sm">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <img src="/images/dishes/lomo-saltado.jpg" alt="Lomo saltado" width="44" height="44" loading="lazy" class="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
+                      <div class="min-w-0">
+                        <p class="truncate font-display text-sm font-bold text-ink">1× Lomo saltado</p>
+                        <p class="truncate text-xs text-ink-soft">Término medio · Plancha</p>
+                      </div>
+                    </div>
+                    <span class="tabular shrink-0 whitespace-nowrap font-display text-sm font-extrabold text-ink">$ 19.00</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-3 pt-3 text-sm">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <img src="/images/dishes/chicha.jpg" alt="Chicha morada" width="44" height="44" loading="lazy" class="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
+                      <div class="min-w-0">
+                        <p class="truncate font-display text-sm font-bold text-ink">1× Chicha morada</p>
+                        <p class="truncate text-xs text-ink-soft">Vaso frío · Barra</p>
+                      </div>
+                    </div>
+                    <span class="tabular shrink-0 whitespace-nowrap font-display text-sm font-extrabold text-ink">$ 5.00</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-subtle px-4 py-3">
+                  <div>
+                    <span class="text-xs text-ink-soft">Total validado</span>
+                    <p class="tabular font-display text-lg font-extrabold leading-tight text-ink">$ 42.00</p>
+                  </div>
+                  <span class="inline-flex items-center gap-1.5 rounded-pill px-4 py-2 text-xs font-bold text-white" style="background-color: var(--chat-header);">
+                    <Icon name="check" size={14} strokeWidth={2.75} />
+                    <span>Pedido confirmado</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 02 · Salón, mesas y reservas -->
+            <div class="flow-scene" data-flow-scene="1" aria-hidden="true">
+              <div class="flex flex-col justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
+                  <div>
+                    <p class="font-display text-sm font-extrabold text-ink">Salón principal · Sede Centro</p>
+                    <p class="text-xs text-ink-soft">Mesa 02 abierta automáticamente con PED-2048</p>
+                  </div>
+                  <span class="scene-tag is-orange">Ronda 1 · QR</span>
+                </div>
+
+                <div class="mt-2 grid grid-cols-3 gap-3 text-center">
+                  <div class="rounded-card border border-border bg-subtle p-3.5">
+                    <span class="salon-circle is-occupied">01</span>
+                    <p class="mt-2 text-xs font-bold text-ink">Familia Rojas</p>
+                    <p class="tabular text-[11px] text-ink-soft">$ 68.00 · 18 min</p>
+                  </div>
+
+                  <div class="rounded-card border-2 border-primary-600 bg-primary-50 p-3.5 dark:bg-primary-600/15">
+                    <span class="salon-circle is-focus">02</span>
+                    <p class="mt-2 text-xs font-extrabold text-ink">Valeria Soto</p>
+                    <p class="tabular text-[11px] font-bold text-primary-700 dark:text-primary-400">PED-2048 · $ 42</p>
+                  </div>
+
+                  <div class="rounded-card border border-border bg-subtle p-3.5">
+                    <span class="salon-circle is-free">05</span>
+                    <p class="mt-2 text-xs font-bold text-brand-700 dark:text-brand-400">Mesa libre</p>
+                    <p class="text-[11px] text-ink-soft">4 personas</p>
+                  </div>
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+                  <span class="font-medium text-ink-muted">Mozo asignado: <strong class="text-ink">Mateo</strong></span>
+                  <span class="font-bold text-primary-600">2 platos a Cocina · 1 bebida a Barra →</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 03 · Cocina y barra (KDS) -->
+            <div class="flow-scene" data-flow-scene="2" aria-hidden="true">
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div class="flex flex-col justify-between rounded-card border border-border bg-subtle p-4">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-display text-sm font-extrabold text-ink">Estación Cocina</span>
+                      <span class="scene-tag is-amber tabular">4 min</span>
+                    </div>
+                    <p class="mt-0.5 text-[11px] text-ink-soft">Mesa 02 · PED-2048</p>
+
+                    <ul class="mt-3 divide-y divide-border text-xs">
+                      <li class="flex items-center justify-between py-2">
+                        <span class="font-bold text-ink">1× Ceviche clásico</span>
+                        <span class="rounded-chip bg-warning-100 px-2 py-0.5 text-[10.5px] font-semibold text-warning-600 dark:bg-warning-500/20 dark:text-amber-300">Poco picante</span>
+                      </li>
+                      <li class="flex items-center justify-between py-2">
+                        <span class="font-bold text-ink">1× Lomo saltado</span>
+                        <span class="rounded-chip bg-warning-100 px-2 py-0.5 text-[10.5px] font-semibold text-warning-600 dark:bg-warning-500/20 dark:text-amber-300">Término medio</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div class="mt-3">
+                    <div class="h-1.5 w-full overflow-hidden rounded-pill bg-border">
+                      <div class="scene-kds-bar h-full rounded-pill bg-primary-600"></div>
+                    </div>
+                    <div class="mt-3 flex items-center justify-center gap-1.5 rounded-control bg-primary-600 py-2 text-xs font-bold text-white">
+                      <Icon name="check" size={14} strokeWidth={2.75} />
+                      <span>Marcar listo</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex flex-col justify-between rounded-card border border-border bg-subtle p-4">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-display text-sm font-extrabold text-ink">Estación Barra</span>
+                      <span class="scene-tag is-green">Lista ✓</span>
+                    </div>
+                    <p class="mt-0.5 text-[11px] text-ink-soft">Mesa 02 · PED-2048</p>
+
+                    <div class="mt-3 flex items-center gap-3 rounded-control border border-brand-200 bg-surface p-3 dark:border-brand-600/30">
+                      <img src="/images/dishes/chicha.jpg" alt="Chicha morada" width="38" height="38" loading="lazy" class="h-9 w-9 rounded-[8px] object-cover" />
+                      <div>
+                        <p class="text-xs font-bold text-ink">1× Chicha morada</p>
+                        <p class="text-[11px] text-brand-700 dark:text-brand-400">Vaso frío · Entregada en 1 min</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p class="mt-4 border-t border-border pt-3 text-xs text-ink-muted">
+                    Cada estación ve únicamente sus ítems y avisa a Salón cuando está listo para llevar.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 04 · POS y cuentas divididas -->
+            <div class="flow-scene" data-flow-scene="3" aria-hidden="true">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-primary-200 bg-primary-50 px-3.5 py-2.5 dark:border-primary-600/30 dark:bg-primary-600/12">
+                  <span class="text-xs font-extrabold text-primary-700 dark:text-primary-400">
+                    Turno activo · Caja principal
+                  </span>
+                  <span class="scene-tag is-orange">Cuenta dividida</span>
+                </div>
+
+                <div class="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div class="rounded-card border border-border bg-subtle p-4">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-bold text-ink">Cuenta 1 · Efectivo</span>
+                      <span class="scene-tag is-green">Pagada</span>
+                    </div>
+                    <p class="mt-2 text-xs text-ink-muted">Ceviche clásico + Chicha morada</p>
+                    <p class="tabular mt-2 font-display text-xl font-extrabold text-ink">$ 23.00</p>
+                  </div>
+
+                  <div class="rounded-card border-2 border-primary-600 bg-surface p-4">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-bold text-ink">Cuenta 2 · Digital</span>
+                      <span class="scene-tag is-orange">Pendiente</span>
+                    </div>
+                    <p class="mt-2 text-xs text-ink-muted">Lomo saltado término medio</p>
+                    <p class="tabular mt-2 font-display text-xl font-extrabold text-primary-600">$ 19.00</p>
+                  </div>
+                </div>
+
+                <div class="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
+                  <span class="text-ink-muted">Total PED-2048: <strong class="tabular text-ink">$ 42.00</strong></span>
+                  <span class="tabular font-bold text-primary-600">Saldo por validar: $ 19.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 05 · FudIA Pay (Android) -->
+            <div class="flow-scene" data-flow-scene="4" aria-hidden="true">
+              <div class="grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
+                <div class="rounded-card border-2 border-ink bg-ink p-4 text-white sm:col-span-5 dark:border-slate-700 dark:bg-[#111623]">
+                  <div class="flex items-center justify-between text-[11px] text-slate-300">
+                    <span class="font-bold text-white">FudIA Pay · Android</span>
+                    <span class="rounded-pill bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">Activo</span>
+                  </div>
+                  <div class="mt-3 rounded-control border border-white/15 bg-white/10 p-3">
+                    <p class="text-[10.5px] font-bold text-brand-400 uppercase">Pago detectado</p>
+                    <p class="mt-1 text-xs font-bold text-white">Valeria Soto · Billetera digital</p>
+                    <p class="tabular mt-2 font-display text-2xl font-extrabold text-brand-400">+$ 19.00</p>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-center sm:col-span-2" aria-hidden="true">
+                  <span class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-600/35 dark:bg-brand-600/20 dark:text-brand-400">
+                    <Icon name="arrow-right" size={18} class="rotate-90 sm:rotate-0" />
+                  </span>
+                </div>
+
+                <div class="rounded-card border-2 border-brand-600 bg-subtle p-4 sm:col-span-5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-display text-sm font-extrabold whitespace-nowrap text-ink">Caja POS</span>
+                    <span class="scene-tag is-green">Confirmado ✓</span>
+                  </div>
+                  <p class="tabular mt-0.5 text-[11px] font-semibold text-ink-soft">PED-2048 · Mesa 02</p>
+                  <p class="mt-2 text-xs leading-relaxed text-ink-muted">
+                    Pago conciliado en 1 segundo sin pedir capturas ni revisar el teléfono.
+                  </p>
+                  <div class="mt-3 flex items-center justify-between border-t border-border pt-2.5 text-xs">
+                    <span class="text-ink-soft">Saldo final</span>
+                    <span class="tabular font-display text-base font-extrabold text-brand-700 dark:text-brand-400">$ 0.00 · Pagado</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 06 · Facturación, stock y reportes -->
+            <div class="flow-scene" data-flow-scene="5" aria-hidden="true">
+              <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div class="flex flex-col justify-between rounded-card border border-border bg-subtle p-4">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-display text-sm font-extrabold text-ink">Comprobante fiscal</span>
+                      <span class="scene-tag is-green">Aceptado ✓</span>
+                    </div>
+                    <div class="mt-3 rounded-control border border-border bg-surface p-3">
+                      <p class="tabular font-display text-lg font-extrabold text-ink">B001-00428</p>
+                      <p class="mt-0.5 text-xs text-ink-muted">PED-2048 · Ticket 80 mm y envío digital</p>
+                      <p class="tabular mt-2 font-display text-xl font-extrabold text-ink">$ 42.00</p>
+                    </div>
+                  </div>
+                  <p class="mt-3 text-xs font-bold text-brand-700 dark:text-brand-400">
+                    Ventas del turno +$ 42.00 · Mesa 02 libre
+                  </p>
+                </div>
+
+                <div class="rounded-card border border-border bg-subtle p-4">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-display text-sm font-extrabold text-ink">Kardex por receta</span>
+                    <span class="scene-tag is-sky">Actualizado</span>
+                  </div>
+                  <ul class="mt-3 divide-y divide-border text-xs">
+                    <li class="flex items-center justify-between py-2.5">
+                      <span class="font-semibold text-ink">Pesca del día (Ceviche)</span>
+                      <span class="tabular font-bold text-primary-600">-280 g</span>
+                    </li>
+                    <li class="flex items-center justify-between py-2.5">
+                      <span class="font-semibold text-ink">Lomo fino (Lomo saltado)</span>
+                      <span class="tabular font-bold text-primary-600">-200 g</span>
+                    </li>
+                    <li class="flex items-center justify-between py-2.5">
+                      <span class="font-semibold text-ink">Maíz morado (Chicha)</span>
+                      <span class="tabular font-bold text-primary-600">-1 porción</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            </div>
+          </div>
+
+          <!-- Canvas Bottom Clean Handoff Trace -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-subtle px-4 py-3 text-xs sm:px-6">
+            <span class="text-ink-muted">
+              Origen: <strong class="text-ink" data-trace-from>{steps[0].fromLabel}</strong>
+            </span>
+            <span class="font-bold text-primary-600" data-trace-to>
+              Pasa a: {steps[0].toLabel} →
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Mobile Pill Tabs */
+  .flow-mobile-pill {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    color: var(--site-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .flow-mobile-pill.is-active {
+    border-color: var(--primary-600);
+    background-color: var(--primary-600);
+    color: #ffffff;
+  }
+
+  /* Left Step Stack: Waiting (recessed) vs Done (clean white) vs Active (crisp white + solid orange frame) */
+  .flow-ledger-row {
+    border: 1.5px solid transparent;
+    background-color: transparent;
+    transition:
+      background-color 240ms var(--easing-out),
+      border-color 240ms var(--easing-out),
+      box-shadow 240ms var(--easing-out);
+  }
+
+  .flow-ledger-row.is-done {
+    border-color: var(--site-border);
+    background-color: var(--site-card);
+  }
+
+  .flow-ledger-row.is-active {
+    border-color: var(--primary-600);
+    background-color: var(--site-card);
+    box-shadow: var(--elevation-2);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .flow-ledger-row:not(.is-active):hover {
+      border-color: var(--site-border);
+      background-color: var(--site-card);
+    }
+  }
+
+  .flow-row-title {
+    color: var(--site-text-muted);
+    transition: color 220ms var(--easing-out);
+  }
+
+  .flow-ledger-row.is-done .flow-row-title,
+  .flow-ledger-row.is-active .flow-row-title,
+  .flow-ledger-row:hover .flow-row-title {
+    color: var(--site-text);
+  }
+
+  .flow-canvas {
+    box-shadow: var(--elevation-3);
+  }
+
+  .flow-ledger-index {
+    position: relative;
+    display: inline-grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 999px;
+    border: 1.5px solid var(--site-border-strong);
+    background-color: var(--site-card);
+    color: var(--site-text-soft);
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    font-weight: 800;
+    transition:
+      background-color 240ms var(--easing-out),
+      border-color 240ms var(--easing-out),
+      color 240ms var(--easing-out);
+  }
+
+  .flow-index-check {
+    position: absolute;
+    display: inline-flex;
+    opacity: 0;
+    transform: scale(0.75);
+    transition:
+      opacity 200ms var(--easing-out),
+      transform 220ms var(--easing-out);
+  }
+
+  .flow-ledger-row.is-active .flow-ledger-index {
+    border-color: var(--primary-600);
+    background-color: var(--primary-600);
+    color: #ffffff;
+  }
+
+  .flow-ledger-row.is-done .flow-ledger-index {
+    border-color: var(--brand-600);
+    background-color: var(--brand-600);
+    color: #ffffff;
+  }
+
+  .flow-ledger-row.is-done .flow-index-num {
+    opacity: 0;
+  }
+
+  .flow-ledger-row.is-done .flow-index-check {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .flow-row-state {
+    display: inline-flex;
+    align-items: center;
+    padding: 2.5px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--site-text-soft);
+    background-color: transparent;
+    transition:
+      background-color 220ms var(--easing-out),
+      color 220ms var(--easing-out);
+  }
+
+  .flow-ledger-row.is-active .flow-row-state {
+    background-color: var(--primary-100);
+    color: var(--primary-700);
+  }
+
+  :global(:root[data-theme="dark"]) .flow-ledger-row.is-active .flow-row-state {
+    background-color: rgba(255, 91, 31, 0.22);
+    color: #ff9a6c;
+  }
+
+  .flow-ledger-row.is-done .flow-row-state {
+    background-color: var(--brand-50);
+    color: var(--brand-700);
+  }
+
+  :global(:root[data-theme="dark"]) .flow-ledger-row.is-done .flow-row-state {
+    background-color: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+  }
+
+  .flow-row-expand {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 280ms var(--easing-out),
+      opacity 220ms var(--easing-out);
+  }
+
+  .flow-row-expand-inner {
+    overflow: hidden;
+  }
+
+  .flow-ledger-row.is-active .flow-row-expand {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .flow-row-track {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    overflow: hidden;
+  }
+
+  .flow-row-fill {
+    height: 100%;
+    width: 100%;
+    background-color: var(--primary-600);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+
+  .flow-ledger-row.is-active.is-running .flow-row-fill {
+    animation: ledger-sweep 3400ms linear forwards;
+  }
+
+  .flow-ledger-row.is-active:not(.is-running) .flow-row-fill {
+    transform: scaleX(1);
+    transition: transform 240ms var(--easing-out);
+  }
+
+  /* Right Solid Architectural Stage */
+  .flow-nav-btn {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    color: var(--site-text);
+    cursor: pointer;
+  }
+
+  @media (min-width: 640px) {
+    .flow-nav-btn {
+      width: 36px;
+      height: 36px;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .flow-nav-btn:hover {
+      border-color: var(--primary-600);
+      color: var(--primary-600);
+    }
+  }
+
+  .scene-deck {
+    display: grid;
+  }
+
+  .flow-scene {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      opacity 240ms var(--easing-out),
+      transform 280ms var(--easing-out),
+      visibility 0ms linear 240ms;
+  }
+
+  .flow-scene.is-active {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+    visibility: visible;
+    transition:
+      opacity 280ms var(--easing-out),
+      transform 300ms var(--easing-out),
+      visibility 0ms;
+  }
+
+  .scene-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .scene-tag.is-orange { background-color: var(--primary-100); color: var(--primary-700); }
+  .scene-tag.is-amber { background-color: var(--warning-100); color: var(--warning-600); }
+  .scene-tag.is-green { background-color: var(--brand-100); color: var(--brand-700); }
+  .scene-tag.is-sky { background-color: var(--sky-100); color: var(--sky-800); }
+
+  :global(:root[data-theme="dark"]) .scene-tag.is-orange { background-color: rgba(255, 91, 31, 0.22); color: #ff9a6c; }
+  :global(:root[data-theme="dark"]) .scene-tag.is-amber { background-color: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+  :global(:root[data-theme="dark"]) .scene-tag.is-green { background-color: rgba(16, 185, 129, 0.22); color: #34d399; }
+  :global(:root[data-theme="dark"]) .scene-tag.is-sky { background-color: rgba(14, 165, 233, 0.22); color: #7dd3fc; }
+
+  .salon-circle {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .salon-circle.is-occupied {
+    background-color: var(--ink-950);
+    color: #ffffff;
+  }
+
+  :global(:root[data-theme="dark"]) .salon-circle.is-occupied {
+    background-color: #334155;
+  }
+
+  .salon-circle.is-focus {
+    background-color: var(--primary-600);
+    color: #ffffff;
+  }
+
+  .salon-circle.is-free {
+    border: 1.5px dashed var(--brand-600);
+    color: var(--brand-700);
+  }
+
+  :global(:root[data-theme="dark"]) .salon-circle.is-free {
+    color: #34d399;
+  }
+
+  .scene-kds-bar {
+    width: 100%;
+    transform-origin: left center;
+    transform: scaleX(0.3);
+  }
+
+  .flow-scene.is-active .scene-kds-bar {
+    animation: scene-kds-fill 3400ms var(--easing-out) forwards;
+  }
+
+  @keyframes ledger-sweep {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  @keyframes scene-kds-fill {
+    from { transform: scaleX(0.25); }
+    to { transform: scaleX(0.95); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flow-scene,
+    .flow-row-expand {
+      transition: opacity 150ms ease !important;
+      transform: none !important;
+    }
+
+    .flow-ledger-row.is-active.is-running .flow-row-fill,
+    .flow-scene.is-active .scene-kds-bar {
+      animation: none !important;
+    }
+
+    .flow-ledger-row.is-active .flow-row-fill,
+    .flow-scene.is-active .scene-kds-bar {
+      transform: scaleX(1);
+    }
+  }
+</style>
+
+<script>
+  import { connectViewportPlayback } from "../lib/viewport-playback";
+
+  const stepMeta = [
+    {
+      num: "01",
+      title: "FudIA Concierge IA",
+      summary: "El comensal escanea el QR en mesa y confirma su pedido validando carta, precios y stock reales.",
+      active: "Validando QR",
+      done: "Validado",
+      from: "QR Mesa 02",
+      to: "Salón y mesas →",
+    },
+    {
+      num: "02",
+      title: "Salón, mesas y reservas",
+      summary: "Mesa 02 se actualiza al instante con Ronda 1 y envía cada ítem a su estación sin redigitar.",
+      active: "En Mesa 02",
+      done: "Sincronizado",
+      from: "Concierge IA",
+      to: "Cocina KDS →",
+    },
+    {
+      num: "03",
+      title: "Cocina y barra (KDS)",
+      summary: "Separa automáticamente platos a Cocina y bebidas a Barra con notas claras y tiempos en vivo.",
+      active: "Preparando",
+      done: "Despachado",
+      from: "Salón",
+      to: "Caja POS →",
+    },
+    {
+      num: "04",
+      title: "POS y cuentas divididas",
+      summary: "Agrupa el consumo de la mesa y permite cobrar en pagos parciales o dividir la cuenta en segundos.",
+      active: "Cobrando",
+      done: "Cuadrado",
+      from: "Cocina KDS",
+      to: "FudIA Pay →",
+    },
+    {
+      num: "05",
+      title: "FudIA Pay (Android)",
+      summary: "Detecta pagos de billeteras digitales al instante y los concilia directo en Caja sin revisar capturas.",
+      active: "Detectando",
+      done: "Confirmado",
+      from: "Caja POS",
+      to: "Fiscal y Stock →",
+    },
+    {
+      num: "06",
+      title: "Facturación, stock y reportes",
+      summary: "Emite el comprobante electrónico por país, descuenta cada receta del kardex y actualiza ventas en vivo.",
+      active: "Emitiendo",
+      done: "Completado",
+      from: "FudIA Pay",
+      to: "Flujo completado ✓",
+    },
+  ];
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  document.querySelectorAll<HTMLElement>("[data-animated-modules]").forEach((section) => {
+    const rows = Array.from(section.querySelectorAll<HTMLElement>("[data-flow-row]"));
+    const triggers = Array.from(section.querySelectorAll<HTMLButtonElement>("[data-flow-trigger]"));
+    const mobileTabs = Array.from(section.querySelectorAll<HTMLButtonElement>("[data-flow-mobile-tab]"));
+    const scenes = Array.from(section.querySelectorAll<HTMLElement>("[data-flow-scene]"));
+    const playbackBtn = section.querySelector<HTMLButtonElement>("[data-playback-toggle]");
+    const prevBtn = section.querySelector<HTMLButtonElement>("[data-flow-prev]");
+    const nextBtn = section.querySelector<HTMLButtonElement>("[data-flow-next]");
+    const traceFrom = section.querySelector<HTMLElement>("[data-trace-from]");
+    const traceTo = section.querySelector<HTMLElement>("[data-trace-to]");
+    const mobileTitle = section.querySelector<HTMLElement>("[data-mobile-title]");
+    const mobileSummary = section.querySelector<HTMLElement>("[data-mobile-summary]");
+
+    let activeStep = 0;
+
+    const renderStep = (index: number, isPlaying: boolean) => {
+      activeStep = (index + stepMeta.length) % stepMeta.length;
+      const meta = stepMeta[activeStep];
+
+      rows.forEach((row, idx) => {
+        const isActive = idx === activeStep;
+        const isDone = idx < activeStep;
+        row.classList.toggle("is-active", isActive);
+        row.classList.toggle("is-done", isDone);
+        row.classList.remove("is-running");
+
+        const stateEl = row.querySelector<HTMLElement>(`[data-flow-state="${idx}"]`);
+        if (stateEl) {
+          stateEl.textContent = isActive
+            ? stepMeta[idx].active
+            : isDone
+              ? stepMeta[idx].done
+              : "En espera";
+        }
+
+        if (isActive && isPlaying && !reducedMotion.matches) {
+          const fill = row.querySelector<HTMLElement>(`[data-flow-fill="${idx}"]`);
+          if (fill) void fill.offsetWidth;
+          row.classList.add("is-running");
+        }
+      });
+
+      triggers.forEach((btn, idx) => {
+        if (idx === activeStep) btn.setAttribute("aria-current", "step");
+        else btn.removeAttribute("aria-current");
+      });
+
+      mobileTabs.forEach((tab, idx) => {
+        const active = idx === activeStep;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-pressed", String(active));
+      });
+
+      scenes.forEach((scene, idx) => {
+        const active = idx === activeStep;
+        scene.classList.toggle("is-active", active);
+        scene.setAttribute("aria-hidden", String(!active));
+      });
+
+      if (traceFrom) traceFrom.textContent = meta.from;
+      if (traceTo) traceTo.textContent = activeStep === stepMeta.length - 1 ? meta.to : `Pasa a: ${meta.to}`;
+      if (mobileTitle) mobileTitle.textContent = `${meta.num} · ${meta.title}`;
+      if (mobileSummary) mobileSummary.textContent = meta.summary;
+    };
+
+    const playback = connectViewportPlayback(
+      section,
+      () => renderStep(activeStep + 1, playbackBtn?.dataset.playing === "true"),
+      3400,
+    );
+
+    triggers.forEach((btn, idx) => {
+      btn.addEventListener("click", () => {
+        playback.pause();
+        renderStep(idx, false);
+      });
+    });
+
+    mobileTabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => {
+        playback.pause();
+        renderStep(idx, false);
+      });
+    });
+
+    prevBtn?.addEventListener("click", () => {
+      playback.pause();
+      renderStep(activeStep - 1, false);
+    });
+
+    nextBtn?.addEventListener("click", () => {
+      playback.pause();
+      renderStep(activeStep + 1, false);
+    });
+
+    playbackBtn?.addEventListener("click", () => {
+      requestAnimationFrame(() => {
+        renderStep(activeStep, playbackBtn.dataset.playing === "true");
+      });
+    });
+
+    renderStep(0, !reducedMotion.matches);
+  });
+</script>

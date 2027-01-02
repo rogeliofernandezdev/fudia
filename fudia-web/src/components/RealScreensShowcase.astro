@@ -1,0 +1,347 @@
+---
+import Icon from "./ui/Icon.astro";
+import type { IconName } from "./ui/icons";
+
+interface RealScreen {
+  id: string;
+  label: string;
+  icon: IconName;
+  caption: string;
+  primaryImage: string;
+  primaryAlt: string;
+  secondaryImage?: string;
+  secondaryAlt?: string;
+  layout: "desktop" | "mobile-pair";
+}
+
+const screens: RealScreen[] = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    icon: "chart-bar",
+    caption: "Platos destacados con foto, ventas del turno, ticket promedio y accesos rápidos por sede.",
+    primaryImage: "/screenshots/dashboard.png",
+    primaryAlt: "Captura real del Dashboard de FudIA con accesos rápidos, platos destacados y métricas de ventas",
+    layout: "desktop",
+  },
+  {
+    id: "salon",
+    label: "Salón y mesas",
+    icon: "armchair",
+    caption: "Mapa visual de mesas libres u ocupadas, tiempos en vivo, zonas y pedidos llegados desde el QR.",
+    primaryImage: "/screenshots/salon-mesas.png",
+    primaryAlt: "Captura real de la pantalla Salón de FudIA con mesas ocupadas, libres, tiempos y consumo abierto",
+    layout: "desktop",
+  },
+  {
+    id: "cocina",
+    label: "Cocina (KDS)",
+    icon: "chef-hat",
+    caption: "Tres carriles claros (Por preparar, En preparación y Por entregar) separados entre Cocina y Barra.",
+    primaryImage: "/screenshots/cocina-kds.png",
+    primaryAlt: "Captura real de la pantalla Cocina KDS de FudIA con comandas por estado y tiempos",
+    layout: "desktop",
+  },
+  {
+    id: "cobros",
+    label: "Cobros y Caja",
+    icon: "cash-register",
+    caption: "Turno activo por caja, cuentas divididas, pagos parciales y validación digital en vivo.",
+    primaryImage: "/screenshots/cobro-pos.png",
+    primaryAlt: "Captura real de la pantalla Cobros de FudIA con turno activo, saldos y pagos parciales",
+    layout: "desktop",
+  },
+  {
+    id: "chatbot",
+    label: "Chatbot con IA",
+    icon: "message-chatbot",
+    caption: "Conversación real desde el QR: carrito validado con fotos, precios del servidor y confirmación a cocina.",
+    primaryImage: "/screenshots/concierge-pedido.png",
+    primaryAlt: "Captura real del Chatbot con IA de FudIA mostrando el carrito Tu pedido y Confirmar pedido",
+    secondaryImage: "/screenshots/concierge-confirmado.png",
+    secondaryAlt: "Captura real de la confirmación del pedido en el Chatbot con IA de FudIA",
+    layout: "mobile-pair",
+  },
+];
+---
+
+<section
+  id="pantallas"
+  data-section-target
+  data-real-screens
+  class="scroll-mt-[66px] border-t border-border bg-canvas py-6 sm:py-8"
+>
+  <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+    <!-- Centered Editorial Header -->
+    <div class="mx-auto max-w-2xl text-center">
+      <h2 class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.08]">
+        Conoce FudIA por dentro
+      </h2>
+      <p class="mt-2 text-base text-ink-muted">
+        Capturas reales del sistema que tu equipo usa en cada turno.
+      </p>
+    </div>
+
+    <!-- Centered Unified Segmented Tab Bar -->
+    <div class="mt-4 flex justify-center">
+      <div
+        class="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-card border border-border bg-canvas-alt p-1.5 sm:rounded-pill"
+        role="tablist"
+        aria-label="Capturas reales de FudIA"
+        data-real-tabs
+      >
+        {
+          screens.map((screen, idx) => (
+            <button
+              type="button"
+              role="tab"
+              id={`real-tab-${screen.id}`}
+              aria-controls={`real-panel-${screen.id}`}
+              aria-selected={idx === 0 ? "true" : "false"}
+              data-real-tab={idx}
+              class:list={[
+                "real-tab press-feedback inline-flex min-h-[44px] items-center gap-1.5 rounded-pill px-4 text-xs font-semibold whitespace-nowrap sm:text-[13px]",
+                { "is-active": idx === 0 },
+              ]}
+            >
+              <Icon name={screen.icon} size={16} />
+              <span>{screen.label}</span>
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <!-- Aligned Wide Device Showcase Frame -->
+    <div class="mt-3.5 overflow-hidden rounded-sheet border border-border bg-canvas-alt p-2 shadow-sm sm:p-2.5" data-lift>
+      <div class="overflow-hidden rounded-card border border-border bg-surface">
+        <!-- Unified Window Chrome Header -->
+        <div class="flex items-center justify-between gap-3 border-b border-border bg-subtle px-4 py-2.5">
+          <div class="flex items-center gap-2.5">
+            <span class="live-dot inline-block h-2 w-2 rounded-full bg-brand-600"></span>
+            <span class="font-display text-xs font-bold text-ink">
+              fud<span class="text-primary-600">IA</span>
+              <span class="mx-1.5 text-ink-soft">·</span>
+              <span data-real-active-label>{screens[0].label}</span>
+            </span>
+          </div>
+          <span class="rounded-pill bg-canvas-alt px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted">
+            Captura real
+          </span>
+        </div>
+
+        <!-- Smooth Cross-Fade Viewport (consistent aspect & height across all 5 tabs) -->
+        <div class="real-stage-viewport bg-white dark:bg-surface">
+          {
+            screens.map((screen, idx) => (
+              <div
+                role="tabpanel"
+                id={`real-panel-${screen.id}`}
+                aria-labelledby={`real-tab-${screen.id}`}
+                data-real-panel={idx}
+                data-real-label={screen.label}
+                data-real-caption={screen.caption}
+                aria-hidden={idx !== 0 ? "true" : undefined}
+                inert={idx !== 0}
+                class:list={["real-panel", { "is-active": idx === 0 }]}
+              >
+                {screen.layout === "mobile-pair" ? (
+                  <div class="real-stage-mobile flex items-center justify-center bg-canvas-alt p-3.5 sm:p-5">
+                    <div class="grid h-full w-full max-w-[460px] grid-cols-2 items-center justify-items-center gap-3 sm:flex sm:flex-row sm:justify-center sm:gap-6">
+                      <figure class="phone-bezel real-phone-frame mx-auto">
+                        <img
+                          src={screen.primaryImage}
+                          alt={screen.primaryAlt}
+                          width="360"
+                          height="720"
+                          loading="lazy"
+                          class="block h-full w-auto max-w-full object-contain"
+                        />
+                      </figure>
+                      {screen.secondaryImage && (
+                        <figure class="phone-bezel real-phone-frame mx-auto">
+                          <img
+                            src={screen.secondaryImage}
+                            alt={screen.secondaryAlt || ""}
+                            width="360"
+                            height="720"
+                            loading="lazy"
+                            class="block h-full w-auto max-w-full object-contain"
+                          />
+                        </figure>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <img
+                    src={screen.primaryImage}
+                    alt={screen.primaryAlt}
+                    width="1440"
+                    height="900"
+                    loading={idx === 0 ? "eager" : "lazy"}
+                    class="real-stage-desktop mx-auto block w-full bg-white object-contain"
+                  />
+                )}
+              </div>
+            ))
+          }
+        </div>
+
+        <!-- Integrated Clean Caption & Quick Step Bar -->
+        <div class="flex flex-col items-start justify-between gap-3 border-t border-border bg-subtle px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+          <p class="text-sm text-ink-muted" data-real-active-caption>
+            {screens[0].caption}
+          </p>
+
+          <div class="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+            <span class="tabular mr-1 text-xs font-semibold text-ink-soft" data-real-counter>
+              1 / {screens.length}
+            </span>
+            <button
+              type="button"
+              data-real-prev
+              class="btn-icon press-feedback"
+              aria-label="Captura anterior"
+            >
+              <Icon name="arrow-left" size={17} />
+            </button>
+            <button
+              type="button"
+              data-real-next
+              class="btn-icon press-feedback"
+              aria-label="Siguiente captura"
+            >
+              <Icon name="arrow-right" size={17} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .real-tab {
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--site-text-muted);
+    cursor: pointer;
+    transition:
+      background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 200ms ease,
+      box-shadow 220ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .real-tab:not(.is-active):hover {
+      background-color: var(--site-card);
+      color: var(--site-text);
+    }
+  }
+
+  .real-tab.is-active {
+    background: var(--primary-gradient);
+    color: #ffffff;
+    box-shadow: var(--elevation-primary);
+  }
+
+  .real-stage-viewport {
+    display: grid;
+    align-items: center;
+    position: relative;
+  }
+
+  .real-stage-desktop {
+    max-height: 360px;
+  }
+
+  .real-stage-mobile {
+    min-height: 240px;
+  }
+
+  .real-phone-frame {
+    width: 100%;
+    max-width: 156px;
+  }
+
+  @media (min-width: 640px) {
+    .real-stage-desktop,
+    .real-stage-mobile {
+      height: clamp(290px, calc(100dvh - 415px), 440px);
+      max-height: 440px;
+    }
+
+    .real-phone-frame {
+      height: 100%;
+      width: auto;
+      max-width: 210px;
+    }
+  }
+
+  .real-panel {
+    grid-area: 1 / 1;
+    min-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, 6px, 0);
+    transition:
+      opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 320ms;
+  }
+
+  .real-panel.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .real-panel {
+      transform: none;
+      transition: opacity 180ms ease, visibility 0s linear 0s;
+    }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-real-screens]").forEach((section) => {
+    const tabs = Array.from(section.querySelectorAll<HTMLButtonElement>("[data-real-tab]"));
+    const panels = Array.from(section.querySelectorAll<HTMLElement>("[data-real-panel]"));
+    const labelEl = section.querySelector<HTMLElement>("[data-real-active-label]");
+    const captionEl = section.querySelector<HTMLElement>("[data-real-active-caption]");
+    const counterEl = section.querySelector<HTMLElement>("[data-real-counter]");
+    const prevBtn = section.querySelector<HTMLButtonElement>("[data-real-prev]");
+    const nextBtn = section.querySelector<HTMLButtonElement>("[data-real-next]");
+    let current = 0;
+
+    const select = (index: number) => {
+      current = (index + panels.length) % panels.length;
+      tabs.forEach((tab, idx) => {
+        const active = idx === current;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      panels.forEach((panel, idx) => {
+        const active = idx === current;
+        panel.classList.toggle("is-active", active);
+        panel.setAttribute("aria-hidden", String(!active));
+        panel.inert = !active;
+      });
+      const activePanel = panels[current];
+      if (labelEl && activePanel?.dataset.realLabel) labelEl.textContent = activePanel.dataset.realLabel;
+      if (captionEl && activePanel?.dataset.realCaption) captionEl.textContent = activePanel.dataset.realCaption;
+      if (counterEl) counterEl.textContent = `${current + 1} / ${panels.length}`;
+    };
+
+    tabs.forEach((tab, idx) => tab.addEventListener("click", () => select(idx)));
+    prevBtn?.addEventListener("click", () => select(current - 1));
+    nextBtn?.addEventListener("click", () => select(current + 1));
+  });
+</script>

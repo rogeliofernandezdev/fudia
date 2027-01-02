@@ -78,13 +78,32 @@ test("single-page landing has no reference template brand strings, Peru-only loc
   }
 });
 
-test("official FudIA brand logos, hero culinary visual, and current system screenshots exist in public/", () => {
+test("official FudIA brand logos, favicon suite, hero culinary visual, and current system screenshots exist in public/", () => {
   const requiredAssets = [
+    "public/favicon.ico",
+    "public/favicon-48x48.png",
+    "public/favicon-96x96.png",
+    "public/apple-touch-icon.png",
+    "public/icon-192x192.png",
+    "public/icon-512x512.png",
+    "public/site.webmanifest",
     "public/brand/logo-mark.png",
     "public/brand/logo-full.png",
     "public/images/hero-culinary-spread.jpg",
     "public/images/salon-service.jpg",
     "public/images/kitchen-pass.jpg",
+    "public/images/dishes/ceviche.jpg",
+    "public/images/dishes/lomo-saltado.jpg",
+    "public/images/dishes/causa.jpg",
+    "public/images/dishes/chicha.jpg",
+    "public/images/businesses/restaurantes.webp",
+    "public/images/businesses/parrillas.webp",
+    "public/images/businesses/marisquerias.webp",
+    "public/images/businesses/cafeterias.webp",
+    "public/images/businesses/pizzerias.webp",
+    "public/images/businesses/restobares.webp",
+    "public/images/businesses/hamburgueserias.webp",
+    "public/images/businesses/dark-kitchens.webp",
     "public/screenshots/dashboard.png",
     "public/screenshots/salon-mesas.png",
     "public/screenshots/cocina-kds.png",
@@ -98,7 +117,20 @@ test("official FudIA brand logos, hero culinary visual, and current system scree
   }
 });
 
-test("site uses single-page anchor navigation (only index.astro page)", () => {
-  const pages = readdirSync(path.join(rootDir, "src/pages")).filter((f) => f.endsWith(".astro"));
-  assert.deepEqual(pages, ["index.astro"]);
+test("site exposes homepage and dedicated SEO sitelink pages with valid web manifest", () => {
+  const pages = readdirSync(path.join(rootDir, "src/pages"))
+    .filter((f) => f.endsWith(".astro"))
+    .sort();
+  assert.deepEqual(pages, [
+    "concierge-ia.astro",
+    "demo.astro",
+    "funcionalidades.astro",
+    "gestion.astro",
+    "index.astro",
+    "planes.astro",
+  ]);
+
+  const manifest = JSON.parse(readFileSync(path.join(rootDir, "public/site.webmanifest"), "utf-8"));
+  assert.equal(manifest.name, "FudIA OS");
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
 });

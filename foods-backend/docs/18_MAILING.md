@@ -208,8 +208,14 @@ la misma transacción. Los comprobantes fiscales no se reencolan aquí: usan
 
 ## Extremos y límites conocidos
 
-- La activación usa el asunto «Bienvenido a FudIA». La variante HTML de Brevo
-  reutiliza el logo oficial de `fudia-os.com` y la paleta de la web, con el botón
-  «Crear mi contraseña». Los demás envíos y transportes admiten texto plano UTF-8.
+- La activación usa el asunto «Bienvenido a FudIA» (botón «Crear mi contraseña»)
+  con fotografía editorial de restaurante (`restaurant-ambiance.jpg`), resumen de
+  capacidades y saludo cálido; la recuperación usa «Recupera tu acceso a FudIA»
+  (botón «Restablecer contraseña») con cabecera de seguridad de alto contraste y
+  garantías de protección de sesión. Ambos comparten la plantilla HTML de marca
+  con barra superior blanca, logotipo oficial de `fudia-os.com`, paleta Dinely y
+  respaldo en texto plano UTF-8 para Brevo y Cloudflare; omiten el saludo
+  personal si el nombre está vacío o corresponde a una etiqueta genérica del
+  equipo de FudIA. Los demás envíos y el transporte SMTP usan texto plano UTF-8.
 - `docs/17` mantiene la trazabilidad del endurecimiento: la entrega real a
   destinatarios externos sigue requiriendo credenciales del proveedor elegido.

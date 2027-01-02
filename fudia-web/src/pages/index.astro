@@ -1,21 +1,20 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroRestaurantCarousel from "../components/HeroRestaurantCarousel.astro";
-import Icon from "../components/ui/Icon.astro";
-import CountryFlag from "../components/ui/CountryFlag.astro";
-import AiShowcase from "../components/AiShowcase.astro";
-import SystemShowcase from "../components/SystemShowcase.astro";
+import OperationsShowcase from "../components/OperationsShowcase.astro";
+import StockShowcase from "../components/StockShowcase.astro";
+import AnimatedModulesSection from "../components/AnimatedModulesSection.astro";
+import RealScreensShowcase from "../components/RealScreensShowcase.astro";
+import OnboardingGuarantees from "../components/OnboardingGuarantees.astro";
+import BusinessFormatsSection from "../components/BusinessFormatsSection.astro";
 import PricingSection from "../components/PricingSection.astro";
+import FaqSection from "../components/FaqSection.astro";
 import ContactSection from "../components/ContactSection.astro";
-import { getWhatsAppDemoUrl, latamCountries, siteConfig } from "../data/brand";
-import { faqEntries } from "../data/faq";
-import {
-  brandProofItems,
-  businessTypes,
-  moduleFilters,
-  platformModules,
-  workflowSteps,
-} from "../data/modules";
+import CountryFlag from "../components/ui/CountryFlag.astro";
+import Icon from "../components/ui/Icon.astro";
+import { latamCountries } from "../data/brand";
+import { businessTypes } from "../data/modules";
+import { buildFaqSchema, buildSoftwareApplicationSchema, seoPages } from "../data/seo";
 
 const toneStyles: Record<string, { tile: string; iconColor: string }> = {
   orange: { tile: "background: var(--tile-orange);", iconColor: "text-primary-600" },
@@ -25,92 +24,97 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
   amber: { tile: "background: var(--tile-amber);", iconColor: "text-warning-600" },
   pink: { tile: "background: var(--tile-pink);", iconColor: "text-pink-500" },
 };
+
+const heroTrustPoints = [
+  "1 día de prueba gratis",
+  "Sin tarjeta de crédito",
+  "Migración de carta asistida",
+];
 ---
 
 <BaseLayout
-  title="FudIA OS · Inteligencia Artificial para restaurantes en Latinoamérica"
-  description={siteConfig.description}
+  title={seoPages.home.title}
+  description={seoPages.home.description}
+  activeNav="inicio"
+  extraJsonLd={[buildSoftwareApplicationSchema(Astro.site), buildFaqSchema()]}
 >
-  <!-- 1. HERO + HOSPITALITY MARQUEE: Full opening viewport on desktop so next section never peeks cut-off -->
+
+  <!-- 1. HERO + HOSPITALITY MARQUEE: Viewport-calculated fit without excess top/bottom whitespace -->
   <section
     id="inicio"
     data-section-target
-    class="relative flex scroll-mt-[66px] flex-col justify-between overflow-hidden bg-canvas"
+    class="hero-viewport-fit relative flex scroll-mt-[66px] flex-col justify-between overflow-hidden bg-canvas"
   >
-    <div class="mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
-      <div class="grid w-full grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-8">
-        <!-- Left column: Brand & AI value proposition -->
+    <div class="hero-inner-fit mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-6 sm:px-6 lg:px-8">
+      <div class="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        <!-- Left column: Direct value proposition -->
         <div class="lg:col-span-6">
-          <p class="hero-enter inline-flex items-center gap-2 text-sm font-semibold text-primary-600">
-            <Icon name="sparkles" size={16} />
-            <span>FudIA OS · Inteligencia Artificial para restaurantes</span>
-          </p>
-
-          <h1 class="hero-enter-delay-1 mt-3 font-display text-[2.2rem] font-extrabold tracking-[-0.03em] text-ink leading-[1.06] sm:text-5xl lg:text-[3.05rem]">
+          <h1 class="hero-enter font-display text-[2.35rem] font-extrabold leading-[1.05] tracking-[-0.03em] text-ink sm:text-5xl lg:text-[3.3rem]">
             El sistema operativo <span class="whitespace-nowrap text-primary-600">con IA</span> para tu restaurante.
           </h1>
 
-          <p class="hero-enter-delay-2 mt-4 max-w-[46ch] text-base leading-relaxed text-ink-muted sm:text-[1.05rem]">
-            Salón, cocina, caja, facturación electrónica y un asistente de IA que toma pedidos y reservas desde el QR.
+          <p class="hero-enter-delay-1 mt-5 max-w-[44ch] text-base leading-relaxed text-ink-muted sm:text-[1.1rem]">
+            Salón, cocina, caja, facturación electrónica y un chatbot con IA que toma pedidos y reservas desde el QR.
           </p>
 
-          <div class="hero-enter-delay-2 mt-6 flex flex-wrap items-center gap-3">
+          <div class="hero-enter-delay-2 mt-7 flex flex-wrap items-center gap-3">
             <a href="#contacto" class="btn-primary px-6">
               <span>Solicitar demo</span>
-              <Icon name="arrow-right" size={18} />
+              <Icon name="arrow-right" size={18} class="interaction-arrow" />
             </a>
-            <a href="#sistema" data-open-screen="dashboard" class="btn-secondary px-5">
-              <span>Ver el Dashboard</span>
+            <a href="#sistema" class="btn-secondary px-5">
+              <span>Ver cómo funciona</span>
             </a>
           </div>
 
-          <div class="hero-enter-delay-2 mt-6 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
-            <span class="mr-0.5 font-semibold text-ink-muted">En:</span>
+          <ul class="hero-enter-delay-2 mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-ink-muted sm:text-[13px]">
             {
-              latamCountries.map((country) => (
-                <span class="inline-flex items-center gap-1 rounded-pill border border-border bg-canvas-alt px-2 py-0.5 font-medium text-ink">
-                  <CountryFlag code={country.code} />
-                  <span>{country.name}</span>
-                </span>
+              heroTrustPoints.map((point) => (
+                <li class="inline-flex items-center gap-1.5">
+                  <span class="text-brand-600">
+                    <Icon name="check" size={15} strokeWidth={2.75} />
+                  </span>
+                  <span>{point}</span>
+                </li>
               ))
             }
+          </ul>
+
+          <div class="hero-enter-delay-2 mt-4 flex flex-col gap-1.5 text-[11px] text-ink-soft">
+            <span class="font-semibold text-ink-muted">Operando en Latinoamérica:</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              {
+                latamCountries.map((country) => (
+                  <span class="inline-flex items-center gap-1 rounded-pill border border-border bg-canvas-alt px-2.5 py-0.5 font-medium text-ink">
+                    <CountryFlag code={country.code} />
+                    <span>{country.name}</span>
+                  </span>
+                ))
+              }
+            </div>
           </div>
         </div>
 
-        <!-- Right column: Restaurant photo carousel + FudIA cards -->
-        <div class="relative mx-auto w-full max-w-[400px] lg:col-span-6 lg:max-w-[460px]">
-          <div
-            class="hero-glow pointer-events-none absolute -inset-4 rounded-full blur-2xl"
-            aria-hidden="true"
-          ></div>
+        <!-- Right column: Clean circular restaurant stage -->
+        <div class="relative mx-auto w-full max-w-[410px] lg:col-span-6 lg:max-w-[480px]">
+          <div class="hero-glow pointer-events-none absolute -inset-4 rounded-full blur-2xl" aria-hidden="true"></div>
 
-          <div class="hero-stage-enter relative mx-auto aspect-square w-[84%] max-w-[375px] rounded-full border-4 border-surface p-2 shadow-2xl">
+          <div class="hero-stage-enter hero-circle-fit relative mx-auto aspect-square w-[84%] max-w-[385px] rounded-full border-4 border-surface p-2 shadow-2xl">
             <HeroRestaurantCarousel />
           </div>
 
-          <!-- Floating card 1: FudIA Concierge IA live -->
-          <div class="fudia-card hero-float-1 absolute top-1 left-0 z-10 flex items-center gap-3 px-3 py-2 shadow-lg sm:top-3 sm:-left-2">
-            <span
-              class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-white"
-              style="background: linear-gradient(135deg, #7c3aed, #8b5cf6);"
-            >
-              <Icon name="brain" size={19} />
+          <div class="fudia-card hero-float-1 absolute top-2 left-0 z-10 flex items-center gap-2.5 px-3 py-2 shadow-lg sm:top-4 sm:-left-2">
+            <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-white" style="background: linear-gradient(135deg, #7c3aed, #8b5cf6);">
+              <Icon name="sparkles" size={18} />
             </span>
             <div class="min-w-0">
-              <p class="text-[10px] font-bold tracking-wide text-digital-700 uppercase dark:text-purple-300">
-                Concierge IA · QR
-              </p>
-              <p class="truncate text-xs font-bold text-ink sm:text-sm">Pedido validado · Mesa 02</p>
-              <p class="text-[11px] text-ink-soft">Carta y stock reales</p>
+              <p class="text-[10px] font-bold tracking-wide text-digital-700 uppercase dark:text-purple-300">Concierge IA</p>
+              <p class="truncate text-xs font-bold text-ink sm:text-sm">Pedido QR · Mesa 04</p>
             </div>
           </div>
 
-          <!-- Floating card 2: KDS live -->
           <div class="fudia-card hero-float-2 absolute top-1/2 right-0 z-10 hidden items-center gap-2.5 px-3 py-2 shadow-lg sm:flex sm:-right-2">
-            <span
-              class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-white"
-              style="background: var(--primary-gradient);"
-            >
+            <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-white" style="background: var(--primary-gradient);">
               <Icon name="chef-hat" size={18} />
             </span>
             <div>
@@ -119,21 +123,20 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
             </div>
           </div>
 
-          <!-- Floating card 3: FudIA Pay & Caja -->
-          <div class="fudia-card hero-float-3 absolute bottom-0 left-2 z-10 flex items-center gap-2.5 px-3 py-2 shadow-lg sm:bottom-2 sm:left-4">
+          <div class="fudia-card hero-float-3 absolute bottom-1 left-2 z-10 flex items-center gap-2.5 px-3 py-2 shadow-lg sm:bottom-3 sm:left-4">
             <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700">
-              <Icon name="device-mobile-check" size={19} />
+              <Icon name="device-mobile-check" size={18} />
             </span>
             <div>
               <p class="text-[10px] font-bold text-brand-700 dark:text-brand-400">FudIA Pay · Caja</p>
-              <p class="text-xs font-extrabold text-ink sm:text-sm">Pago digital validado</p>
+              <p class="text-xs font-extrabold text-ink sm:text-sm">Pago validado</p>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Hospitality formats marquee anchored cleanly along the bottom of the opening desktop viewport -->
+    <!-- Hospitality formats marquee anchored cleanly below Hero -->
     <div class="border-y border-border bg-canvas-alt py-1.5" aria-label="Rubros gastronómicos compatibles">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="marquee-viewport py-2">
@@ -143,7 +146,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
                 businessTypes.map((biz) => {
                   const style = toneStyles[biz.tone];
                   return (
-                    <div class="fudia-card-interactive flex min-w-[116px] shrink-0 flex-col items-center gap-1 px-2.5 py-2 text-center">
+                    <div class="fudia-card-interactive flex min-w-[126px] shrink-0 flex-col items-center gap-1 px-3 py-2 text-center">
                       <span
                         class:list={["card-icon-badge inline-grid h-8 w-8 place-items-center rounded-full", style.iconColor]}
                         style={style.tile}
@@ -162,7 +165,7 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
                 businessTypes.map((biz) => {
                   const style = toneStyles[biz.tone];
                   return (
-                    <div class="fudia-card-interactive flex min-w-[116px] shrink-0 flex-col items-center gap-1 px-2.5 py-2 text-center">
+                    <div class="fudia-card-interactive flex min-w-[126px] shrink-0 flex-col items-center gap-1 px-3 py-2 text-center">
                       <span
                         class:list={["card-icon-badge inline-grid h-8 w-8 place-items-center rounded-full", style.iconColor]}
                         style={style.tile}
@@ -181,763 +184,46 @@ const toneStyles: Record<string, { tile: string; iconColor: string }> = {
     </div>
   </section>
 
-  <!-- 2. PRODUCT BY INSIDE: Real Live Dashboard with Dish Photos & Screen Tabs -->
-  <SystemShowcase />
+  <!-- 2. ANIMATED OPERATIONS CAROUSEL (01 Orders -> 06 Dashboard, intact) -->
+  <OperationsShowcase />
 
-  <!-- 3. FLAGSHIP AI BRAND SECTION: Clean Multi-Agent Concierge Presentation -->
-  <AiShowcase />
+  <!-- 3. DEDICATED VISIBLE STOCK SECTION (Tu stock se actualiza solo) -->
+  <StockShowcase />
 
-  <!-- 4. BRAND OPERATIONAL BENTO: Proof Strip + Asymmetric 5-Cell Editorial Grid -->
-  <section id="bondades" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas py-5 sm:py-7">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div class="max-w-2xl">
-        <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
-          Diseñado para el ritmo real de cada turno
-        </h2>
-        <p class="mt-1.5 text-sm text-ink-muted sm:text-base">
-          Tu equipo y tu asistente de IA trabajando en tiempo real.
-        </p>
-      </div>
+  <!-- 4. ANIMATED FUDIA MODULES SHOWCASE -->
+  <AnimatedModulesSection />
 
-      <!-- 4 Brand Proof Highlights -->
-      <div class="mt-4 grid grid-cols-1 gap-3.5 rounded-card border border-border bg-surface p-3.5 sm:grid-cols-2 sm:p-4 lg:grid-cols-4 lg:divide-x lg:divide-border">
-        {
-          brandProofItems.map((item, idx) => {
-            const style = toneStyles[item.tone];
-            return (
-              <div class:list={["flex items-start gap-3", idx > 0 ? "lg:pl-4" : ""]}>
-                <span
-                  class:list={["mt-0.5 inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile", style.iconColor]}
-                  style={style.tile}
-                >
-                  <Icon name={item.icon} size={18} />
-                </span>
-                <div>
-                  <p class="font-display text-sm font-bold text-ink">{item.label}</p>
-                  <p class="mt-0.5 text-xs text-ink-muted">{item.detail}</p>
-                </div>
-              </div>
-            );
-          })
-        }
-      </div>
+  <!-- 5. REAL SYSTEM CAPTURES -->
+  <RealScreensShowcase />
 
-      <!-- Exact 5-cell asymmetric Bento (clean photography with minimal 1-line captions) -->
-      <div class="mt-4 grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-        <!-- Cell 1 (7 cols): Full-bleed hospitality editorial photo -->
-        <article class="bento-photo-card min-h-[220px] sm:min-h-[250px] lg:col-span-7" data-lift>
-          <img
-            src="/images/salon-service.jpg"
-            alt="Equipo de salón coordinando mesas y pedidos en vivo con FudIA"
-            width="960"
-            height="640"
-            loading="lazy"
-            class="absolute inset-0 h-full w-full object-cover object-[50%_18%]"
-          />
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(180deg, rgba(13,16,23,0) 45%, rgba(13,16,23,0.78) 100%);"
-            aria-hidden="true"
-          ></div>
-          <div class="relative flex h-full flex-col justify-end p-4 text-white sm:p-5">
-            <h3 class="font-display text-xl font-extrabold leading-snug text-white">
-              Salón, cocina y caja en el mismo segundo
-            </h3>
-          </div>
-        </article>
+  <!-- 6. OPERATIONAL GUARANTEES & 3-STEP ONBOARDING -->
+  <OnboardingGuarantees />
 
-        <!-- Cell 2 (5 cols): Brand architecture tile for Multi-location & LATAM Fiscal -->
-        <article
-          class="flex flex-col justify-between rounded-card border border-primary-200/70 p-4 shadow-xs sm:p-5 lg:col-span-5 dark:border-primary-600/25"
-          style="background: var(--spotlight-surface); transition-delay: 50ms;"
-          data-lift
-        >
-          <div>
-            <span
-              class="inline-grid h-10 w-10 place-items-center rounded-tile text-primary-600"
-              style="background: var(--tile-orange);"
-            >
-              <Icon name="building-community" size={21} />
-            </span>
-            <h3 class="mt-3 font-display text-xl font-extrabold leading-snug text-ink sm:text-2xl">
-              De un local a diez sedes en la misma cuenta
-            </h3>
-            <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
-              Moneda propia, impuestos, series fiscales y permisos por rol para cada sede.
-            </p>
-          </div>
+  <!-- 7. HOSPITALITY FORMATS -->
+  <BusinessFormatsSection />
 
-          <div class="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-ink-muted">
-            <span>Perfiles fiscales por país</span>
-            <a href="#planes" class="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700">
-              <span>Ver planes</span>
-              <Icon name="arrow-right" size={14} />
-            </a>
-          </div>
-        </article>
-
-        <!-- Cell 3 (4 cols): Real QR dining hospitality photo -->
-        <article class="bento-photo-card min-h-[195px] lg:col-span-4" data-lift>
-          <img
-            src="/images/restaurant-qr-dining.jpg"
-            alt="Comensales escaneando el código QR en mesa para pedir con FudIA Concierge IA"
-            width="640"
-            height="480"
-            loading="lazy"
-            class="absolute inset-0 h-full w-full object-cover object-[50%_28%]"
-          />
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(180deg, rgba(13,16,23,0) 48%, rgba(13,16,23,0.8) 100%);"
-            aria-hidden="true"
-          ></div>
-          <div class="relative flex h-full flex-col justify-end p-4 text-white">
-            <h3 class="font-display text-lg font-extrabold leading-snug text-white">
-              Pedidos con IA desde el QR
-            </h3>
-          </div>
-        </article>
-
-        <!-- Cell 4 (4 cols): Audit & Cash control clean tile -->
-        <article class="fudia-card flex flex-col justify-between p-4 sm:p-5 lg:col-span-4" data-lift>
-          <div>
-            <span
-              class="inline-grid h-10 w-10 place-items-center rounded-tile text-brand-700"
-              style="background: var(--tile-green);"
-            >
-              <Icon name="shield-check" size={20} />
-            </span>
-            <h3 class="mt-3 font-display text-lg font-extrabold leading-snug text-ink">
-              Auditoría real en cada turno
-            </h3>
-            <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">
-              Control de anulaciones, descuentos, egresos y cierres por usuario.
-            </p>
-          </div>
-          <p class="mt-3 border-t border-border pt-2.5 text-xs font-semibold text-ink-soft">
-            Arqueos y trazabilidad por sede
-          </p>
-        </article>
-
-        <!-- Cell 5 (4 cols): Kitchen editorial photo card -->
-        <article class="bento-photo-card min-h-[195px] lg:col-span-4" data-lift>
-          <img
-            src="/images/kitchen-pass.jpg"
-            alt="Cocina profesional coordinando comandas en tiempo real con FudIA KDS"
-            width="640"
-            height="480"
-            loading="lazy"
-            class="absolute inset-0 h-full w-full object-cover object-center"
-          />
-          <div
-            class="absolute inset-0"
-            style="background: linear-gradient(180deg, rgba(13,16,23,0) 48%, rgba(13,16,23,0.8) 100%);"
-            aria-hidden="true"
-          ></div>
-          <div class="relative flex h-full flex-col justify-end p-4 text-white">
-            <h3 class="font-display text-lg font-extrabold leading-snug text-white">
-              Cocina y barra sin papeles
-            </h3>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- 5. MÓDULOS + PUESTA EN MARCHA + FUDIA PAY -->
-  <section id="modulos" data-section-target class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-5 sm:py-7">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-col items-start justify-between gap-3.5 lg:flex-row lg:items-end">
-        <div class="max-w-xl">
-          <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
-            Módulos que crecen con tu restaurante
-          </h2>
-          <p class="mt-1.5 text-sm text-ink-muted sm:text-base">
-            Activa lo que necesitas hoy y suma control cuando escales.
-          </p>
-        </div>
-
-        <div
-          class="flex flex-wrap gap-2"
-          role="group"
-          aria-label="Filtrar módulos por área"
-          data-module-filters
-        >
-          {
-            moduleFilters.map((filter, idx) => (
-              <button
-                type="button"
-                data-filter={filter.id}
-                aria-pressed={idx === 0 ? "true" : "false"}
-                class:list={[
-                  "module-filter-pill min-h-[44px] rounded-pill border px-4 text-xs font-semibold sm:min-h-[40px] sm:text-sm",
-                  idx === 0 ? "is-active" : "",
-                ]}
-              >
-                {filter.label}
-              </button>
-            ))
-          }
-        </div>
-      </div>
-
-      <div class="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4" data-modules-grid>
-        {
-          platformModules.map((mod, idx) => {
-            const style = toneStyles[mod.tone];
-            return (
-              <article
-                class="fudia-card-interactive flex flex-col p-4"
-                data-module-card
-                data-category={mod.category}
-                data-lift
-                style={`transition-delay: ${(idx % 4) * 35}ms;`}
-              >
-                <div class="flex items-start justify-between gap-2.5">
-                  <span
-                    class:list={["card-icon-badge inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile", style.iconColor]}
-                    style={style.tile}
-                  >
-                    <Icon name={mod.icon} size={19} />
-                  </span>
-                  <span
-                    class:list={[
-                      "rounded-pill px-2.5 py-0.5 text-[11px] font-semibold",
-                      mod.id === "fudia-concierge"
-                        ? "bg-digital-50 text-digital-700 dark:bg-digital-500/18 dark:text-purple-300"
-                        : "bg-canvas-alt text-ink-muted",
-                    ]}
-                  >
-                    {mod.planBadge}
-                  </span>
-                </div>
-
-                <h3 class="mt-3 font-display text-[1.02rem] font-bold leading-snug text-ink">{mod.name}</h3>
-                <p class="mt-1 text-sm leading-relaxed text-ink-muted">{mod.summary}</p>
-
-                <ul class="mt-3 flex-1 space-y-1 border-t border-border pt-2.5 text-xs text-ink-body">
-                  {mod.highlights.map((item) => (
-                    <li class="flex items-start gap-2">
-                      <span class="mt-0.5 text-brand-600">
-                        <Icon name="check" size={14} strokeWidth={2.5} />
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            );
-          })
-        }
-      </div>
-
-      <!-- 3-Step Launch Sequence (Dinely centered icon-tile + corner badge pattern) -->
-      <div id="como-funciona" class="mt-7 border-t border-border pt-6">
-        <div class="mx-auto max-w-2xl text-center">
-          <h3 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Cómo opera tu equipo con Fud<span class="text-primary-600">IA</span> OS
-          </h3>
-          <p class="mt-1.5 text-sm text-ink-muted sm:text-base">
-            De tu carta actual a operar en vivo con IA sin instalaciones complejas.
-          </p>
-        </div>
-
-        <div class="relative mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
-          <div
-            class="pointer-events-none absolute top-7 right-[18%] left-[18%] hidden h-px border-t border-dashed border-border-strong md:block"
-            aria-hidden="true"
-          ></div>
-
-          {
-            workflowSteps.map((item, idx) => {
-              const style = toneStyles[item.tone];
-              return (
-                <div
-                  class="relative flex flex-col items-center text-center"
-                  data-lift
-                  style={`transition-delay: ${idx * 45}ms;`}
-                >
-                  <div class="relative bg-canvas-alt px-3">
-                    <span
-                      class:list={["inline-grid h-13 w-13 place-items-center rounded-card shadow-sm", style.iconColor]}
-                      style={style.tile}
-                    >
-                      <Icon name={item.icon} size={24} />
-                    </span>
-                    <span
-                      class="tabular absolute -top-2 right-1 inline-grid h-6 w-6 place-items-center rounded-full font-display text-xs font-extrabold text-white shadow-md"
-                      style="background: var(--primary-gradient);"
-                    >
-                      {item.step}
-                    </span>
-                  </div>
-
-                  <h4 class="mt-3 font-display text-lg font-bold text-ink">{item.title}</h4>
-                  <p class="mt-1 max-w-xs text-sm leading-relaxed text-ink-muted">{item.description}</p>
-                </div>
-              );
-            })
-          }
-        </div>
-      </div>
-
-      <!-- Flagship FudIA Pay + Cobros en Caja Dark Showcase -->
-      <div
-        class="relative mt-6 overflow-hidden rounded-sheet border border-white/10 p-5 text-white shadow-2xl sm:p-6 lg:p-7"
-        style="background: linear-gradient(135deg, var(--navigation-950) 0%, var(--navigation-900) 100%);"
-        data-lift
-      >
-        <div
-          class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full opacity-18 blur-3xl"
-          style="background: radial-gradient(circle, var(--primary-600) 0%, transparent 70%);"
-          aria-hidden="true"
-        ></div>
-        <div
-          class="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full opacity-14 blur-3xl"
-          style="background: radial-gradient(circle, var(--digital-500) 0%, transparent 70%);"
-          aria-hidden="true"
-        ></div>
-
-        <div class="relative grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-          <div class="lg:col-span-5">
-            <span class="inline-flex items-center gap-2 rounded-pill border border-white/15 bg-white/8 px-3.5 py-1 text-xs font-bold text-primary-400">
-              <Icon name="device-mobile-check" size={16} />
-              <span>FudIA Pay Android + Cobros</span>
-            </span>
-
-            <h3 class="mt-3 font-display text-2xl font-extrabold leading-tight text-white sm:text-[1.75rem]">
-              Valida pagos de billeteras digitales directo en Caja
-            </h3>
-
-            <p class="mt-2 text-sm leading-relaxed text-slate-300">
-              Cuentas divididas, pagos parciales y <strong class="font-semibold text-white">FudIA Pay</strong> confirmando transferencias locales en vivo sin revisar capturas.
-            </p>
-
-            <div class="mt-3.5 flex flex-wrap gap-2 text-xs font-medium text-slate-200">
-              <span class="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/6 px-3 py-1">
-                <span class="text-brand-400"><Icon name="check" size={14} strokeWidth={2.5} /></span>
-                <span>Sin capturas falsas</span>
-              </span>
-              <span class="inline-flex items-center gap-1.5 rounded-pill border border-white/12 bg-white/6 px-3 py-1">
-                <span class="text-brand-400"><Icon name="check" size={14} strokeWidth={2.5} /></span>
-                <span>Cuentas divididas</span>
-              </span>
-            </div>
-
-            <div class="mt-4 flex flex-wrap items-center gap-3">
-              <a href="#contacto" class="btn-primary">
-                <span>Solicitar demo</span>
-                <Icon name="arrow-right" size={17} />
-              </a>
-              <a
-                href={getWhatsAppDemoUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-pill border border-white/20 bg-white/8 px-5 text-sm font-semibold text-white hover:bg-white/15"
-              >
-                <Icon name="brand-whatsapp" size={18} />
-                <span>Consultar por WhatsApp</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="relative lg:col-span-7">
-            <div class="overflow-hidden rounded-card border border-white/15 bg-white/8 p-1.5 shadow-2xl">
-              <img
-                src="/screenshots/cobro-pos.png"
-                alt="Captura real del módulo Cobros de FudIA con turno activo y control de pagos parciales"
-                width="1440"
-                height="900"
-                loading="lazy"
-                class="block w-full rounded-tile bg-white object-contain"
-              />
-            </div>
-
-            <div class="mt-2.5 flex items-center justify-between gap-3 rounded-tile border border-white/12 bg-white/8 px-3.5 py-2 text-xs backdrop-blur-xs sm:absolute sm:right-3.5 sm:bottom-3.5 sm:mt-0 sm:bg-[#0f172a]/92 sm:shadow-xl">
-              <div class="flex items-center gap-2.5">
-                <span class="live-dot inline-block h-2.5 w-2.5 rounded-full bg-brand-600"></span>
-                <div>
-                  <p class="font-display font-bold text-white">FudIA Pay conectado</p>
-                  <p class="text-[11px] text-slate-300">Confirmación automática en turno de Caja</p>
-                </div>
-              </div>
-              <span class="rounded-pill bg-brand-600/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                En vivo
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 6. PLANES -->
+  <!-- 5. PLANES -->
   <PricingSection />
 
-  <!-- 7. PREGUNTAS FRECUENTES (Asymmetric 2-Column Editorial Split) -->
-  <section id="preguntas" data-section-target class="scroll-mt-[66px] border-y border-border bg-canvas-alt py-6 sm:py-8">
-    <div class="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8">
-      <div class="lg:col-span-4">
-        <div class="lg:sticky lg:top-[84px]">
-          <h2 class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[2.15rem]">
-            Preguntas frecuentes
-          </h2>
-          <p class="mt-2 text-sm leading-relaxed text-ink-muted sm:text-[0.95rem]">
-            Respuestas claras sobre nuestra IA, prueba de 1 día, impuestos y FudIA Pay.
-          </p>
+  <!-- 6. PREGUNTAS FRECUENTES -->
+  <FaqSection />
 
-          <div
-            class="mt-5 rounded-card border border-primary-200/70 p-4 shadow-xs sm:p-5 dark:border-primary-600/25"
-            style="background: var(--spotlight-surface);"
-          >
-            <div class="flex items-start gap-3">
-              <span
-                class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-digital-700 dark:text-purple-300"
-                style="background: var(--tile-violet);"
-              >
-                <Icon name="brand-whatsapp" size={19} />
-              </span>
-              <div class="min-w-0">
-                <p class="font-display text-sm font-bold text-ink">¿Tienes una consulta puntual?</p>
-                <p class="mt-1 text-xs leading-relaxed text-ink-muted">
-                  Te mostramos cómo se adapta FudIA a tu carta y flujo de atención.
-                </p>
-              </div>
-            </div>
-
-            <a
-              href={getWhatsAppDemoUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn-primary mt-4 w-full justify-center text-sm"
-            >
-              <Icon name="brand-whatsapp" size={17} />
-              <span>Escribir por WhatsApp</span>
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <div class="lg:col-span-8" data-lift>
-        <div class="faq-accordion fudia-card divide-y divide-border overflow-hidden shadow-xs">
-          {
-            faqEntries.map((item, idx) => (
-              <details
-                class="faq-row group"
-                data-smooth-details
-                data-accordion-group="fudia-faq"
-                open={idx === 0}
-              >
-                <summary class="faq-summary flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 sm:px-5 sm:py-4">
-                  <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                    <span class="faq-question font-display text-[0.95rem] font-bold leading-snug text-ink sm:text-[1.02rem]">
-                      {item.question}
-                    </span>
-                    <span class="faq-tag w-fit shrink-0 rounded-pill px-2.5 py-0.5 text-[11px] font-semibold">
-                      {item.category}
-                    </span>
-                  </div>
-                  <span class="faq-toggle inline-grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-muted">
-                    <Icon name="chevron-down" size={17} />
-                  </span>
-                </summary>
-                <div class="faq-content px-4 pb-4 sm:px-5 sm:pb-4.5" data-details-content>
-                  <p class="faq-answer max-w-[64ch] text-sm leading-relaxed">
-                    {item.answer}
-                  </p>
-                </div>
-              </details>
-            ))
-          }
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 8. CONTACTO / SOLICITAR DEMO -->
+  <!-- 7. CONTACTO / SOLICITAR DEMO -->
   <ContactSection />
 </BaseLayout>
 
 <style>
-  .module-filter-pill {
-    border-color: var(--site-border-strong);
-    background-color: var(--site-card);
-    color: var(--site-text-muted);
-    cursor: pointer;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .module-filter-pill:hover {
-      border-color: var(--primary-600);
-      color: var(--primary-600);
-    }
-  }
-
-  .module-filter-pill.is-active {
-    border-color: transparent;
-    background: var(--primary-gradient);
-    color: #ffffff;
-    box-shadow: var(--elevation-primary);
-  }
-
-  .faq-row {
-    position: relative;
-    isolation: isolate;
-    background-color: var(--site-card);
-    transition: background-color 280ms var(--easing-drawer);
-  }
-
-  .faq-row::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--spotlight-surface);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 320ms var(--easing-drawer);
-  }
-
-  .faq-row summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .faq-row[open]:not([data-closing])::before {
-    opacity: 1;
-  }
-
-  .faq-tag {
-    background-color: var(--site-control-bg);
-    color: var(--site-text-muted);
-    transition:
-      background-color 280ms var(--easing-drawer),
-      color 280ms var(--easing-drawer);
-  }
-
-  .faq-row[open]:not([data-closing]) .faq-tag {
-    background-color: var(--site-pill-bg);
-    color: var(--site-pill-text);
-  }
-
-  .faq-answer {
-    color: var(--site-text-body);
-  }
-
-  .faq-toggle {
-    background-color: var(--site-control-bg);
-    transition:
-      background-color 280ms var(--easing-drawer),
-      color 280ms var(--easing-drawer),
-      box-shadow 280ms var(--easing-drawer),
-      transform 340ms var(--easing-drawer);
-  }
-
-  .faq-row[open]:not([data-closing]) .faq-toggle {
-    background: var(--primary-gradient);
-    color: #ffffff;
-    box-shadow: var(--elevation-primary);
-    transform: rotate(180deg);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .faq-row:not([open]):hover,
-    .faq-row[data-closing]:hover {
-      background-color: var(--site-card-subtle);
+  @media (min-width: 1024px) {
+    .hero-viewport-fit {
+      min-height: clamp(540px, calc(100dvh - 67px), 650px);
     }
 
-    .faq-row:not([open]):hover .faq-toggle,
-    .faq-row[data-closing]:hover .faq-toggle {
-      background-color: var(--site-pill-bg);
-      color: var(--primary-600);
+    .hero-inner-fit {
+      padding-block: clamp(18px, 3dvh, 34px);
+    }
+
+    .hero-circle-fit {
+      max-width: clamp(320px, 46dvh, 415px);
     }
   }
 </style>
-
-<script is:inline>
-  (() => {
-    const filterGroup = document.querySelector("[data-module-filters]");
-    if (!filterGroup) return;
-
-    const buttons = filterGroup.querySelectorAll("[data-filter]");
-    const cards = document.querySelectorAll("[data-module-card]");
-
-    buttons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const selected = btn.getAttribute("data-filter") || "todos";
-        buttons.forEach((b) => {
-          const isCurrent = b === btn;
-          b.classList.toggle("is-active", isCurrent);
-          b.setAttribute("aria-pressed", String(isCurrent));
-        });
-
-        cards.forEach((card) => {
-          const cat = card.getAttribute("data-category");
-          const show = selected === "todos" || cat === selected;
-          card.classList.toggle("hidden", !show);
-          if (show) {
-            card.classList.remove("panel-enter");
-            void card.offsetWidth;
-            card.classList.add("panel-enter");
-          }
-        });
-      });
-    });
-  })();
-
-  (() => {
-    const detailsList = Array.from(document.querySelectorAll("details[data-smooth-details]"));
-    if (!detailsList.length) return;
-
-    const prefersReducedMotion = () =>
-      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
-    const controllers = new WeakMap();
-
-    const getClosedHeight = (details, summary) => {
-      const style = getComputedStyle(details);
-      const pad =
-        parseFloat(style.paddingTop) +
-        parseFloat(style.paddingBottom) +
-        parseFloat(style.borderTopWidth) +
-        parseFloat(style.borderBottomWidth);
-      return summary.getBoundingClientRect().height + pad;
-    };
-
-    const stopAnimations = (details) => {
-      const ctrl = controllers.get(details);
-      if (!ctrl) return;
-      if (ctrl.heightAnim) {
-        ctrl.heightAnim.onfinish = null;
-        ctrl.heightAnim.cancel();
-      }
-      if (ctrl.contentAnim) {
-        ctrl.contentAnim.cancel();
-      }
-      controllers.delete(details);
-    };
-
-    const closeDetails = (details) => {
-      const summary = details.querySelector("summary");
-      const content = details.querySelector("[data-details-content]");
-      if (!summary) return;
-
-      if (prefersReducedMotion()) {
-        details.removeAttribute("data-closing");
-        details.open = false;
-        return;
-      }
-
-      const startHeight = details.getBoundingClientRect().height;
-      const endHeight = getClosedHeight(details, summary);
-      stopAnimations(details);
-
-      details.setAttribute("data-closing", "");
-      details.style.overflow = "hidden";
-      details.style.height = `${startHeight}px`;
-
-      const heightAnim = details.animate(
-        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
-        { duration: 320, easing: EASING, fill: "forwards" },
-      );
-
-      let contentAnim = null;
-      if (content) {
-        contentAnim = content.animate(
-          [
-            { opacity: 1, transform: "translateY(0)" },
-            { opacity: 0, transform: "translateY(-4px)" },
-          ],
-          { duration: 220, easing: EASING, fill: "forwards" },
-        );
-      }
-
-      controllers.set(details, { heightAnim, contentAnim, state: "closing" });
-
-      heightAnim.onfinish = () => {
-        details.open = false;
-        details.removeAttribute("data-closing");
-        details.style.height = "";
-        details.style.overflow = "";
-        heightAnim.cancel();
-        if (contentAnim) contentAnim.cancel();
-        controllers.delete(details);
-      };
-    };
-
-    const openDetails = (details) => {
-      const summary = details.querySelector("summary");
-      const content = details.querySelector("[data-details-content]");
-      if (!summary) return;
-
-      const group = details.getAttribute("data-accordion-group");
-      if (group) {
-        detailsList.forEach((other) => {
-          if (other !== details && other.getAttribute("data-accordion-group") === group && other.open) {
-            const ctrl = controllers.get(other);
-            if (!ctrl || ctrl.state !== "closing") {
-              closeDetails(other);
-            }
-          }
-        });
-      }
-
-      if (prefersReducedMotion()) {
-        details.removeAttribute("data-closing");
-        details.open = true;
-        return;
-      }
-
-      const startHeight = details.getBoundingClientRect().height;
-      stopAnimations(details);
-
-      details.removeAttribute("data-closing");
-      details.open = true;
-      details.style.height = "";
-      details.style.overflow = "hidden";
-      const endHeight = details.getBoundingClientRect().height;
-      details.style.height = `${startHeight}px`;
-
-      const heightAnim = details.animate(
-        [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
-        { duration: 380, easing: EASING, fill: "forwards" },
-      );
-
-      let contentAnim = null;
-      if (content) {
-        contentAnim = content.animate(
-          [
-            { opacity: 0, transform: "translateY(-5px)" },
-            { opacity: 1, transform: "translateY(0)" },
-          ],
-          { duration: 300, delay: 40, easing: EASING, fill: "both" },
-        );
-      }
-
-      controllers.set(details, { heightAnim, contentAnim, state: "opening" });
-
-      heightAnim.onfinish = () => {
-        details.style.height = "";
-        details.style.overflow = "";
-        heightAnim.cancel();
-        if (contentAnim) contentAnim.cancel();
-        controllers.delete(details);
-      };
-    };
-
-    detailsList.forEach((details) => {
-      const summary = details.querySelector("summary");
-      if (!summary) return;
-
-      summary.addEventListener("click", (event) => {
-        event.preventDefault();
-        const ctrl = controllers.get(details);
-        const isClosing = ctrl?.state === "closing" || details.hasAttribute("data-closing");
-        if (details.open && !isClosing) {
-          closeDetails(details);
-        } else {
-          openDetails(details);
-        }
-      });
-    });
-  })();
-</script>

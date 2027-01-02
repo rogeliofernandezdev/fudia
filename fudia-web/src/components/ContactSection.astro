@@ -4,26 +4,52 @@ import { planTiers } from "../data/plans";
 import Icon from "./ui/Icon.astro";
 ---
 
-<section id="contacto" data-section-target class="scroll-mt-[66px] bg-canvas py-5 sm:py-7">
-  <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-    <!-- Left info column -->
+<section
+  id="contacto"
+  data-section-target
+  class="scroll-mt-[66px] bg-canvas py-12 sm:py-16"
+  aria-labelledby="contact-section-title"
+>
+  <div class="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+    <!-- Left editorial column -->
     <div class="flex flex-col lg:col-span-5">
-      <h2 class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.1]">
-        Agenda una demo en vivo de FudIA
+      <h2
+        id="contact-section-title"
+        class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.08]"
+      >
+        Agenda una <span class="text-primary-600">demo en vivo</span> de FudIA
       </h2>
-      <p class="mt-2 max-w-[42ch] text-sm leading-relaxed text-ink-muted sm:text-base">
-        Te mostramos el sistema y nuestra IA operando en vivo, con 1 día de prueba gratis.
+      <p class="mt-3 max-w-[40ch] text-base leading-relaxed text-ink-muted">
+        Te mostramos salón, cocina KDS, caja y Concierge IA operando con tu propia carta.
       </p>
 
-      <figure class="mt-4 flex-1 overflow-hidden rounded-card border border-border">
+      <figure class="contact-visual relative mt-6 aspect-[16/10] overflow-hidden rounded-sheet bg-slate-950">
         <img
           src="/images/restaurant-ambiance.jpg"
           alt="Salón cálido de un restaurante moderno listo para recibir comensales con FudIA"
           width="800"
-          height="450"
+          height="500"
           loading="lazy"
-          class="aspect-[16/10] h-full w-full object-cover lg:aspect-auto"
+          decoding="async"
+          class="h-full w-full object-cover"
         />
+        <div class="contact-visual-scrim pointer-events-none absolute inset-0" aria-hidden="true"></div>
+        <figcaption class="relative z-10 flex h-full items-end p-4 sm:p-5">
+          <ul class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-white/95">
+            <li class="inline-flex items-center gap-1.5">
+              <span class="text-brand-400"><Icon name="check" size={14} strokeWidth={2.75} /></span>
+              <span>1 día de prueba gratis</span>
+            </li>
+            <li class="inline-flex items-center gap-1.5">
+              <span class="text-brand-400"><Icon name="check" size={14} strokeWidth={2.75} /></span>
+              <span>Sin tarjeta</span>
+            </li>
+            <li class="inline-flex items-center gap-1.5">
+              <span class="text-brand-400"><Icon name="check" size={14} strokeWidth={2.75} /></span>
+              <span>Con tu propia carta</span>
+            </li>
+          </ul>
+        </figcaption>
       </figure>
     </div>
 
@@ -31,19 +57,38 @@ import Icon from "./ui/Icon.astro";
     <div class="lg:col-span-7">
       <form
         id="demo-request-form"
-        class="fudia-card p-4 shadow-xs sm:p-5"
+        class="contact-form-card rounded-sheet border border-border bg-surface p-5 sm:p-8"
         novalidate
         data-whatsapp-number={siteConfig.whatsappNumber}
       >
-        <h3 class="font-display text-xl font-extrabold text-ink">Cuéntanos sobre tu restaurante</h3>
-        <p class="mt-1 text-sm text-ink-muted">
-          Completa tus datos y coordinamos tu demostración.
-        </p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-display text-lg font-extrabold tracking-tight text-ink sm:text-xl">
+            Solicita tu demostración
+          </h3>
 
-        <div class="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div
+            id="demo-business-chip"
+            class="hidden items-center gap-1.5 rounded-pill border border-primary-200 bg-primary-50 py-1 pr-1.5 pl-3 text-xs font-semibold text-primary-700 dark:border-primary-600/35 dark:bg-primary-600/15 dark:text-primary-400"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary-600" aria-hidden="true"></span>
+            <span>Rubro: <strong id="demo-business-chip-label" class="font-bold"></strong></span>
+            <button
+              type="button"
+              id="demo-business-chip-clear"
+              class="relative inline-grid h-7 w-7 place-items-center rounded-full text-primary-700 hover:bg-primary-200/60 after:absolute after:-inset-2 after:content-[''] dark:text-primary-400 dark:hover:bg-primary-600/25"
+              aria-label="Quitar rubro seleccionado"
+            >
+              <Icon name="x" size={13} />
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
           <div class="flex flex-col gap-1.5">
-            <label for="contact-name" class="text-xs font-semibold text-ink">
-              Nombre y apellido *
+            <label for="contact-name" class="text-[13px] font-semibold text-ink">
+              Nombre y apellido <span class="text-primary-600" aria-hidden="true">*</span>
             </label>
             <input
               id="contact-name"
@@ -51,30 +96,30 @@ import Icon from "./ui/Icon.astro";
               type="text"
               required
               autocomplete="name"
-              placeholder="Ej. Andrea Salazar"
-              class="contact-field min-h-[44px] rounded-control border border-border bg-canvas px-3.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
+              placeholder="Ingresa tu nombre completo"
+              class="contact-field min-h-[46px] rounded-control px-3.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
             />
             <p class="hidden text-xs font-medium text-danger-600" data-error-for="name"></p>
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label for="restaurant-name" class="text-xs font-semibold text-ink">
-              Nombre del restaurante *
+            <label for="restaurant-name" class="text-[13px] font-semibold text-ink">
+              Nombre del restaurante <span class="text-primary-600" aria-hidden="true">*</span>
             </label>
             <input
               id="restaurant-name"
               name="restaurant"
               type="text"
               required
-              placeholder="Ej. Brava Cocina Latina"
-              class="contact-field min-h-[44px] rounded-control border border-border bg-canvas px-3.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
+              placeholder="Ingresa el nombre de tu local"
+              class="contact-field min-h-[46px] rounded-control px-3.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
             />
             <p class="hidden text-xs font-medium text-danger-600" data-error-for="restaurant"></p>
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label for="phone" class="text-xs font-semibold text-ink">
-              WhatsApp / Teléfono *
+            <label for="phone" class="text-[13px] font-semibold text-ink">
+              WhatsApp o teléfono <span class="text-primary-600" aria-hidden="true">*</span>
             </label>
             <input
               id="phone"
@@ -82,68 +127,67 @@ import Icon from "./ui/Icon.astro";
               type="tel"
               required
               autocomplete="tel"
-              placeholder="Ej. +51 987 654 321"
-              class="contact-field min-h-[44px] rounded-control border border-border bg-canvas px-3.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
+              placeholder="Ingresa tu número de WhatsApp"
+              class="contact-field min-h-[46px] rounded-control px-3.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
             />
             <p class="hidden text-xs font-medium text-danger-600" data-error-for="phone"></p>
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label for="plan-interest" class="text-xs font-semibold text-ink">
+            <label for="plan-interest" class="text-[13px] font-semibold text-ink">
               Plan de interés
             </label>
             <select
               id="plan-interest"
               name="plan"
-              class="contact-field min-h-[44px] rounded-control border border-border bg-canvas px-3.5 text-base text-ink sm:text-sm"
+              class="contact-field h-[46px] w-full rounded-control px-3.5 text-base text-ink sm:text-sm"
             >
               {planTiers.map((plan) => (
                 <option value={plan.id} selected={plan.id === "impulso"}>
-                  {plan.name} (hasta {plan.maxLocations} {plan.maxLocations === 1 ? "local" : "locales"} · USD {plan.monthlyPriceUsd}/mes)
+                  {plan.name} · {plan.maxLocations} {plan.maxLocations === 1 ? "local" : "locales"} · USD {plan.monthlyPriceUsd}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        <div class="mt-3.5 flex flex-col gap-1.5">
-          <label for="notes" class="text-xs font-semibold text-ink">
-            País y prioridad principal (opcional)
+        <div class="mt-4 flex flex-col gap-1.5 sm:mt-5">
+          <label for="notes" class="text-[13px] font-semibold text-ink">
+            País y prioridad <span class="font-normal text-ink-soft">(opcional)</span>
           </label>
           <textarea
             id="notes"
             name="notes"
             rows="2"
-            placeholder="Ej. Perú / México / Colombia — Pedidos con IA por QR, cocina, inventario o facturación."
-            class="contact-field rounded-control border border-border bg-canvas px-3.5 py-2 text-base text-ink placeholder:text-ink-soft sm:text-sm"
+            placeholder="Indica tu país y qué necesitas resolver primero"
+            class="contact-field resize-y rounded-control px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft sm:text-sm"
           ></textarea>
         </div>
 
-        <div class="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <button type="submit" class="btn-primary w-full sm:w-auto">
+        <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <button type="submit" class="btn-primary w-full px-6 sm:w-auto">
             <Icon name="brand-whatsapp" size={18} />
             <span>Contactar por WhatsApp</span>
-            <Icon name="arrow-right" size={16} />
           </button>
-          <p class="text-xs text-ink-soft">Sin tarjeta de crédito · 1 día de prueba gratis.</p>
+          <p class="text-xs text-ink-soft">Respuesta directa por WhatsApp.</p>
         </div>
 
         <div
           id="demo-form-success"
-          class="mt-4 hidden rounded-tile border border-brand-200 bg-brand-50 p-3.5 text-sm text-brand-800 dark:border-brand-600/30 dark:bg-brand-600/12 dark:text-brand-400"
+          class="mt-5 hidden rounded-tile border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 dark:border-brand-600/30 dark:bg-brand-600/12 dark:text-brand-400"
           role="status"
           aria-live="polite"
         >
           <p class="font-bold">Abriendo WhatsApp con tu solicitud.</p>
           <p class="mt-1 text-xs">
-            Si no se abrió automáticamente, haz clic aquí para iniciar el chat.
+            Si no se abrió automáticamente, usa este acceso directo para iniciar el chat.
           </p>
           <a
             id="demo-whatsapp-link"
             href={getWhatsAppDemoUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            class="btn-primary mt-2.5 text-xs"
+            class="btn-primary mt-3 text-xs"
           >
             <Icon name="brand-whatsapp" size={16} />
             <span>Abrir WhatsApp ahora</span>
@@ -155,14 +199,46 @@ import Icon from "./ui/Icon.astro";
 </section>
 
 <style>
+  .contact-visual {
+    box-shadow: var(--elevation-2);
+  }
+
+  .contact-visual > img {
+    position: absolute;
+    inset: 0;
+  }
+
+  .contact-visual-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(13, 16, 23, 0.04) 0%,
+      rgba(13, 16, 23, 0.14) 50%,
+      rgba(13, 16, 23, 0.82) 100%
+    );
+  }
+
+  .contact-form-card {
+    box-shadow: var(--elevation-2);
+  }
+
+  .contact-field {
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card-subtle);
+  }
+
   .contact-field:hover {
     border-color: var(--site-border-strong);
   }
 
   .contact-field:focus {
     border-color: var(--primary-600);
+    background-color: var(--site-card);
     box-shadow: var(--ring-focus);
     outline: none;
+  }
+
+  .contact-field[aria-invalid="true"] {
+    border-color: var(--danger-500);
   }
 </style>
 
@@ -181,15 +257,71 @@ import Icon from "./ui/Icon.astro";
       });
     });
 
+    const businessChip = document.getElementById("demo-business-chip");
+    const businessChipLabel = document.getElementById("demo-business-chip-label");
+    const businessChipClear = document.getElementById("demo-business-chip-clear");
+    const nameField = document.getElementById("contact-name");
+    let selectedBusiness = "";
+
+    const renderBusinessChip = (business) => {
+      selectedBusiness = business;
+      if (!businessChip || !businessChipLabel) return;
+      if (business) {
+        businessChipLabel.textContent = business;
+        businessChip.classList.remove("hidden");
+        businessChip.classList.add("inline-flex");
+        businessChip.classList.remove("price-pop");
+        void businessChip.offsetWidth;
+        businessChip.classList.add("price-pop");
+      } else {
+        businessChipLabel.textContent = "";
+        businessChip.classList.add("hidden");
+        businessChip.classList.remove("inline-flex", "price-pop");
+      }
+    };
+
+    const queryParams = new URLSearchParams(window.location.search);
+    const presetPlan = queryParams.get("plan");
+    if (presetPlan && planSelect && ["emprende", "impulso", "escala"].includes(presetPlan)) {
+      planSelect.value = presetPlan;
+    }
+    const presetBusiness = queryParams.get("rubro")?.trim();
+    if (presetBusiness) {
+      renderBusinessChip(presetBusiness);
+    }
+
+    businessChipClear?.addEventListener("click", () => renderBusinessChip(""));
+
+    document.querySelectorAll("[data-select-business]").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const business = trigger.getAttribute("data-select-business")?.trim();
+        if (!business) return;
+        renderBusinessChip(business);
+        if (nameField instanceof HTMLInputElement && !nameField.value.trim()) {
+          nameField.focus({ preventScroll: true });
+        }
+      });
+    });
+
     const successBox = document.getElementById("demo-form-success");
     const waLink = document.getElementById("demo-whatsapp-link");
 
     const setFieldError = (field, message) => {
       const err = form.querySelector(`[data-error-for="${field}"]`);
+      const input = form.querySelector(`[name="${field}"]`);
+      if (input) {
+        if (message) input.setAttribute("aria-invalid", "true");
+        else input.removeAttribute("aria-invalid");
+      }
       if (!err) return;
       err.textContent = message;
       err.classList.toggle("hidden", !message);
     };
+
+    ["name", "restaurant", "phone"].forEach((field) => {
+      const input = form.querySelector(`[name="${field}"]`);
+      input?.addEventListener("input", () => setFieldError(field, ""));
+    });
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -206,15 +338,15 @@ import Icon from "./ui/Icon.astro";
       setFieldError("phone", "");
 
       if (name.length < 2) {
-        setFieldError("name", "Ingresa tu nombre para poder contactarte.");
+        setFieldError("name", "Ingresa tu nombre completo para poder contactarte.");
         valid = false;
       }
       if (restaurant.length < 2) {
-        setFieldError("restaurant", "Indica el nombre de tu restaurante.");
+        setFieldError("restaurant", "Ingresa el nombre de tu restaurante.");
         valid = false;
       }
       if (phone.replace(/\D/g, "").length < 7) {
-        setFieldError("phone", "Ingresa un número de teléfono válido.");
+        setFieldError("phone", "Ingresa un número de WhatsApp o teléfono válido.");
         valid = false;
       }
 
@@ -223,6 +355,7 @@ import Icon from "./ui/Icon.astro";
       const waNumber = form.getAttribute("data-whatsapp-number") || "51999999999";
       const message = [
         `Hola FudIA, soy ${name} del restaurante ${restaurant}.`,
+        selectedBusiness ? `Rubro: ${selectedBusiness}.` : "",
         `Me interesa una demo del plan ${plan.toUpperCase()} (1 día de prueba).`,
         `Mi contacto: ${phone}.`,
         notes ? `Prioridad: ${notes}` : "",

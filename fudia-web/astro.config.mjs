@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  site: "https://fudia.pe",
+  site: "https://fudia-os.com",
   output: "static",
   compressHTML: true,
   vite: {

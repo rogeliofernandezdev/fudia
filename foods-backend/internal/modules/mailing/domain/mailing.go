@@ -81,9 +81,6 @@ func Render(kind string, data map[string]string) (Content, error) {
 	switch kind {
 	case TypeSignup:
 		name := get("name")
-		if name == "" {
-			name = "el equipo"
-		}
 		organization := get("organization")
 		if organization == "" {
 			organization = "tu empresa"
@@ -93,33 +90,40 @@ func Render(kind string, data map[string]string) (Content, error) {
 		}
 		link := get("appLink")
 		if link == "" {
-			link = "la aplicación de administración de Fudia"
+			link = "la aplicación de administración de FudIA"
 		} else {
-			link = link + "\n\nSi no puedes abrir el enlace, inicia sesión desde la aplicación de administración de Fudia."
+			link = link + "\n\nSi no puedes abrir el enlace, inicia sesión desde la aplicación de administración de FudIA."
+		}
+		greeting := personalGreeting(name)
+		prefix := ""
+		if greeting != "" {
+			prefix = greeting + "\n\n"
 		}
 		return Content{
 			Subject: "Bienvenido a Fudia · " + organization,
-			Body: "Hola, " + name + ".\n\n" +
-				"Te registraron en Fudia para trabajar en " + organization + ".\n\n" +
+			Body: prefix +
+				"Te registraron en FudIA para trabajar en " + organization + ".\n\n" +
 				"Inicia sesión con tu correo y la contraseña que te compartió quien te registró:\n" + link + "\n\n" +
 				"Si no esperabas este correo, avisa a tu administrador o ignóralo." + templateFooter,
 		}, nil
 	case TypePasswordRecovery:
 		name := get("name")
-		if name == "" {
-			name = "Hola"
-		} else {
-			name = "Hola, " + name
-		}
-		link := get("link")
-		if link == "" {
-			link = "Usa el enlace que te compartirá la pantalla de recuperación."
-		}
 		organization := get("organization")
+		if organization == "" {
+			organization = "tu empresa"
+		}
+		if link := get("link"); link != "" {
+			return renderPasswordRecovery(name, organization, link)
+		}
+		greeting := personalGreeting(name)
+		prefix := ""
+		if greeting != "" {
+			prefix = greeting + "\n\n"
+		}
 		return Content{
-			Subject: "Recupera tu acceso a Fudia",
-			Body: name + ".\n\n" +
-				"Recibimos una solicitud para restablecer tu contraseña en " + organization + ". El enlace es válido durante una hora y se puede usar una sola vez:\n" + link + "\n\n" +
+			Subject: recoverySubject,
+			Body: prefix +
+				"Recibimos una solicitud para restablecer tu contraseña en " + organization + ". Usa el enlace que te compartirá la pantalla de recuperación.\n\n" +
 				"Si no fuiste tú, ignora este correo: tu contraseña no cambia." + templateFooter,
 		}, nil
 	case TypeOpsAlert:

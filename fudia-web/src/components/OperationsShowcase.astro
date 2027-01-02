@@ -1,0 +1,1625 @@
+---
+import { animatedOrders, orderChannels } from "../data/modules";
+import Icon from "./ui/Icon.astro";
+
+interface OperationSlide {
+  id: string;
+  number: string;
+  screenKeys: string[];
+  tag: string;
+  title: string;
+  description: string;
+}
+
+const slides: OperationSlide[] = [
+  {
+    id: "pedidos",
+    number: "01",
+    screenKeys: ["pedidos"],
+    tag: "Orquestador FudIA",
+    title: "Cada pedido validado antes de entrar a cocina",
+    description:
+      "Chatbot con IA desde el QR, salón, recojo en local, delivery y reservas pasan por el núcleo de FudIA: verifica carta, precios y stock reales antes de emitir cada comanda.",
+  },
+  {
+    id: "cocina",
+    number: "02",
+    screenKeys: ["cocina"],
+    tag: "Cocina y barra (KDS)",
+    title: "Comandas por estación, sin papeles ni cruces",
+    description:
+      "Separa automáticamente Cocina y Barra en tres estados claros (Por preparar, En preparación y Por entregar), con notas de cocción y aviso al salón.",
+  },
+  {
+    id: "concierge",
+    number: "03",
+    screenKeys: ["concierge", "ia"],
+    tag: "Chatbot con IA · FudIA Concierge",
+    title: "Chatbot con IA que toma pedidos y reservas desde el QR",
+    description:
+      "El comensal escanea el QR en mesa, conversa con tu chatbot con IA y confirma su carrito validado directo en tu servidor, sin comisiones.",
+  },
+  {
+    id: "salon",
+    number: "04",
+    screenKeys: ["salon"],
+    tag: "Salón, mesas y reservas",
+    title: "Mapa vivo de mesas, rondas y tiempos",
+    description:
+      "Visualiza al instante mesas libres u ocupadas, pedidos llegados por QR, consumo abierto y cambios por zona desde celular o tablet.",
+  },
+  {
+    id: "cobros",
+    number: "05",
+    screenKeys: ["cobros"],
+    tag: "Cobros, Caja y FudIA Pay",
+    title: "Valida pagos digitales directo en Caja",
+    description:
+      "Cierra turnos sin descuadres: cuentas divididas, comprobantes electrónicos y FudIA Pay confirmando transferencias locales sin revisar capturas.",
+  },
+  {
+    id: "dashboard",
+    number: "06",
+    screenKeys: ["dashboard"],
+    tag: "Dashboard e inventario",
+    title: "Ventas, platos estrella y kardex en un vistazo",
+    description:
+      "Consulta ingresos del turno, ticket promedio, platos más vendidos con foto y descuento automático de insumos por receta en todas tus sedes.",
+  },
+];
+
+// Original FudIA top-to-hub converging SVG curves (viewBox 500x76)
+const hubPaths = [
+  "M 50 0 C 50 42, 250 28, 250 76",
+  "M 150 0 C 150 40, 250 32, 250 76",
+  "M 250 0 L 250 76",
+  "M 350 0 C 350 40, 250 32, 250 76",
+  "M 450 0 C 450 42, 250 28, 250 76",
+];
+---
+
+<section
+  id="sistema"
+  data-section-target
+  data-ops-carousel
+  class="ops-warm-band scroll-mt-[66px] border-b border-primary-200/70 pt-9 pb-11 sm:pt-11 sm:pb-14 lg:pt-12 lg:pb-14 dark:border-primary-600/20"
+  aria-label="Recorrido operativo animado de FudIA"
+>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+      <!-- LEFT: Smooth Cross-Glide Live Stage Stack (Exact 01-06 Carousel preserved) -->
+      <div class="ops-stage-column lg:col-span-7">
+        <div class="ops-stage-viewport">
+          <!-- SLIDE 01: Original FudIA Top-Dock -> Central FudIA Hub -> Live Order Card -->
+          <div
+            class="ops-stage-panel is-active"
+            data-ops-stage="0"
+            role="tabpanel"
+            id="ops-panel-0"
+            aria-labelledby="ops-dot-0"
+          >
+            <div class="fudia-flow-stage" data-orders-stage>
+              <div class="fudia-channel-dock" role="group" aria-label="Canales de pedido FudIA">
+                {
+                  orderChannels.map((channel, index) => (
+                    <button
+                      type="button"
+                      class:list={["fudia-channel-pill", { "is-active": index === 0 }]}
+                      style={`--channel-accent: ${channel.accent};`}
+                      data-channel-tile={index}
+                      aria-label={`Ver pedido desde ${channel.label}`}
+                    >
+                      <span class="fudia-channel-dot" style={`background: ${channel.bg};`}>
+                        <Icon name={channel.icon} size={15} strokeWidth={2.2} />
+                      </span>
+                      <span class="fudia-channel-name">{channel.shortLabel}</span>
+                    </button>
+                  ))
+                }
+              </div>
+
+              <div class="fudia-hub-bridge" aria-hidden="true">
+                <svg class="fudia-hub-svg" viewBox="0 0 500 76" fill="none" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="fudiaFlowOrange" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#ff9a5a" />
+                      <stop offset="100%" stop-color="#ff5b1f" />
+                    </linearGradient>
+                    <linearGradient id="fudiaFlowAi" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#8b5cf6" />
+                      <stop offset="100%" stop-color="#ff5b1f" />
+                    </linearGradient>
+                  </defs>
+
+                  {hubPaths.map((d) => <path d={d} class="fudia-hub-track" />)}
+                  {
+                    hubPaths.map((d, index) => (
+                      <path
+                        d={d}
+                        pathLength="1"
+                        class="fudia-hub-beam"
+                        data-hub-beam={index}
+                        stroke={index === 0 ? "url(#fudiaFlowAi)" : "url(#fudiaFlowOrange)"}
+                      />
+                    ))
+                  }
+                </svg>
+
+                <div class="fudia-hub-node" data-hub-node>
+                  <span class="fudia-hub-mark">
+                    <img src="/brand/logo-mark.png" alt="" width="20" height="20" />
+                  </span>
+                  <span class="font-display text-xs font-extrabold tracking-tight text-ink">
+                    fud<span class="text-primary-600">IA</span>
+                  </span>
+                  <span class="fudia-hub-divider"></span>
+                  <span class="text-[11px] font-semibold text-ink-muted" data-hub-caption>
+                    Chatbot con IA · Carta validada
+                  </span>
+                  <span class="live-dot inline-block h-2 w-2 rounded-full bg-brand-600"></span>
+                </div>
+
+                <svg class="fudia-drop-svg" viewBox="0 0 24 28" fill="none">
+                  <path d="M 12 0 V 28" class="fudia-hub-track" />
+                  <path d="M 12 0 V 28" pathLength="1" class="fudia-drop-beam" data-drop-beam stroke="url(#fudiaFlowOrange)" />
+                </svg>
+              </div>
+
+              <div class="fudia-order-deck-wrap">
+                <div class="fudia-order-deck" data-order-deck>
+                  {
+                    animatedOrders.map((order, idx) => {
+                      const ch = orderChannels[order.channelIndex];
+                      return (
+                        <article
+                          class="fudia-order-card"
+                          data-order-card={idx}
+                          data-pos={idx}
+                          aria-hidden={idx !== 0 ? "true" : undefined}
+                        >
+                          <div class="fudia-order-accent" aria-hidden="true"></div>
+
+                          <header class="fudia-order-head">
+                            <div class="flex min-w-0 items-center gap-2.5">
+                              <span
+                                class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-white"
+                                style={`background: ${ch.bg};`}
+                              >
+                                <Icon name={ch.icon} size={18} />
+                              </span>
+                              <div class="min-w-0">
+                                <p class="truncate font-display text-[13.5px] font-extrabold text-ink">
+                                  {order.title}
+                                </p>
+                                <p class="truncate text-[11px] font-medium text-ink-soft">
+                                  {order.code} · {order.timeLabel}
+                                </p>
+                              </div>
+                            </div>
+                            <span class:list={["fudia-status-pill shrink-0", `is-${order.statusTone}`]}>
+                              {order.statusLabel}
+                            </span>
+                          </header>
+
+                          <div class="fudia-order-tags">
+                            <span class="fudia-tag">{order.sourceTag}</span>
+                            <span class="fudia-tag">{order.roundTag}</span>
+                            <span class="fudia-tag">Cocina · Barra</span>
+                          </div>
+
+                          <ul class="fudia-order-items">
+                            {
+                              order.dishes.map((dish) => (
+                                <li class="fudia-order-row">
+                                  <div class="relative shrink-0">
+                                    <img
+                                      src={dish.image}
+                                      alt={dish.name}
+                                      width="40"
+                                      height="40"
+                                      loading="eager"
+                                      decoding="async"
+                                      class="h-10 w-10 rounded-[10px] object-cover"
+                                    />
+                                    <span class="ops-dish-qty tabular">{dish.qty}×</span>
+                                  </div>
+                                  <div class="min-w-0 flex-1">
+                                    <p class="truncate text-[12.5px] font-bold text-ink">{dish.name}</p>
+                                    <div class="mt-0.5 flex items-center gap-1.5">
+                                      <span class="ops-note-chip truncate">{dish.note}</span>
+                                      <span class="text-[10px] font-semibold text-ink-soft">{dish.station}</span>
+                                    </div>
+                                  </div>
+                                  <span class="tabular text-xs font-bold text-ink">
+                                    $ {dish.price}.00
+                                  </span>
+                                </li>
+                              ))
+                            }
+                          </ul>
+
+                          <footer class="fudia-order-foot">
+                            <div>
+                              <span class="block text-[10px] font-semibold tracking-wide text-ink-soft uppercase">
+                                Total validado
+                              </span>
+                              <span
+                                class="tabular font-display text-base font-extrabold text-ink"
+                                data-order-total={order.total}
+                              >
+                                $ {order.total}.00
+                              </span>
+                            </div>
+                            <span class="ops-kds-route-pill">
+                              <span>En cocina</span>
+                              <Icon name="arrow-right" size={13} />
+                            </span>
+                          </footer>
+                        </article>
+                      );
+                    })
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 02: Authentic FudIA Cocina (KDS) -->
+          <div
+            class="ops-stage-panel"
+            data-ops-stage="1"
+            role="tabpanel"
+            id="ops-panel-1"
+            aria-labelledby="ops-dot-1"
+            aria-hidden="true"
+            inert
+          >
+            <div class="fudia-card overflow-hidden p-4 shadow-md sm:p-5" data-kds-stage>
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-display text-base font-extrabold text-ink">Cocina</span>
+                  <span class="fudia-tag">Todos</span>
+                  <span class="fudia-tag hidden sm:inline-flex">Chatbot con IA</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center gap-1 rounded-control border border-primary-600 bg-primary-50 px-2.5 py-1 text-[11px] font-bold text-primary-700 dark:bg-primary-600/20 dark:text-primary-400">
+                    <Icon name="chef-hat" size={13} />
+                    <span>Cocina</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 rounded-control border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+                    <Icon name="glass-cocktail" size={13} />
+                    <span>Barra</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div class="ops-stagger-item rounded-tile border border-border bg-subtle p-3">
+                  <div class="flex items-center justify-between gap-2 pb-2.5">
+                    <span class="text-[11px] font-extrabold tracking-wide text-warning-600 uppercase dark:text-amber-300">
+                      En preparación
+                    </span>
+                    <span class="fudia-status-pill is-amber" data-kds-status-0>En curso</span>
+                  </div>
+
+                  <article class="rounded-tile border border-border bg-surface p-3 shadow-xs">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-display text-sm font-extrabold text-ink">Mesa 01</p>
+                        <p class="text-[11px] text-ink-soft">PED-2038 · Chatbot con IA</p>
+                      </div>
+                      <span class="fudia-status-pill is-indigo tabular">7 min</span>
+                    </div>
+
+                    <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-pill bg-border">
+                      <div class="ops-kds-progress h-full rounded-pill" data-kds-bar style="transform: scaleX(0.5);"></div>
+                    </div>
+
+                    <ul class="mt-3 space-y-2 text-xs">
+                      <li class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="truncate font-semibold text-ink">2× Lomo saltado</p>
+                          <span class="ops-note-chip">Término medio</span>
+                        </div>
+                        <span class="ops-kds-check is-done">
+                          <Icon name="check" size={12} strokeWidth={3} />
+                        </span>
+                      </li>
+                      <li class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="truncate font-semibold text-ink">1× Ceviche clásico</p>
+                          <span class="ops-note-chip">Sin cebolla</span>
+                        </div>
+                        <span class="ops-kds-check" data-kds-check-1>
+                          <Icon name="check" size={12} strokeWidth={3} />
+                        </span>
+                      </li>
+                    </ul>
+
+                    <div class="ops-kds-action mt-3" data-kds-cta-0>
+                      <Icon name="check" size={14} strokeWidth={2.75} />
+                      <span>Marcar listo</span>
+                    </div>
+                  </article>
+                </div>
+
+                <div class="ops-stagger-item rounded-tile border border-border bg-subtle p-3" style="--stagger-delay: 80ms;">
+                  <div class="flex items-center justify-between gap-2 pb-2.5">
+                    <span class="text-[11px] font-extrabold tracking-wide text-digital-700 uppercase dark:text-purple-300">
+                      Por entregar
+                    </span>
+                    <span class="fudia-status-pill is-purple">Listo</span>
+                  </div>
+
+                  <article class="rounded-tile border border-border bg-surface p-3 shadow-xs">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-display text-sm font-extrabold text-ink">Mesa 02</p>
+                        <p class="text-[11px] text-ink-soft">PED-2040 · Salón</p>
+                      </div>
+                      <span class="fudia-status-pill is-purple tabular">1 min</span>
+                    </div>
+
+                    <ul class="mt-3 space-y-2 border-t border-border pt-2.5 text-xs">
+                      <li class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-ink">1× Lomo saltado</span>
+                        <span class="ops-kds-check is-done">
+                          <Icon name="check" size={12} strokeWidth={3} />
+                        </span>
+                      </li>
+                      <li class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-ink">1× Causa con palta</span>
+                        <span class="ops-kds-check is-done">
+                          <Icon name="check" size={12} strokeWidth={3} />
+                        </span>
+                      </li>
+                    </ul>
+
+                    <div class="mt-3 flex items-center justify-center gap-1.5 rounded-control bg-digital-50 py-2 text-xs font-bold text-digital-700 dark:bg-digital-500/20 dark:text-purple-300">
+                      <Icon name="bell-ringing" size={14} />
+                      <span>Aviso enviado al salón</span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 03: Authentic FudIA Chatbot con IA + Tu pedido -->
+          <div
+            class="ops-stage-panel"
+            data-ops-stage="2"
+            role="tabpanel"
+            id="ops-panel-2"
+            aria-labelledby="ops-dot-2"
+            aria-hidden="true"
+            inert
+          >
+            <div class="mx-auto max-w-[460px] rounded-sheet border border-border bg-surface p-3.5 shadow-md sm:p-4" data-concierge-stage>
+              <div class="flex items-center justify-between gap-3 rounded-tile px-3.5 py-2.5 text-white" style="background: linear-gradient(135deg, #047857, #0d9488);">
+                <div class="flex items-center gap-2.5">
+                  <span class="inline-grid h-8 w-8 place-items-center rounded-full bg-white/15">
+                    <Icon name="sparkles" size={16} />
+                  </span>
+                  <div>
+                    <p class="font-display text-xs font-extrabold">Chatbot con IA · Mesa 02</p>
+                    <p class="text-[10.5px] text-emerald-100">Carta y stock sincronizados</p>
+                  </div>
+                </div>
+                <span class="rounded-pill bg-white/15 px-2.5 py-0.5 text-[10.5px] font-bold">QR IA</span>
+              </div>
+
+              <div class="mt-3 space-y-2.5 text-xs">
+                <div class="ops-stagger-item ml-auto max-w-[82%] rounded-tile rounded-tr-xs bg-primary-50 px-3 py-2 text-ink dark:bg-primary-600/20">
+                  Hola, quiero un ceviche clásico poco picante y un lomo saltado término medio.
+                </div>
+                <div class="ops-stagger-item max-w-[88%] rounded-tile rounded-tl-xs border border-border bg-subtle px-3 py-2 text-ink-body" style="--stagger-delay: 85ms;">
+                  Listo, agregué tus platos verificando disponibilidad real. Toca <strong class="text-ink">Confirmar pedido</strong> para enviarlo a cocina.
+                </div>
+              </div>
+
+              <div class="ops-stagger-item mt-3 rounded-card border border-border bg-surface p-3.5 shadow-sm" style="--stagger-delay: 160ms;">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-display text-sm font-extrabold text-ink">Tu pedido</span>
+                    <span class="fudia-status-pill is-green">2 productos</span>
+                  </div>
+                  <span class="fudia-tag">Mesa 02</span>
+                </div>
+
+                <div class="mt-2.5 space-y-2 border-t border-border pt-2.5">
+                  <div class="flex items-center gap-2.5">
+                    <div class="relative shrink-0">
+                      <img src="/images/dishes/ceviche.jpg" alt="Ceviche clásico" width="38" height="38" class="h-9 w-9 rounded-[8px] object-cover" />
+                      <span class="ops-dish-qty tabular">1×</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-bold text-ink">Ceviche clásico</p>
+                      <p class="text-[10.5px] text-ink-soft">Poco picante</p>
+                    </div>
+                    <span class="tabular text-xs font-bold text-ink">$ 18.00</span>
+                  </div>
+                  <div class="flex items-center gap-2.5">
+                    <div class="relative shrink-0">
+                      <img src="/images/dishes/lomo-saltado.jpg" alt="Lomo saltado" width="38" height="38" class="h-9 w-9 rounded-[8px] object-cover" />
+                      <span class="ops-dish-qty tabular">1×</span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-xs font-bold text-ink">Lomo saltado</p>
+                      <p class="text-[10.5px] text-ink-soft">Término medio</p>
+                    </div>
+                    <span class="tabular text-xs font-bold text-ink">$ 19.00</span>
+                  </div>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between border-t border-border pt-2.5">
+                  <span class="text-xs font-semibold text-ink-muted">Total validado</span>
+                  <span class="tabular font-display text-base font-extrabold text-ink">$ 37.00</span>
+                </div>
+
+                <div class="ops-concierge-confirm mt-2.5" data-concierge-btn>
+                  <Icon name="check" size={15} strokeWidth={2.75} />
+                  <span data-concierge-btn-label>Confirmar pedido</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 04: Authentic FudIA Salón (Circular Orange Plates) -->
+          <div
+            class="ops-stage-panel"
+            data-ops-stage="3"
+            role="tabpanel"
+            id="ops-panel-3"
+            aria-labelledby="ops-dot-3"
+            aria-hidden="true"
+            inert
+          >
+            <div class="fudia-card p-4 shadow-md sm:p-5" data-salon-stage>
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-display text-base font-extrabold text-ink">Salón</span>
+                  <span class="fudia-status-pill is-green">3 Libres</span>
+                  <span class="fudia-status-pill is-orange">5 Ocupadas</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+                  <span class="rounded-pill border border-primary-600 bg-primary-50 px-2.5 py-0.5 text-primary-700 dark:bg-primary-600/20 dark:text-primary-400">
+                    Salón principal
+                  </span>
+                  <span class="rounded-pill border border-border px-2.5 py-0.5 text-ink-muted">Terraza</span>
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <article class="ops-stagger-item ops-table-card">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="truncate text-[11.5px] font-bold text-ink">Familia Rojas</span>
+                    <span class="fudia-status-pill is-amber">Preparando</span>
+                  </div>
+                  <div class="ops-table-well">
+                    <span class="ops-table-time tabular">28 min</span>
+                    <span class="ops-table-plate is-occupied">01</span>
+                    <span class="text-[10.5px] font-medium text-ink-soft">Mozo: Sofía</span>
+                  </div>
+                  <p class="tabular font-display text-sm font-extrabold text-ink">$ 68.00</p>
+                </article>
+
+                <article class="ops-stagger-item ops-table-card" style="--stagger-delay: 65ms;">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="truncate text-[11.5px] font-bold text-ink">Valeria Soto</span>
+                    <span class="fudia-status-pill is-purple">Por entregar</span>
+                  </div>
+                  <div class="ops-table-well">
+                    <span class="ops-table-time tabular">19 min</span>
+                    <span class="ops-table-plate is-occupied">02</span>
+                    <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-digital-700 dark:text-purple-300">
+                      <Icon name="message-chatbot" size={11} />
+                      <span>Chatbot IA</span>
+                    </span>
+                  </div>
+                  <p class="tabular font-display text-sm font-extrabold text-ink">$ 42.50</p>
+                </article>
+
+                <article class="ops-stagger-item ops-table-card col-span-2 sm:col-span-1" style="--stagger-delay: 130ms;" data-salon-live-table>
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="truncate text-[11.5px] font-bold text-ink" data-salon-live-name>Salón principal</span>
+                    <span class="fudia-status-pill is-green" data-salon-live-pill>Libre</span>
+                  </div>
+                  <div class="ops-table-well">
+                    <span class="ops-table-time tabular opacity-0" data-salon-live-time>1 min</span>
+                    <span class="ops-table-plate is-free" data-salon-live-plate>05</span>
+                    <span class="text-[10.5px] font-medium text-ink-soft" data-salon-live-sub>Disponible</span>
+                  </div>
+                  <p class="tabular font-display text-sm font-extrabold text-ink" data-salon-live-total>—</p>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 05: Authentic FudIA Cobros + FudIA Pay -->
+          <div
+            class="ops-stage-panel"
+            data-ops-stage="4"
+            role="tabpanel"
+            id="ops-panel-4"
+            aria-labelledby="ops-dot-4"
+            aria-hidden="true"
+            inert
+          >
+            <div class="fudia-card p-4 shadow-md sm:p-5" data-pay-stage>
+              <div class="ops-stagger-item flex flex-wrap items-center justify-between gap-2 rounded-tile border border-primary-200 bg-primary-50 px-3.5 py-2.5 dark:border-primary-600/30 dark:bg-primary-600/12">
+                <div class="flex items-center gap-2.5">
+                  <span class="inline-grid h-8 w-8 place-items-center rounded-control bg-surface text-primary-600 shadow-xs">
+                    <Icon name="cash-register" size={17} />
+                  </span>
+                  <div>
+                    <p class="text-[10.5px] font-bold text-primary-700 dark:text-primary-400">Turno activo</p>
+                    <p class="font-display text-xs font-extrabold text-ink">Caja principal · Andrea Salazar</p>
+                  </div>
+                </div>
+                <span class="fudia-status-pill is-green">Listo para cobrar</span>
+              </div>
+
+              <div class="ops-stagger-item mt-3.5 divide-y divide-border rounded-tile border border-border bg-surface" style="--stagger-delay: 75ms;">
+                <div class="flex items-center justify-between gap-3 px-3.5 py-3">
+                  <div class="min-w-0">
+                    <p class="font-display text-xs font-extrabold text-ink">Mesa 03 · PED-2035</p>
+                    <div class="mt-1 flex items-center gap-1.5">
+                      <span class="fudia-tag">Salón</span>
+                      <span class="tabular text-[11px] font-semibold text-ink-soft">Total $ 96.00</span>
+                    </div>
+                  </div>
+                  <span class="fudia-status-pill is-green">Pagado</span>
+                </div>
+
+                <div class="ops-pay-live-row flex items-center justify-between gap-3 px-3.5 py-3" data-pay-live-row>
+                  <div class="min-w-0">
+                    <p class="font-display text-xs font-extrabold text-ink">Javier Castillo · PED-2037</p>
+                    <div class="mt-1 flex items-center gap-1.5">
+                      <span class="fudia-tag">Recojo en local</span>
+                      <span class="tabular text-[11px] font-bold text-primary-600" data-pay-balance>Saldo $ 18.00</span>
+                    </div>
+                  </div>
+                  <span class="fudia-status-pill is-amber" data-pay-status>Pago parcial</span>
+                </div>
+              </div>
+
+              <div class="ops-stagger-item mt-3.5 flex items-center justify-between gap-3 rounded-tile border border-brand-200 bg-brand-50 px-3.5 py-3 dark:border-brand-600/30 dark:bg-brand-600/12" style="--stagger-delay: 145ms;">
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-600 text-white">
+                    <Icon name="device-mobile-check" size={18} />
+                  </span>
+                  <div class="min-w-0">
+                    <p class="truncate font-display text-xs font-extrabold text-brand-800 dark:text-brand-400">
+                      FudIA Pay · Billetera digital detectada
+                    </p>
+                    <p class="truncate text-[11px] text-brand-700/90 dark:text-slate-300" data-pay-toast>
+                      Validando transferencia de $ 18.00 en Caja…
+                    </p>
+                  </div>
+                </div>
+                <span class="ops-voucher-chip shrink-0" data-pay-voucher>
+                  <Icon name="receipt" size={13} />
+                  <span>B001-00428</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 06: Authentic FudIA Dashboard + Stock -->
+          <div
+            class="ops-stage-panel"
+            data-ops-stage="5"
+            role="tabpanel"
+            id="ops-panel-5"
+            aria-labelledby="ops-dot-5"
+            aria-hidden="true"
+            inert
+          >
+            <div class="fudia-card p-4 shadow-md sm:p-5">
+              <div class="ops-stagger-item grid grid-cols-3 gap-2.5">
+                <div class="rounded-tile p-3 text-white shadow-sm" style="background: var(--primary-gradient);">
+                  <p class="text-[10px] font-bold tracking-wider text-white/85 uppercase">Ventas</p>
+                  <p class="tabular mt-1.5 font-display text-lg font-extrabold sm:text-xl" data-dash-sales>$ 1,284</p>
+                  <p class="mt-0.5 text-[10.5px] text-white/85">Sede Central</p>
+                </div>
+                <div class="rounded-tile border border-border bg-subtle p-3">
+                  <p class="text-[10px] font-bold tracking-wider text-ink-soft uppercase">Pedidos</p>
+                  <p class="tabular mt-1.5 font-display text-lg font-extrabold text-ink sm:text-xl" data-dash-orders>57</p>
+                  <p class="mt-0.5 text-[10.5px] font-semibold text-brand-700 dark:text-brand-400" data-dash-delta>+18 % hoy</p>
+                </div>
+                <div class="rounded-tile border border-border bg-subtle p-3">
+                  <p class="text-[10px] font-bold tracking-wider text-ink-soft uppercase">Promedio</p>
+                  <p class="tabular mt-1.5 font-display text-lg font-extrabold text-ink sm:text-xl" data-dash-avg>$ 22.50</p>
+                  <p class="mt-0.5 text-[10.5px] text-ink-soft">Por mesa</p>
+                </div>
+              </div>
+
+              <div class="ops-stagger-item mt-3.5 grid grid-cols-3 gap-2.5" style="--stagger-delay: 75ms;">
+                <div class="overflow-hidden rounded-tile border border-border bg-surface">
+                  <div class="relative h-16">
+                    <img src="/images/dishes/ceviche.jpg" alt="Ceviche clásico" class="h-full w-full object-cover" />
+                    <span class="ops-rank-badge">#1</span>
+                  </div>
+                  <div class="p-2">
+                    <p class="truncate text-[11px] font-bold text-ink">Ceviche clásico</p>
+                    <p class="tabular text-[10.5px] font-semibold text-primary-600">24 und.</p>
+                  </div>
+                </div>
+                <div class="overflow-hidden rounded-tile border border-border bg-surface">
+                  <div class="relative h-16">
+                    <img src="/images/dishes/lomo-saltado.jpg" alt="Lomo saltado" class="h-full w-full object-cover" />
+                    <span class="ops-rank-badge">#2</span>
+                  </div>
+                  <div class="p-2">
+                    <p class="truncate text-[11px] font-bold text-ink">Lomo saltado</p>
+                    <p class="tabular text-[10.5px] font-semibold text-primary-600">19 und.</p>
+                  </div>
+                </div>
+                <div class="overflow-hidden rounded-tile border border-border bg-surface">
+                  <div class="relative h-16">
+                    <img src="/images/dishes/causa.jpg" alt="Causa con palta" class="h-full w-full object-cover" />
+                    <span class="ops-rank-badge">#3</span>
+                  </div>
+                  <div class="p-2">
+                    <p class="truncate text-[11px] font-bold text-ink">Causa con palta</p>
+                    <p class="tabular text-[10.5px] font-semibold text-primary-600">14 und.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ops-stagger-item mt-3.5 rounded-tile border border-border bg-subtle p-3" style="--stagger-delay: 140ms;">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-ink">Rendimiento por sede · Hoy</span>
+                  <span class="fudia-status-pill is-green">En vivo</span>
+                </div>
+                <div class="mt-2.5 grid grid-cols-2 gap-3 text-[11px]">
+                  <div>
+                    <div class="flex justify-between">
+                      <span class="font-medium text-ink-muted">Sede Central</span>
+                      <span class="tabular font-bold text-ink" data-dash-branch-0>$ 1,284</span>
+                    </div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-pill bg-border">
+                      <div class="ops-stock-fill h-full rounded-pill bg-primary-600" data-dash-bar-0 style="--fill: 0.80;"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between">
+                      <span class="font-medium text-ink-muted">Sede Miraflores</span>
+                      <span class="tabular font-bold text-ink" data-dash-branch-1>$ 940</span>
+                    </div>
+                    <div class="mt-1 h-1.5 overflow-hidden rounded-pill bg-border">
+                      <div class="ops-stock-fill h-full rounded-pill bg-brand-600" data-dash-bar-1 style="--fill: 0.62;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Smooth Cross-Glide Numbered Editorial Copy + Controls -->
+      <div class="lg:col-span-5">
+        <div class="ops-copy-viewport">
+          {
+            slides.map((slide, index) => (
+              <div
+                class:list={["ops-copy-slide", { "is-active": index === 0 }]}
+                data-ops-copy={index}
+                data-screen-keys={slide.screenKeys.join(",")}
+                aria-hidden={index !== 0 ? "true" : undefined}
+                inert={index !== 0}
+              >
+                <div class="flex items-center gap-2.5">
+                  <span class="tabular font-display text-sm font-bold text-ink-soft">
+                    {slide.number}
+                  </span>
+                  <span class="h-px w-5 bg-border-strong" aria-hidden="true"></span>
+                  <span class="text-xs font-semibold text-primary-600">{slide.tag}</span>
+                </div>
+
+                <h2 class="mt-3 font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-ink sm:text-4xl lg:text-[2.4rem]">
+                  {slide.title}
+                </h2>
+
+                <p class="mt-4 max-w-[42ch] text-base leading-relaxed text-ink-muted sm:text-[1.04rem]">
+                  {slide.description}
+                </p>
+              </div>
+            ))
+          }
+        </div>
+
+        <div class="mt-8 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              data-ops-prev
+              class="btn-icon press-feedback"
+              aria-label="Paso anterior"
+            >
+              <Icon name="arrow-left" size={18} />
+            </button>
+            <button
+              type="button"
+              data-ops-next
+              class="ops-next-btn press-feedback inline-flex h-[44px] w-[44px] items-center justify-center rounded-tile text-white"
+              aria-label="Siguiente paso"
+            >
+              <Icon name="arrow-right" size={18} />
+            </button>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1" role="tablist" aria-label="Pasos de operación">
+              {
+                slides.map((slide, index) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`ops-dot-${index}`}
+                    aria-controls={`ops-panel-${index}`}
+                    aria-selected={index === 0 ? "true" : "false"}
+                    aria-label={`${slide.number} ${slide.title}`}
+                    data-ops-dot={index}
+                    class:list={["ops-dot", { "is-active": index === 0 }]}
+                  >
+                    <span class="ops-dot-bar"></span>
+                  </button>
+                ))
+              }
+            </div>
+
+            <button
+              type="button"
+              data-playback-toggle
+              data-playing="true"
+              class="demo-playback press-feedback"
+              aria-label="Pausar o reanudar recorrido automático"
+            >
+              <span class="playback-mark" aria-hidden="true"></span>
+              <span class="sr-only" data-playback-label>Pausar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .ops-warm-band {
+    background:
+      radial-gradient(52% 68% at 28% 48%, rgba(255, 91, 31, 0.065) 0%, transparent 72%),
+      linear-gradient(180deg, var(--primary-50) 0%, var(--primary-25) 100%);
+  }
+
+  :global(:root[data-theme="dark"]) .ops-warm-band {
+    background:
+      radial-gradient(50% 65% at 28% 48%, rgba(255, 91, 31, 0.1) 0%, transparent 70%),
+      linear-gradient(180deg, #171623 0%, var(--dark-bg-alt) 100%);
+  }
+
+  .ops-stage-column { min-width: 0; }
+
+  .ops-stage-viewport,
+  .ops-copy-viewport {
+    display: grid;
+    align-items: center;
+    position: relative;
+  }
+
+  .ops-stage-panel,
+  .ops-copy-slide {
+    grid-area: 1 / 1;
+    min-width: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(18px, 0, 0) scale(0.985);
+    transition:
+      opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 480ms;
+    will-change: transform, opacity;
+  }
+
+  .ops-copy-slide {
+    transform: translate3d(0, 12px, 0);
+    transition-delay: 45ms;
+  }
+
+  .ops-stage-panel.is-exiting-left { transform: translate3d(-18px, 0, 0) scale(0.985); }
+  .ops-stage-panel.is-exiting-right { transform: translate3d(18px, 0, 0) scale(0.985); }
+
+  .ops-stage-panel.is-active,
+  .ops-copy-slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 580ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+
+  .ops-copy-slide.is-active { transition-delay: 55ms, 55ms, 0s; }
+
+  .ops-stagger-item {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    transition:
+      opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: 0ms;
+  }
+
+  .ops-stage-panel.is-active .ops-stagger-item {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition-delay: var(--stagger-delay, 30ms);
+  }
+
+  .fudia-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    transition: background-color 360ms cubic-bezier(0.22, 1, 0.36, 1), color 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .fudia-status-pill.is-indigo { background: var(--indigo-100); color: var(--indigo-700); }
+  .fudia-status-pill.is-amber { background: var(--warning-100); color: var(--warning-600); }
+  .fudia-status-pill.is-purple { background: var(--digital-100); color: var(--digital-700); }
+  .fudia-status-pill.is-green { background: var(--brand-100); color: var(--brand-700); }
+  .fudia-status-pill.is-orange { background: var(--primary-100); color: var(--primary-700); }
+
+  :global(:root[data-theme="dark"]) .fudia-status-pill.is-indigo { background: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
+  :global(:root[data-theme="dark"]) .fudia-status-pill.is-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  :global(:root[data-theme="dark"]) .fudia-status-pill.is-purple { background: rgba(139, 92, 246, 0.22); color: #d8b4fe; }
+  :global(:root[data-theme="dark"]) .fudia-status-pill.is-green { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+  :global(:root[data-theme="dark"]) .fudia-status-pill.is-orange { background: rgba(255, 91, 31, 0.22); color: #ff9a6c; }
+
+  .fudia-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background-color: var(--site-control-bg);
+    color: var(--site-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .ops-next-btn {
+    background: var(--primary-gradient);
+    box-shadow: var(--elevation-primary);
+    cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ops-next-btn:hover {
+      box-shadow: var(--elevation-primary-hover);
+      transform: translateY(-2px);
+    }
+  }
+
+  .ops-dot {
+    display: inline-flex;
+    min-width: 22px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .ops-dot-bar {
+    display: block;
+    width: 9px;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background-color: var(--site-border-strong);
+    transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease;
+  }
+
+  .ops-dot.is-active .ops-dot-bar {
+    width: 26px;
+    background: var(--primary-gradient);
+  }
+
+  .fudia-flow-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+  }
+
+  .fudia-channel-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .fudia-channel-pill {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 7px 4px;
+    border-radius: 13px;
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    color: var(--site-text-muted);
+    cursor: pointer;
+    box-shadow: var(--elevation-1);
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), border-color 260ms ease, box-shadow 300ms ease, color 220ms ease;
+  }
+
+  @media (width >= 540px) {
+    .fudia-channel-dock { gap: 8px; }
+    .fudia-channel-pill { flex-direction: row; gap: 7px; padding: 8px 10px; border-radius: var(--radius-pill); }
+  }
+
+  .fudia-channel-dot {
+    display: inline-grid;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 999px;
+    color: #ffffff;
+  }
+
+  .fudia-channel-name { font-size: 10.5px; font-weight: 700; line-height: 1; white-space: nowrap; }
+  @media (width >= 540px) { .fudia-channel-name { font-size: 11.5px; } }
+
+  .fudia-channel-pill.is-active {
+    border-color: var(--channel-accent);
+    color: var(--site-text);
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--channel-accent) 16%, transparent), 0 10px 22px -10px rgba(15, 23, 42, 0.2);
+  }
+
+  .fudia-hub-bridge { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .fudia-hub-svg { display: block; width: 100%; height: 62px; overflow: visible; }
+  .fudia-hub-track { stroke: var(--site-border-strong); stroke-width: 1.4; opacity: 0.65; }
+
+  .fudia-hub-beam,
+  .fudia-drop-beam {
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 0.28 1.25;
+    stroke-dashoffset: 1.28;
+    opacity: 0;
+  }
+
+  .fudia-hub-beam.is-firing { animation: fudia-curve-pulse 1050ms cubic-bezier(0.35, 0, 0.25, 1) forwards; }
+  .fudia-drop-beam.is-firing { animation: fudia-drop-pulse 560ms cubic-bezier(0.35, 0, 0.25, 1) forwards; }
+
+  @keyframes fudia-curve-pulse {
+    0% { stroke-dashoffset: 1.28; opacity: 0; }
+    16% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { stroke-dashoffset: -0.28; opacity: 0; }
+  }
+
+  @keyframes fudia-drop-pulse {
+    0% { stroke-dashoffset: 1.28; opacity: 0; }
+    20% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { stroke-dashoffset: -0.3; opacity: 0; }
+  }
+
+  .fudia-hub-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 6px 8px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--site-border-strong);
+    background-color: var(--site-card);
+    box-shadow: var(--elevation-2);
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 340ms ease;
+  }
+
+  .fudia-hub-node.is-pulsing {
+    border-color: var(--primary-400);
+    transform: scale(1.035);
+    box-shadow: 0 0 0 5px rgba(255, 91, 31, 0.12), var(--elevation-2);
+  }
+
+  .fudia-hub-mark {
+    display: inline-grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 7px;
+    background-color: var(--site-bg-alt);
+    border: 1px solid var(--site-border);
+  }
+
+  .fudia-hub-divider { width: 1px; height: 14px; background-color: var(--site-border); }
+  .fudia-drop-svg { display: block; width: 24px; height: 26px; overflow: visible; }
+  .fudia-order-deck-wrap { position: relative; width: min(100%, 416px); height: 356px; }
+  .fudia-order-deck { position: relative; width: 100%; height: 332px; }
+
+  .fudia-order-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--site-border);
+    background-color: var(--site-card);
+    box-shadow: 0 22px 44px -22px rgba(15, 23, 42, 0.2);
+    transform-origin: center top;
+    transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), border-color 360ms ease;
+    will-change: transform, opacity;
+  }
+
+  :global(:root[data-theme="dark"]) .fudia-order-card { box-shadow: 0 24px 52px -18px rgba(0, 0, 0, 0.65); }
+
+  .fudia-order-card[data-pos="0"] { z-index: 4; opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  .fudia-order-card[data-pos="1"] { z-index: 3; opacity: 0.6; transform: translate3d(0, 14px, 0) scale(0.96); pointer-events: none; }
+  .fudia-order-card[data-pos="2"] { z-index: 2; opacity: 0.22; transform: translate3d(0, 26px, 0) scale(0.92); pointer-events: none; }
+  .fudia-order-card[data-pos="3"] { z-index: 1; opacity: 0; transform: translate3d(0, 34px, 0) scale(0.89); pointer-events: none; }
+  .fudia-order-card[data-pos="4"] { z-index: 0; opacity: 0; transform: translate3d(0, -10px, 0) scale(0.98); pointer-events: none; }
+
+  .fudia-order-accent {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 3px;
+    background: var(--primary-gradient);
+    transform: scaleX(0);
+    transform-origin: left center;
+    opacity: 0;
+  }
+
+  .fudia-order-card.is-confirming { border-color: color-mix(in srgb, var(--primary-600) 45%, var(--site-border)); }
+  .fudia-order-card.is-confirming .fudia-order-accent { animation: fudia-accent-sweep 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+  @keyframes fudia-accent-sweep {
+    0% { transform: scaleX(0); opacity: 0.95; }
+    65% { transform: scaleX(1); opacity: 1; }
+    100% { transform: scaleX(1); opacity: 0; }
+  }
+
+  .fudia-order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 15px 10px; border-bottom: 1px solid var(--site-border); }
+  .fudia-order-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 15px 4px; }
+  .fudia-order-items { display: flex; flex: 1; flex-direction: column; justify-content: space-evenly; margin: 0; padding: 4px 15px 8px; list-style: none; }
+  .fudia-order-row { display: flex; align-items: center; gap: 10px; padding-block: 3px; }
+
+  .ops-dish-qty {
+    position: absolute;
+    top: -4px;
+    right: -5px;
+    display: inline-grid;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 3px;
+    place-items: center;
+    border-radius: var(--radius-pill);
+    background: var(--primary-600);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 800;
+    box-shadow: 0 2px 5px rgba(255, 91, 31, 0.35);
+  }
+
+  .ops-note-chip {
+    display: inline-flex;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background-color: var(--warning-100);
+    color: var(--warning-600);
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  :global(:root[data-theme="dark"]) .ops-note-chip { background-color: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+
+  .fudia-order-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 15px 12px;
+    border-top: 1px solid var(--site-border);
+    background: var(--site-card-subtle);
+  }
+
+  .ops-kds-route-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: var(--radius-control);
+    background: var(--primary-gradient);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(255, 91, 31, 0.25);
+  }
+
+  .ops-kds-progress { width: 100%; transform-origin: left center; background: var(--primary-gradient); transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .ops-kds-check {
+    display: inline-grid;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 999px;
+    border: 1.5px solid var(--site-border-strong);
+    color: transparent;
+    transform: scale(0.94);
+    transition: background-color 360ms cubic-bezier(0.22, 1, 0.36, 1), border-color 360ms cubic-bezier(0.22, 1, 0.36, 1), color 300ms ease, transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ops-kds-check.is-done { border-color: transparent; background-color: var(--brand-600); color: #ffffff; transform: scale(1); }
+
+  .ops-kds-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: var(--radius-control);
+    background: var(--primary-gradient);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(255, 91, 31, 0.24);
+    transition: background 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease;
+  }
+
+  .ops-kds-action.is-done { background: var(--brand-600); box-shadow: none; }
+
+  .ops-concierge-confirm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(135deg, #047857, #10b981);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 700;
+    transition: background 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ops-concierge-confirm.is-confirmed { background: var(--primary-gradient); transform: scale(0.985); }
+
+  .ops-table-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-tile); border: 1px solid var(--site-border); background: var(--site-card); }
+  .ops-table-well { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px 8px 10px; border-radius: 10px; background: var(--site-card-subtle); }
+  .ops-table-time { position: absolute; top: 6px; right: 6px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--site-card); border: 1px solid var(--site-border); color: var(--site-text-muted); font-size: 9.5px; font-weight: 700; transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  .ops-table-plate {
+    display: inline-grid;
+    width: 52px;
+    height: 52px;
+    place-items: center;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 800;
+    transition: background 480ms cubic-bezier(0.22, 1, 0.36, 1), color 360ms ease, transform 480ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 480ms ease, border-color 360ms ease;
+  }
+
+  .ops-table-plate.is-occupied { background: var(--primary-gradient); color: #ffffff; transform: scale(1.04); box-shadow: 0 8px 18px -6px rgba(255, 91, 31, 0.45); }
+  .ops-table-plate.is-free { border: 2px dashed var(--site-border-strong); background: var(--site-card); color: var(--site-text-muted); transform: scale(1); }
+
+  .ops-pay-live-row { transition: background-color 480ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .ops-pay-live-row.is-paid { background-color: color-mix(in srgb, var(--brand-600) 8%, transparent); }
+
+  .ops-voucher-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--brand-200);
+    background-color: var(--site-card);
+    color: var(--brand-700);
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.45;
+    transform: scale(0.95);
+    transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ops-voucher-chip.is-issued { opacity: 1; transform: scale(1); }
+
+  .ops-rank-badge { position: absolute; top: 6px; left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--primary-gradient); color: #ffffff; font-size: 10px; font-weight: 800; }
+
+  .ops-stock-fill { width: 100%; transform-origin: left center; transform: scaleX(0.15); transition: transform 760ms cubic-bezier(0.22, 1, 0.36, 1) 180ms; }
+  .ops-stage-panel.is-active .ops-stock-fill { transform: scaleX(var(--fill, 0.6)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ops-stage-panel, .ops-copy-slide, .ops-stagger-item { transform: none !important; transition: opacity 200ms ease, visibility 0s linear 0s !important; }
+    .fudia-hub-beam.is-firing, .fudia-drop-beam.is-firing, .fudia-order-card.is-confirming .fudia-order-accent { animation: none; }
+    .fudia-channel-pill.is-active, .fudia-hub-node.is-pulsing, .ops-table-plate.is-occupied { transform: none; }
+    .ops-stock-fill { transform: scaleX(var(--fill, 0.6)); transition: none; }
+  }
+</style>
+
+<script>
+  import { animatedOrders } from "../data/modules";
+
+  document.querySelectorAll<HTMLElement>("[data-ops-carousel]").forEach((root) => {
+    const stages = Array.from(root.querySelectorAll<HTMLElement>("[data-ops-stage]"));
+    const copies = Array.from(root.querySelectorAll<HTMLElement>("[data-ops-copy]"));
+    const dots = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-ops-dot]"));
+    const prevBtn = root.querySelector<HTMLButtonElement>("[data-ops-prev]");
+    const nextBtn = root.querySelector<HTMLButtonElement>("[data-ops-next]");
+    const playToggle = root.querySelector<HTMLButtonElement>("[data-playback-toggle]");
+
+    const tiles = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-channel-tile]"));
+    const hubBeams = Array.from(root.querySelectorAll<SVGPathElement>("[data-hub-beam]"));
+    const dropBeam = root.querySelector<SVGPathElement>("[data-drop-beam]");
+    const hubNode = root.querySelector<HTMLElement>("[data-hub-node]");
+    const hubCaption = root.querySelector<HTMLElement>("[data-hub-caption]");
+    const orderCards = Array.from(root.querySelectorAll<HTMLElement>("[data-order-card]"));
+
+    const kdsStatus0 = root.querySelector<HTMLElement>("[data-kds-status-0]");
+    const kdsCheck1 = root.querySelector<HTMLElement>("[data-kds-check-1]");
+    const kdsBar = root.querySelector<HTMLElement>("[data-kds-bar]");
+    const kdsCta0 = root.querySelector<HTMLElement>("[data-kds-cta-0]");
+
+    const conciergeBtn = root.querySelector<HTMLElement>("[data-concierge-btn]");
+    const conciergeBtnLabel = root.querySelector<HTMLElement>("[data-concierge-btn-label]");
+
+    const salonName = root.querySelector<HTMLElement>("[data-salon-live-name]");
+    const salonPill = root.querySelector<HTMLElement>("[data-salon-live-pill]");
+    const salonTime = root.querySelector<HTMLElement>("[data-salon-live-time]");
+    const salonPlate = root.querySelector<HTMLElement>("[data-salon-live-plate]");
+    const salonSub = root.querySelector<HTMLElement>("[data-salon-live-sub]");
+    const salonTotal = root.querySelector<HTMLElement>("[data-salon-live-total]");
+
+    const payRow = root.querySelector<HTMLElement>("[data-pay-live-row]");
+    const payBalance = root.querySelector<HTMLElement>("[data-pay-balance]");
+    const payStatus = root.querySelector<HTMLElement>("[data-pay-status]");
+    const payToast = root.querySelector<HTMLElement>("[data-pay-toast]");
+    const payVoucher = root.querySelector<HTMLElement>("[data-pay-voucher]");
+
+    const dashSales = root.querySelector<HTMLElement>("[data-dash-sales]");
+    const dashOrders = root.querySelector<HTMLElement>("[data-dash-orders]");
+    const dashDelta = root.querySelector<HTMLElement>("[data-dash-delta]");
+    const dashAvg = root.querySelector<HTMLElement>("[data-dash-avg]");
+    const dashBranch0 = root.querySelector<HTMLElement>("[data-dash-branch-0]");
+    const dashBranch1 = root.querySelector<HTMLElement>("[data-dash-branch-1]");
+    const dashBar0 = root.querySelector<HTMLElement>("[data-dash-bar-0]");
+    const dashBar1 = root.querySelector<HTMLElement>("[data-dash-bar-1]");
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let currentSlide = 0;
+    let currentOrder = 0;
+    let inView = false;
+    let userPausedAll = reducedMotion.matches;
+    let autoAdvanceSlides = !reducedMotion.matches;
+    let stageTimer: ReturnType<typeof setTimeout> | undefined;
+    let slideAutoTimer: ReturnType<typeof setTimeout> | undefined;
+    let dropTimer: ReturnType<typeof setTimeout> | undefined;
+    let cardSwapTimer: ReturnType<typeof setTimeout> | undefined;
+    let hubPulseTimer: ReturnType<typeof setTimeout> | undefined;
+    let subPhase = false;
+    let channelsCompletedInCycle = 0;
+
+    const hubCaptions = [
+      "Chatbot con IA · Carta validada",
+      "Comanda de salón lista",
+      "Recojo en mostrador listo",
+      "Delivery asignado a cocina",
+      "Reserva con mesa asignada",
+    ];
+
+    const clearRelayTimers = () => {
+      clearTimeout(dropTimer);
+      clearTimeout(cardSwapTimer);
+      clearTimeout(hubPulseTimer);
+    };
+
+    const syncPlayToggleUI = () => {
+      if (!playToggle) return;
+      const active = autoAdvanceSlides && !userPausedAll;
+      playToggle.dataset.playing = String(active);
+      const lbl = playToggle.querySelector<HTMLElement>("[data-playback-label]");
+      if (lbl) lbl.textContent = active ? "Pausar" : "Reproducir";
+    };
+
+    const setAutoAdvance = (value: boolean) => {
+      autoAdvanceSlides = value;
+      if (value) userPausedAll = false;
+      syncPlayToggleUI();
+      scheduleStageMotion();
+    };
+
+    const animateOrderTotal = (card: HTMLElement) => {
+      const totalEl = card.querySelector<HTMLElement>("[data-order-total]");
+      if (!totalEl) return;
+      const target = Number(totalEl.dataset.orderTotal || "0");
+      if (reducedMotion.matches || !target) {
+        totalEl.textContent = `$ ${target}.00`;
+        return;
+      }
+      const start = Math.max(12, target - 12);
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startTime) / 520);
+        const value = Math.round(start + (target - start) * (1 - Math.pow(1 - t, 3)));
+        totalEl.textContent = `$ ${value}.00`;
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+
+    const setActiveOrder = (orderIndex: number, firePulse = true) => {
+      clearRelayTimers();
+      currentOrder = orderIndex;
+      const count = orderCards.length;
+      const channelIdx = animatedOrders[orderIndex]?.channelIndex ?? 0;
+
+      tiles.forEach((tile, idx) => tile.classList.toggle("is-active", idx === channelIdx));
+      if (hubCaption) hubCaption.textContent = hubCaptions[channelIdx] || "Pedido validado";
+
+      const applyCards = () => {
+        orderCards.forEach((card, idx) => {
+          const pos = (idx - orderIndex + count) % count;
+          card.dataset.pos = String(pos);
+          if (pos === 0) {
+            card.removeAttribute("aria-hidden");
+            if (!reducedMotion.matches && firePulse) {
+              card.classList.remove("is-confirming");
+              void card.offsetWidth;
+              card.classList.add("is-confirming");
+              animateOrderTotal(card);
+            }
+          } else {
+            card.setAttribute("aria-hidden", "true");
+            card.classList.remove("is-confirming");
+          }
+        });
+      };
+
+      if (!firePulse || reducedMotion.matches) {
+        applyCards();
+        return;
+      }
+
+      hubBeams.forEach((beam) => beam.classList.remove("is-firing"));
+      dropBeam?.classList.remove("is-firing");
+      hubNode?.classList.remove("is-pulsing");
+
+      const activeBeam = hubBeams[channelIdx];
+      if (activeBeam) {
+        void activeBeam.getBoundingClientRect();
+        activeBeam.classList.add("is-firing");
+      }
+
+      dropTimer = setTimeout(() => {
+        if (hubNode) {
+          hubNode.classList.add("is-pulsing");
+          hubPulseTimer = setTimeout(() => hubNode.classList.remove("is-pulsing"), 650);
+        }
+        if (dropBeam) {
+          dropBeam.classList.remove("is-firing");
+          void dropBeam.getBoundingClientRect();
+          dropBeam.classList.add("is-firing");
+        }
+      }, 940);
+
+      cardSwapTimer = setTimeout(applyCards, 1420);
+    };
+
+    const applySlideSubState = () => {
+      if (kdsStatus0 && kdsCheck1 && kdsBar && kdsCta0) {
+        kdsStatus0.textContent = subPhase ? "Por entregar" : "En curso";
+        kdsStatus0.className = `fudia-status-pill ${subPhase ? "is-purple" : "is-amber"}`;
+        kdsCheck1.classList.toggle("is-done", subPhase);
+        kdsBar.style.transform = `scaleX(${subPhase ? 1 : 0.5})`;
+        kdsCta0.classList.toggle("is-done", subPhase);
+        const span = kdsCta0.querySelector("span");
+        if (span) span.textContent = subPhase ? "Pedido listo · Aviso enviado" : "Marcar listo";
+      }
+
+      if (conciergeBtn && conciergeBtnLabel) {
+        conciergeBtn.classList.toggle("is-confirmed", subPhase);
+        conciergeBtnLabel.textContent = subPhase ? "PED-2048 enviado a cocina" : "Confirmar pedido";
+      }
+
+      if (salonName && salonPill && salonTime && salonPlate && salonSub && salonTotal) {
+        salonName.textContent = subPhase ? "Diego Paredes" : "Salón principal";
+        salonPill.textContent = subPhase ? "Confirmado" : "Libre";
+        salonPill.className = `fudia-status-pill ${subPhase ? "is-indigo" : "is-green"}`;
+        salonTime.classList.toggle("opacity-0", !subPhase);
+        salonPlate.classList.toggle("is-occupied", subPhase);
+        salonPlate.classList.toggle("is-free", !subPhase);
+        salonSub.textContent = subPhase ? "Chatbot IA" : "Disponible";
+        salonTotal.textContent = subPhase ? "$ 42.00" : "—";
+      }
+
+      if (payRow && payBalance && payStatus && payToast) {
+        payRow.classList.toggle("is-paid", subPhase);
+        payBalance.textContent = subPhase ? "Saldo $ 0.00" : "Saldo $ 18.00";
+        payStatus.textContent = subPhase ? "Pagado" : "Pago parcial";
+        payStatus.className = `fudia-status-pill ${subPhase ? "is-green" : "is-amber"}`;
+        payToast.textContent = subPhase
+          ? "Transferencia confirmada · Comprobante emitido"
+          : "Validando transferencia de $ 18.00 en Caja…";
+        payVoucher?.classList.toggle("is-issued", subPhase);
+      }
+
+      if (dashSales && dashOrders && dashDelta && dashAvg && dashBranch0 && dashBranch1 && dashBar0 && dashBar1) {
+        dashSales.textContent = subPhase ? "$ 1,326" : "$ 1,284";
+        dashOrders.textContent = subPhase ? "58" : "57";
+        dashDelta.textContent = subPhase ? "+21 % hoy" : "+18 % hoy";
+        dashAvg.textContent = subPhase ? "$ 22.86" : "$ 22.50";
+        dashBranch0.textContent = subPhase ? "$ 1,326" : "$ 1,284";
+        dashBranch1.textContent = subPhase ? "$ 982" : "$ 940";
+        dashBar0.style.setProperty("--fill", subPhase ? "0.90" : "0.80");
+        dashBar1.style.setProperty("--fill", subPhase ? "0.70" : "0.62");
+      }
+    };
+
+    const scheduleStageMotion = () => {
+      clearTimeout(stageTimer);
+      clearTimeout(slideAutoTimer);
+      if (!inView || document.hidden || reducedMotion.matches || userPausedAll) return;
+
+      if (currentSlide === 0) {
+        stageTimer = setTimeout(() => {
+          channelsCompletedInCycle += 1;
+          if (autoAdvanceSlides && channelsCompletedInCycle >= orderCards.length) {
+            channelsCompletedInCycle = 0;
+            selectSlide(1, 1);
+            return;
+          }
+          setActiveOrder((currentOrder + 1) % orderCards.length, true);
+          scheduleStageMotion();
+        }, 3900);
+      } else {
+        // Live internal animation always runs smoothly on Slides 02-06 (even when user navigated manually)
+        stageTimer = setTimeout(() => {
+          subPhase = !subPhase;
+          applySlideSubState();
+          if (!autoAdvanceSlides) {
+            scheduleStageMotion();
+          }
+        }, 2300);
+
+        if (autoAdvanceSlides) {
+          slideAutoTimer = setTimeout(() => {
+            selectSlide(currentSlide + 1, 1);
+          }, 6000);
+        }
+      }
+    };
+
+    const selectSlide = (index: number, direction: 1 | -1 = 1) => {
+      const nextIndex = (index + stages.length) % stages.length;
+      if (nextIndex === currentSlide) return;
+
+      clearRelayTimers();
+      const prevIndex = currentSlide;
+      currentSlide = nextIndex;
+      subPhase = false;
+      applySlideSubState();
+
+      stages.forEach((panel, idx) => {
+        const active = idx === currentSlide;
+        panel.classList.remove("is-exiting-left", "is-exiting-right");
+        if (idx === prevIndex) {
+          panel.classList.add(direction > 0 ? "is-exiting-left" : "is-exiting-right");
+        }
+        panel.classList.toggle("is-active", active);
+        panel.setAttribute("aria-hidden", String(!active));
+        panel.inert = !active;
+      });
+
+      copies.forEach((copy, idx) => {
+        const active = idx === currentSlide;
+        copy.classList.toggle("is-active", active);
+        copy.setAttribute("aria-hidden", String(!active));
+        copy.inert = !active;
+      });
+
+      dots.forEach((dot, idx) => {
+        const active = idx === currentSlide;
+        dot.classList.toggle("is-active", active);
+        dot.setAttribute("aria-selected", String(active));
+      });
+
+      if (currentSlide === 0) {
+        channelsCompletedInCycle = 0;
+        if (inView && !reducedMotion.matches) setActiveOrder(0, true);
+      }
+      scheduleStageMotion();
+    };
+
+    prevBtn?.addEventListener("click", () => { selectSlide(currentSlide - 1, -1); });
+    nextBtn?.addEventListener("click", () => { selectSlide(currentSlide + 1, 1); });
+
+    dots.forEach((dot, idx) => {
+      dot.addEventListener("click", () => { selectSlide(idx, idx >= currentSlide ? 1 : -1); });
+    });
+
+    playToggle?.addEventListener("click", () => {
+      if (autoAdvanceSlides && !userPausedAll) {
+        userPausedAll = true;
+        autoAdvanceSlides = false;
+        syncPlayToggleUI();
+        scheduleStageMotion();
+      } else {
+        setAutoAdvance(true);
+      }
+    });
+
+    reducedMotion.addEventListener("change", () => {
+      if (reducedMotion.matches) {
+        userPausedAll = true;
+        autoAdvanceSlides = false;
+        syncPlayToggleUI();
+        scheduleStageMotion();
+      }
+    });
+
+    tiles.forEach((tile, channelIdx) => {
+      tile.addEventListener("click", () => {
+        const match = animatedOrders.findIndex((o) => o.channelIndex === channelIdx);
+        channelsCompletedInCycle = 0;
+        if (match >= 0) setActiveOrder(match, true);
+        scheduleStageMotion();
+      });
+    });
+
+    document.addEventListener("click", (event) => {
+      const trigger = event.target instanceof Element ? event.target.closest("[data-open-screen]") : null;
+      if (!trigger) return;
+      const key = trigger.getAttribute("data-open-screen");
+      if (!key) return;
+      const matchIndex = copies.findIndex((copy) => (copy.dataset.screenKeys || "").split(",").includes(key));
+      if (matchIndex >= 0) {
+        autoAdvanceSlides = false;
+        userPausedAll = false;
+        syncPlayToggleUI();
+        selectSlide(matchIndex, matchIndex >= currentSlide ? 1 : -1);
+      }
+    });
+
+    document.addEventListener("visibilitychange", scheduleStageMotion);
+    syncPlayToggleUI();
+
+    new IntersectionObserver(
+      ([entry]) => {
+        const wasInView = inView;
+        inView = entry.intersectionRatio >= 0.2;
+        if (inView && !wasInView && currentSlide === 0 && !reducedMotion.matches) {
+          channelsCompletedInCycle = 0;
+          setActiveOrder(currentOrder, true);
+        }
+        scheduleStageMotion();
+      },
+      { threshold: 0.2 },
+    ).observe(root);
+  });
+</script>

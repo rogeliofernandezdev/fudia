@@ -1,0 +1,124 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SubpageHero from "../components/SubpageHero.astro";
+import BusinessFormatsSection from "../components/BusinessFormatsSection.astro";
+import FaqSection from "../components/FaqSection.astro";
+import Icon from "../components/ui/Icon.astro";
+import { buildFaqSchema, seoPages } from "../data/seo";
+
+const breadcrumbs = [
+  { name: "Inicio", path: "/" },
+  { name: "Concierge IA y reservas", path: seoPages.conciergeIa.path },
+];
+
+const conciergePillars = [
+  {
+    icon: "message-chatbot" as const,
+    title: "Pedidos conversacionales desde el QR",
+    description:
+      "El comensal escanea el QR en mesa o para recojo, pregunta por ingredientes y arma su pedido en lenguaje natural sin descargar apps.",
+  },
+  {
+    icon: "clock" as const,
+    title: "Reservas con asignación de mesa",
+    description:
+      "Toma y confirma reservas automáticamente validando horarios, zonas y capacidad real del salón, sincronizadas al instante en tu POS.",
+  },
+  {
+    icon: "check" as const,
+    title: "Precios y stock validados en tiempo real",
+    description:
+      "Cada plato, modificador y total se verifica directo contra tu catálogo y stock vigente antes de confirmarse y enviarse a cocina KDS.",
+  },
+];
+---
+
+<BaseLayout
+  title={seoPages.conciergeIa.title}
+  description={seoPages.conciergeIa.description}
+  activeNav="concierge-ia"
+  breadcrumbs={breadcrumbs}
+  socialImage="/screenshots/concierge-pedido.png"
+  socialImageAlt="FudIA Concierge IA tomando pedidos validados desde el QR"
+  extraJsonLd={[buildFaqSchema()]}
+>
+  <SubpageHero
+    eyebrow="FudIA Concierge IA · Pedidos y reservas"
+    titlePrefix="Chatbot con IA para"
+    titleAccent="pedidos y reservas"
+    titleSuffix="desde el QR"
+    description="Atiende más mesas y toma reservas sin comisiones por intermediarios: la IA valida carta, precios y disponibilidad reales antes de enviar cada comanda a cocina."
+    breadcrumbs={breadcrumbs}
+    primaryCta={{ label: "Probar 1 día gratis", href: "/demo/" }}
+    secondaryCta={{ label: "Ver planes con IA", href: "/planes/" }}
+  />
+
+  <section class="bg-canvas py-10 sm:py-14" aria-labelledby="concierge-highlights-title">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        <div class="space-y-4 lg:col-span-5">
+          <h2 id="concierge-highlights-title" class="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+            Atención rápida con <span class="text-digital-700 dark:text-purple-300">cero errores de carta</span>
+          </h2>
+          <p class="text-sm leading-relaxed text-ink-muted sm:text-base">
+            FudIA Concierge opera conectado directamente a tu operación: lo que cambias en tu carta o stock se refleja al segundo en el chatbot.
+          </p>
+
+          <ul class="space-y-3 pt-1">
+            {
+              conciergePillars.map((pillar) => (
+                <li class="fudia-card flex items-start gap-3.5 p-4">
+                  <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile bg-digital-50 text-digital-700 dark:bg-digital-500/20 dark:text-purple-300">
+                    <Icon name={pillar.icon} size={19} />
+                  </span>
+                  <div class="min-w-0">
+                    <h3 class="font-display text-sm font-extrabold text-ink sm:text-base">
+                      {pillar.title}
+                    </h3>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-muted sm:text-sm">
+                      {pillar.description}
+                    </p>
+                  </div>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+          <figure class="fudia-card overflow-hidden p-3">
+            <img
+              src="/screenshots/concierge-pedido.png"
+              alt="Captura real de FudIA Concierge IA armando un pedido desde el código QR"
+              width="600"
+              height="900"
+              loading="eager"
+              decoding="async"
+              class="h-auto w-full rounded-tile border border-border object-cover"
+            />
+            <figcaption class="mt-2.5 px-1 text-xs font-semibold text-ink-muted">
+              1. El comensal pide y personaliza desde el QR.
+            </figcaption>
+          </figure>
+          <figure class="fudia-card overflow-hidden p-3">
+            <img
+              src="/screenshots/concierge-confirmado.png"
+              alt="Captura real de confirmación de pedido en FudIA Concierge IA enviado a cocina"
+              width="600"
+              height="900"
+              loading="eager"
+              decoding="async"
+              class="h-auto w-full rounded-tile border border-border object-cover"
+            />
+            <figcaption class="mt-2.5 px-1 text-xs font-semibold text-ink-muted">
+              2. Total validado y envío automático a cocina KDS.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <BusinessFormatsSection contactHref="/demo/" />
+  <FaqSection />
+</BaseLayout>

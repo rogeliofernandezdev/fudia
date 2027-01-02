@@ -1,0 +1,328 @@
+---
+import { businessTypes, type BusinessType } from "../data/modules";
+import Icon from "./ui/Icon.astro";
+
+interface Props {
+  contactHref?: string;
+}
+
+const { contactHref = "#contacto" } = Astro.props;
+const isExternalContact = contactHref !== "#contacto";
+const buildContactLink = (business: string) =>
+  isExternalContact ? `${contactHref}?rubro=${encodeURIComponent(business)}` : contactHref;
+
+const moduleDotColors: Record<BusinessType["fudiaModuleTone"], string> = {
+  orange: "bg-primary-500",
+  violet: "bg-digital-500",
+  green: "bg-brand-600",
+  sky: "bg-sky-500",
+};
+---
+
+<section
+  id="negocios"
+  data-section-target
+  class="scroll-mt-[66px] border-t border-border bg-canvas-alt py-10 sm:py-14"
+  aria-labelledby="business-formats-title"
+>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+      <div class="max-w-2xl">
+        <h2
+          id="business-formats-title"
+          class="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl leading-[1.08]"
+        >
+          Pensado para el ritmo de <span class="text-primary-600">cada cocina y salón</span>
+        </h2>
+        <p class="mt-2.5 max-w-[54ch] text-base text-ink-muted">
+          Salón, cocina KDS, caja y Concierge IA ajustados al formato real de tu local, desde una sede hasta cadenas multilocales.
+        </p>
+      </div>
+
+      <a
+        href={buildContactLink("Demo personalizada")}
+        data-select-business="Demo personalizada"
+        class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-sm font-bold text-primary-600 hover:text-primary-700"
+      >
+        <span>Ver FudIA en mi rubro</span>
+        <Icon name="arrow-right" size={16} class="interaction-arrow" />
+      </a>
+    </div>
+
+    <div
+      class="no-scrollbar -mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3"
+    >
+      {
+        businessTypes.map((biz) => (
+          <a
+            href={buildContactLink(biz.name)}
+            data-select-business={biz.name}
+            data-lift
+            class="biz-photo-card group relative flex aspect-[4/4.6] w-[min(282px,79vw)] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-card bg-slate-950 p-5 sm:aspect-square sm:w-auto sm:p-6"
+          >
+            <img
+              src={biz.image}
+              alt={biz.imageAlt}
+              width="720"
+              height="720"
+              loading="lazy"
+              decoding="async"
+              class="biz-photo-img pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+
+            <div class="biz-photo-scrim pointer-events-none absolute inset-0" aria-hidden="true"></div>
+            <div class="biz-photo-scrim-hover pointer-events-none absolute inset-0" aria-hidden="true"></div>
+
+            <!-- Top FudIA module signature + interactive format icon -->
+            <div class="relative z-10 flex items-center justify-between gap-2">
+              <span class="biz-module-pill inline-flex items-center gap-2 rounded-pill px-2.5 py-1 text-[11px] font-semibold tracking-tight text-white">
+                <span class:list={["h-1.5 w-1.5 shrink-0 rounded-full", moduleDotColors[biz.fudiaModuleTone]]} aria-hidden="true"></span>
+                <span>{biz.fudiaModule}</span>
+              </span>
+
+              <span class="biz-corner-icon inline-grid h-9 w-9 shrink-0 place-items-center rounded-tile text-white">
+                <Icon name={biz.icon} size={18} />
+              </span>
+            </div>
+
+            <!-- Bottom identity stack + FudIA hover/touch reveal -->
+            <div class="relative z-10 flex flex-col">
+              <div class="flex items-center gap-2">
+                <span class="tabular text-xs font-bold tracking-wider text-white/80">
+                  {biz.id}
+                </span>
+                <span class="biz-accent-rule h-[2px] w-4 rounded-pill bg-primary-500" aria-hidden="true"></span>
+              </div>
+
+              <h3 class="mt-1 font-display text-xl font-extrabold leading-tight tracking-tight text-white sm:text-[1.45rem]">
+                {biz.name}
+              </h3>
+
+              <div class="biz-photo-reveal">
+                <div class="biz-photo-reveal-inner">
+                  <p class="mt-2 text-[13.5px] leading-relaxed text-white/90">
+                    {biz.description}
+                  </p>
+                  <div class="mt-3.5 inline-flex items-center gap-2 rounded-pill bg-white/12 px-3 py-1.5 text-xs font-bold text-white ring-1 ring-white/18 backdrop-blur-xs">
+                    <span class="text-primary-400">
+                      <Icon name="brand-whatsapp" size={15} />
+                    </span>
+                    <span>{biz.ctaLabel}</span>
+                    <Icon name="arrow-right" size={14} class="interaction-arrow text-primary-400" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </a>
+        ))
+      }
+
+      <!-- 9th Card: FudIA Custom-Fit Card -->
+      <article
+        data-lift
+        class="biz-cta-card relative flex aspect-[4/4.6] w-[min(282px,79vw)] shrink-0 snap-start flex-col items-center justify-center overflow-hidden rounded-card border-[1.5px] border-dashed border-primary-500/65 p-7 text-center sm:aspect-square sm:w-auto sm:p-9"
+      >
+        <div
+          class="inline-grid h-10 w-10 place-items-center rounded-tile border border-border bg-surface shadow-xs"
+          aria-hidden="true"
+        >
+          <img
+            src="/brand/logo-mark.png"
+            alt=""
+            width="24"
+            height="24"
+            loading="lazy"
+            class="h-6 w-6 object-contain"
+          />
+        </div>
+
+        <h3 class="mt-4 max-w-[16ch] font-display text-xl font-extrabold leading-snug tracking-tight text-ink sm:text-[1.45rem]">
+          ¿Tu local tiene otro flujo?
+        </h3>
+        <p class="mt-2 max-w-[24ch] text-sm leading-relaxed text-ink-muted">
+          Adaptamos FudIA a tu carta y forma de atender.
+        </p>
+
+        <a
+          href={buildContactLink("Otro formato gastronómico")}
+          data-select-business="Otro formato gastronómico"
+          class="btn-primary mt-6 px-5 text-sm"
+        >
+          <Icon name="brand-whatsapp" size={17} />
+          <span>Solicitar demo</span>
+        </a>
+      </article>
+    </div>
+
+    <p class="mt-2.5 flex items-center justify-between text-xs font-medium text-ink-soft sm:hidden">
+      <span>Desliza para explorar los 8 rubros</span>
+      <span class="inline-flex items-center gap-1 text-primary-600">
+        <span>Toca para cotizar</span>
+        <Icon name="arrow-right" size={13} />
+      </span>
+    </p>
+  </div>
+</section>
+
+<style>
+  .biz-photo-card {
+    box-shadow: var(--elevation-1);
+    transition:
+      box-shadow var(--duration-base) var(--easing-out),
+      transform var(--duration-base) var(--easing-out);
+  }
+
+  .biz-photo-card:active {
+    transform: scale(0.985);
+  }
+
+  .biz-photo-img {
+    transition: transform 420ms var(--easing-out);
+    will-change: transform;
+  }
+
+  .biz-photo-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(13, 16, 23, 0.42) 0%,
+      rgba(13, 16, 23, 0.08) 32%,
+      rgba(13, 16, 23, 0.24) 55%,
+      rgba(13, 16, 23, 0.88) 100%
+    );
+  }
+
+  .biz-photo-scrim-hover {
+    background:
+      radial-gradient(85% 55% at 15% 100%, rgba(255, 91, 31, 0.24) 0%, transparent 65%),
+      linear-gradient(
+        180deg,
+        rgba(13, 16, 23, 0.5) 0%,
+        rgba(13, 16, 23, 0.44) 36%,
+        rgba(13, 16, 23, 0.94) 100%
+      );
+    opacity: 0;
+    transition: opacity 280ms var(--easing-out);
+  }
+
+  .biz-module-pill {
+    background-color: rgba(13, 16, 23, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .biz-corner-icon {
+    background-color: rgba(13, 16, 23, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition:
+      background-color var(--duration-fast) var(--easing-out),
+      border-color var(--duration-fast) var(--easing-out),
+      transform var(--duration-base) var(--easing-out),
+      box-shadow var(--duration-fast) var(--easing-out);
+  }
+
+  .biz-accent-rule {
+    transform-origin: left center;
+    transition: transform 280ms var(--easing-out);
+  }
+
+  .biz-photo-reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .biz-photo-reveal-inner {
+    overflow: hidden;
+  }
+
+  .biz-cta-card {
+    background: var(--spotlight-surface);
+    transition:
+      border-color var(--duration-base) var(--easing-out),
+      box-shadow var(--duration-base) var(--easing-out),
+      transform var(--duration-base) var(--easing-out);
+  }
+
+  :global(:root[data-theme="dark"]) .biz-cta-card {
+    border-color: rgba(255, 112, 56, 0.5);
+  }
+
+  @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+    .biz-photo-reveal {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition:
+        grid-template-rows 280ms var(--easing-out),
+        opacity 220ms var(--easing-out);
+    }
+
+    .biz-photo-card:hover,
+    .biz-photo-card:focus-visible {
+      box-shadow: var(--elevation-3);
+      transform: translateY(-4px);
+    }
+
+    .biz-photo-card:hover .biz-photo-img,
+    .biz-photo-card:focus-visible .biz-photo-img {
+      transform: scale(1.06);
+    }
+
+    .biz-photo-card:hover .biz-photo-scrim-hover,
+    .biz-photo-card:focus-visible .biz-photo-scrim-hover {
+      opacity: 1;
+    }
+
+    .biz-photo-card:hover .biz-corner-icon,
+    .biz-photo-card:focus-visible .biz-corner-icon {
+      background-color: var(--primary-600);
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow: var(--elevation-primary);
+      transform: scale(1.06);
+    }
+
+    .biz-photo-card:hover .biz-accent-rule,
+    .biz-photo-card:focus-visible .biz-accent-rule {
+      transform: scaleX(2);
+    }
+
+    .biz-photo-card:hover .biz-photo-reveal,
+    .biz-photo-card:focus-visible .biz-photo-reveal {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .biz-cta-card:hover {
+      border-color: var(--primary-600);
+      box-shadow: var(--elevation-2);
+      transform: translateY(-3px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .biz-photo-card,
+    .biz-photo-img,
+    .biz-photo-scrim-hover,
+    .biz-corner-icon,
+    .biz-accent-rule,
+    .biz-photo-reveal,
+    .biz-cta-card {
+      transition: none !important;
+    }
+
+    .biz-photo-card:active,
+    .biz-photo-card:hover,
+    .biz-photo-card:focus-visible,
+    .biz-photo-card:hover .biz-photo-img,
+    .biz-photo-card:focus-visible .biz-photo-img,
+    .biz-photo-card:hover .biz-corner-icon,
+    .biz-photo-card:focus-visible .biz-corner-icon,
+    .biz-photo-card:hover .biz-accent-rule,
+    .biz-photo-card:focus-visible .biz-accent-rule,
+    .biz-cta-card:hover {
+      transform: none;
+    }
+  }
+</style>

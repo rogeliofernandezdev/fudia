@@ -1,0 +1,23 @@
+{
+  "name": "FudIA OS",
+  "short_name": "FudIA",
+  "description": "Sistema operativo con IA para restaurantes, bares y cafés: salón, cocina KDS, POS, inventario, facturación electrónica y pedidos por QR.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ff5b1f",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

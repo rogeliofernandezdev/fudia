@@ -1,69 +1,147 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
   <title>{{.Subject}}</title>
   <style>
-    @media screen and (max-width: 480px) {
-      .email-frame { padding: 16px 12px !important; }
-      .email-section { padding-right: 22px !important; padding-left: 22px !important; }
-      .email-heading { font-size: 30px !important; line-height: 36px !important; }
-      .email-photo-cell { padding-left: 12px !important; }
-      .email-photo { width: 90px !important; }
-      .email-action { width: 100% !important; }
+    :root { color-scheme: light; supported-color-schemes: light; }
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
+    @media only screen and (max-width: 480px) {
+      .email-canvas { padding: 18px 10px 28px !important; }
+      .email-topbar { padding: 18px 20px !important; }
+      .email-banner-wrap { padding: 0 16px !important; }
+      .email-banner-img { height: 176px !important; }
+      .email-security-hero { padding: 22px 20px !important; }
+      .email-body { padding: 26px 20px 24px !important; }
+      .email-highlights { padding: 20px 20px 10px !important; }
+      .email-feature-col { display: block !important; width: 100% !important; padding: 0 0 14px 0 !important; }
+      .email-signoff { padding: 20px 20px 22px !important; }
+      .email-footer { padding: 16px 20px !important; }
+      .email-title { font-size: 24px !important; line-height: 30px !important; }
+      .email-cta-wrap { width: 100% !important; }
+      .email-cta { display: block !important; width: 100% !important; box-sizing: border-box !important; }
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f5f6fa;color:#1a202c;font-family:Inter,'Segoe UI',Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{{.Intro}} {{.Organization}}.</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f5f6fa">
+<body style="margin:0;padding:0;background-color:#F5F6FA;color:#1A202C;font-family:Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#F5F6FA;">{{.Preheader}}&#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy;</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F5F6FA" style="background-color:#F5F6FA;">
   <tr>
-    <td class="email-frame" align="center" style="padding:36px 16px">
-      <!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #e5e7eb;border-radius:16px;text-align:left">
+    <td class="email-canvas" align="center" style="padding:36px 16px 44px;">
+      {{.MSOContainerOpen}}
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" style="max-width:580px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:20px;border-collapse:separate;box-shadow:0 10px 30px rgba(15,23,42,0.06);text-align:left;">
         <tr>
-          <td class="email-section" bgcolor="#fff5f0" style="padding:24px 32px;border-top:4px solid #ff5b1f;border-radius:15px 15px 0 0">
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          <td class="email-topbar" bgcolor="#FFFFFF" style="padding:22px 32px;background-color:#FFFFFF;border-radius:19px 19px 0 0;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
               <tr>
                 <td valign="middle">
-                  <table role="presentation" cellspacing="0" cellpadding="0">
+                  <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                     <tr>
-                      <td bgcolor="#ffffff" style="padding:6px;border:1px solid #e5e7eb;border-radius:12px">
-                        <img src="https://fudia-os.com/brand/logo-mark.png" alt="" width="34" height="34" style="display:block;border:0">
+                      <td valign="middle" bgcolor="#FFFFFF" style="width:36px;height:36px;padding:3px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;text-align:center;">
+                        <img src="https://fudia-os.com/brand/logo-mark.png" alt="FudIA" width="28" height="28" style="display:block;width:28px;height:28px;margin:0 auto;border:0;">
                       </td>
-                      <td style="padding-left:10px;color:#1a202c;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif;font-size:25px;line-height:30px;font-weight:800;letter-spacing:-0.5px">fud<span style="color:#ff5b1f">IA</span></td>
+                      <td valign="middle" style="padding-left:10px;color:#1A202C;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:21px;line-height:24px;font-weight:800;letter-spacing:-0.03em;">
+                        fud<span style="color:#FF5B1F;">IA</span>
+                      </td>
+                      <td valign="middle" style="padding-left:7px;">
+                        <span style="display:inline-block;padding:3px 6px;background-color:#FFF5F0;border:1px solid #FFD3BF;border-radius:6px;color:#E8480F;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif;font-size:10px;line-height:10px;font-weight:800;letter-spacing:0.06em;">OS</span>
+                      </td>
                     </tr>
                   </table>
-                  <h1 class="email-heading" style="margin:16px 0 0;color:#1a202c;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',Arial,sans-serif;font-size:36px;line-height:42px;font-weight:800;letter-spacing:-0.9px">{{.Subject}}</h1>
                 </td>
-                <td class="email-photo-cell" align="right" valign="middle" style="padding-left:16px">
-                  <img class="email-photo" src="https://fudia-os.com/images/hero-restaurants/kitchen.webp" alt="" width="128" style="display:block;width:128px;height:auto;border:0;border-radius:12px">
+                <td align="right" valign="middle" style="padding-left:12px;">
+                  <span style="display:inline-block;padding:5px 11px;background-color:{{.BadgeBg}};border:1px solid {{.BadgeBorder}};border-radius:999px;color:{{.BadgeColor}};font-size:11px;line-height:14px;font-weight:600;white-space:nowrap;">{{.BadgeLabel}}</span>
                 </td>
               </tr>
             </table>
           </td>
         </tr>
+        {{- if .ShowHospitality}}
         <tr>
-          <td class="email-section" style="padding:28px 32px 30px;color:#4a5568;font-size:16px;line-height:25px;overflow-wrap:anywhere">
-            <p style="margin:0 0 10px;color:#1a202c;font-weight:700">Hola, {{.Name}}:</p>
-            <p style="margin:0 0 22px">{{.Intro}} <strong style="color:#1a202c">{{.Organization}}</strong>.</p>
-            <table class="email-action" role="presentation" cellspacing="0" cellpadding="0">
+          <td class="email-banner-wrap" bgcolor="#FFFFFF" style="padding:0 24px;background-color:#FFFFFF;">
+            <img class="email-banner-img" src="https://fudia-os.com/images/restaurant-ambiance.jpg" alt="Restaurante operando con FudIA" width="532" style="display:block;width:100%;max-width:532px;height:224px;object-fit:cover;object-position:center 32%;border-radius:14px;border:1px solid #F1F5F9;">
+          </td>
+        </tr>
+        {{- else}}
+        <tr>
+          <td class="email-banner-wrap" bgcolor="#FFFFFF" style="padding:0 24px;background-color:#FFFFFF;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#1A202C" style="background-color:#1A202C;background:linear-gradient(135deg,#1A202C 0%,#263245 68%,#33242A 100%);border-radius:14px;border-collapse:separate;">
               <tr>
-                <td align="center" bgcolor="#ff5b1f" style="border-radius:10px;mso-padding-alt:11px 22px">
-                  <a href="{{.Link}}" style="display:block;padding:11px 22px;color:#ffffff;font-size:19px;line-height:24px;font-weight:700;text-decoration:none;mso-padding-alt:0">{{.Action}}</a>
+                <td class="email-security-hero" style="padding:28px 28px 26px;">
+                  <div style="width:36px;height:3px;margin:0 0 14px;border-radius:999px;background-color:#FF5B1F;background:linear-gradient(90deg,#FF5B1F 0%,#F97316 100%);font-size:0;line-height:0;">&nbsp;</div>
+                  <h1 class="email-title" style="margin:0 0 8px;color:#FFFFFF;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:26px;line-height:32px;font-weight:800;letter-spacing:-0.025em;">{{.Heading}}</h1>
+                  <p style="margin:0;color:#CBD5E1;font-size:14px;line-height:21px;">Acceso protegido para <strong style="color:#FFFFFF;font-weight:600;">{{.Organization}}</strong></p>
                 </td>
               </tr>
             </table>
-            <p style="margin:16px 0 22px;color:#475569;font-size:14px;line-height:21px">{{.Expiry}}</p>
-            <p style="margin:0;color:#1a202c;font-size:15px;line-height:22px;font-weight:700">{{.Signoff}}</p>
+          </td>
+        </tr>
+        {{- end}}
+        <tr>
+          <td class="email-body" bgcolor="#FFFFFF" style="padding:30px 36px 30px;background-color:#FFFFFF;color:#4A5568;font-size:15px;line-height:25px;overflow-wrap:anywhere;">
+            {{- if .ShowHospitality}}
+            <h1 class="email-title" style="margin:0 0 18px;color:#1A202C;font-family:'Plus Jakarta Sans',Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.03em;">{{.Heading}}</h1>
+            {{- end}}
+            {{- if .Greeting}}
+            <p style="margin:0 0 10px;color:#1A202C;font-size:15px;line-height:24px;font-weight:600;">{{.Greeting}}</p>
+            {{- end}}
+            <p style="margin:0 0 26px;color:#4A5568;font-size:15px;line-height:25px;">{{.IntroBefore}}<strong style="color:#1A202C;font-weight:600;">{{.Organization}}</strong>{{.IntroAfter}}</p>
+            <table class="email-cta-wrap" role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;">
+              <tr>
+                <td align="center" bgcolor="#FF5B1F" style="border-radius:12px;background-color:#FF5B1F;background:linear-gradient(135deg,#FF5B1F 0%,#F97316 100%);box-shadow:0 8px 20px rgba(255,91,31,0.26);mso-padding-alt:15px 32px;">
+                  <a class="email-cta" href="{{.Link}}" style="display:inline-block;padding:15px 32px;border-radius:12px;background-color:#FF5B1F;background:linear-gradient(135deg,#FF5B1F 0%,#F97316 100%);color:#FFFFFF;font-family:Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:700;letter-spacing:-0.01em;text-decoration:none;text-align:center;mso-padding-alt:0;">{{.Action}}</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0;color:#64748B;font-size:13px;line-height:20px;">{{.Expiry}}</p>
           </td>
         </tr>
         <tr>
-          <td class="email-section" bgcolor="#f8fafc" style="padding:14px 32px;border-top:1px solid #e5e7eb;border-radius:0 0 15px 15px;color:#475569;font-size:13px;line-height:19px">{{.Notice}}</td>
+          <td class="email-highlights" bgcolor="{{.BandBg}}" style="padding:22px 36px;background-color:{{.BandBg}};border-top:1px solid {{.BandBorder}};border-bottom:1px solid {{.BandBorder}};">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+              <tr>
+                {{- range $i, $item := .Highlights}}
+                <td class="email-feature-col" width="{{if eq $i 2}}34%{{else}}33%{{end}}" valign="top"{{if lt $i 2}} style="padding-right:12px;"{{end}}>
+                  <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                    <tr>
+                      <td valign="middle" style="padding-right:7px;"><span style="display:inline-block;width:8px;height:8px;border-radius:999px;background-color:{{$item.Color}};"></span></td>
+                      <td valign="middle" style="color:#1A202C;font-size:13px;line-height:18px;font-weight:700;">{{$item.Title}}</td>
+                    </tr>
+                  </table>
+                  <p style="margin:4px 0 0;color:#64748B;font-size:12px;line-height:17px;">{{$item.Detail}}</p>
+                </td>
+                {{- end}}
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-signoff" bgcolor="#FFFFFF" style="padding:22px 36px 24px;background-color:#FFFFFF;color:#475569;font-size:14px;line-height:22px;">
+            {{.SignoffIntro}}<br><strong style="color:#1A202C;font-weight:600;">{{.Signoff}}</strong>
+          </td>
+        </tr>
+        <tr>
+          <td class="email-footer" bgcolor="#F8FAFC" style="padding:16px 36px;background-color:#F8FAFC;border-top:1px solid #E5E7EB;border-radius:0 0 19px 19px;color:#64748B;font-size:12px;line-height:18px;">
+            {{.Notice}}
+          </td>
         </tr>
       </table>
-      <!--[if mso]></td></tr></table><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;">
+        <tr>
+          <td align="center" style="padding:20px 16px 0;color:#94A3B8;font-size:12px;line-height:19px;text-align:center;">
+            FudIA OS &middot; Gesti&oacute;n para restaurantes &middot; <a href="https://fudia-os.com" style="color:#64748B;text-decoration:none;font-weight:500;white-space:nowrap;">fudia-os.com</a>
+            <br>Correo autom&aacute;tico &mdash; no respondas a esta direcci&oacute;n.
+          </td>
+        </tr>
+      </table>
+      {{.MSOContainerClose}}
     </td>
   </tr>
 </table>
